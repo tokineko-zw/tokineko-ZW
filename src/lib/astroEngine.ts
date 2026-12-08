@@ -1,0 +1,979 @@
+import { astro } from 'iztro';
+import { Solar, Lunar } from 'lunar-javascript';
+import type { Lang } from './i18n';
+import { calcTrueSolarTime, resolveCityLocally, type TrueSolarResult } from './locations';
+
+export type ElementKey = 'wood' | 'fire' | 'earth' | 'metal' | 'water';
+export type RelationType = 'romantic' | 'situationship' | 'marriage' | 'business';
+
+export interface BirthInput {
+  name: string;
+  gender: 'female' | 'male';
+  calendar: 'solar' | 'lunar';
+  date: string; // YYYY-MM-DD
+  hour: number;
+  minute: number;
+  regionId: string;
+  city: string;
+}
+
+export interface PillarItem {
+  gan: string;
+  zhi: string;
+  ganElement: ElementKey;
+  zhiElement: ElementKey;
+  tenGod: string;
+  hiddenStems: { gan: string; tenGod: string }[];
+  naYin: string;
+  lifeStage: string;
+}
+
+export interface ZiweiStar {
+  name: string;
+  brightness?: string;
+  mutagen?: string;
+}
+
+export interface ZiweiPalaceData {
+  index: number;
+  name: string;
+  earthlyBranch: string;
+  heavenlyStem: string;
+  isBodyPalace: boolean;
+  decadalRange: string;
+  majorStars: ZiweiStar[];
+  minorStars: ZiweiStar[];
+  keyAdjStars: string[];
+  decadalName?: string;
+  yearlyName?: string;
+}
+
+export interface YearlyForecast {
+  year: number;
+  ganZhi: string;
+  ziweiBranch: string;
+  mutagens: { type: '祿' | '權' | '科' | '忌'; star: string }[];
+  fortuneText: string;
+  careerText: string;
+  loveText: string;
+  adviceText: string;
+}
+
+export interface FullChartResult {
+  input: BirthInput;
+  trueSolar: TrueSolarResult;
+  solarDateText: string;
+  lunarDateText: string;
+  bazi: {
+    pillars: [PillarItem, PillarItem, PillarItem, PillarItem];
+    dayMaster: string;
+    dayMasterElement: ElementKey;
+    elementCounts: Record<ElementKey, number>;
+    elementPercents: Record<ElementKey, number>;
+    dominantElement: ElementKey;
+    lackingElement: ElementKey;
+    xunKong: string;
+    shenSha: string[];
+    interactions: string[];
+    daYun: { startYear: number; endYear: number; startAge: number; ganZhi: string }[];
+  };
+  ziwei: {
+    fiveElementsClass: string;
+    soul: string;
+    body: string;
+    palaces: ZiweiPalaceData[];
+    lifePalaceIndex: number;
+    decadalStemBranch: string;
+    decadalMutagens: string[];
+    yearlyStemBranch: string;
+    yearlyMutagens: string[];
+  };
+  juniorReading: {
+    overviewLead: string;
+    keywords: string[];
+    corePortrait: string;
+    careerWealth: string;
+    loveRelations: string;
+    elementAndStars: string;
+    timingRhythm: string;
+    bottleneck: string;
+    yearlyHint: string;
+  };
+  forecasts: YearlyForecast[];
+}
+
+export interface CompatibilityResult {
+  chartA: FullChartResult;
+  chartB: FullChartResult;
+  relationType: RelationType;
+  score: number;
+  elementComplement: Record<ElementKey, number>;
+  highlights: string[];
+  freeSummary: string;
+  fullChapters: { title: string; content: string }[];
+}
+
+const GAN_EL: Record<string, ElementKey> = {
+  甲: 'wood', 乙: 'wood', 丙: 'fire', 丁: 'fire', 戊: 'earth',
+  己: 'earth', 庚: 'metal', 辛: 'metal', 壬: 'water', 癸: 'water',
+};
+
+const ZHI_EL: Record<string, ElementKey> = {
+  子: 'water', 丑: 'earth', 寅: 'wood', 卯: 'wood', 辰: 'earth', 巳: 'fire',
+  午: 'fire', 未: 'earth', 申: 'metal', 酉: 'metal', 戌: 'earth', 亥: 'water',
+};
+
+const TERM_MAP: Record<Lang, Record<string, string>> = {
+  'zh-CN': {},
+  'zh-TW': {
+    劫财: '劫財', 伤官: '傷官', 偏财: '偏財', 正财: '正財', 七杀: '七殺',
+    长生: '長生', 冠带: '冠帶', 临官: '臨官', 绝: '絕', 养: '養',
+    天乙贵人: '天乙貴人', 太极贵人: '太極貴人', 文昌贵人: '文昌貴人', 驿马: '驛馬', 华盖: '華蓋', 将星: '將星', 禄神: '祿神',
+  },
+  'ja-JP': {
+    比肩: '比肩', 劫财: '劫財', 食神: '食神', 伤官: '傷官',
+    偏财: '偏財', 正财: '正財', 七杀: '偏官', 正官: '正官',
+    偏印: '偏印', 正印: '印綬',
+    长生: '長生', 沐浴: '沐浴', 冠带: '冠帯', 临官: '建禄',
+    帝旺: '帝旺', 衰: '衰', 病: '病', 死: '死',
+    墓: '墓', 绝: '絶', 胎: '胎', 养: '養',
+    天乙贵人: '天乙貴人', 太极贵人: '太極貴人', 文昌贵人: '文昌貴人', 桃花: '咸池',
+    驿马: '駅馬', 华盖: '華蓋', 羊刃: '羊刃', 将星: '将星', 禄神: '禄神',
+  },
+};
+
+const NAYIN_S2T: Record<string, string> = {
+  头: '頭', 剑: '劍', 锋: '鋒', 涧: '澗', 长: '長', 杨: '楊',
+  炉: '爐', 灯: '燈', 雳: '靂', 驿: '驛', 蜡: '蠟', 钗: '釵', 钏: '釧',
+};
+
+function locTerm(term: string, lang: Lang): string {
+  return TERM_MAP[lang]?.[term] || term;
+}
+
+function locNaYin(naYin: string, lang: Lang): string {
+  if (lang !== 'zh-TW') return naYin;
+  return naYin
+    .split('')
+    .map((ch) => NAYIN_S2T[ch] || ch)
+    .join('');
+}
+
+function hourToTimeIndex(hour: number): number {
+  if (hour >= 23) return 12;
+  if (hour < 1) return 0;
+  return Math.floor((hour + 1) / 2);
+}
+
+const KEY_ADJ_REGEX = /(红鸾|紅鸞|天喜|天姚|咸池|孤辰|寡宿|天刑|华盖|華蓋|紅艶|红艳|天哭|天虚|天虛)/;
+
+function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string[] {
+  const res: string[] = [];
+  const zhTw = lang === 'zh-TW';
+  const ja = lang === 'ja-JP';
+  const ganHe: [string, string, string][] = [
+    ['甲', '己', '土'], ['乙', '庚', '金'], ['丙', '辛', '水'], ['丁', '壬', '木'], ['戊', '癸', '火'],
+  ];
+  for (const [a, b, el] of ganHe) {
+    if (gans.includes(a) && gans.includes(b)) {
+      res.push(ja ? `干合 ${a}${b}(${el})` : `${a}${b}合${el}`);
+    }
+  }
+  const zhiChong: [string, string][] = [['子', '午'], ['丑', '未'], ['寅', '申'], ['卯', '酉'], ['辰', '戌'], ['巳', '亥']];
+  for (const [a, b] of zhiChong) {
+    if (zhis.includes(a) && zhis.includes(b)) {
+      res.push(ja ? `${a}${b}冲` : zhTw ? `${a}${b}相沖` : `${a}${b}相冲`);
+    }
+  }
+  const zhiHe: [string, string][] = [['子', '丑'], ['寅', '亥'], ['卯', '戌'], ['辰', '酉'], ['巳', '申'], ['午', '未']];
+  for (const [a, b] of zhiHe) {
+    if (zhis.includes(a) && zhis.includes(b)) {
+      res.push(ja ? `${a}${b}支合` : `${a}${b}六合`);
+    }
+  }
+  const sanHe: [string, string, string, string][] = [
+    ['申', '子', '辰', '水'], ['寅', '午', '戌', '火'], ['亥', '卯', '未', '木'], ['巳', '酉', '丑', '金'],
+  ];
+  for (const [a, b, c, el] of sanHe) {
+    if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
+      res.push(`${a}${b}${c}三合${el}局`);
+    }
+  }
+  return res;
+}
+
+function analyzeShenSha(dayGan: string, yearZhi: string, dayZhi: string, allZhis: string[], lang: Lang): string[] {
+  const found = new Set<string>();
+  const check = (name: string, targets: string[]) => {
+    for (const z of targets) {
+      if (allZhis.includes(z)) found.add(`${locTerm(name, lang)}`);
+    }
+  };
+  const tianYi: Record<string, string[]> = {
+    甲: ['丑', '未'], 戊: ['丑', '未'], 庚: ['丑', '未'], 乙: ['子', '申'], 己: ['子', '申'],
+    丙: ['亥', '酉'], 丁: ['亥', '酉'], 壬: ['卯', '巳'], 癸: ['卯', '巳'], 辛: ['午', '寅'],
+  };
+  const wenChang: Record<string, string[]> = {
+    甲: ['巳'], 乙: ['午'], 丙: ['申'], 丁: ['酉'], 戊: ['申'],
+    己: ['酉'], 庚: ['亥'], 辛: ['子'], 壬: ['寅'], 癸: ['卯'],
+  };
+  const luShen: Record<string, string[]> = {
+    甲: ['寅'], 乙: ['卯'], 丙: ['巳'], 丁: ['午'], 戊: ['巳'],
+    己: ['午'], 庚: ['申'], 辛: ['酉'], 壬: ['亥'], 癸: ['子'],
+  };
+  const taiJi: Record<string, string[]> = {
+    甲: ['子', '午'], 乙: ['子', '午'], 丙: ['卯', '酉'], 丁: ['卯', '酉'],
+    戊: ['辰', '戌', '丑', '未'], 己: ['辰', '戌', '丑', '未'],
+    庚: ['寅', '亥'], 辛: ['寅', '亥'], 壬: ['巳', '申'], 癸: ['巳', '申'],
+  };
+  check('天乙贵人', tianYi[dayGan] || []);
+  check('太极贵人', taiJi[dayGan] || []);
+  check('文昌贵人', wenChang[dayGan] || []);
+  check('禄神', luShen[dayGan] || []);
+
+  const byGroup = (ref: string) => {
+    if ('申子辰'.includes(ref)) { check('桃花', ['酉']); check('驿马', ['寅']); check('华盖', ['辰']); }
+    if ('寅午戌'.includes(ref)) { check('桃花', ['卯']); check('驿马', ['申']); check('华盖', ['戌']); }
+    if ('巳酉丑'.includes(ref)) { check('桃花', ['午']); check('驿马', ['亥']); check('华盖', ['丑']); }
+    if ('亥卯未'.includes(ref)) { check('桃花', ['子']); check('驿马', ['巳']); check('华盖', ['未']); }
+  };
+  byGroup(yearZhi);
+  byGroup(dayZhi);
+  return Array.from(found);
+}
+
+const ELEMENT_TRAITS: Record<Lang, Record<ElementKey, { trait: string; balance: string }>> = {
+  'zh-TW': {
+    wood: { trait: '具仁厚與成長韌性，善於規劃長期格局', balance: '宜補水木舒展或借火洩秀，忌過度內耗' },
+    fire: { trait: '外在溫潤有感染力，內在直覺敏銳果決', balance: '宜借土金沉澱成果，穩定情緒節律' },
+    earth: { trait: '行事沉穩重信諾，有極強的承載與統籌力', balance: '宜見木疏通或以金生發，避免固守現狀' },
+    metal: { trait: '思維清晰有分寸感，重視原則與專業質感', balance: '宜借水潤澤、木財相生，柔中帶剛更顯貴氣' },
+    water: { trait: '靈動通透、善於洞察人心與趨勢變化', balance: '宜以土築堤定局、以木化智為藝，聚沙成塔' },
+  },
+  'zh-CN': {
+    wood: { trait: '具仁厚与成长韧性，善于规划长期格局', balance: '宜补水木舒展或借火泄秀，忌过度内耗' },
+    fire: { trait: '外在温润有感染力，内在直觉敏锐果决', balance: '宜借土金沉淀成果，稳定情绪节律' },
+    earth: { trait: '行事沉稳重信诺，有极强的承载与统筹力', balance: '宜见木疏通或以金生发，避免固守现状' },
+    metal: { trait: '思维清晰有分寸感，重视原则与专业质感', balance: '宜借水润泽、木财相生，柔中带刚更显贵气' },
+    water: { trait: '灵动通透、善于洞察人心与趋势变化', balance: '宜以土筑堤定局、以木化智为艺，聚沙成塔' },
+  },
+  'ja-JP': {
+    wood: { trait: 'しなやかな成長力と誠実さを備え、長期的な構想力に優れています', balance: '水や木の流れを活かし、抱え込みすぎない余白が運気を整えます' },
+    fire: { trait: '華やかな直感と人を惹きつける温かさを持ち、決断力があります', balance: '土や金の要素で成果を定着させ、穏やかなペース配分を意識すると吉' },
+    earth: { trait: '揺るぎない包容力と信頼感があり、物事を着実に形にする力があります', balance: '木や金の刺激を取り入れることで、本来の才能がさらに広がります' },
+    metal: { trait: '凛とした美意識と明晰な判断力を持ち、専門性で評価されやすい気質です', balance: '水の柔軟さを取り入れることで対人運と財運が滑らかに巡ります' },
+    water: { trait: '繊細な洞察力と柔軟な知性を備え、時代の変化を敏感に読み取ります', balance: '土の安定感と木の表現力を意識すると、直感が確かな成果に結びつきます' },
+  },
+};
+
+export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
+  const parts = input.date.split('-').map(Number);
+  const rawY = parts[0] || 1995;
+  const rawM = parts[1] || 8;
+  const rawD = parts[2] || 16;
+  const rawH = Number.isFinite(input.hour) ? input.hour : 14;
+  const rawMin = Number.isFinite(input.minute) ? input.minute : 30;
+
+  const loc = resolveCityLocally(input.regionId, input.city);
+  const baseSolar =
+    input.calendar === 'lunar'
+      ? Lunar.fromYmdHms(rawY, rawM, rawD, rawH, rawMin, 0).getSolar()
+      : Solar.fromYmdHms(rawY, rawM, rawD, rawH, rawMin, 0);
+
+  const trueSolar = calcTrueSolarTime(
+    baseSolar.getYear(),
+    baseSolar.getMonth(),
+    baseSolar.getDay(),
+    baseSolar.getHour(),
+    baseSolar.getMinute(),
+    loc
+  );
+
+  const solarObj = Solar.fromYmdHms(trueSolar.year, trueSolar.month, trueSolar.day, trueSolar.hour, trueSolar.minute, 0);
+  const lunarObj = solarObj.getLunar();
+  const ec = lunarObj.getEightChar();
+  ec.setSect(2);
+
+  const buildHidden = (hGans: string[], hSS: string[]) =>
+    hGans.map((g, i) => ({ gan: g, tenGod: locTerm(hSS[i] || '', lang) }));
+
+  const pillars: [PillarItem, PillarItem, PillarItem, PillarItem] = [
+    {
+      gan: ec.getYearGan(),
+      zhi: ec.getYearZhi(),
+      ganElement: GAN_EL[ec.getYearGan()] || 'wood',
+      zhiElement: ZHI_EL[ec.getYearZhi()] || 'wood',
+      tenGod: locTerm(ec.getYearShiShenGan(), lang),
+      hiddenStems: buildHidden(ec.getYearHideGan(), ec.getYearShiShenZhi()),
+      naYin: locNaYin(ec.getYearNaYin(), lang),
+      lifeStage: locTerm(ec.getYearDiShi(), lang),
+    },
+    {
+      gan: ec.getMonthGan(),
+      zhi: ec.getMonthZhi(),
+      ganElement: GAN_EL[ec.getMonthGan()] || 'fire',
+      zhiElement: ZHI_EL[ec.getMonthZhi()] || 'fire',
+      tenGod: locTerm(ec.getMonthShiShenGan(), lang),
+      hiddenStems: buildHidden(ec.getMonthHideGan(), ec.getMonthShiShenZhi()),
+      naYin: locNaYin(ec.getMonthNaYin(), lang),
+      lifeStage: locTerm(ec.getMonthDiShi(), lang),
+    },
+    {
+      gan: ec.getDayGan(),
+      zhi: ec.getDayZhi(),
+      ganElement: GAN_EL[ec.getDayGan()] || 'earth',
+      zhiElement: ZHI_EL[ec.getDayZhi()] || 'earth',
+      tenGod: lang === 'ja-JP' ? '日干' : '日主',
+      hiddenStems: buildHidden(ec.getDayHideGan(), ec.getDayShiShenZhi()),
+      naYin: locNaYin(ec.getDayNaYin(), lang),
+      lifeStage: locTerm(ec.getDayDiShi(), lang),
+    },
+    {
+      gan: ec.getTimeGan(),
+      zhi: ec.getTimeZhi(),
+      ganElement: GAN_EL[ec.getTimeGan()] || 'water',
+      zhiElement: ZHI_EL[ec.getTimeZhi()] || 'water',
+      tenGod: locTerm(ec.getTimeShiShenGan(), lang),
+      hiddenStems: buildHidden(ec.getTimeHideGan(), ec.getTimeShiShenZhi()),
+      naYin: locNaYin(ec.getTimeNaYin(), lang),
+      lifeStage: locTerm(ec.getTimeDiShi(), lang),
+    },
+  ];
+
+  const elementCounts: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
+  pillars.forEach((p) => {
+    elementCounts[p.ganElement] += 1;
+    elementCounts[p.zhiElement] += 1;
+  });
+
+  const totalEl = 8;
+  const elementPercents: Record<ElementKey, number> = {
+    wood: Math.round((elementCounts.wood / totalEl) * 100),
+    fire: Math.round((elementCounts.fire / totalEl) * 100),
+    earth: Math.round((elementCounts.earth / totalEl) * 100),
+    metal: Math.round((elementCounts.metal / totalEl) * 100),
+    water: Math.round((elementCounts.water / totalEl) * 100),
+  };
+
+  const sortedEls = (Object.keys(elementCounts) as ElementKey[]).sort((a, b) => elementCounts[b] - elementCounts[a]);
+  const dominantElement = sortedEls[0];
+  const lackingElement = sortedEls[sortedEls.length - 1];
+
+  const gans = pillars.map((p) => p.gan);
+  const zhis = pillars.map((p) => p.zhi);
+  const interactions = analyzeInteractions(gans, zhis, lang);
+  const shenSha = analyzeShenSha(ec.getDayGan(), ec.getYearZhi(), ec.getDayZhi(), zhis, lang);
+
+  const yun = ec.getYun(input.gender === 'male' ? 1 : 0);
+  const daYun = yun
+    .getDaYun(9)
+    .filter((dy) => dy.getGanZhi())
+    .slice(0, 8)
+    .map((dy) => ({
+      startYear: dy.getStartYear(),
+      endYear: dy.getEndYear(),
+      startAge: dy.getStartAge(),
+      ganZhi: dy.getGanZhi(),
+    }));
+
+  // Ziwei Dou Shu via iztro
+  const timeIndex = hourToTimeIndex(trueSolar.hour);
+  const astrolabe = astro.bySolar(`${trueSolar.year}-${trueSolar.month}-${trueSolar.day}`, timeIndex, input.gender, true, lang);
+  const curHoroscope = astrolabe.horoscope('2026-06-15', timeIndex);
+
+  const palaces: ZiweiPalaceData[] = astrolabe.palaces.map((p, idx) => ({
+    index: idx,
+    name: p.name,
+    earthlyBranch: p.earthlyBranch,
+    heavenlyStem: p.heavenlyStem,
+    isBodyPalace: Boolean(p.isBodyPalace),
+    decadalRange: p.decadal?.range ? `${p.decadal.range[0]}–${p.decadal.range[1]}` : '',
+    majorStars: (p.majorStars || []).map((s) => ({
+      name: s.name,
+      brightness: s.brightness || undefined,
+      mutagen: s.mutagen || undefined,
+    })),
+    minorStars: (p.minorStars || []).map((s) => ({
+      name: s.name,
+      brightness: s.brightness || undefined,
+      mutagen: s.mutagen || undefined,
+    })),
+    keyAdjStars: (p.adjectiveStars || []).filter((s) => KEY_ADJ_REGEX.test(s.name)).map((s) => s.name),
+    decadalName: curHoroscope.decadal?.palaceNames?.[idx],
+    yearlyName: curHoroscope.yearly?.palaceNames?.[idx],
+  }));
+
+  const lifePalaceIndex = Math.max(
+    0,
+    palaces.findIndex((p) => /^(命[宫宮])/.test(p.name))
+  );
+  const lifePalace = palaces[lifePalaceIndex];
+  const spousePalace = palaces.find((p) => /夫妻/.test(p.name)) || palaces[(lifePalaceIndex + 10) % 12];
+  const careerPalace = palaces.find((p) => /官[禄祿]/.test(p.name)) || palaces[(lifePalaceIndex + 4) % 12];
+  const wealthPalace = palaces.find((p) => /[财財]帛/.test(p.name)) || palaces[(lifePalaceIndex + 8) % 12];
+  const bodyPalace = palaces.find((p) => p.isBodyPalace) || lifePalace;
+
+  const emptyLifeFallback = lang === 'ja-JP' ? '空宮（対宮借星）' : lang === 'zh-CN' ? '空宫借星' : '空宮借星';
+  const emptyOtherFallback = lang === 'ja-JP' ? '対宮借星' : lang === 'zh-CN' ? '借对宫星' : '借對宮星';
+
+  const lifeStarsText = lifePalace.majorStars.map((s) => s.name).join('、') || emptyLifeFallback;
+  const spouseStarsText = spousePalace.majorStars.map((s) => s.name).join('、') || emptyOtherFallback;
+  const careerStarsText = careerPalace.majorStars.map((s) => s.name).join('、') || emptyOtherFallback;
+  const wealthStarsText = wealthPalace.majorStars.map((s) => s.name).join('、') || emptyOtherFallback;
+
+  const dayEl = pillars[2].ganElement;
+  const traitInfo = ELEMENT_TRAITS[lang][dayEl];
+  const elNameMap: Record<Lang, Record<ElementKey, string>> = {
+    'zh-TW': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
+    'zh-CN': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
+    'ja-JP': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
+  };
+  const domName = elNameMap[lang][dominantElement];
+  const lackName = elNameMap[lang][lackingElement];
+  const dayNaYin = pillars[2].naYin;
+  const monthTenGod = pillars[1].tenGod;
+  const dayZhi = pillars[2].zhi;
+  const currentDaYun = daYun.find((d) => 2026 >= d.startYear && 2026 <= d.endYear) || daYun[2] || daYun[0];
+  const daYunText = currentDaYun
+    ? `${currentDaYun.ganZhi}（${currentDaYun.startYear}–${currentDaYun.endYear}）`
+    : '—';
+  const hasQiSha = pillars.some((p) => p.tenGod.includes('殺') || p.tenGod.includes('杀') || p.tenGod.includes('偏官'));
+
+  // Build plain-language ShenSha & Ten-God cultural gloss tailored to this specific chart
+  const starGlosses: string[] = [];
+  if (shenSha.some((s) => s.includes('華蓋') || s.includes('华盖'))) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '「華蓋」は美意識と独りの静かな時間で整う気質'
+        : lang === 'zh-CN'
+          ? '盘带「华盖」并非孤僻，而是审美敏锐、需要独处充电的静气'
+          : '盤帶「華蓋」並非孤僻，而是審美敏銳、需要獨處充電的靜氣'
+    );
+  }
+  if (shenSha.some((s) => s.includes('太極') || s.includes('太极'))) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '「太極貴人」は物事の本質を深く探究する洞察力'
+        : lang === 'zh-CN'
+          ? '「太极贵人」代表遇事爱追问本质的悟性与人文好奇心'
+          : '「太極貴人」代表遇事愛追問本質的悟性與人文好奇心'
+    );
+  }
+  if (shenSha.some((s) => s.includes('天乙'))) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '「天乙貴人」は節目で助け手が現れやすい穏やかな縁'
+        : lang === 'zh-CN'
+          ? '「天乙贵人」象征关键转折处容易遇上提点或雪中送炭的良缘'
+          : '「天乙貴人」象徵關鍵轉折處容易遇上提點或雪中送炭的良緣'
+    );
+  }
+  if (hasQiSha) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '四柱に「偏官（七殺）」があり、決断力と境界線をはっきり引く推進力が備わります'
+        : lang === 'zh-CN'
+          ? '四柱见「七杀」不必紧张，它代表果断扛事的推进力与清晰边界，宜用创作或学习来化压力为动能'
+          : '四柱見「七殺」不必緊張，它代表果斷扛事的推進力與清晰邊界，宜用創作或學習來化壓力為動能'
+    );
+  }
+  if (shenSha.some((s) => s.includes('驛馬') || s.includes('驿马') || s.includes('駅馬'))) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '「駅馬」は環境を変えたり外へ動くほど視野が開くサイン'
+        : lang === 'zh-CN'
+          ? '「驿马」寓意越走出去交流、跨城或拓宽眼界越容易激活机遇'
+          : '「驛馬」寓意越走出去交流、跨城或拓寬眼界越容易激活機遇'
+    );
+  }
+  if (shenSha.some((s) => s.includes('文昌'))) {
+    starGlosses.push(
+      lang === 'ja-JP'
+        ? '「文昌貴人」は言葉・企画・学びを形にする知性の追い風'
+        : lang === 'zh-CN'
+          ? '「文昌贵人」助益表达、文字整理与专业深耕'
+          : '「文昌貴人」助益表達、文字整理與專業深耕'
+    );
+  }
+
+  const glossSentence =
+    starGlosses.length > 0
+      ? starGlosses.slice(0, 2).join(lang === 'ja-JP' ? '。また' : '；') + '。'
+      : lang === 'ja-JP'
+        ? '目立った偏りが少ない素直な配置で、日々の積み重ねがそのまま実力になります。'
+        : lang === 'zh-CN'
+          ? '原局神煞布局清简平和，重在靠日常积累与稳定节奏走出自己的路。'
+          : '原局神煞布局清簡平和，重在靠日常積累與穩定節奏走出自己的路。';
+
+  const curMutagensText = (curHoroscope.yearly?.mutagen || []).slice(0, 2).join('、') || lifeStarsText;
+
+  const juniorReading =
+    lang === 'ja-JP'
+      ? {
+          overviewLead: `日干「${ec.getDayGan()}（${dayNaYin}）」× 紫微命宮「${lifeStarsText}」・${astrolabe.fiveElementsClass}。まずはこの命盤の全体像を6つの視点から俯瞰します。`,
+          keywords: [
+            `日干 ${ec.getDayGan()}（${elNameMap[lang][dayEl]}）`,
+            `命宮 ${lifeStarsText}`,
+            `身宮 ${bodyPalace.name}`,
+            `${astrolabe.fiveElementsClass}`,
+            ...(shenSha.slice(0, 1)),
+          ],
+          corePortrait: `日干「${ec.getDayGan()}」に月柱「${monthTenGod}」の気風が重なり、${traitInfo.trait}。紫微命宮は「${lifeStarsText}」、後天的な重心を示す身宮は「${bodyPalace.name}」にあるため、年齢を重ねるほど「${bodyPalace.name}」にまつわる領域が心の充実を左右します。`,
+          careerWealth: `仕事観を映す官禄宮は「${careerStarsText}」、財の流れを映す財帛宮は「${wealthStarsText}」。原局で最も力強い「${domName}」の性質を活かし、単発の勝負より専門性や信頼の積み上げで収入の柱を太くする進め方が合っています。`,
+          loveRelations: `夫妻宮「${spouseStarsText}」と日支「${dayZhi}」から見ると、表面的な盛り上がりよりも「安心して本音を置ける空気感」を重んじるタイプです。親しい相手ほど言葉数を省きすぎず、小さな感謝や境界線を穏やかに伝えることで良縁が育ちます。`,
+          elementAndStars: `五行は「${domName}」が際立ち「${lackName}」が控えめな配分です（${traitInfo.balance}）。${glossSentence}`,
+          timingRhythm: `現在の十年大運は「${daYunText}」、2026年の流年は官禄・夫妻の軸と四化（${curMutagensText}）に光が当たります。春から夏にかけて優先順位を絞り、秋以降に手応えのある一手を打つと運気と歩幅が合いやすくなります。`,
+          bottleneck: `この命盤の最大の落とし穴は「頭の中で考えすぎて動き出しが遅れること」または「自分で抱え込みすぎること」。完璧を待たず7割で試す余白を持つと、本来の強みが一気に伸びます。`,
+          yearlyHint: `今歳は官禄宮「${careerStarsText}」と夫妻宮「${spouseStarsText}」に静かな転機の気配。焦らず土台を整えるほど秋以降が軽やかになります。`,
+        }
+      : lang === 'zh-CN'
+        ? {
+            overviewLead: `日主「${ec.getDayGan()}（${dayNaYin}）」合参紫微命宫「${lifeStarsText}」· ${astrolabe.fiveElementsClass}。以下从性格、事业财脉、感情、五行神煞与当下大运六个维度，替你先看清整张盘的轮廓。`,
+            keywords: [
+              `日主 ${ec.getDayGan()}`,
+              `命宫 ${lifeStarsText}`,
+              `身宫落${bodyPalace.name}`,
+              `${astrolabe.fiveElementsClass}`,
+              ...(shenSha.slice(0, 1)),
+            ],
+            corePortrait: `日主「${ec.getDayGan()}」坐落于「${dayNaYin}」，月令见「${monthTenGod}」，${traitInfo.trait}。紫微命宫坐「${lifeStarsText}」，后天重心「身宫」落在「${bodyPalace.name}」——外在给人温和有分寸的印象，随着阅历增加，你会越来越把心力投向与「${bodyPalace.name}」相关的真实满足感。`,
+            careerWealth: `紫微官禄宫见「${careerStarsText}」，财帛宫见「${wealthStarsText}」，配合八字原局最旺的「${domName}」气场来看：你不适合一味拼消耗的粗放路线，更适合把专业感、个人风格或稳定口碑做深，靠长期复利与精准合作放大财脉。`,
+            loveRelations: `紫微夫妻宫见「${spouseStarsText}」，对照八字日支「${dayZhi}」，你在感情与亲密关系里非常看重「精神同频」与相处的松弛感。容易在心里替对方设想很多，却未必全部说出口；挑伴侣时优先看对方是否情绪稳定、懂得接住你的节奏。`,
+            elementAndStars: `原局五行以「${domName}」气偏旺、「${lackName}」气较弱，${traitInfo.balance}。${glossSentence}`,
+            timingRhythm: `当前所行十年大运为「${daYunText}」，2026 流年四化牵动「${curMutagensText}」并映照官禄与夫妻两宫。今年主基调是「做减法、守主线」：上半年适合梳理方向与蓄力，下半年再顺势推进重要决定，比盲目铺摊子更稳妥。`,
+            bottleneck: `这张盘最需要留意的盲点，是遇到重要抉择时容易思虑过深、或在心里默默给自己上发条。与其等百分百确定才出发，不如先迈出可控的小步子，并在生活里留足独处与放空的余白。`,
+            yearlyHint: `今年流年牵动官禄「${careerStarsText}」与夫妻「${spouseStarsText}」两宫，重在收束多余消耗、守住心里最在意的主线。`,
+          }
+        : {
+            overviewLead: `日主「${ec.getDayGan()}（${dayNaYin}）」合參紫微命宮「${lifeStarsText}」· ${astrolabe.fiveElementsClass}。以下從性格、事業財脈、感情、五行神煞與當下大運六個維度，替你先看清整張盤的輪廓。`,
+            keywords: [
+              `日主 ${ec.getDayGan()}`,
+              `命宮 ${lifeStarsText}`,
+              `身宮落${bodyPalace.name}`,
+              `${astrolabe.fiveElementsClass}`,
+              ...(shenSha.slice(0, 1)),
+            ],
+            corePortrait: `日主「${ec.getDayGan()}」坐落於「${dayNaYin}」，月令見「${monthTenGod}」，${traitInfo.trait}。紫微命宮坐「${lifeStarsText}」，後天重心「身宮」落在「${bodyPalace.name}」——外在給人溫和有分寸的印象，隨著閱歷增加，你會越來越把心力投向與「${bodyPalace.name}」相關的真實滿足感。`,
+            careerWealth: `紫微官祿宮見「${careerStarsText}」，財帛宮見「${wealthStarsText}」，配合八字原局最旺的「${domName}」氣場來看：你不適合一味拚消耗的粗放路線，更適合把專業感、個人風格或穩定口碑做深，靠長期複利與精準合作放大財脈。`,
+            loveRelations: `紫微夫妻宮見「${spouseStarsText}」，對照八字日支「${dayZhi}」，你在感情與親密關係裡非常看重「精神同頻」與相處的鬆弛感。容易在心裡替對方設想很多，卻未必全部說出口；挑伴侶時優先看對方是否情緒穩定、懂得接住你的節奏。`,
+            elementAndStars: `原局五行以「${domName}」氣偏旺、「${lackName}」氣較弱，${traitInfo.balance}。${glossSentence}`,
+            timingRhythm: `當前所行十年大運為「${daYunText}」，2026 流年四化牽動「${curMutagensText}」並映照官祿與夫妻兩宮。今年主基調是「做減法、守主線」：上半年適合梳理方向與蓄力，下半年再順勢推進重要決定，比盲目鋪攤子更穩妥。`,
+            bottleneck: `這張盤最需要留意的盲點，是遇到重要抉擇時容易思慮過深、或在心裡默默給自己上發條。與其等百分百確定才出發，不如先邁出可控的小步子，並在生活裡留足獨處與放空的餘白。`,
+            yearlyHint: `今年流年牽動官祿「${careerStarsText}」與夫妻「${spouseStarsText}」兩宮，重在收束多餘消耗、守住心裡最在意的主線。`,
+          };
+
+  // 3-year horoscope (2026, 2027, 2028)
+  const years = [2026, 2027, 2028];
+  const siHuaOrder: ('祿' | '權' | '科' | '忌')[] = ['祿', '權', '科', '忌'];
+
+  const forecasts: YearlyForecast[] = years.map((yr, idx) => {
+    const gz = Solar.fromYmd(yr, 6, 15).getLunar().getYearInGanZhiExact();
+    const hObj = astrolabe.horoscope(`${yr}-06-15`, timeIndex);
+    const rawMutagens = hObj.yearly?.mutagen || [];
+    const mutagens = siHuaOrder.map((type, i) => ({ type, star: rawMutagens[i] || '—' }));
+    const yBranch = `${hObj.yearly?.heavenlyStem || ''}${hObj.yearly?.earthlyBranch || ''}`;
+
+    if (lang === 'ja-JP') {
+      const themes = [
+        {
+          f: `${yr}年（${gz}）は流年が「${yBranch}」に入り、停滞していた流れに新しい風が吹く転換期。日干「${ec.getDayGan()}」にとって自己表現とネットワーク拡張が追い風となります。`,
+          c: `官禄宮「${careerStarsText}」と流年四化（${mutagens[0].star}化禄・${mutagens[1].star}化権）が共鳴し、専門性を形にする好機。単独行動より信頼できる協力者との連携が財運を押し上げます。`,
+          l: `夫妻宮「${spouseStarsText}」に穏やかな調和の兆し。相手との距離感を言葉で丁寧にすり合わせるほど、秋以降に深い安心感が生まれます。`,
+          a: `春先は準備と整理に充て、夏以降の決断にエネルギーを集中させてください。直感を信じつつ、契約や金銭面は数字で二重確認すると万全です。`,
+        },
+        {
+          f: `${yr}年（${gz}）は実務と収穫の年。前年に蒔いた種が目に見える評価へと変わり、生活リズムや拠点にも前向きな刷新が訪れます。`,
+          c: `財帛と官禄のラインが活性化し、副収入や新プロジェクトの打診が増えやすい時期。量より質を選び、単価と信頼を高める戦略が奏功します。`,
+          l: `過去のこだわりを手放すことで、自然体で寄り添えるご縁が近づきます。既婚・パートナーがいる方は共通の長期目標を立てると絆が深まります。`,
+          a: `「${mutagens[3].star}化忌」の領域では完璧主義を緩めることが鍵。週に一度は思考を休める静かな時間を確保しましょう。`,
+        },
+        {
+          f: `${yr}年（${gz}）は視野が一段広がる飛躍と安定のサイクル。長期的なポジションを確立し、次の10年大運に向けた土台が完成します。`,
+          c: `マネジメントや発信・ブランド構築に適した運気。あなたの知見を体系化して外へ届けるほど、長期的な信用資産が積み上がります。`,
+          l: `価値観の合う人との再会や深まりが期待できる一年。表面的な条件より、会話のテンポと心の余白を基準に選ぶと後悔がありません。`,
+          a: `移動や学びへの投資が最大の開運アクション。年末に向けて余剰資金と体力の配分を整えておくと理想的な着地になります。`,
+        },
+      ][idx];
+      return { year: yr, ganZhi: gz, ziweiBranch: yBranch, mutagens, fortuneText: themes.f, careerText: themes.c, loveText: themes.l, adviceText: themes.a };
+    }
+
+    const isCN = lang === 'zh-CN';
+    const themes = [
+      {
+        f: isCN
+          ? `${yr}年（${gz}）流年落入「${yBranch}」，如风吹平原，是打破旧惯性、重整人生节奏的关键起手年。对日主「${ec.getDayGan()}」而言，上半年宜梳理主线，下半年顺势放大影响力。`
+          : `${yr}年（${gz}）流年落入「${yBranch}」，如風吹平原，是打破舊慣性、重整人生節奏的關鍵起手年。對日主「${ec.getDayGan()}」而言，上半年宜梳理主線，下半年順勢放大影響力。`,
+        c: isCN
+          ? `官禄宫「${careerStarsText}」得流年四化「${mutagens[0].star}化禄、${mutagens[1].star}化权、${mutagens[2].star}化科」引动，利于把既有专业产品化或建立个人口碑。财务宜稳中求进，忌盲目跟风高波动标的。`
+          : `官祿宮「${careerStarsText}」得流年四化「${mutagens[0].star}化祿、${mutagens[1].star}化權、${mutagens[2].star}化科」引動，利於把既有專業產品化或建立個人口碑。財務宜穩中求進，忌盲目跟風高波動標的。`,
+        l: isCN
+          ? `夫妻宫「${spouseStarsText}」与流年气场相映，感情重在「节奏同频」而非单向迎合。单身者易在专业圈层或跨城交流中遇良缘；有伴者宜在秋季前把现实规划聊透，关系将更笃定。`
+          : `夫妻宮「${spouseStarsText}」與流年氣場相映，感情重在「節奏同頻」而非單向迎合。單身者易在專業圈層或跨城交流中遇良緣；有伴者宜在秋季前把現實規劃聊透，關係將更篤定。`,
+        a: isCN
+          ? `留意「${mutagens[3].star}化忌」带来的情绪紧绷或琐事牵绊：凡事留三成余地，重要签约与转职优先落在农历四月、八月与十月。`
+          : `留意「${mutagens[3].star}化忌」帶來的情緒緊繃或瑣事牽絆：凡事留三成餘地，重要簽約與轉職優先落在農曆四月、八月與十月。`,
+      },
+      {
+        f: isCN
+          ? `${yr}年（${gz}）流年入「${yBranch}」，进入「耕耘兑现」之年。前一年埋下的伏笔开始显露回报，事业与居住环境均可能迎来良性升级。`
+          : `${yr}年（${gz}）流年入「${yBranch}」，進入「耕耘兌現」之年。前一年埋下的伏筆開始顯露回報，事業與居住環境均可能迎來良性升級。`,
+        c: isCN
+          ? `财帛与官禄三方交会，适合拓展高客单价合作或深耕长期资产。流年「${mutagens[0].star}化禄」指向资源主动靠拢，切忌因过度谦让错失主导权。`
+          : `財帛與官祿三方交會，適合拓展高客單價合作或深耕長期資產。流年「${mutagens[0].star}化祿」指向資源主動靠攏，切忌因過度謙讓錯失主導權。`,
+        l: isCN
+          ? `人际圈层趋于精简而高质量，不再为无效社交消耗心力。感情上适合从试探走向明确承诺，彼此分担现实压力反而让亲密度倍增。`
+          : `人際圈層趨於精簡而高品質，不再為無效社交消耗心力。感情上適合從試探走向明確承諾，彼此分擔現實壓力反而讓親密度倍增。`,
+        a: isCN
+          ? `今年最怕「既要又要」导致精力分散。守住核心两条主线，其余枝节大胆做减法，便是最大趋吉之道。`
+          : `今年最怕「既要又要」導致精力分散。守住核心兩條主線，其餘枝節大膽做減法，便是最大趨吉之道。`,
+      },
+      {
+        f: isCN
+          ? `${yr}年（${gz}）流年转入「${yBranch}」，气象渐趋开阔舒展，是从个人单打独斗迈向格局跃升的收获窗口。`
+          : `${yr}年（${gz}）流年轉入「${yBranch}」，氣象漸趨開闊舒展，是從個人單打獨鬥邁向格局躍升的收穫視窗。`,
+        c: isCN
+          ? `流年「${mutagens[1].star}化权、${mutagens[2].star}化科」加持声望与话语权，极利于带团队、立品牌或跨地域业务拓展，中长期财运曲线明显抬升。`
+          : `流年「${mutagens[1].star}化權、${mutagens[2].star}化科」加持聲望與話語權，極利於帶團隊、立品牌或跨地域業務拓展，中長期財運曲線明顯抬升。`,
+        l: isCN
+          ? `阴阳交泰、情感趋于平稳深厚。懂得在亲密中保留彼此独立空间，感情与家庭将成为你向外冲刺最稳固的后盾。`
+          : `陰陽交泰、感情趨於平穩深厚。懂得在親密中保留彼此獨立空間，感情與家庭將成為你向外衝刺最穩固的後盾。`,
+        a: isCN
+          ? `多做跨界学习与长途出行以引动驿马吉气，年末预留现金流与休养期，为下一步十年大运蓄力。`
+          : `多做跨界學習與長途出行以引動驛馬吉氣，年末預留現金流與休養期，為下一步十年大運蓄力。`,
+      },
+    ][idx];
+    return { year: yr, ganZhi: gz, ziweiBranch: yBranch, mutagens, fortuneText: themes.f, careerText: themes.c, loveText: themes.l, adviceText: themes.a };
+  });
+
+  return {
+    input,
+    trueSolar,
+    solarDateText: `${solarObj.toYmd()} ${String(trueSolar.hour).padStart(2, '0')}:${String(trueSolar.minute).padStart(2, '0')}`,
+    lunarDateText: lunarObj.toString(),
+    bazi: {
+      pillars,
+      dayMaster: ec.getDayGan(),
+      dayMasterElement: dayEl,
+      elementCounts,
+      elementPercents,
+      dominantElement,
+      lackingElement,
+      xunKong: ec.getDayXunKong(),
+      shenSha,
+      interactions,
+      daYun,
+    },
+    ziwei: {
+      fiveElementsClass: astrolabe.fiveElementsClass,
+      soul: astrolabe.soul,
+      body: astrolabe.body,
+      palaces,
+      lifePalaceIndex,
+      decadalStemBranch: `${curHoroscope.decadal?.heavenlyStem || ''}${curHoroscope.decadal?.earthlyBranch || ''}`,
+      decadalMutagens: curHoroscope.decadal?.mutagen || [],
+      yearlyStemBranch: `${curHoroscope.yearly?.heavenlyStem || ''}${curHoroscope.yearly?.earthlyBranch || ''}`,
+      yearlyMutagens: curHoroscope.yearly?.mutagen || [],
+    },
+    juniorReading,
+    forecasts,
+  };
+}
+
+const GENERATES: Record<ElementKey, ElementKey> = {
+  wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood',
+};
+
+export function computeCompatibility(
+  inputA: BirthInput,
+  inputB: BirthInput,
+  relationType: RelationType,
+  lang: Lang
+): CompatibilityResult {
+  const chartA = computeDualChart(inputA, lang);
+  const chartB = computeDualChart(inputB, lang);
+
+  const dmA = chartA.bazi.dayMaster;
+  const dmB = chartB.bazi.dayMaster;
+  const elA = chartA.bazi.dayMasterElement;
+  const elB = chartB.bazi.dayMasterElement;
+
+  const monthZhiA = chartA.bazi.pillars[1].zhi;
+  const monthZhiB = chartB.bazi.pillars[1].zhi;
+  const dayZhiA = chartA.bazi.pillars[2].zhi;
+  const dayZhiB = chartB.bazi.pillars[2].zhi;
+  const hourZhiA = chartA.bazi.pillars[3].zhi;
+  const hourZhiB = chartB.bazi.pillars[3].zhi;
+
+  const ganHePairs = ['甲己', '己甲', '乙庚', '庚乙', '丙辛', '辛丙', '丁壬', '壬丁', '戊癸', '癸戊'];
+  const liuHe = ['子丑', '丑子', '寅亥', '亥寅', '卯戌', '戌卯', '辰酉', '酉辰', '巳申', '申巳', '午未', '未午'];
+  const liuChong = ['子午', '午子', '丑未', '未丑', '寅申', '申寅', '卯酉', '酉卯', '辰戌', '戌辰', '巳亥', '亥巳'];
+
+  const isGanHe = ganHePairs.includes(`${dmA}${dmB}`);
+  const isGenerates = GENERATES[elA] === elB || GENERATES[elB] === elA;
+  const isSameEl = elA === elB;
+  const isDayHe = liuHe.includes(`${dayZhiA}${dayZhiB}`);
+  const isDayChong = liuChong.includes(`${dayZhiA}${dayZhiB}`);
+  const isMonthHe = liuHe.includes(`${monthZhiA}${monthZhiB}`);
+  const isMonthChong = liuChong.includes(`${monthZhiA}${monthZhiB}`);
+  const isHourHe = liuHe.includes(`${hourZhiA}${hourZhiB}`);
+  const isHourChong = liuChong.includes(`${hourZhiA}${hourZhiB}`);
+
+  // Element complementarity (shared visual bar)
+  const elementComplement: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
+  let compBonus = 0;
+  (Object.keys(elementComplement) as ElementKey[]).forEach((el) => {
+    const combined = chartA.bazi.elementCounts[el] + chartB.bazi.elementCounts[el];
+    elementComplement[el] = Math.min(100, Math.round((combined / 16) * 260));
+    if (
+      (chartA.bazi.elementCounts[el] === 0 && chartB.bazi.elementCounts[el] >= 2) ||
+      (chartB.bazi.elementCounts[el] === 0 && chartA.bazi.elementCounts[el] >= 2)
+    ) {
+      compBonus += 4;
+    }
+  });
+
+  // Scenario-specific classical scoring weights
+  const highlights: string[] = [];
+  let score = 72;
+
+  if (relationType === 'romantic') {
+    score = 74;
+    if (isGanHe) {
+      score += 14;
+      highlights.push(lang === 'ja-JP' ? `日干干合（${dmA}×${dmB}）` : `日主天干五合（${dmA}${dmB}相合）`);
+    } else if (isGenerates) {
+      score += 9;
+      highlights.push(lang === 'ja-JP' ? '日干五行相生' : lang === 'zh-CN' ? '日主相生・情意流通' : '日主相生・情意流通');
+    } else if (isSameEl) {
+      score += 6;
+      highlights.push(lang === 'ja-JP' ? '同気共鳴' : lang === 'zh-CN' ? '同气比和・默契自然' : '同氣比和・默契自然');
+    }
+    if (isDayHe) {
+      score += 10;
+      highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）`);
+    } else if (isDayChong) {
+      score -= 6;
+      highlights.push(lang === 'ja-JP' ? `日支相冲（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `日支${dayZhiA}${dayZhiB}相冲・情感张力强` : `日支${dayZhiA}${dayZhiB}相沖・情感張力強`);
+    } else {
+      score += 3;
+    }
+    if (compBonus > 0) {
+      score += Math.min(8, compBonus);
+      highlights.push(lang === 'ja-JP' ? '五行の自然な補完' : lang === 'zh-CN' ? '双方五行天然互补' : '雙方五行天然互補');
+    }
+  } else if (relationType === 'situationship') {
+    // Situationship weighs spark/attraction (GanHe, Month branch social resonance, tension spark)
+    score = 69;
+    if (isGanHe) {
+      score += 15;
+      highlights.push(lang === 'ja-JP' ? `強い初見引力（${dmA}×${dmB}干合）` : lang === 'zh-CN' ? `日主五合（${dmA}${dmB}）・自带暧昧引力` : `日主五合（${dmA}${dmB}）・自帶曖昧引力`);
+    } else if (isGenerates) {
+      score += 11;
+      highlights.push(lang === 'ja-JP' ? '会話が弾む相生気流' : lang === 'zh-CN' ? '五行相生・聊天易升温' : '五行相生・聊天易升溫');
+    } else if (isSameEl) {
+      score += 7;
+      highlights.push(lang === 'ja-JP' ? '友人から恋へ進みやすい同気' : lang === 'zh-CN' ? '同频共振・易从知己升温' : '同頻共振・易從知己升溫');
+    } else {
+      score += 4;
+      highlights.push(lang === 'ja-JP' ? '異質ゆえの好奇心と刺激' : lang === 'zh-CN' ? '性格反差・好奇心牵引' : '性格反差・好奇心牽引');
+    }
+    if (isMonthHe) {
+      score += 8;
+      highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・距離が縮まりやすい` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・破冰快` : `月支六合（${monthZhiA}${monthZhiB}）・破冰快`);
+    } else if (isMonthChong) {
+      score -= 4;
+      highlights.push(lang === 'ja-JP' ? `月支相冲・歩調のズレに注意` : lang === 'zh-CN' ? `月支相冲・试探期易忽冷忽热` : `月支相沖・試探期易忽冷忽熱`);
+    }
+    if (isDayChong) {
+      score += 3; // In situationship, day clash creates push-pull intrigue
+      highlights.push(lang === 'ja-JP' ? '引き合う張力あり' : lang === 'zh-CN' ? '日支带张力・推拉感明显' : '日支帶張力・推拉感明顯');
+    } else if (isDayHe) {
+      score += 6;
+    }
+  } else if (relationType === 'marriage') {
+    // Marriage weighs long-term domestic stability: Day branch + Hour branch + Element balance
+    score = 70;
+    if (isDayHe) {
+      score += 13;
+      highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）・家庭基盤が安定` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）・久处安稳` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）・久處安穩`);
+    } else if (isDayChong) {
+      score -= 9;
+      highlights.push(lang === 'ja-JP' ? `日支相冲・生活ルールの擦り合わせ必須` : lang === 'zh-CN' ? `夫妻宫${dayZhiA}${dayZhiB}相冲・婚后重分工` : `夫妻宮${dayZhiA}${dayZhiB}相沖・婚後重分工`);
+    } else {
+      score += 5;
+    }
+    if (isHourHe) {
+      score += 7;
+      highlights.push(lang === 'ja-JP' ? `時支六合・晩年まで歩幅が合う` : lang === 'zh-CN' ? `时支六合（${hourZhiA}${hourZhiB}）・居家步调一致` : `時支六合（${hourZhiA}${hourZhiB}）・居家步調一致`);
+    } else if (isHourChong) {
+      score -= 4;
+      highlights.push(lang === 'ja-JP' ? '時支相冲・家事と休養ペースの調整が鍵' : lang === 'zh-CN' ? '时支相冲・作息与家务需留白' : '時支相沖・作息與家務需留白');
+    } else {
+      score += 3;
+    }
+    if (compBonus > 0) {
+      score += Math.min(12, compBonus + 2);
+      highlights.push(lang === 'ja-JP' ? '五行相互補完・長く支え合う配置' : lang === 'zh-CN' ? '五行深度互补・过日子互托底' : '五行深度互補・過日子互托底');
+    } else if (isGanHe || isGenerates) {
+      score += 7;
+      highlights.push(lang === 'ja-JP' ? '日干調和・穏やかな信頼関係' : lang === 'zh-CN' ? '日主相和・长远信任度高' : '日主相和・長遠信任度高');
+    }
+  } else {
+    // Business partnership weighs Month branch (career climate), Element complementarity, and rational contrast
+    score = 71;
+    if (isMonthHe) {
+      score += 12;
+      highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・事業環境が同調` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・事业方向同频` : `月支六合（${monthZhiA}${monthZhiB}）・事業方向同頻`);
+    } else if (isMonthChong) {
+      score -= 7;
+      highlights.push(lang === 'ja-JP' ? '月支相冲・役割分担の明文化が必須' : lang === 'zh-CN' ? '月支相冲・权责与分工须先写清' : '月支相沖・權責與分工須先寫清');
+    } else {
+      score += 4;
+    }
+    if (compBonus > 0) {
+      score += Math.min(13, compBonus + 3);
+      highlights.push(lang === 'ja-JP' ? '五行補完・強みの役割分担が明確' : lang === 'zh-CN' ? '五行能力互补・一攻一守格局' : '五行能力互補・一攻一守格局');
+    }
+    if (isGenerates) {
+      score += 9;
+      highlights.push(lang === 'ja-JP' ? `日干相生（${dmA}×${dmB}）・資源が循環` : lang === 'zh-CN' ? `日主相生（${dmA}${dmB}）・创意与落地互促` : `日主相生（${dmA}${dmB}）・創意與落地互促`);
+    } else if (isGanHe) {
+      score += 8;
+      highlights.push(lang === 'ja-JP' ? '日干干合・交渉と対外信用に強い' : lang === 'zh-CN' ? '日主五合・对外合作凝聚力强' : '日主五合・對外合作凝聚力強');
+    } else if (!isSameEl) {
+      score += 5;
+      highlights.push(lang === 'ja-JP' ? '異能クロス・盲点を補い合う相性' : lang === 'zh-CN' ? '思维差异互补・少走决策盲区' : '思維差異互補・少走決策盲區');
+    }
+  }
+
+  score = Math.max(60, Math.min(97, score));
+
+  const nameA = inputA.name || 'A';
+  const nameB = inputB.name || 'B';
+  const emptySimple = lang === 'zh-CN' ? '空宫' : '空宮';
+  const lifeA = chartA.ziwei.palaces[chartA.ziwei.lifePalaceIndex].majorStars.map((s) => s.name).join('、') || emptySimple;
+  const lifeB = chartB.ziwei.palaces[chartB.ziwei.lifePalaceIndex].majorStars.map((s) => s.name).join('、') || emptySimple;
+  const spouseA =
+    chartA.ziwei.palaces.find((p) => /夫妻/.test(p.name))?.majorStars.map((s) => s.name).join('、') || emptySimple;
+  const spouseB =
+    chartB.ziwei.palaces.find((p) => /夫妻/.test(p.name))?.majorStars.map((s) => s.name).join('、') || emptySimple;
+  const careerA =
+    chartA.ziwei.palaces.find((p) => /官[禄祿]/.test(p.name))?.majorStars.map((s) => s.name).join('、') || emptySimple;
+  const careerB =
+    chartB.ziwei.palaces.find((p) => /官[禄祿]/.test(p.name))?.majorStars.map((s) => s.name).join('、') || emptySimple;
+
+  const isCN = lang === 'zh-CN';
+  const isJP = lang === 'ja-JP';
+
+  let freeSummary = '';
+  let fullChapters: { title: string; content: string }[] = [];
+
+  if (relationType === 'romantic') {
+    freeSummary = isJP
+      ? `【恋人相性】${nameA}様（日干${dmA}・命宮${lifeA}）と${nameB}様（日干${dmB}・命宮${lifeB}）の恋愛相性は ${score}%。夫妻宮（${spouseA} × ${spouseB}）の響き合いから、一緒にいるほど安心感と会話の心地よさが増す組み合わせです。愛情表現のテンポ差だけ意識して言葉にすると、より穏やかに愛を育めます。`
+      : isCN
+        ? `【恋人伴侣视角】${nameA}（日主${dmA}・命宫${lifeA}）与${nameB}（日主${dmB}・命宫${lifeB}）恋爱契合度为 ${score}%。从夫妻宫「${spouseA}」与「${spouseB}」的呼应来看，两人自带天然的情感吸引力与日常默契；唯独面对压力时表达情绪的速度不同，读懂彼此的「安抚方式」便能越处越甜。`
+        : `【戀人伴侶視角】${nameA}（日主${dmA}・命宮${lifeA}）與${nameB}（日主${dmB}・命宮${lifeB}）戀愛契合度為 ${score}%。從夫妻宮「${spouseA}」與「${spouseB}」的呼應來看，兩人自帶天然的情感吸引力與日常默契；唯獨面對壓力時表達情緒的速度不同，讀懂彼此的「安撫方式」便能越處越甜。`;
+
+    fullChapters = isJP
+      ? [
+          { title: '一、恋愛の引力と夫妻宮の共鳴', content: `${nameA}様の夫妻宮「${spouseA}」と${nameB}様の夫妻宮「${spouseB}」は、日常のさりげない気遣いから信頼が深まる配置です。` },
+          { title: '二、すれ違いやすい感情スイッチ', content: `一方はすぐ言葉で確かめたく、もう一方は少し間を置いて気持ちを整理する傾向があります。夜遅くの議論を避け、落ち着いた時間に本音を共有すると摩擦が大きく減ります。` },
+          { title: '三、2026–2028 恋愛関係の深まり時期', content: `2026年後半は二人の距離がさらに近づく好機。2027年は共通の楽しみや旅行が絆を深め、2028年に次のステージへ自然に進みやすくなります。` },
+        ]
+      : isCN
+        ? [
+            { title: '一、恋爱磁场与夫妻宫互动', content: `${nameA}夫妻宫见「${spouseA}」，${nameB}夫妻宫见「${spouseB}」，彼此在相处中既有陪伴的温度，也能补足对方内在最需要被看见的安全感。` },
+            { title: '二、吵架触发点与温和解药', content: `分歧往往不是原则问题，而是「一个想马上聊清、一个想先静一静」。约定好 15 分钟冷静缓冲，再用具体需求替代猜测，能化解八成内耗。` },
+            { title: '三、2026–2028 感情升温节点', content: `2026 年秋后适合增加共同生活体验；2027 年在磨合中建立更深的信任边界；2028 年流年气场和合，利于谈及更长远的未来。` },
+          ]
+        : [
+            { title: '一、戀愛磁場與夫妻宮互動', content: `${nameA}夫妻宮見「${spouseA}」，${nameB}夫妻宮見「${spouseB}」，彼此在相處中既有陪伴的溫度，也能補足對方內在最需要被看見的安全感。` },
+            { title: '二、吵架觸發點與溫和解藥', content: `分歧往往不是原則問題，而是「一個想馬上聊清、一個想先靜一靜」。約定好 15 分鐘冷靜緩衝，再用具體需求替代猜測，能化解八成內耗。` },
+            { title: '三、2026–2028 感情升溫節點', content: `2026 年秋後適合增加共同生活體驗；2027 年在磨合中建立更深的信任邊界；2028 年流年氣場和合，利於談及更長遠的未來。` },
+          ];
+  } else if (relationType === 'situationship') {
+    freeSummary = isJP
+      ? `【曖昧・進展視点】${nameA}様（${dmA}・${lifeA}）と${nameB}様（${dmB}・${lifeB}）の進展ポテンシャルは ${score}%。月支（${monthZhiA} × ${monthZhiB}）の空気感から、お互いに気になりつつも「相手の本音待ち」になりやすい配置です。駆け引きより、軽い誘いを一つ具体化すると一気に距離が縮まります。`
+      : isCN
+        ? `【暧昧推进视角】${nameA}（日主${dmA}・命宫${lifeA}）与${nameB}（日主${dmB}・命宫${lifeB}）的破冰升温指数为 ${score}%。结合月柱「${monthZhiA} × ${monthZhiB}」的交际磁场来看，两人之间并不缺好感，真正卡住关系的往往是双方都在悄悄观察、怕先表态会失衡；用轻松具体的邀约替代反复试探，最容易自然推进。`
+        : `【曖昧推進視角】${nameA}（日主${dmA}・命宮${lifeA}）與${nameB}（日主${dmB}・命宮${lifeB}）的破冰升溫指數為 ${score}%。結合月柱「${monthZhiA} × ${monthZhiB}」的交際磁場來看，兩人之間並不缺好感，真正卡住關係的往往是雙方都在悄悄觀察、怕先表態會失衡；用輕鬆具體的邀約替代反覆試探，最容易自然推進。`;
+
+    fullChapters = isJP
+      ? [
+          { title: '一、相手の心の開き方と好意サイン', content: `${nameB}様の命宮「${lifeB}」は、急な距離詰めよりも「安心して話せるリズム」に心を開きやすい星です。返信速度だけで脈を測りすぎないことが鍵です。` },
+          { title: '二、曖昧を抜け出すベストな一歩', content: `重い告白で白黒を急ぐより、食事や展示など具体的な予定を2回続けて共有することで、自然と関係が定義されやすくなります。` },
+          { title: '三、見極めのタイミングと心の余白', content: `今後 2〜3 ヶ月のあいだに相手の行動に一貫性が増すかが分水嶺。自分の生活リズムを保ちつつ軽やかに接するほど好転しやすい配置です。` },
+        ]
+      : isCN
+        ? [
+            { title: '一、对方的心动节奏与防备点', content: `${nameB}紫微命宫见「${lifeB}」，在关系未明朗前偏重观察相处舒适度，不喜欢被逼问表态。与其反复猜测讯息背后的意思，不如看线下见面的松弛感。` },
+            { title: '二、打破拉扯的破冰动作', content: `最适合由共享兴趣、探店或短途散步切入，把「线上文字试探」转成「线下真实互动」，往往两三次自然相处后氛围就会明朗许多。` },
+            { title: '三、推进窗口与及时止损边界', content: `接下来 1–2 个季度是关键确认期：若对方在细节与时间投入上越来越主动，可顺势明确关系；若始终忽冷忽热，也记得把精力收回到自己身上。` },
+          ]
+        : [
+            { title: '一、對方的心動節奏與防備點', content: `${nameB}紫微命宮見「${lifeB}」，在關係未明朗前偏重觀察相處舒適度，不喜歡被逼問表態。與其反覆猜測訊息背後的意思，不如看線下見面的鬆弛感。` },
+            { title: '二、打破拉扯的破冰動作', content: `最適合由共享興趣、探店或短途散步切入，把「線上文字試探」轉成「線下真實互動」，往往兩三次自然相處後氛圍就會明朗許多。` },
+            { title: '三、推進視窗與及時止損邊界', content: `接下來 1–2 個季度是關鍵確認期：若對方在細節與時間投入上越來越主動，可順勢明確關係；若始終忽冷忽熱，也記得把精力收回到自己身上。` },
+          ];
+  } else if (relationType === 'marriage') {
+    freeSummary = isJP
+      ? `【結婚・長期視点】${nameA}様と${nameB}様の長期安定度は ${score}%。日支（${dayZhiA} × ${dayZhiB}）と時支（${hourZhiA} × ${hourZhiB}）の噛み合わせ、さらに五行の補完構造から見ると、派手さよりも「日常を共に整える力」が光る組み合わせです。家計・休養・家事のルールを早めに共有するほど揺るがない土台が築けます。`
+      : isCN
+        ? `【婚姻长久视角】${nameA}与${nameB}的长期居家稳固度为 ${score}%。合参日支夫妻宫（${dayZhiA} × ${dayZhiB}）与时支生活步调（${hourZhiA} × ${hourZhiB}），两人的底色重在「过日子的互相托底」而非一时浪漫；把财务观念、休假节奏与双方原生家庭边界先聊透，越往中后段越显安稳。`
+        : `【婚姻長久視角】${nameA}與${nameB}的長期居家穩固度為 ${score}%。合參日支夫妻宮（${dayZhiA} × ${dayZhiB}）與時支生活步調（${hourZhiA} × ${hourZhiB}），兩人的底色重在「過日子的互相托底」而非一時浪漫；把財務觀念、休假節奏與雙方原生家庭邊界先聊透，越往中後段越顯安穩。`;
+
+    fullChapters = isJP
+      ? [
+          { title: '一、家庭生活の相性（日支 × 時支）', content: `日支「${dayZhiA}×${dayZhiB}」と時支「${hourZhiA}×${hourZhiB}」は、暮らしの役割分担が整うほど安心感が増す構造。お互いの「ひとりの時間」を尊重することが長続きの秘訣です。` },
+          { title: '二、家計・価値観・親族との距離感', content: `大きな出費や住まいの方針は、感情的でない休日の午前に相談するのが吉。双方が納得できる「共通口座＋自由枠」の形が合います。` },
+          { title: '三、2026–2028 家庭運と暮らしの節目', content: `2026年は生活設計の見直し期、2027年は住まいや資産基盤を整える好機、2028年にかけて家族の呼吸がいっそう穏やかに調和します。` },
+        ]
+      : isCN
+        ? [
+            { title: '一、居家磨合与长期稳固度（日支 × 时支）', content: `日支「${dayZhiA}×${dayZhiB}」看日常相处，时支「${hourZhiA}×${hourZhiB}」看长远居家与晚景步调。两人适合「各有独立空间、大事共同拍板」的松弛婚姻模式。` },
+            { title: '二、财务观、家务分工与边界提醒', content: `建议把固定开支、储蓄比例与休息日安排提前摊开讲清，避免把委屈积在心里；懂得感谢彼此习以为常的付出，家庭气场会格外温润。` },
+            { title: '三、2026–2028 婚姻与家庭建设节奏', content: `2026 年适合重新校准家庭分工与生活仪式感；2027 年利于居住环境升级或中长期理财规划；2028 年整体家运趋稳，默契度再上一阶。` },
+          ]
+        : [
+            { title: '一、居家磨合與長期穩固度（日支 × 時支）', content: `日支「${dayZhiA}×${dayZhiB}」看日常相處，時支「${hourZhiA}×${hourZhiB}」看長遠居家與晚景步調。兩人適合「各有獨立空間、大事共同拍板」的鬆弛婚姻模式。` },
+            { title: '二、財務觀、家務分工與邊界提醒', content: `建議把固定開支、儲蓄比例與休息日安排提前攤開講清，避免把委屈積在心裡；懂得感謝彼此習以為常的付出，家庭氣場會格外溫潤。` },
+            { title: '三、2026–2028 婚姻與家庭建設節奏', content: `2026 年適合重新校準家庭分工與生活儀式感；2027 年利於居住環境升級或中長期理財規劃；2028 年整體家運趨穩，默契度再上一階。` },
+          ];
+  } else {
+    freeSummary = isJP
+      ? `【ビジネス共創視点】${nameA}様（官禄宮${careerA}）と${nameB}様（官禄宮${careerB}）のパートナー適性は ${score}%。月支（${monthZhiA} × ${monthZhiB}）と五行の補完から、発想・推進と実務・守りの役割が綺麗に分かれやすい配置です。意思決定の最終責任と利益配分を最初に文書化しておくと、高い成果を長く維持できます。`
+      : isCN
+        ? `【事业合伙视角】${nameA}（官禄宫${careerA}）与${nameB}（官禄宫${careerB}）的合作契合度为 ${score}%。结合月柱「${monthZhiA} × ${monthZhiB}」与五行互补结构，两人在「对外开拓／创意策划」与「对内风控／落地执行」上容易形成互补；只要先明确决策拍板权与分润机制，合作效率远胜单打独斗。`
+        : `【事業合夥視角】${nameA}（官祿宮${careerA}）與${nameB}（官祿宮${careerB}）的合作契合度為 ${score}%。結合月柱「${monthZhiA} × ${monthZhiB}」與五行互補結構，兩人在「對外開拓／創意策劃」與「對內風控／落地執行」上容易形成互補；只要先明確決策拍板權與分潤機制，合作效率遠勝單打獨鬥。`;
+
+    fullChapters = isJP
+      ? [
+          { title: '一、役割分担と官禄宮シナジー', content: `${nameA}様の官禄宮「${careerA}」と${nameB}様の官禄宮「${careerB}」は、企画・対外発信と運用・品質管理を分担することで強みが倍増する組み合わせです。` },
+          { title: '二、パートナーシップで避けたい落とし穴', content: `口約束や「お互い様」に頼ると、繁忙期に負担感のズレが生じやすくなります。担当領域・決裁ライン・収益配分はスタート前にシンプルに明文化するのが吉。` },
+          { title: '三、2026–2028 共同プロジェクトの追い風期', content: `2026年は小さく試して反応を測る立ち上げ期、2027年は主力サービスを磨き収益化する成長期、2028年はブランド信頼と紹介が広がる収穫期に入りやすい流れです。` },
+        ]
+      : isCN
+        ? [
+            { title: '一、官禄宫协同与最佳分工', content: `${nameA}官禄宫见「${careerA}」，${nameB}官禄宫见「${careerB}」。建议将「前端内容／客户拓展」与「后端交付／账务风控」明确切分，各自在擅长领域握有主导权。` },
+            { title: '二、合伙避坑与权责界线', content: `最怕因为关系好而不好意思谈钱或谈底线。合作初期务必白纸黑字写清出资比例、分红周期与退出机制，先小人后君子，反而最护交情。` },
+            { title: '三、2026–2028 事业共创节奏', content: `2026 年适合轻资产试跑、验证口碑；2027 年进入产品化与放大客单价的关键爬坡期；2028 年资源沉淀到位，适合稳步扩展长期复购。` },
+          ]
+        : [
+            { title: '一、官祿宮協同與最佳分工', content: `${nameA}官祿宮見「${careerA}」，${nameB}官祿宮見「${careerB}」。建議將「前端內容／客戶拓展」與「後端交付／帳務風控」明確切分，各自在擅長領域握有主導權。` },
+            { title: '二、合夥避坑與權責界線', content: `最怕因為關係好而不好意思談錢或談底線。合作初期務必白紙黑字寫清出資比例、分紅週期與退出機制，先小人後君子，反而最護交情。` },
+            { title: '三、2026–2028 事業共創節奏', content: `2026 年適合輕資產試跑、驗證口碑；2027 年進入產品化與放大客單價的關鍵爬坡期；2028 年資源沉澱到位，適合穩步擴展長期復購。` },
+          ];
+  }
+
+  return {
+    chartA,
+    chartB,
+    relationType,
+    score,
+    elementComplement,
+    highlights,
+    freeSummary,
+    fullChapters,
+  };
+}

@@ -1,0 +1,63 @@
+services:
+  tokineko:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tokineko-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    volumes:
+      - ./data:/app/data
+    networks:
+      - tokineko_net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: tokineko-n8n
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=${N8N_DOMAIN:-n8n.localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://${N8N_DOMAIN:-n8n.localhost}/
+      - GENERIC_TIMEZONE=Asia/Taipei
+      - TZ=Asia/Taipei
+      - N8N_SECURE_COOKIE=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - tokineko_net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: tokineko-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - APP_DOMAIN=${APP_DOMAIN:-:80}
+      - N8N_DOMAIN=${N8N_DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - tokineko
+      - n8n
+    networks:
+      - tokineko_net
+
+networks:
+  tokineko_net:
+    driver: bridge
+
+volumes:
+  n8n_data:
+  caddy_data:
+  caddy_config:

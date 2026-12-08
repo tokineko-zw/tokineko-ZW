@@ -1,0 +1,686 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpenText,
+  Check,
+  Compass,
+  Copy,
+  FileText,
+  HeartHandshake,
+  QrCode,
+  Share2,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import type { BioLinkItem, BioLinkTarget, BioPageConfig, SiteSettings } from '../lib/cmsTypes';
+import type { Lang, UIStrings } from '../lib/i18n';
+import {
+  drawDailyStick,
+  getStickById,
+  getTodayAlmanac,
+  loadDailyRecord,
+  type DailyDrawRecord,
+} from '../lib/fortuneSticks';
+import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './BrandMarks';
+
+interface LinksBioViewProps {
+  lang: Lang;
+  onChangeLang: (lang: Lang) => void;
+  t: UIStrings;
+  bioPage: BioPageConfig;
+  settings: SiteSettings | null;
+  onEnterMainSite: (tab: 'single' | 'compatibility' | 'master' | 'articles') => void;
+}
+
+function getDetectedSourceParam(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('src') || params.get('utm_source') || '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function sendTrackEvent(payload: {
+  event: 'page_view' | 'link_click' | 'social_click' | 'fortune_draw';
+  linkId?: string;
+  social?: string;
+}) {
+  try {
+    const body = JSON.stringify({
+      ...payload,
+      source: getDetectedSourceParam(),
+      referrer: document.referrer || '',
+    });
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {
+      // Ignore analytics network errors silently
+    });
+  } catch {
+    // Ignore
+  }
+}
+
+const BIO_UI: Record<
+  Lang,
+  {
+    backMain: string;
+    copyBioUrl: string;
+    copiedBioUrl: string;
+    dailyPrompt: string;
+    dailySub: string;
+    drawNow: string;
+    shaking: string;
+    shareStick: string;
+    sharedStick: string;
+    qrModalTitle: string;
+    qrModalSub: string;
+    lineTab: string;
+    wechatTab: string;
+    copyId: string;
+    copied: string;
+    enterFullSite: string;
+  }
+> = {
+  'zh-TW': {
+    backMain: '進入主站',
+    copyBioUrl: '分享傳送門',
+    copiedBioUrl: '已複製網址',
+    dailyPrompt: '今日免費搖一籤 · 測今日運勢與開運色',
+    dailySub: '結合當日干支曆法，3 秒抽取你的今日靈籤',
+    drawNow: '立即搖籤',
+    shaking: '搖籤中…',
+    shareStick: '複製簽文',
+    sharedStick: '已複製',
+    qrModalTitle: '掃碼添加專屬顧問',
+    qrModalSub: '切換下方滑塊選擇 LINE 或微信，快速預約一對一定盤與詳批',
+    lineTab: 'LINE 官方帳號',
+    wechatTab: '微信 WeChat',
+    copyId: '複製 ID',
+    copied: '已複製',
+    enterFullSite: '進入時猫觀象完整排盤網站',
+  },
+  'zh-CN': {
+    backMain: '进入主站',
+    copyBioUrl: '分享传送门',
+    copiedBioUrl: '已复制网址',
+    dailyPrompt: '今日免费摇一签 · 测今日运势与开运色',
+    dailySub: '结合当日干支历法，3 秒抽取你的今日灵签',
+    drawNow: '立即摇签',
+    shaking: '摇签中…',
+    shareStick: '复制签文',
+    sharedStick: '已复制',
+    qrModalTitle: '扫码添加专属顾问',
+    qrModalSub: '切换下方滑块选择 LINE 或微信，快速预约一对一定盘与详批',
+    lineTab: 'LINE 官方账号',
+    wechatTab: '微信 WeChat',
+    copyId: '复制 ID',
+    copied: '已复制',
+    enterFullSite: '进入時猫观象完整排盘网站',
+  },
+  'ja-JP': {
+    backMain: '公式サイトへ',
+    copyBioUrl: 'URLコピー',
+    copiedBioUrl: 'コピー済',
+    dailyPrompt: '今日の無料おみくじ・運勢と開運カラー',
+    dailySub: '今日の干支暦と連動、タップして本日の霊籤を引く',
+    drawNow: '籤を引く',
+    shaking: '振っています…',
+    shareStick: '結果をコピー',
+    sharedStick: 'コピー済',
+    qrModalTitle: 'LINE・WeChat で個別相談',
+    qrModalSub: '下のスイッチで連絡先を切り替え、定盤や本格鑑定をご予約いただけます',
+    lineTab: 'LINE 公式',
+    wechatTab: 'WeChat (微信)',
+    copyId: 'IDコピー',
+    copied: 'コピー済',
+    enterFullSite: '時猫観象 精密命盤サイトを開く',
+  },
+};
+
+function isSafeExternalUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith('https://') || trimmed.startsWith('http://');
+}
+
+function isSafeImageUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
+  );
+}
+
+function MiniQrMatrix({ accent }: { accent: string }) {
+  const pattern = [
+    '111110101011111',
+    '100010010010001',
+    '101010111010101',
+    '100010100010001',
+    '111110101011111',
+    '000000010100000',
+    '101101000110101',
+    '010010000001010',
+    '110101000101101',
+    '000000101010010',
+    '111110011011011',
+    '100010100100100',
+    '101010110011010',
+    '100010001101001',
+    '111110110100111',
+  ];
+  return (
+    <div className="relative w-36 h-36 p-2.5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center mx-auto">
+      <svg viewBox="0 0 150 150" className="w-full h-full" aria-hidden="true">
+        {pattern.map((row, r) =>
+          row.split('').map((cell, c) => {
+            if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return null;
+            if (cell !== '1') return null;
+            const isCorner = (r < 5 && c < 5) || (r < 5 && c > 9) || (r > 9 && c < 5);
+            return (
+              <rect
+                key={`${r}-${c}`}
+                x={c * 10 + 1}
+                y={r * 10 + 1}
+                width={8}
+                height={8}
+                rx={1.5}
+                fill={isCorner ? accent : '#1E1D1B'}
+              />
+            );
+          })
+        )}
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="p-0.5 bg-[#FCFBF8] rounded">
+          <CatSealSquare className="w-5 h-5" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getTargetIcon(target: BioLinkTarget) {
+  switch (target) {
+    case 'compatibility':
+      return HeartHandshake;
+    case 'single':
+      return Compass;
+    case 'master':
+      return BookOpenText;
+    case 'articles':
+      return FileText;
+    case 'qr':
+      return QrCode;
+    default:
+      return ArrowUpRight;
+  }
+}
+
+export function LinksBioView({
+  lang,
+  onChangeLang,
+  t,
+  bioPage,
+  settings,
+  onEnterMainSite,
+}: LinksBioViewProps) {
+  const ui = BIO_UI[lang];
+  const almanac = useMemo(() => getTodayAlmanac(lang), [lang]);
+  const trackedViewRef = useRef(false);
+
+  const [record, setRecord] = useState<DailyDrawRecord | null>(() => loadDailyRecord(almanac.dateKey));
+  const [shaking, setShaking] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedStick, setCopiedStick] = useState(false);
+
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrChannel, setQrChannel] = useState<'line' | 'wechat'>('line');
+  const [copiedId, setCopiedId] = useState(false);
+  const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
+
+  // Record 1 genuine page view per visit
+  useEffect(() => {
+    if (trackedViewRef.current) return;
+    trackedViewRef.current = true;
+    sendTrackEvent({ event: 'page_view' });
+  }, []);
+
+  const activeStick = record ? getStickById(record.stickId) : null;
+  const activeCopy = activeStick ? activeStick.copy[lang] : null;
+  const visibleLinks = bioPage.links.filter((l) => l.enabled);
+
+  const activeHandle =
+    qrChannel === 'line'
+      ? settings?.lineHandle || t.contactQr.lineInfo.handle
+      : settings?.wechatHandle || t.contactQr.wechatInfo.handle;
+  const activeQrUrl = qrChannel === 'line' ? settings?.lineQrUrl : settings?.wechatQrUrl;
+  const showRealQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
+
+  const handleCopyBioUrl = async () => {
+    const slug = bioPage.slug || 'tokineko';
+    const shareUrl = `${window.location.origin}/${slug}`;
+    sendTrackEvent({ event: 'social_click', social: 'share_url' });
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      // Ignore in restricted iframe
+    }
+    setCopiedUrl(true);
+    window.setTimeout(() => setCopiedUrl(false), 1800);
+  };
+
+  const handleDrawStick = () => {
+    if (shaking) return;
+    setShaking(true);
+    sendTrackEvent({ event: 'fortune_draw' });
+    window.setTimeout(() => {
+      const next = drawDailyStick(almanac.dateKey);
+      setRecord(next);
+      setShaking(false);
+    }, 520);
+  };
+
+  const handleCopyStick = async () => {
+    if (!activeStick || !activeCopy) return;
+    const text = `【時猫觀象｜今日靈籤】${activeStick.code} ${activeCopy.rankLabel}《${activeCopy.title}》\n「${activeCopy.poem.join('，')}」\n開運色：${activeCopy.luckyColorName}｜吉方：${activeCopy.luckyDirection}\n#時猫觀象`;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Ignore
+    }
+    setCopiedStick(true);
+    window.setTimeout(() => setCopiedStick(false), 1800);
+  };
+
+  const handleCopyContactId = async () => {
+    sendTrackEvent({
+      event: 'social_click',
+      social: qrChannel === 'line' ? 'line_copy' : 'wechat_copy',
+    });
+    try {
+      await navigator.clipboard.writeText(activeHandle);
+    } catch {
+      // Ignore
+    }
+    setCopiedId(true);
+    window.setTimeout(() => setCopiedId(false), 1600);
+  };
+
+  const handleLinkClick = (item: BioLinkItem) => {
+    sendTrackEvent({ event: 'link_click', linkId: item.id });
+    if (item.target === 'qr') {
+      setQrOpen(true);
+      return;
+    }
+    if (item.target === 'external') {
+      return;
+    }
+    onEnterMainSite(item.target);
+  };
+
+  return (
+    <div className="min-h-screen paper-canvas text-[#1E1D1B] flex flex-col">
+      {/* Minimal Bio-Page Top Utility Bar */}
+      <header className="w-full max-w-[480px] mx-auto px-4 pt-4 pb-2 flex items-center justify-between text-xs">
+        <button
+          type="button"
+          onClick={() => onEnterMainSite('single')}
+          className="text-[#6A655D] hover:text-[#1E1D1B] transition-colors inline-flex items-center gap-1"
+        >
+          <span>← {ui.backMain}</span>
+        </button>
+
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { code: 'zh-TW', label: '繁' },
+                { code: 'zh-CN', label: '簡' },
+                { code: 'ja-JP', label: '日' },
+              ] as const
+            ).map((opt, idx) => (
+              <React.Fragment key={opt.code}>
+                {idx > 0 && <span className="text-[#CFC7BA] select-none">/</span>}
+                <button
+                  type="button"
+                  onClick={() => onChangeLang(opt.code)}
+                  className={`px-1 py-0.5 transition-colors ${
+                    lang === opt.code ? 'text-[#B25749] font-semibold' : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCopyBioUrl}
+            className="h-7 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#1E1D1B]/40 text-[11px] text-[#4A463F] inline-flex items-center gap-1 transition-colors"
+          >
+            {copiedUrl ? <Check className="w-3 h-3 text-[#6B8874]" /> : <Share2 className="w-3 h-3" />}
+            <span>{copiedUrl ? ui.copiedBioUrl : ui.copyBioUrl}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Centered Mobile-First Linksgood / Linktree Column */}
+      <main className="flex-1 w-full max-w-[460px] mx-auto px-4 pt-4 pb-12 space-y-5">
+        {/* Creator Identity Header */}
+        <section className="text-center space-y-3">
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-2.5 flex items-center justify-center shadow-xs">
+            <CatSealSquare className="w-full h-full" />
+          </div>
+
+          <div className="space-y-1">
+            <h1 className="text-2xl font-serif font-semibold tracking-[0.12em] text-[#1E1D1B]">
+              {bioPage.displayName}
+            </h1>
+            <div className="text-xs font-mono text-[#9A9389]">{bioPage.handle}</div>
+          </div>
+
+          <p className="text-xs sm:text-sm text-[#4A463F] leading-relaxed max-w-sm mx-auto">
+            {bioPage.tagline}
+          </p>
+
+          {/* Subtle Live Daily GanZhi Line */}
+          <div className="pt-1 text-[11px] font-mono text-[#6A655D]">
+            {almanac.ganZhiLine} · {almanac.lunarLabel}
+          </div>
+        </section>
+
+        {/* Mini Daily Fortune Draw Hook (High-Retention Bio Teaser) */}
+        {bioPage.showDailyFortune && (
+          <section className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-4">
+            {!activeStick || !activeCopy ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs font-serif font-semibold text-[#1E1D1B] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+                    <span className="truncate">{ui.dailyPrompt}</span>
+                  </div>
+                  <p className="text-[11px] text-[#6A655D] truncate">{ui.dailySub}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDrawStick}
+                  disabled={shaking}
+                  className="h-9 px-3.5 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9C493C] disabled:opacity-70 transition-colors whitespace-nowrap shrink-0"
+                >
+                  {shaking ? ui.shaking : ui.drawNow}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded border border-[#B25749] text-[#B25749] font-serif text-[11px] font-semibold shrink-0">
+                      {activeCopy.rankLabel}
+                    </span>
+                    <span className="text-sm font-serif font-semibold text-[#1E1D1B] truncate">
+                      {activeCopy.title}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyStick}
+                    className="text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center gap-1 shrink-0"
+                  >
+                    {copiedStick ? <Check className="w-3 h-3 text-[#6B8874]" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedStick ? ui.sharedStick : ui.shareStick}</span>
+                  </button>
+                </div>
+                <p className="text-xs text-[#4A463F] leading-relaxed">{activeCopy.overall}</p>
+                <div className="flex items-center justify-between text-[11px] text-[#6A655D] pt-1 border-t border-[#EDE8DF]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-full inline-block"
+                      style={{ backgroundColor: activeStick.luckyColorHex }}
+                    />
+                    <span>{activeCopy.luckyColorName}</span>
+                    <span>·</span>
+                    <span>{activeCopy.luckyDirection}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onEnterMainSite('single')}
+                    className="text-[#B25749] hover:underline"
+                  >
+                    {ui.backMain} →
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Stacked Linksgood / Linktree Action Cards */}
+        <section className="space-y-3" aria-label="Bio Links">
+          {visibleLinks.map((item) => {
+            const Icon = getTargetIcon(item.target);
+            const isFeatured = Boolean(item.featured);
+            const isExternal = item.target === 'external' && isSafeExternalUrl(item.url);
+
+            const cardClass = `w-full text-left rounded-2xl border px-4 py-4 flex items-center gap-3.5 transition-all duration-150 group ${
+              isFeatured
+                ? 'bg-[#1E1D1B] border-[#1E1D1B] text-[#FCFBF8] hover:bg-[#2F2D29]'
+                : 'bg-[#FCFBF8] border-[#DFD9CE] text-[#1E1D1B] hover:border-[#1E1D1B]/45 hover:-translate-y-[1px]'
+            }`;
+
+            const innerContent = (
+              <>
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    isFeatured
+                      ? 'bg-[#B25749] text-[#FCFBF8]'
+                      : 'bg-[#F6F3EC] border border-[#E5DFD5] text-[#4A463F] group-hover:text-[#B25749]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-serif font-semibold truncate">{item.title}</span>
+                    {item.badge && (
+                      <span
+                        className={`text-[10px] font-medium shrink-0 ${
+                          isFeatured ? 'text-[#E3A99E]' : 'text-[#B25749]'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  {item.subtitle && (
+                    <p
+                      className={`text-xs truncate ${
+                        isFeatured ? 'text-[#CFC7BA]' : 'text-[#6A655D]'
+                      }`}
+                    >
+                      {item.subtitle}
+                    </p>
+                  )}
+                </div>
+
+                <ArrowRight
+                  className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                    isFeatured ? 'text-[#FCFBF8]/80' : 'text-[#9A9389] group-hover:text-[#1E1D1B]'
+                  }`}
+                />
+              </>
+            );
+
+            if (isExternal && item.url) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sendTrackEvent({ event: 'link_click', linkId: item.id })}
+                  className={cardClass}
+                >
+                  {innerContent}
+                </a>
+              );
+            }
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleLinkClick(item)}
+                className={cardClass}
+              >
+                {innerContent}
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Inline LINE / WeChat QR Drawer Card (when user taps QR link) */}
+        {qrOpen && bioPage.showQrCard && (
+          <section className="rounded-2xl bg-[#FCFBF8] border border-[#B25749]/60 p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <h2 className="text-base font-serif font-semibold text-[#1E1D1B]">
+                  {ui.qrModalTitle}
+                </h2>
+                <p className="text-xs text-[#6A655D]">{ui.qrModalSub}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrOpen(false)}
+                aria-label="Close"
+                className="p-1 text-[#9A9389] hover:text-[#1E1D1B]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Sliding Toggle: LINE ⇄ WeChat */}
+            <div className="relative grid grid-cols-2 p-1 rounded-full bg-[#EDE8DF] border border-[#DFD9CE]">
+              <span
+                aria-hidden="true"
+                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-[#FCFBF8] shadow-xs transition-transform duration-200 ease-out ${
+                  qrChannel === 'line' ? 'translate-x-0' : 'translate-x-full'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setQrChannel('line')}
+                className={`relative z-10 h-9 text-xs font-medium rounded-full transition-colors ${
+                  qrChannel === 'line' ? 'text-[#1E1D1B]' : 'text-[#6A655D]'
+                }`}
+              >
+                {ui.lineTab}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrChannel('wechat')}
+                className={`relative z-10 h-9 text-xs font-medium rounded-full transition-colors ${
+                  qrChannel === 'wechat' ? 'text-[#1E1D1B]' : 'text-[#6A655D]'
+                }`}
+              >
+                {ui.wechatTab}
+              </button>
+            </div>
+
+            <div className="text-center space-y-3 pt-1">
+              {showRealQr && activeQrUrl ? (
+                <div className="w-36 h-36 mx-auto p-2 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center overflow-hidden">
+                  <img
+                    src={activeQrUrl}
+                    alt={qrChannel === 'line' ? 'LINE QR' : 'WeChat QR'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
+                    className="w-full h-full object-contain rounded"
+                  />
+                </div>
+              ) : (
+                <MiniQrMatrix accent={qrChannel === 'line' ? '#6B8874' : '#4E6174'} />
+              )}
+
+              <button
+                type="button"
+                onClick={handleCopyContactId}
+                className="h-9 px-4 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] hover:bg-[#EDE8DF] text-xs font-mono text-[#1E1D1B] inline-flex items-center gap-2 transition-colors"
+              >
+                <span>{activeHandle}</span>
+                <Copy className="w-3.5 h-3.5 text-[#6A655D]" />
+                <span className="font-sans text-[#B25749]">
+                  {copiedId ? ui.copied : ui.copyId}
+                </span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Social Icon Row */}
+        <section className="pt-3 flex items-center justify-center gap-4">
+          {isSafeExternalUrl(settings?.threadsUrl) && (
+            <a
+              href={settings?.threadsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Threads"
+              onClick={() => sendTrackEvent({ event: 'social_click', social: 'threads' })}
+              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+            >
+              <ThreadsIcon className="w-4 h-4" />
+            </a>
+          )}
+          {isSafeExternalUrl(settings?.instagramUrl) && (
+            <a
+              href={settings?.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              onClick={() => sendTrackEvent({ event: 'social_click', social: 'instagram' })}
+              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+            >
+              <InstagramIcon className="w-4 h-4" />
+            </a>
+          )}
+          {isSafeExternalUrl(settings?.xUrl) && (
+            <a
+              href={settings?.xUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="X"
+              onClick={() => sendTrackEvent({ event: 'social_click', social: 'x' })}
+              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+            >
+              <XSocialIcon className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </section>
+
+        {/* Quiet Signature Footer */}
+        <footer className="pt-4 text-center space-y-1.5">
+          <button
+            type="button"
+            onClick={() => onEnterMainSite('single')}
+            className="text-xs text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-4 transition-colors"
+          >
+            {ui.enterFullSite}
+          </button>
+          <div className="text-[11px] text-[#9A9389] font-serif">
+            時猫觀象 TOKINEKO · {t.brandSub}
+          </div>
+        </footer>
+      </main>
+    </div>
+  );
+}

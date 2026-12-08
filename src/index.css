@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Noto Sans TC", "Noto Sans SC", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Cormorant Garamond", "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #F6F3EC;
+  --color-paper-soft: #FCFBF8;
+  --color-paper-warm: #EDE8DF;
+  --color-ink: #1E1D1B;
+  --color-ink-muted: #6A655D;
+  --color-ink-subtle: #9A9389;
+  --color-hairline: #DFD9CE;
+
+  /* Song Dynasty Muted Mineral Five Elements */
+  --color-el-wood: #6B8874;
+  --color-el-fire: #B26255;
+  --color-el-earth: #A17D57;
+  --color-el-metal: #B5A78F;
+  --color-el-water: #4E6174;
+  --color-seal: #B25749;
+  --color-gold: #B6955E;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Delicate Song Xuan-paper surface grain */
+.paper-canvas {
+  background-color: #F6F3EC;
+  background-image: radial-gradient(rgba(30, 29, 27, 0.025) 0.75px, transparent 0.75px);
+  background-size: 20px 20px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #D5CEC2;
+  border-radius: 3px;
+}
+
+@keyframes bamboo-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  18% {
+    transform: translate3d(-4px, -2px, 0) rotate(-6deg);
+  }
+  36% {
+    transform: translate3d(4px, 1px, 0) rotate(6deg);
+  }
+  54% {
+    transform: translate3d(-3px, -3px, 0) rotate(-5deg);
+  }
+  72% {
+    transform: translate3d(3px, 0, 0) rotate(4deg);
+  }
+}
+
+.animate-bamboo-shake {
+  animation: bamboo-shake 0.42s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bamboo-shake {
+    animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border-color: #D6D0C5 !important;
+  }
+}

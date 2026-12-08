@@ -1,0 +1,6 @@
+{
+  "name": "時猫觀象 — 新中式極簡八字與紫微斗數雙盤",
+  "description": "融合子平八字與紫微斗數的現代新中式極簡命理網站，支援繁體中文、簡體中文與日本語，提供精準縣市真太陽時單人雙盤、雙人合盤契合度分析與三年流年詳批。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

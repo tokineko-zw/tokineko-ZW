@@ -1,0 +1,9 @@
+{$APP_DOMAIN::80} {
+	encode gzip zstd
+	reverse_proxy tokineko:3000
+}
+
+{$N8N_DOMAIN:n8n.localhost} {
+	encode gzip zstd
+	reverse_proxy n8n:5678
+}
