@@ -1139,16 +1139,44 @@ export function AdminPanelView({
                     />
                   </label>
 
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3F3C36]">
-                      文章正文 *（支援 <code className="font-mono">## 小標題</code> 與空行分段）
-                    </span>
+                  <label className="block space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#3F3C36]">
+                        文章正文 *（支援 <code className="font-mono">## 小標題</code>、Markdown 表格、粗體、清單、引言與連結）
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              content: `${draft.content.trimEnd()}${draft.content.trim() ? '\n\n' : ''}| 五行日主 | 今日氣場 | 適宜行動 | 溫柔提醒 |\n| :--- | :--- | :--- | :--- |\n| 甲乙木 | 生發舒展 | 規劃與溝通 | 忌急躁貪多 |\n| 丙丁火 | 明朗推進 | 展示與創作 | 注意留白休息 |\n`,
+                            })
+                          }
+                          className="h-6 px-2 rounded border border-[#DFD9CE] bg-[#F6F3EC] text-[11px] text-[#4A463F] hover:text-[#1E1D1B] hover:border-[#B25749]"
+                        >
+                          + 插入表格
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              content: `${draft.content.trimEnd()}${draft.content.trim() ? '\n\n' : ''}> [!TIP]\n> 在這裡填寫重點提示或觀象金句…\n`,
+                            })
+                          }
+                          className="h-6 px-2 rounded border border-[#DFD9CE] bg-[#F6F3EC] text-[11px] text-[#4A463F] hover:text-[#1E1D1B] hover:border-[#B25749]"
+                        >
+                          + 插入提示框
+                        </button>
+                      </div>
+                    </div>
                     <textarea
-                      rows={11}
+                      rows={12}
                       required
                       value={draft.content}
                       onChange={(e) => setDraft({ ...draft, content: e.target.value })}
-                      placeholder={'第一段內容…\n\n## 一、核心重點\n第二段內容…'}
+                      placeholder={'第一段內容…\n\n## 一、核心重點\n| 項目 | 說明 |\n| :--- | :--- |\n| 範例 | 內容… |'}
                       className="w-full p-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm text-[#1E1D1B] leading-relaxed focus:outline-none focus:border-[#1E1D1B]"
                     />
                   </label>

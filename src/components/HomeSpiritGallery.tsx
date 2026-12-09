@@ -68,51 +68,24 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
 
   return (
     <>
-      <div className="rounded-xl bg-[#F6F3EC]/75 border border-[#E5DFD5] px-4 py-3.5 sm:px-5 sm:py-4 space-y-3">
-        {/* Header Row: Label + Category Filter Buttons + Full Atlas Button */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] px-4 py-3 space-y-2.5">
+        {/* Compact Header Row: Label + Full Atlas Button */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[11px] text-[#7C756A] font-medium">{ui.label}</div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#EDE8DF]/80 border border-[#E2DACD]">
-              {categories.map((cat) => {
-                const isActive = category === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      setCategory(cat);
-                      const first =
-                        cat === 'all' ? SPIRIT_PROFILES[0] : SPIRIT_PROFILES.find((s) => s.category === cat);
-                      if (first) setActiveId(first.id);
-                    }}
-                    className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
-                    }`}
-                  >
-                    {cat === 'all' ? `${catLabels.all.replace('全部', '')}` : catLabels[cat]}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAtlas(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D8CFC0] bg-[#FCFBF8] text-[11px] font-medium text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap shrink-0"
-            >
-              <BookOpen className="w-3 h-3" />
-              <span>{ui.openAtlas}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAtlas(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D8CFC0] bg-[#FCFBF8] text-[11px] font-medium text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BookOpen className="w-3 h-3" />
+            <span>{ui.openAtlas}</span>
+          </button>
         </div>
 
-        {/* Neat Miniature Grid of Spirit Thumbnails */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-          {filteredSpirits.map((spirit) => {
+        {/* Single-Row Horizontal Scrollable Preview Strip (preserves primary focus on Birth Intake CTA) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {SPIRIT_PROFILES.map((spirit) => {
             const c = spirit.copy[lang];
             const isSelected = spirit.id === activeSpirit.id;
             const isImgErr = Boolean(imgErrorIds[spirit.id]);
@@ -121,17 +94,18 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                 key={spirit.id}
                 type="button"
                 onClick={() => setActiveId(spirit.id)}
-                className={`group inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-lg border transition-all text-left min-w-0 ${
+                className={`group shrink-0 inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg border transition-all text-left cursor-pointer ${
                   isSelected
                     ? 'bg-[#FCFBF8] border-[#B25749]/75 shadow-2xs'
                     : 'bg-[#FCFBF8]/65 border-[#E2DACD] hover:border-[#C7B9A5]'
                 }`}
               >
-                <div className="w-7 h-9 rounded-md overflow-hidden bg-[#FCFBF8] shrink-0 flex items-center justify-center">
+                <div className="w-6 h-8 rounded overflow-hidden bg-[#FCFBF8] shrink-0 flex items-center justify-center">
                   {!isImgErr ? (
                     <img
                       src={spirit.image}
                       alt={c.name}
+                      loading="lazy"
                       referrerPolicy="no-referrer"
                       onError={() => setImgErrorIds((prev) => ({ ...prev, [spirit.id]: true }))}
                       className="w-full h-full object-contain mix-blend-multiply"
@@ -140,46 +114,31 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                     <span className="font-serif text-xs text-[#7A6A55]">{spirit.sealChar}</span>
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div
-                    className="text-[11px] font-serif font-semibold truncate"
+                    className="text-[11px] font-serif font-semibold whitespace-nowrap"
                     style={{ color: isSelected ? spirit.accentColor : '#35322D' }}
                   >
                     {c.name}
                   </div>
-                  <div className="text-[10px] text-[#8C847A] truncate">{catLabels[spirit.category]}</div>
+                  <div className="text-[10px] text-[#8C847A] whitespace-nowrap">{catLabels[spirit.category]}</div>
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Quiet 1-Row Inline Preview Caption */}
-        <div className="pt-2.5 border-t border-[#E8E2D7] flex items-center gap-3">
-          <div className="w-11 h-14 rounded-lg bg-[#FCFBF8] border border-[#E5DFD5] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
-            {!imgErrorIds[activeSpirit.id] ? (
-              <img
-                src={activeSpirit.image}
-                alt={activeCopy.name}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain mix-blend-multiply"
-              />
-            ) : (
-              <span className="font-serif text-sm text-[#7A6A55]">{activeSpirit.sealChar}</span>
-            )}
-          </div>
-          <div className="min-w-0 text-xs leading-relaxed text-[#5C564E]">
-            <span
-              className="font-serif font-semibold mr-2"
-              style={{ color: activeSpirit.accentColor }}
-            >
-              {activeCopy.name}
-            </span>
-            <span className="text-[#8C7A62] mr-2">
-              {catLabels[activeSpirit.category]} · {activeCopy.shortTrait}
-            </span>
-            <span className="text-[#4A463F] block sm:inline">{activeCopy.tagline}</span>
-          </div>
+        {/* Quiet 1-Line Active Spirit Caption */}
+        <div className="pt-2 border-t border-[#E8E2D7] text-[11px] leading-relaxed text-[#5C564E] flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            className="font-serif font-semibold"
+            style={{ color: activeSpirit.accentColor }}
+          >
+            {activeCopy.name}
+          </span>
+          <span className="text-[#8C7A62]">{activeCopy.shortTrait}</span>
+          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+          <span className="text-[#4A463F]">{activeCopy.tagline}</span>
         </div>
       </div>
 

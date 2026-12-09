@@ -39,6 +39,7 @@ import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { ChartPersonaCard } from './components/ChartPersonaCard';
 import { ShareChartModal } from './components/ShareChartModal';
 import { BookingConsultModal } from './components/BookingConsultModal';
+import { HomeFaqSection } from './components/HomeFaqSection';
 import type { SpiritId } from './lib/spiritPersonas';
 
 type ActiveTab = 'single' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
@@ -125,8 +126,17 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): { tab: ActiveTab; slug: str
   if (p === '/admin') {
     return { tab: 'admin', slug: null };
   }
+  if (p === '/compatibility') {
+    return { tab: 'compatibility', slug: null };
+  }
   if (p === '/daily') {
     return { tab: 'daily', slug: null };
+  }
+  if (p === '/articles') {
+    return { tab: 'articles', slug: null };
+  }
+  if (p === '/about') {
+    return { tab: 'about', slug: null };
   }
   if (p === '/links' || p === '/tokineko' || p === `/${vanitySlug}`) {
     return { tab: 'links', slug: null };
@@ -302,6 +312,14 @@ export default function App() {
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalEl) {
+      canonicalEl.href = `${window.location.origin}${nextPath}`;
+    }
+    const ogUrlEl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrlEl) {
+      ogUrlEl.content = `${window.location.origin}${nextPath}`;
+    }
   };
 
   const navigateTab = (tab: ActiveTab) => {
@@ -310,7 +328,7 @@ export default function App() {
       setActiveTab('single');
       setArticleSlug(null);
       syncUrlPath('/');
-      document.title = '時猫觀象 TOKINEKO｜八字 × 紫微斗數合參排盤';
+      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘';
       setTimeout(() => {
         const targetId = hasGeneratedChart ? 'master-unlock-panel' : 'birth-intake-section';
         document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
@@ -325,28 +343,38 @@ export default function App() {
     if (tab === 'admin') {
       setArticleSlug(null);
       syncUrlPath('/admin');
-      document.title = '站長控制台｜時猫觀象';
+      document.title = '站长控制台｜时猫观象 TOKINEKO';
+    } else if (tab === 'compatibility') {
+      setArticleSlug(null);
+      syncUrlPath('/compatibility');
+      document.title = '免费双人合盘 · 八字合婚与紫微斗数情侣契合度测算｜时猫观象';
     } else if (tab === 'daily') {
       setArticleSlug(null);
       syncUrlPath('/daily');
-      document.title = '每日觀象靈籤｜時猫觀象';
+      document.title = '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象';
+    } else if (tab === 'articles') {
+      setArticleSlug(null);
+      syncUrlPath('/articles');
+      document.title = '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象';
+    } else if (tab === 'about') {
+      setArticleSlug(null);
+      syncUrlPath('/about');
+      document.title = '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO';
     } else if (tab === 'links') {
       setArticleSlug(null);
       syncUrlPath(`/${bioPage.slug || 'tokineko'}`);
-      document.title = `${bioPage.displayName}｜官方傳送門`;
-    } else if (tab !== 'articles') {
+      document.title = `${bioPage.displayName}｜官方社群传送门`;
+    } else {
       setArticleSlug(null);
       syncUrlPath('/');
-      document.title = '時猫觀象 TOKINEKO｜八字 × 紫微斗數合參排盤';
-    } else if (!articleSlug) {
-      syncUrlPath('/');
+      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘';
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleArticleSlugChange = (slug: string | null) => {
     setArticleSlug(slug);
-    syncUrlPath(slug ? `/article/${encodeURIComponent(slug)}` : '/');
+    syncUrlPath(slug ? `/article/${encodeURIComponent(slug)}` : '/articles');
   };
 
   const handlePreviewArticle = (slug: string) => {
@@ -505,7 +533,7 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-14">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-14 overflow-x-clip">
         {activeTab === 'single' && !hasGeneratedChart && (
           <div className="space-y-10">
             {/* Serene Original Song-Literary Hero + Twelve-Branch Moon Dial */}
@@ -535,15 +563,6 @@ export default function App() {
                     {t.singleHero.subtitle}
                   </p>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => navigateTab('links')}
-                  className="self-start md:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-[#4A463F] hover:text-[#1E1D1B] text-xs font-medium transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Link2 className="w-3.5 h-3.5 text-[#B25749]" />
-                  <span>{lang === 'ja-JP' ? 'リンク集' : lang === 'zh-CN' ? '社媒传送门' : '社群傳送門'}</span>
-                </button>
               </div>
 
               <form
@@ -602,6 +621,9 @@ export default function App() {
               onOpenConcierge={handleOpenConcierge}
               onOpenBooking={handleOpenBooking}
             />
+
+            {/* 04 · 觀象解惑（對應 FAQPage 結構化資料，提升 Google 搜尋摘要收錄） */}
+            <HomeFaqSection lang={lang} />
           </div>
         )}
 
@@ -705,7 +727,7 @@ export default function App() {
             {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Spacious Ziwei 4x4 Palace Grid */}
             <div className="space-y-6">
               <BaziChartSection chart={singleChart} t={t} lang={lang} />
-              <ZiweiGridSection chart={singleChart} t={t} />
+              <ZiweiGridSection chart={singleChart} t={t} lang={lang} />
             </div>
 
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock */}
@@ -788,6 +810,11 @@ export default function App() {
                       </article>
                     ))}
                   </div>
+
+                  {/* Explicit BaZi × Ziwei Role Division & Tension Reconciliation */}
+                  <div className="rounded-xl bg-[#FAF4EA]/85 border border-[#E5D7C1] px-4 py-3 text-xs text-[#4A4035] leading-[1.8]">
+                    {singleChart.juniorReading.synergyNote}
+                  </div>
                 </div>
 
                 {/* Next-Step Actions */}
@@ -835,6 +862,25 @@ export default function App() {
               onOpenShare={(spiritId) => openSharePoster(spiritId)}
             />
 
+            {/* Quiet Post-Reading Social Portal Link (moved from top of intake so visitors experience the chart first) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] px-4 py-3 text-xs text-[#6A655D]">
+              <span>
+                {lang === 'ja-JP'
+                  ? 'Threads・Instagram・X・個別鑑定リンクはこちらにまとめています。'
+                  : lang === 'zh-CN'
+                    ? '想关注日常命理随笔、小红书 / Threads 更新或更多测算入口？'
+                    : '想關注日常命理隨筆、Threads / IG 更新或更多測算入口？'}
+              </span>
+              <button
+                type="button"
+                onClick={() => navigateTab('links')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] hover:border-[#B25749] hover:text-[#B25749] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5 text-[#B25749]" />
+                <span>{lang === 'ja-JP' ? '公式リンク集を開く' : lang === 'zh-CN' ? '打开社媒传送门' : '打開社群傳送門'}</span>
+              </button>
+            </div>
+
             <ShareChartModal
               open={shareModalOpen}
               onClose={() => setShareModalOpen(false)}
@@ -863,7 +909,7 @@ export default function App() {
         )}
 
         {activeTab === 'daily' && (
-          <div className="space-y-6 pt-2 max-w-5xl mx-auto">
+          <div className="space-y-6 pt-2 w-full max-w-5xl mx-auto min-w-0">
             <header className="text-center space-y-2 max-w-2xl mx-auto">
               <div className="text-xs font-display tracking-[0.22em] text-[#8C7A62]">
                 DAILY OMIKUJI · {lang === 'ja-JP' ? '今日の観象霊籤' : lang === 'zh-CN' ? '每日观象灵签' : '每日觀象靈籤'}

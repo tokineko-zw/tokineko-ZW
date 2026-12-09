@@ -153,11 +153,11 @@ export function AgentIntegrationPanel({
             sendBody: true,
             specifyBody: 'json',
             jsonBody: `={{ JSON.stringify({
-  generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
+  generationConfig: { responseMimeType: "application/json", temperature: 0.65 },
   contents: [{
     role: "user",
     parts: [{
-      text: "你是「时猫观象（TOKINEKO）」专栏作者，文风宋式极简、温柔克制、白话易懂、绝不恐吓焦虑。请严格依据以下真实干支数据写一篇 900 字左右的简体中文命理日签专栏文章，并只输出 JSON（字段：title, slug, excerpt, keywords数组, content的Markdown正文）：\\n日期：" + $json.solarDate + "（" + $json.lunarDate + "）\\n干支：" + $json.yearGanZhi + "年 " + $json.monthGanZhi + "月 " + $json.dayGanZhi + "日（纳音：" + $json.dayNaYin + "）\\n节气：" + ($json.jieQi || "平日") + "\\n宜：" + ($json.yi || []).join("、") + "\\n忌：" + ($json.ji || []).join("、") + "\\n要求：slug 用英文小写短横线（含日期 " + $json.date + "），文末自然引导读者体验免费真太阳时排盘（" + $json.urls.mainSite + "）。"
+      text: "你是「时猫观象（TOKINEKO）」命理科普专栏主编，文风宋式极简、温柔克制、白话易懂、绝不恐吓制造焦虑。请严格依据以下今日真实干支数据，按 Google 优质内容标准撰写一篇 1000 字左右的简体中文命理科普与今日干支日签，并只输出 JSON（字段：title, seoTitle, seoDescription, slug, excerpt, keywords数组(5-8个长尾关键词), content的Markdown正文）：\\n日期：" + $json.solarDate + "（" + $json.lunarDate + "）\\n干支：" + $json.yearGanZhi + "年 " + $json.monthGanZhi + "月 " + $json.dayGanZhi + "日（纳音：" + $json.dayNaYin + "）\\n节气：" + ($json.jieQi || "平日") + "\\n宜：" + ($json.yi || []).join("、") + "\\n忌：" + ($json.ji || []).join("、") + "\\nSEO与排版要求：1) title 与 seoTitle 自然包含「今日干支」「" + $json.dayGanZhi + "日」「八字排盘」等高搜索词且控制在 28-36 字内；2) seoDescription 控制在 110-145 字并具备点击吸引力；3) 正文用 ## 分 3-4 个小节，且必须包含一个标准的 Markdown 表格（例如「五行日主今日节律速查表」：列为 日主五行 | 今日气场关键词 | 适宜行动 | 温柔提醒，覆盖木火土金水 5 行）；4) 用 > 引用块写一段今日观象金句，并包含 1 个神煞或命理名词白话解释与常见问题 Q&A；5) slug 仅用英文小写短横线且含日期 " + $json.date + "；6) 文末用 Markdown 链接自然引导免费真太阳时排盘（[免费真太阳时排盘](" + $json.urls.mainSite + ")）与双人合盘。"
     }]
   }]
 }) }}`,
@@ -175,12 +175,14 @@ const parsed = JSON.parse(rawText);
 return [{
   json: {
     title: parsed.title || '今日观象日签',
+    seoTitle: parsed.seoTitle || '',
+    seoDescription: parsed.seoDescription || parsed.excerpt || '',
     slug: parsed.slug || ('daily-' + new Date().toISOString().slice(0, 10)),
     lang: 'zh-CN',
     category: '每日观象',
     status: 'draft',
     excerpt: parsed.excerpt || '',
-    keywords: Array.isArray(parsed.keywords) ? parsed.keywords : ['八字排盘', '紫微斗数', '今日干支'],
+    keywords: Array.isArray(parsed.keywords) ? parsed.keywords : ['八字排盘', '紫微斗数', '今日干支', '真太阳时排盘'],
     content: parsed.content || ''
   }
 }];`,

@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Noto Sans TC", "Noto Sans SC", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Cormorant Garamond", "Noto Serif TC", "Noto Serif SC", "Noto Serif JP", serif;
+  --font-serif: "Noto Serif SC", "Songti SC", "PingFang TC", "Hiragino Mincho ProN", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "PingFang TC", "Hiragino Sans", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Cormorant Garamond", "Noto Serif SC", "Songti SC", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-paper: #F6F3EC;

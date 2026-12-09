@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { FullChartResult, ZiweiPalaceData } from '../lib/astroEngine';
-import type { UIStrings } from '../lib/i18n';
+import type { Lang, UIStrings } from '../lib/i18n';
 
 // Standard Ziwei Dou Shu 4x4 grid placement by Earthly Branch
 const BRANCH_GRID_POS: Record<
@@ -30,8 +30,9 @@ function mutagenColor(m?: string): string {
   return 'bg-[#6A655D] text-[#FCFBF8]';
 }
 
-export function ZiweiGridSection({ chart, t }: { chart: FullChartResult; t: UIStrings }) {
-  const { ziwei, trueSolar } = chart;
+export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t: UIStrings; lang?: Lang }) {
+  const { ziwei, trueSolar, ruleMeta } = chart;
+  const resolvedLang: Lang = lang || (t.bazi.ageUnit === '歳' ? 'ja-JP' : t.bazi.sectionTitle.includes('盘') ? 'zh-CN' : 'zh-TW');
   const [selectedIdx, setSelectedIdx] = useState<number>(ziwei.lifePalaceIndex);
   const [layer, setLayer] = useState<'natal' | 'decadal' | 'yearly'>('natal');
 
@@ -58,11 +59,20 @@ export function ZiweiGridSection({ chart, t }: { chart: FullChartResult; t: UISt
     <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 sm:p-6 space-y-5 print-card">
       {/* Header + Time Layer Segmented Toggle (inspired by ccziwei.com) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
-        <div>
+        <div className="space-y-1">
           <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
             {t.ziwei.sectionTitle}
           </h2>
-          <p className="text-xs text-[#6A655D] mt-1">{t.ziwei.subtitle}</p>
+          <p className="text-xs text-[#6A655D]">{t.ziwei.subtitle}</p>
+          {ruleMeta && (
+            <div className="text-[11px] text-[#8C7A62] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+              <span>{ruleMeta.ziweiSchoolLabel}</span>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span>{ruleMeta.leapMonthLabel}</span>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span>{ruleMeta.lateZiLabel}</span>
+            </div>
+          )}
         </div>
 
         <div className="inline-flex p-1 rounded-lg bg-[#EDE8DF] self-start sm:self-auto">
@@ -82,6 +92,16 @@ export function ZiweiGridSection({ chart, t }: { chart: FullChartResult; t: UISt
           ))}
         </div>
       </div>
+
+      {ruleMeta?.unknownTime && (
+        <div className="rounded-xl bg-[#FAF4EA] border border-[#E5D4BA] px-4 py-2.5 text-xs text-[#7A542A] leading-relaxed">
+          {resolvedLang === 'ja-JP'
+            ? '※ 出生時刻が未定のため、下図は参考表示（正午 12:00 仮定）です。紫微斗数の十二宮と命宮主星は出生時辰で大きく変わるため、正確な鑑定は時刻確認後（反推定盤）をおすすめします。'
+            : resolvedLang === 'zh-CN'
+              ? '提示：当前选择了「不确定出生时辰」，下方紫微方盘暂按午时（12:00）生成作为结构示意。因紫微十二宫与主星排布高度依赖准确时辰，如需精准合参可点击页面上方「带盘预约详批」进行时辰反推定盘。'
+              : '提示：目前已勾選「不確定出生時辰」，下方紫微方盤暫按午時（12:00）生成作為結構示意。因紫微十二宮與主星排布高度依賴準確時辰，如需精準合參可點擊頁面上方「帶盤預約詳批」進行時辰反推定盤。'}
+        </div>
+      )}
 
       {/* Classic 4x4 Ziwei Twelve-Palace Square Grid */}
       <div className="grid grid-cols-4 grid-rows-4 border border-[#CFC7BA] rounded-xl overflow-hidden bg-[#FCFBF8]">

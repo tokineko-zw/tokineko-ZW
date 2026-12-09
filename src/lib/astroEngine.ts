@@ -19,6 +19,10 @@ import {
 export type ElementKey = 'wood' | 'fire' | 'earth' | 'metal' | 'water';
 export type RelationType = 'romantic' | 'situationship' | 'marriage' | 'business';
 
+export type LateZiRule = 'current' | 'forward';
+export type ZiweiSchool = 'default' | 'zhongzhou';
+export type LeapMonthRule = 'split15' | 'prev';
+
 export interface BirthInput {
   name: string;
   gender: 'female' | 'male';
@@ -28,6 +32,23 @@ export interface BirthInput {
   minute: number;
   regionId: string;
   city: string;
+  unknownTime?: boolean;
+  lateZiRule?: LateZiRule;
+  ziweiSchool?: ZiweiSchool;
+  leapMonthRule?: LeapMonthRule;
+  applyChinaDst?: boolean;
+}
+
+export interface ChartRuleMeta {
+  unknownTime: boolean;
+  dstDeducted: boolean;
+  lateZiRule: LateZiRule;
+  lateZiLabel: string;
+  ziweiSchool: ZiweiSchool;
+  ziweiSchoolLabel: string;
+  leapMonthRule: LeapMonthRule;
+  leapMonthLabel: string;
+  ageSystemLabel: string;
 }
 
 export interface PillarItem {
@@ -170,6 +191,7 @@ export interface FullChartResult {
     yearlyStemBranch: string;
     yearlyMutagens: string[];
   };
+  ruleMeta: ChartRuleMeta;
   juniorReading: {
     overviewLead: string;
     keywords: string[];
@@ -180,6 +202,7 @@ export interface FullChartResult {
     timingRhythm: string;
     bottleneck: string;
     yearlyHint: string;
+    synergyNote: string;
   };
   forecasts: YearlyForecast[];
 }
@@ -262,7 +285,7 @@ function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string
   ];
   for (const [a, b, el] of ganHe) {
     if (gans.includes(a) && gans.includes(b)) {
-      res.push(ja ? `干合 ${a}${b}(${el})` : `${a}${b}合${el}`);
+      res.push(ja ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
     }
   }
   const zhiChong: [string, string][] = [['子', '午'], ['丑', '未'], ['寅', '申'], ['卯', '酉'], ['辰', '戌'], ['巳', '亥']];
@@ -441,8 +464,13 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const rawY = parts[0] || 1995;
   const rawM = parts[1] || 8;
   const rawD = parts[2] || 16;
-  const rawH = Number.isFinite(input.hour) ? input.hour : 14;
-  const rawMin = Number.isFinite(input.minute) ? input.minute : 30;
+  const unknownTime = Boolean(input.unknownTime);
+  const rawH = unknownTime ? 12 : Number.isFinite(input.hour) ? input.hour : 14;
+  const rawMin = unknownTime ? 0 : Number.isFinite(input.minute) ? input.minute : 30;
+  const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
+  const ziweiSchool: ZiweiSchool = input.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
+  const leapMonthRule: LeapMonthRule = input.leapMonthRule === 'prev' ? 'prev' : 'split15';
+  const applyChinaDst = input.applyChinaDst !== false;
 
   const loc = resolveCityLocally(input.regionId, input.city);
   const baseSolar =
@@ -456,13 +484,15 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     baseSolar.getDay(),
     baseSolar.getHour(),
     baseSolar.getMinute(),
-    loc
+    loc,
+    applyChinaDst
   );
 
   const solarObj = Solar.fromYmdHms(trueSolar.year, trueSolar.month, trueSolar.day, trueSolar.hour, trueSolar.minute, 0);
   const lunarObj = solarObj.getLunar();
   const ec = lunarObj.getEightChar();
-  ec.setSect(2);
+  // sect=2: 23:00-00:00 晚子時算當日日柱 (current); sect=1: 23:00 換次日日柱 (forward)
+  ec.setSect(lateZiRule === 'forward' ? 1 : 2);
 
   const buildHidden = (hGans: string[], hSS: string[]) =>
     hGans.map((g, i) => ({ gan: g, tenGod: locTerm(hSS[i] || '', lang) }));
@@ -571,15 +601,16 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     makeExtraPillar('shenGong', lang === 'zh-CN' ? '身宫' : '身宮', ec.getShenGong(), ec.getShenGongNaYin()),
   ];
 
-  const strength = analyzeDayMasterStrength(pillars, lang);
+  const strength = analyzeDayMasterStrength(pillars, lang, unknownTime);
 
+  const activePillars = unknownTime ? pillars.slice(0, 3) : pillars;
   const elementCounts: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
-  pillars.forEach((p) => {
+  activePillars.forEach((p) => {
     elementCounts[p.ganElement] += 1;
     elementCounts[p.zhiElement] += 1;
   });
 
-  const totalEl = 8;
+  const totalEl = unknownTime ? 6 : 8;
   const elementPercents: Record<ElementKey, number> = {
     wood: Math.round((elementCounts.wood / totalEl) * 100),
     fire: Math.round((elementCounts.fire / totalEl) * 100),
@@ -592,8 +623,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const dominantElement = sortedEls[0];
   const lackingElement = sortedEls[sortedEls.length - 1];
 
-  const gans = pillars.map((p) => p.gan);
-  const zhis = pillars.map((p) => p.zhi);
+  const gans = activePillars.map((p) => p.gan);
+  const zhis = activePillars.map((p) => p.zhi);
   const interactions = analyzeInteractions(gans, zhis, lang);
   const shenSha = analyzeShenSha(
     ec.getDayGan(),
@@ -697,10 +728,71 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       };
     });
 
-  // Ziwei Dou Shu via iztro
+  // Ziwei Dou Shu via iztro with explicit isolated school / leap-month / late-Zi configuration
   const timeIndex = hourToTimeIndex(trueSolar.hour);
-  const astrolabe = astro.bySolar(`${trueSolar.year}-${trueSolar.month}-${trueSolar.day}`, timeIndex, input.gender, true, lang);
+  const astrolabe = astro.withOptions({
+    type: 'solar',
+    dateStr: `${trueSolar.year}-${trueSolar.month}-${trueSolar.day}`,
+    timeIndex,
+    gender: input.gender,
+    fixLeap: leapMonthRule !== 'prev',
+    language: lang,
+    config: {
+      algorithm: ziweiSchool,
+      dayDivide: lateZiRule,
+    },
+  });
   const curHoroscope = astrolabe.horoscope('2026-06-15', timeIndex);
+
+  const ruleMeta: ChartRuleMeta = {
+    unknownTime,
+    dstDeducted: trueSolar.dstDeducted,
+    lateZiRule,
+    lateZiLabel:
+      lang === 'ja-JP'
+        ? lateZiRule === 'forward'
+          ? '晩子時（23時）で日柱切替'
+          : '晩子時（23時）は当日扱い'
+        : lang === 'zh-CN'
+          ? lateZiRule === 'forward'
+            ? '晚子时（23:00）换次日柱'
+            : '晚子时（23:00）不换日柱'
+          : lateZiRule === 'forward'
+            ? '晚子時（23:00）換次日柱'
+            : '晚子時（23:00）不換日柱',
+    ziweiSchool,
+    ziweiSchoolLabel:
+      lang === 'ja-JP'
+        ? ziweiSchool === 'zhongzhou'
+          ? '中州派・四化体系'
+          : '通行全書・三合四化体系'
+        : lang === 'zh-CN'
+          ? ziweiSchool === 'zhongzhou'
+            ? '中州派安星与四化'
+            : '通行全书三合四化'
+          : ziweiSchool === 'zhongzhou'
+            ? '中州派安星與四化'
+            : '通行全書三合四化',
+    leapMonthRule,
+    leapMonthLabel:
+      lang === 'ja-JP'
+        ? leapMonthRule === 'prev'
+          ? '閏月は一律前月扱い'
+          : '閏月15日境界（前半前月・後半翌月）'
+        : lang === 'zh-CN'
+          ? leapMonthRule === 'prev'
+            ? '闰月一律算上月'
+            : '闰月十五日为界（前算上月、后算下月）'
+          : leapMonthRule === 'prev'
+            ? '閏月一律算上月'
+            : '閏月十五日為界（前算上月、後算下月）',
+    ageSystemLabel:
+      lang === 'ja-JP'
+        ? '全盤年齢は伝統の数え年（虚歳）表記'
+        : lang === 'zh-CN'
+          ? '全盘年龄采用传统虚岁'
+          : '全盤年齡採用傳統虛歲',
+  };
 
   const palaces: ZiweiPalaceData[] = astrolabe.palaces.map((p, idx) => ({
     index: idx,
@@ -828,6 +920,41 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
 
   const curMutagensText = (curHoroscope.yearly?.mutagen || []).slice(0, 2).join('、') || lifeStarsText;
 
+  // Explicit BaZi × Ziwei role division & tension reconciliation so the two systems never contradict each other
+  const ziweiAssertiveRegex = /(紫微|七殺|七杀|破軍|破军|貪狼|贪狼|武曲|太陽|太阳|廉貞|廉贞)/;
+  const ziweiGentleRegex = /(天同|太陰|太阴|天機|天机|天梁|天相)/;
+  const hasAssertiveZiwei =
+    ziweiAssertiveRegex.test(lifeStarsText) ||
+    ziweiAssertiveRegex.test(careerStarsText) ||
+    wealthPalace.majorStars.some((s) => s.mutagen && (s.mutagen.includes('祿') || s.mutagen.includes('禄') || s.mutagen.includes('權') || s.mutagen.includes('权')));
+  const hasGentleZiwei = ziweiGentleRegex.test(lifeStarsText) || lifePalace.majorStars.length === 0;
+  const isBaziWeak = strength.level === 'weak' || strength.level === 'very_weak';
+  const isBaziStrong = strength.level === 'strong' || strength.level === 'very_strong';
+
+  const synergyNote = unknownTime
+    ? lang === 'ja-JP'
+      ? '【合参の役割分担】出生時刻が未定のため、今回は八字「年・月・日」三柱で気質と五行の土台を読み解いています。紫微斗数の十二宮は出生時刻に大きく依存するため、正確な合参は時刻確認後（反推定盤）に行うのが確実です。'
+      : lang === 'zh-CN'
+        ? '【合参分工提示】因尚未确定出生时辰，当前以八字「年、月、日」三柱为你锚定先天五行底色与大运主轴；紫微十二宫高度依赖准确时辰，待日后核对生时后再行深度合参最为精准。'
+        : '【合參分工提示】因尚未確定出生時辰，目前以八字「年、月、日」三柱為您錨定先天五行底色與大運主軸；紫微十二宮高度依賴準確時辰，待日後核對生時後再行深度合參最為精準。'
+    : isBaziWeak && hasAssertiveZiwei
+      ? lang === 'ja-JP'
+        ? `【八字 × 紫微の合参解釈】八字では「${strength.levelLabel}」（エネルギー配分は繊細・持久型）である一方、紫微では命宮・官禄・財帛に推進力の強い星象が出ています。これは矛盾ではなく「内心の志やチャンスは大きいが、体力・集中力を一点に絞らないと消耗しやすい」という構造。八字でペース配分と土台を守り、紫微の星象で勝負どころを選ぶのが最善です。`
+        : lang === 'zh-CN'
+          ? `【八字 × 紫微合参分工】八字层面定调为「${strength.levelLabel}」（先天能量底色偏柔和、重蓄力），而紫微命宫／官禄／财帛带有进取星象或化禄权动力。两者并非结论打架，而是呈现「内心志向与外部机遇很强、但精力容易透支」的真实张力——以八字定节奏与补能，以紫微看切入点，借团队与系统托底而非单打独斗，最能把机缘化为实绩。`
+          : `【八字 × 紫微合參分工】八字層面定調為「${strength.levelLabel}」（先天能量底色偏柔和、重蓄力），而紫微命宮／官祿／財帛帶有進取星象或化祿權動力。兩者並非結論打架，而是呈現「內心志向與外部機遇很強、但精力容易透支」的真實張力——以八字定節奏與補能，以紫微看切入點，借團隊與系統托底而非單打獨鬥，最能把機緣化為實績。`
+      : isBaziStrong && hasGentleZiwei
+        ? lang === 'ja-JP'
+          ? `【八字 × 紫微の合参解釈】八字では「${strength.levelLabel}」（芯の強さと実行力の底力）を備えつつ、紫微命宮は「${lifeStarsText}」と穏やかな佇まい。外見は柔らかく見えても内側に強い軸があるため、自分の美学を貫く表現や発信で力を逃がすほど運気が澄み渡ります。`
+          : lang === 'zh-CN'
+            ? `【八字 × 紫微合参分工】八字层面为「${strength.levelLabel}」（内里主见与承载力很足），而紫微命宫呈现「${lifeStarsText}」的温润细腻气质。这正是外柔内刚的格局——八字给出充足的能量底座，紫微决定你用温和沟通与精细审美去释放才华，切忌把强劲动力压抑成内耗。`
+            : `【八字 × 紫微合參分工】八字層面為「${strength.levelLabel}」（內裡主見與承載力很足），而紫微命宮呈現「${lifeStarsText}」的溫潤細膩氣質。這正是外柔內剛的格局——八字給出充足的能量底座，紫微決定您用溫和溝通與精細審美去釋放才華，切忌把強勁動力壓抑成內耗。`
+        : lang === 'ja-JP'
+          ? `【八字 × 紫微の合参分工】八字で「${strength.levelLabel}・五行の寒暖と大運の大きな流れ」を捉え、紫微斗数（${ruleMeta.ziweiSchoolLabel}）で「命宮 ${lifeStarsText}・官禄 ${careerStarsText} の具体的な行動傾向と対人象意」を重ねて読むことで、大局と細部の双方が噛み合います。`
+          : lang === 'zh-CN'
+            ? `【八字 × 紫微合参分工】本盘以子平八字锚定「${strength.levelLabel}、五行喜忌与十年大运起伏」，以紫微斗数（${ruleMeta.ziweiSchoolLabel}）细察「命宫 ${lifeStarsText}、官禄 ${careerStarsText} 的性格动机与事件象意」，一观大势节律、一察人间眉目，互相印证。`
+            : `【八字 × 紫微合參分工】本盤以子平八字錨定「${strength.levelLabel}、五行喜忌與十年大運起伏」，以紫微斗數（${ruleMeta.ziweiSchoolLabel}）細察「命宮 ${lifeStarsText}、官祿 ${careerStarsText} 的性格動機與事件象意」，一觀大勢節律、一察人間眉目，互相印證。`;
+
   const juniorReading =
     lang === 'ja-JP'
       ? {
@@ -846,6 +973,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
           timingRhythm: `現在の十年大運は「${daYunText}」、2026年の流年は官禄・夫妻の軸と四化（${curMutagensText}）に光が当たります。春から夏にかけて優先順位を絞り、秋以降に手応えのある一手を打つと運気と歩幅が合いやすくなります。`,
           bottleneck: `この命盤の最大の落とし穴は「頭の中で考えすぎて動き出しが遅れること」または「自分で抱え込みすぎること」。完璧を待たず7割で試す余白を持つと、本来の強みが一気に伸びます。`,
           yearlyHint: `今歳は官禄宮「${careerStarsText}」と夫妻宮「${spouseStarsText}」に静かな転機の気配。焦らず土台を整えるほど秋以降が軽やかになります。`,
+          synergyNote,
         }
       : lang === 'zh-CN'
         ? {
@@ -864,6 +992,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             timingRhythm: `当前所行十年大运为「${daYunText}」，2026 流年四化牵动「${curMutagensText}」并映照官禄与夫妻两宫。今年主基调是「做减法、守主线」：上半年适合梳理方向与蓄力，下半年再顺势推进重要决定，比盲目铺摊子更稳妥。`,
             bottleneck: `这张盘最需要留意的盲点，是遇到重要抉择时容易思虑过深、或在心里默默给自己上发条。与其等百分百确定才出发，不如先迈出可控的小步子，并在生活里留足独处与放空的余白。`,
             yearlyHint: `今年流年牵动官禄「${careerStarsText}」与夫妻「${spouseStarsText}」两宫，重在收束多余消耗、守住心里最在意的主线。`,
+            synergyNote,
           }
         : {
             overviewLead: `日主「${ec.getDayGan()}（${dayNaYin}）」合參紫微命宮「${lifeStarsText}」· ${astrolabe.fiveElementsClass}。以下從性格、事業財脈、感情、五行神煞與當下大運六個維度，替你先看清整張盤的輪廓。`,
@@ -881,6 +1010,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             timingRhythm: `當前所行十年大運為「${daYunText}」，2026 流年四化牽動「${curMutagensText}」並映照官祿與夫妻兩宮。今年主基調是「做減法、守主線」：上半年適合梳理方向與蓄力，下半年再順勢推進重要決定，比盲目鋪攤子更穩妥。`,
             bottleneck: `這張盤最需要留意的盲點，是遇到重要抉擇時容易思慮過深、或在心裡默默給自己上發條。與其等百分百確定才出發，不如先邁出可控的小步子，並在生活裡留足獨處與放空的餘白。`,
             yearlyHint: `今年流年牽動官祿「${careerStarsText}」與夫妻「${spouseStarsText}」兩宮，重在收束多餘消耗、守住心裡最在意的主線。`,
+            synergyNote,
           };
 
   // 3-year horoscope (2026, 2027, 2028)
@@ -969,8 +1099,11 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   return {
     input,
     trueSolar,
-    solarDateText: `${solarObj.toYmd()} ${String(trueSolar.hour).padStart(2, '0')}:${String(trueSolar.minute).padStart(2, '0')}`,
+    solarDateText: unknownTime
+      ? `${solarObj.toYmd()} (${lang === 'ja-JP' ? '時刻未定' : lang === 'zh-CN' ? '时辰未知' : '時辰未知'})`
+      : `${solarObj.toYmd()} ${String(trueSolar.hour).padStart(2, '0')}:${String(trueSolar.minute).padStart(2, '0')}`,
     lunarDateText: lunarObj.toString(),
+    ruleMeta,
     bazi: {
       pillars,
       sanHuan,

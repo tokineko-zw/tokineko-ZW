@@ -539,6 +539,246 @@ export const FORTUNE_STICKS: FortuneStick[] = [
   },
 ];
 
+const T2S_CHAR_MAP: Record<string, string> = {
+  餘: '余',
+  馀: '余',
+  籤: '签',
+  臘: '腊',
+  諸: '诸',
+  開: '开',
+  動: '动',
+  納: '纳',
+  訂: '订',
+  齋: '斋',
+  經: '经',
+  絡: '络',
+  財: '财',
+  繪: '绘',
+  會: '会',
+  親: '亲',
+  進: '进',
+  掛: '挂',
+  養: '养',
+  獵: '猎',
+  網: '网',
+  漁: '渔',
+  豎: '竖',
+  倉: '仓',
+  醫: '医',
+  詞: '词',
+  訟: '讼',
+  門: '门',
+  掃: '扫',
+  飾: '饰',
+  築: '筑',
+  壞: '坏',
+  歸: '归',
+  鑽: '钻',
+  謝: '谢',
+  遷: '迁',
+  啟: '启',
+  攢: '攒',
+  斂: '敛',
+  殯: '殡',
+  橋: '桥',
+  爐: '炉',
+  燈: '灯',
+  劍: '剑',
+  鋒: '锋',
+  澗: '涧',
+  長: '长',
+  楊: '杨',
+  靂: '雳',
+  驛: '驿',
+  蠟: '蜡',
+  釵: '钗',
+  釧: '钏',
+  頭: '头',
+  驚: '惊',
+  蟄: '蛰',
+  種: '种',
+  處: '处',
+  穀: '谷',
+  滿: '满',
+  閏: '闰',
+  針: '针',
+  塗: '涂',
+  牆: '墙',
+  蟻: '蚁',
+  馬: '马',
+  磑: '硙',
+  無: '无',
+  雜: '杂',
+  蓋: '盖',
+  斷: '断',
+  發: '发',
+  樹: '树',
+  織: '织',
+  釀: '酿',
+  醞: '酝',
+  藥: '药',
+  設: '设',
+  帳: '帐',
+  買: '买',
+  賣: '卖',
+  運: '运',
+  車: '车',
+  墳: '坟',
+  龍: '龙',
+  陰: '阴',
+  陽: '阳',
+  書: '书',
+  畫: '画',
+  禮: '礼',
+  靈: '灵',
+  寶: '宝',
+  華: '华',
+  觀: '观',
+  鋪: '铺',
+  補: '补',
+  習: '习',
+  學: '学',
+  問: '问',
+  師: '师',
+  從: '从',
+  業: '业',
+  儀: '仪',
+  慶: '庆',
+  壽: '寿',
+  喪: '丧',
+  禱: '祷',
+  祀: '祀',
+};
+
+const S2T_CHAR_MAP: Record<string, string> = {
+  馀: '餘',
+  余: '餘',
+  签: '籤',
+  腊: '臘',
+  诸: '諸',
+  开: '開',
+  动: '動',
+  纳: '納',
+  订: '訂',
+  斋: '齋',
+  经: '經',
+  络: '絡',
+  财: '財',
+  绘: '繪',
+  会: '會',
+  亲: '親',
+  进: '進',
+  挂: '掛',
+  养: '養',
+  猎: '獵',
+  网: '網',
+  渔: '漁',
+  竖: '豎',
+  仓: '倉',
+  医: '醫',
+  词: '詞',
+  讼: '訟',
+  门: '門',
+  扫: '掃',
+  饰: '飾',
+  筑: '築',
+  坏: '壞',
+  归: '歸',
+  钻: '鑽',
+  谢: '謝',
+  迁: '遷',
+  启: '啟',
+  攒: '攢',
+  敛: '斂',
+  殡: '殯',
+  桥: '橋',
+  炉: '爐',
+  灯: '燈',
+  剑: '劍',
+  锋: '鋒',
+  涧: '澗',
+  长: '長',
+  杨: '楊',
+  雳: '靂',
+  驿: '驛',
+  蜡: '蠟',
+  钗: '釵',
+  钏: '釧',
+  头: '頭',
+  惊: '驚',
+  蛰: '蟄',
+  种: '種',
+  处: '處',
+  谷: '穀',
+  满: '滿',
+  闰: '閏',
+  针: '針',
+  涂: '塗',
+  墙: '牆',
+  蚁: '蟻',
+  马: '馬',
+  硙: '磑',
+  无: '無',
+  杂: '雜',
+  盖: '蓋',
+  断: '斷',
+  发: '發',
+  树: '樹',
+  织: '織',
+  酿: '釀',
+  酝: '醞',
+  药: '藥',
+  设: '設',
+  帐: '帳',
+  买: '買',
+  卖: '賣',
+  运: '運',
+  车: '車',
+  坟: '墳',
+  龙: '龍',
+  阴: '陰',
+  阳: '陽',
+  书: '書',
+  画: '畫',
+  礼: '禮',
+  灵: '靈',
+  宝: '寶',
+  华: '華',
+  观: '觀',
+  铺: '鋪',
+  补: '補',
+  习: '習',
+  学: '學',
+  问: '問',
+  师: '師',
+  从: '從',
+  业: '業',
+  仪: '儀',
+  庆: '慶',
+  寿: '壽',
+  丧: '喪',
+  祷: '禱',
+};
+
+export function normalizeAlmanacText(text: string, lang: Lang): string {
+  if (!text) return '';
+  if (lang === 'zh-CN') {
+    return Array.from(text)
+      .map((ch) => T2S_CHAR_MAP[ch] ?? ch)
+      .join('');
+  }
+  if (lang === 'zh-TW') {
+    return Array.from(text)
+      .map((ch) => S2T_CHAR_MAP[ch] ?? ch)
+      .join('');
+  }
+  return text;
+}
+
+export function getLocalizedStickCode(stick: FortuneStick, lang: Lang): string {
+  return lang === 'zh-CN' ? stick.code.replace(/籤/g, '签') : stick.code;
+}
+
 export function getTodayAlmanac(lang: Lang): TodayAlmanac {
   const now = new Date();
   const y = now.getFullYear();
@@ -552,22 +792,31 @@ export function getTodayAlmanac(lang: Lang): TodayAlmanac {
   const yearGz = lunar.getYearInGanZhi();
   const monthGz = lunar.getMonthInGanZhi();
   const dayGz = lunar.getDayInGanZhi();
-  const dayNaYin = lunar.getDayNaYin();
-  const jieQi = lunar.getJieQi() || '';
-  const yi = (lunar.getDayYi() || []).slice(0, 4);
-  const ji = (lunar.getDayJi() || []).slice(0, 4);
+  const dayNaYin = normalizeAlmanacText(lunar.getDayNaYin(), lang);
+  const jieQi = normalizeAlmanacText(lunar.getJieQi() || '', lang);
+  const yi = (lunar.getDayYi() || [])
+    .slice(0, 4)
+    .map((item) => normalizeAlmanacText(item, lang));
+  const ji = (lunar.getDayJi() || [])
+    .slice(0, 4)
+    .map((item) => normalizeAlmanacText(item, lang));
 
   const solarLabel =
     lang === 'ja-JP'
       ? `${y}年${m}月${d}日`
       : `${y} 年 ${m} 月 ${d} 日`;
 
+  const lunarMonthDay = normalizeAlmanacText(
+    `${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`,
+    lang
+  );
+
   const lunarLabel =
     lang === 'ja-JP'
-      ? `旧暦 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`
+      ? `旧暦 ${lunarMonthDay}`
       : lang === 'zh-CN'
-        ? `农历 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`
-        : `農曆 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+        ? `农历 ${lunarMonthDay}`
+        : `農曆 ${lunarMonthDay}`;
 
   const ganZhiLine =
     lang === 'ja-JP'

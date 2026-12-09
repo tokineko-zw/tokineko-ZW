@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, HelpCircle, Sparkles, X } from 'lucide-react';
 import type { ElementKey, FullChartResult } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
 import {
@@ -115,6 +115,8 @@ export function BaziChartSection({
   const [selectedLiuNianYear, setSelectedLiuNianYear] = useState<number | null>(2026);
   const [selectedLiuYueIdx, setSelectedLiuYueIdx] = useState<number | null>(null);
   const [activeTerm, setActiveTerm] = useState<TermExplanation | null>(null);
+  const [showStrengthScope, setShowStrengthScope] = useState<boolean>(false);
+  const unknownTime = Boolean(chart.ruleMeta?.unknownTime);
 
   const openTerm = (rawTerm: string, contextNote?: string) => {
     setActiveTerm(lookupBaziTerm(rawTerm, lang, contextNote));
@@ -261,9 +263,40 @@ export function BaziChartSection({
             clickHint: '點擊盤中任意柱位、十神、星運、納音、神煞或干支留意詞條，可彈窗查看白話詳解與古籍出處',
             modalSourceLabel: '古籍出處與原典',
             modalFormulaLabel: '傳統查法／口訣',
-            modalClose: '關閉',
-            contextPillar: (colTitle: string, gz: string, naYin: string) => `本盤【${colTitle}】：${gz} · ${naYin}`,
-            contextInPillar: (colTitle: string, gz: string) => `落於本盤【${colTitle} ${gz}】`,
+          modalClose: '關閉',
+          contextPillar: (colTitle: string, gz: string, naYin: string) => `本盤【${colTitle}】：${gz} · ${naYin}`,
+          contextInPillar: (colTitle: string, gz: string) => `落於本盤【${colTitle} ${gz}】`,
+        };
+
+  const quickCardUi =
+    lang === 'ja-JP'
+      ? {
+          kicker: '30秒・白話命格サマリー',
+          dmLabel: '日干・旺衰',
+          favLabel: 'バランス喜用',
+          luckLabel: '現在の大運・流年',
+          unknownCol: '時刻未定',
+          dstTag: '中国夏時間(-60m)補正済',
+          scopeBtn: '算出基準',
+        }
+      : lang === 'zh-CN'
+        ? {
+            kicker: '30 秒白话命格速览',
+            dmLabel: '日主与旺衰',
+            favLabel: '扶抑喜用参考',
+            luckLabel: '当下大运与流年',
+            unknownCol: '时辰未知',
+            dstTag: '已扣减历史夏令时 -60m',
+            scopeBtn: '计算口径',
+          }
+        : {
+            kicker: '30 秒白話命格速覽',
+            dmLabel: '日主與旺衰',
+            favLabel: '扶抑喜用參考',
+            luckLabel: '當下大運與流年',
+            unknownCol: '時辰未知',
+            dstTag: '已扣減歷史夏令時 -60m',
+            scopeBtn: '計算口徑',
           };
 
   const termBtnClass =
@@ -271,24 +304,45 @@ export function BaziChartSection({
 
   // Assemble live matrix columns: 4 Natal + optional 3 SanHuan + live DaYun / LiuNian / LiuYue
   const matrixColumns = useMemo<MatrixColumn[]>(() => {
-    const cols: MatrixColumn[] = bazi.pillars.map((p, idx) => ({
-      key: `natal-${idx}`,
-      title: t.bazi.pillars[idx],
-      tenGod: p.tenGod,
-      gan: p.gan,
-      zhi: p.zhi,
-      ganElement: p.ganElement,
-      zhiElement: p.zhiElement,
-      hiddenStems: p.hiddenStems,
-      lifeStage: p.lifeStage,
-      selfSeat: p.selfSeat,
-      xunKong: p.xunKong,
-      naYin: p.naYin,
-      shenSha: p.pillarShenSha,
-      kind: idx === 2 ? 'day' : 'natal',
-    }));
+    const cols: MatrixColumn[] = bazi.pillars.map((p, idx) => {
+      if (unknownTime && idx === 3) {
+        return {
+          key: 'natal-3-unknown',
+          title: t.bazi.pillars[idx],
+          subLabel: quickCardUi.unknownCol,
+          tenGod: '—',
+          gan: '？',
+          zhi: '？',
+          ganElement: 'earth',
+          zhiElement: 'earth',
+          hiddenStems: [],
+          lifeStage: '—',
+          selfSeat: '—',
+          xunKong: '—',
+          naYin: '—',
+          shenSha: [],
+          kind: 'natal',
+        };
+      }
+      return {
+        key: `natal-${idx}`,
+        title: t.bazi.pillars[idx],
+        tenGod: p.tenGod,
+        gan: p.gan,
+        zhi: p.zhi,
+        ganElement: p.ganElement,
+        zhiElement: p.zhiElement,
+        hiddenStems: p.hiddenStems,
+        lifeStage: p.lifeStage,
+        selfSeat: p.selfSeat,
+        xunKong: p.xunKong,
+        naYin: p.naYin,
+        shenSha: p.pillarShenSha,
+        kind: idx === 2 ? 'day' : 'natal',
+      };
+    });
 
-    if (showSanHuan && bazi.sanHuan?.length) {
+    if (showSanHuan && bazi.sanHuan?.length && !unknownTime) {
       bazi.sanHuan.forEach((sh) => {
         cols.push({
           key: `sh-${sh.key}`,
@@ -313,7 +367,7 @@ export function BaziChartSection({
       cols.push({
         key: `dy-${activeDaYun.startYear}`,
         title: ui.transitLabels.daYun,
-        subLabel: `${activeDaYun.startAge}${t.bazi.ageUnit}`,
+        subLabel: `${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit}`,
         tenGod: activeDaYun.tenGod,
         gan: activeDaYun.gan,
         zhi: activeDaYun.zhi,
@@ -333,7 +387,7 @@ export function BaziChartSection({
       cols.push({
         key: `ln-${activeLiuNian.year}`,
         title: ui.transitLabels.liuNian,
-        subLabel: `${activeLiuNian.year}`,
+        subLabel: `${activeLiuNian.year} · ${activeLiuNian.age}${t.bazi.ageUnit}`,
         tenGod: activeLiuNian.tenGod,
         gan: activeLiuNian.gan,
         zhi: activeLiuNian.zhi,
@@ -370,16 +424,18 @@ export function BaziChartSection({
     }
 
     return cols;
-  }, [bazi.pillars, bazi.sanHuan, showSanHuan, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, t.bazi.ageUnit, ui.transitLabels]);
+  }, [bazi.pillars, bazi.sanHuan, showSanHuan, unknownTime, quickCardUi.unknownCol, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, t.bazi.ageUnit, ui.transitLabels]);
 
-  // Real-time 干支留意 across Natal 4 pillars + active DaYun/LiuNian/LiuYue
+  // Real-time 干支留意 across Natal 4 (or 3 if unknownTime) pillars + active DaYun/LiuNian/LiuYue
   const liveNotices = useMemo(() => {
-    const refs: GanZhiColRef[] = bazi.pillars.map((p, idx) => ({
-      label: t.bazi.pillars[idx],
-      gan: p.gan,
-      zhi: p.zhi,
-      isTransit: false,
-    }));
+    const refs: GanZhiColRef[] = bazi.pillars
+      .filter((_, idx) => !(unknownTime && idx === 3))
+      .map((p, idx) => ({
+        label: t.bazi.pillars[idx],
+        gan: p.gan,
+        zhi: p.zhi,
+        isTransit: false,
+      }));
     if (activeDaYun) {
       refs.push({ label: ui.transitLabels.daYun, gan: activeDaYun.gan, zhi: activeDaYun.zhi, isTransit: true });
     }
@@ -459,16 +515,29 @@ export function BaziChartSection({
           </div>
         </div>
 
-        {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms) */}
+        {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms · Rules) */}
         <div className="text-[11px] text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
           <span className="font-sans text-[#4A463F]">{lunarDateText}</span>
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span>
-            {t.form.trueSolarLabel} {trueSolar.formatted.slice(11)} ({trueSolar.offsetMinutes >= 0 ? '+' : ''}
-            {trueSolar.offsetMinutes}m)
+            {unknownTime
+              ? quickCardUi.unknownCol
+              : `${t.form.trueSolarLabel} ${trueSolar.formatted.slice(11)} (${trueSolar.offsetMinutes >= 0 ? '+' : ''}${trueSolar.offsetMinutes}m)`}
           </span>
+          {chart.ruleMeta?.dstDeducted && !unknownTime && (
+            <>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span className="font-sans text-[#B25749]">{quickCardUi.dstTag}</span>
+            </>
+          )}
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>
+          {chart.ruleMeta?.lateZiLabel && !unknownTime && (
+            <>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span className="font-sans text-[#8C7A62]">{chart.ruleMeta.lateZiLabel}</span>
+            </>
+          )}
           {viewMode === 'pro' && (
             <>
               <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
@@ -481,6 +550,50 @@ export function BaziChartSection({
               </span>
             </>
           )}
+        </div>
+
+        {/* 30-Second Plain-Language Overview Card (friendly entry before the dense fine matrix) */}
+        <div className="rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B25749]">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{quickCardUi.kicker}</span>
+            </div>
+            <span className="text-[10px] text-[#8C847A]">{chart.ruleMeta?.ageSystemLabel}</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+              <div className="text-[10px] text-[#8C847A]">{quickCardUi.dmLabel}</div>
+              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                <span className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
+                  {bazi.dayMaster}{ELEMENT_STYLE[bazi.dayMasterElement].char}
+                </span>
+                {' · '}
+                {bazi.strength.levelLabel}
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+              <div className="text-[10px] text-[#8C847A]">{quickCardUi.favLabel}</div>
+              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                {bazi.strength.favorableElements.map((el) => ELEMENT_STYLE[el].char).join(' · ')}
+                <span className="font-sans font-normal text-[11px] text-[#7C756A] ml-1.5">
+                  ({bazi.pillars[2].naYin})
+                </span>
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+              <div className="text-[10px] text-[#8C847A]">{quickCardUi.luckLabel}</div>
+              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                {activeDaYun
+                  ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
+                  : '—'}
+                {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
+            {chart.juniorReading.yearlyHint}
+          </p>
         </div>
 
         {/* Quiet 1-line Glossary Affordance Tip */}
@@ -956,7 +1069,7 @@ export function BaziChartSection({
           <div className="space-y-4 pt-2 border-t border-[#EDE8DF]">
             {/* Tier 1: 十年大運 */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => openTerm(ui.transitLabels.daYun, bazi.solarTerms.startYunText)}
@@ -964,7 +1077,9 @@ export function BaziChartSection({
                 >
                   {t.bazi.dayunTitle}
                 </button>
-                <span className="text-[11px] text-[#8C847A]">{bazi.solarTerms.startYunText}</span>
+                <span className="text-[11px] text-[#8C847A]">
+                  {bazi.solarTerms.startYunText} · {chart.ruleMeta?.ageSystemLabel}
+                </span>
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {bazi.daYun.map((dy, i) => {
@@ -1236,7 +1351,18 @@ export function BaziChartSection({
       {/* Day Master Strength & Weighted Five-Element Balance + TiaoHou Reference */}
       <div className="space-y-3 pt-3 border-t border-[#EDE8DF]">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#1E1D1B]">{ui.strengthTitle}</span>
+          <div className="inline-flex items-center gap-2">
+            <span className="font-medium text-[#1E1D1B]">{ui.strengthTitle}</span>
+            <button
+              type="button"
+              onClick={() => setShowStrengthScope((v) => !v)}
+              className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+              aria-expanded={showStrengthScope}
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>{quickCardUi.scopeBtn}</span>
+            </button>
+          </div>
           <span className="text-[#6A655D] tabular-nums">
             {t.bazi.dayMaster}{' '}
             <strong className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
@@ -1246,6 +1372,18 @@ export function BaziChartSection({
             {bazi.xunKong}
           </span>
         </div>
+
+        {showStrengthScope && (
+          <div className="rounded-lg bg-[#F6F3EC] border border-[#E5DFD5] px-3 py-2 text-[11px] text-[#5C564E] leading-relaxed">
+            {bazi.strength.scopeNote}
+          </div>
+        )}
+
+        {bazi.strength.extremeHint && (
+          <div className="rounded-lg bg-[#FAF4EA] border border-[#E6D5BC] px-3 py-2 text-[11px] text-[#7A542A] leading-relaxed">
+            {bazi.strength.extremeHint}
+          </div>
+        )}
 
         {/* Same-Party vs Other-Party Dual Bar */}
         <div className="space-y-1">

@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Keyboard, MapPin } from 'lucide-react';
-import type { BirthInput } from '../lib/astroEngine';
+import { ChevronDown, ChevronUp, Clock, Keyboard, MapPin, SlidersHorizontal } from 'lucide-react';
+import type { BirthInput, LateZiRule, LeapMonthRule, ZiweiSchool } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
-import { REGIONS, resolveCityLocally, type CityOption } from '../lib/locations';
+import { isChinaHistoricalDst, REGIONS, resolveCityLocally, type CityOption } from '../lib/locations';
 
 interface BirthFieldsProps {
   value: BirthInput;
@@ -84,8 +84,20 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   const safeDay = Math.min(day, maxDays);
 
   const [showQuickInput, setShowQuickInput] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [quickText, setQuickText] = useState('');
   const [quickError, setQuickError] = useState('');
+
+  const unknownTime = Boolean(value.unknownTime);
+  const applyChinaDst = value.applyChinaDst !== false;
+  const lateZiRule: LateZiRule = value.lateZiRule === 'forward' ? 'forward' : 'current';
+  const ziweiSchool: ZiweiSchool = value.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
+  const leapMonthRule: LeapMonthRule = value.leapMonthRule === 'prev' ? 'prev' : 'split15';
+
+  const isInChinaDst = useMemo(() => {
+    if (value.calendar !== 'solar' || unknownTime) return false;
+    return isChinaHistoricalDst(year, month, safeDay, value.hour, activeRegion.id);
+  }, [value.calendar, unknownTime, year, month, safeDay, value.hour, activeRegion.id]);
 
   // Group cities by province/sub-region for <optgroup>
   const groupedCities = useMemo(() => {
@@ -196,6 +208,19 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           lunarTag: '旧暦',
           citySelectLabel: '詳細地域・都市（選択式）',
           lonHint: '真太陽時基準経度',
+          unknownTimeLabel: '出生時刻が不明（三柱で簡易排盤）',
+          unknownTimeHint: '年・月・日の三柱で五行と気質の土台を算出します。紫微十二宮は時刻により変動するため、精密鑑定は時刻確認後の反推定盤がおすすめです。',
+          dstDetected: '1986–1991年中国サマータイム期間を検出：自動で1時間差し引き補正',
+          advToggle: '詳細排盤ルール（晩子時・紫微流派・閏月）',
+          lateZiTitle: '晩子時（23:00–00:00）の日柱切替',
+          lateZiCurrent: '当日扱い（主流・不換日柱）',
+          lateZiForward: '翌日扱い（23時で日柱切替）',
+          ziweiSchoolTitle: '紫微斗数・四化流派',
+          ziweiDefault: '通行全書（三合標準四化）',
+          ziweiZhongzhou: '中州派（中州安星・四化）',
+          leapRuleTitle: '旧暦閏月の扱い（紫微）',
+          leapSplit: '15日境界（前半前月／後半翌月）',
+          leapPrev: '一律前月扱い',
         }
       : lang === 'zh-TW'
         ? {
@@ -212,6 +237,19 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             lunarTag: '農曆',
             citySelectLabel: '詳細省市／縣市（下拉選擇）',
             lonHint: '真太陽時校準經度',
+            unknownTimeLabel: '不確定出生時辰（三柱排盤）',
+            unknownTimeHint: '已切換為八字「年、月、日」三柱模式，時柱留白不參與五行權重；紫微十二宮高度依賴準確時辰，排盤後可預約時辰反推定盤。',
+            dstDetected: '偵測到中國大陸 1986–1991 歷史夏令時區間，已自動扣減 1 小時',
+            advToggle: '進階排盤設定（晚子時／紫微四化流派／閏月）',
+            lateZiTitle: '晚子時（23:00–00:00）日柱規則',
+            lateZiCurrent: '當日日柱（主流不換日）',
+            lateZiForward: '次日日柱（23:00 換日）',
+            ziweiSchoolTitle: '紫微斗數流派與四化版本',
+            ziweiDefault: '通行全書（三合標準四化）',
+            ziweiZhongzhou: '中州派（中州安星與四化）',
+            leapRuleTitle: '農曆閏月處理（紫微）',
+            leapSplit: '十五日為界（前算上月、後算下月）',
+            leapPrev: '一律算上月',
           }
         : {
             dateTimeLabel: '出生日期与时间（年・月・日・时・分）',
@@ -227,6 +265,19 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             lunarTag: '农历',
             citySelectLabel: '详细省市 / 县市（下拉选择）',
             lonHint: '真太阳时校准经度',
+            unknownTimeLabel: '不确定出生时辰（三柱排盘）',
+            unknownTimeHint: '已切换为八字「年、月、日」三柱模式，时柱留白不计入五行权重；紫微十二宫高度依赖准确时辰，排盘后可预约时辰反推定盘。',
+            dstDetected: '检测到中国大陆 1986–1991 历史夏令时区间，已自动扣减 1 小时',
+            advToggle: '进阶排盘设置（晚子时 / 紫微四化流派 / 闰月）',
+            lateZiTitle: '晚子时（23:00–00:00）日柱规则',
+            lateZiCurrent: '当日日柱（主流不换日）',
+            lateZiForward: '次日日柱（23:00 换日）',
+            ziweiSchoolTitle: '紫微斗数流派与四化版本',
+            ziweiDefault: '通行全书（三合标准四化）',
+            ziweiZhongzhou: '中州派（中州安星与四化）',
+            leapRuleTitle: '农历闰月处理（紫微）',
+            leapSplit: '十五日为界（前算上月、后算下月）',
+            leapPrev: '一律算上月',
           };
 
   const selectClass =
@@ -409,8 +460,11 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             id={`${idPrefix}-hour`}
             aria-label="Hour"
             value={value.hour}
+            disabled={unknownTime}
             onChange={(e) => update('hour', Number(e.target.value))}
-            className={`${selectClass} font-mono tabular-nums col-span-2 sm:col-span-1`}
+            className={`${selectClass} font-mono tabular-nums col-span-2 sm:col-span-1 ${
+              unknownTime ? 'opacity-45 cursor-not-allowed bg-[#F1ECE2]' : ''
+            }`}
           >
             {HOURS.map((h) => (
               <option key={h} value={h}>
@@ -424,8 +478,11 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             id={`${idPrefix}-minute`}
             aria-label="Minute"
             value={value.minute}
+            disabled={unknownTime}
             onChange={(e) => update('minute', Number(e.target.value))}
-            className={`${selectClass} font-mono tabular-nums`}
+            className={`${selectClass} font-mono tabular-nums ${
+              unknownTime ? 'opacity-45 cursor-not-allowed bg-[#F1ECE2]' : ''
+            }`}
           >
             {MINUTES.map((m) => (
               <option key={m} value={m}>
@@ -435,27 +492,63 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </select>
         </div>
 
-        {/* Quiet live confirmation line */}
-        <div className="text-[11px] text-[#7C756A] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="font-sans text-[#B25749] font-medium">
-            {value.calendar === 'lunar' ? labels.lunarTag : labels.solarTag}
-          </span>
-          <span>
-            {year}年
-            {value.calendar === 'lunar'
-              ? (lang === 'zh-TW' ? LUNAR_MONTHS_TW[month - 1] : LUNAR_MONTHS[month - 1])
-              : `${String(month).padStart(2, '0')}月`}
-            {value.calendar === 'lunar'
-              ? (LUNAR_DAYS[safeDay - 1] || `${safeDay}日`)
-              : `${String(safeDay).padStart(2, '0')}日`}
-          </span>
-          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-          <span>
-            {String(value.hour).padStart(2, '0')}:{String(value.minute).padStart(2, '0')}（{getShichenLabel(value.hour, lang)}）
-          </span>
-          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-          <span className="font-sans">{getYearGanZhi(year, lang)}</span>
+        {/* Unknown Birth Time Toggle + Quiet live confirmation line */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="text-[11px] text-[#7C756A] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-sans text-[#B25749] font-medium">
+              {value.calendar === 'lunar' ? labels.lunarTag : labels.solarTag}
+            </span>
+            <span>
+              {year}年
+              {value.calendar === 'lunar'
+                ? (lang === 'zh-TW' ? LUNAR_MONTHS_TW[month - 1] : LUNAR_MONTHS[month - 1])
+                : `${String(month).padStart(2, '0')}月`}
+              {value.calendar === 'lunar'
+                ? (LUNAR_DAYS[safeDay - 1] || `${safeDay}日`)
+                : `${String(safeDay).padStart(2, '0')}日`}
+            </span>
+            <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+            <span>
+              {unknownTime
+                ? (lang === 'ja-JP' ? '時刻未定（三柱）' : lang === 'zh-TW' ? '時辰未知（三柱）' : '时辰未知（三柱）')
+                : `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}（${getShichenLabel(value.hour, lang)}）`}
+            </span>
+            <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+            <span className="font-sans">{getYearGanZhi(year, lang)}</span>
+          </div>
+
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#5C564E] hover:text-[#1E1D1B] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={unknownTime}
+              onChange={(e) => update('unknownTime', e.target.checked)}
+              className="w-3.5 h-3.5 accent-[#B25749] rounded cursor-pointer"
+            />
+            <Clock className="w-3.5 h-3.5 text-[#8C7A62]" />
+            <span>{labels.unknownTimeLabel}</span>
+          </label>
         </div>
+
+        {unknownTime && (
+          <div className="rounded-xl bg-[#FAF4EA] border border-[#E5D4BA] px-3.5 py-2 text-[11px] text-[#7A542A] leading-relaxed">
+            {labels.unknownTimeHint}
+          </div>
+        )}
+
+        {isInChinaDst && (
+          <div className="rounded-xl bg-[#FDECE9]/65 border border-[#E4B8B0] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E3529]">
+            <span>{labels.dstDetected}</span>
+            <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer select-none shrink-0">
+              <input
+                type="checkbox"
+                checked={applyChinaDst}
+                onChange={(e) => update('applyChinaDst', e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#B25749] cursor-pointer"
+              />
+              <span>{lang === 'ja-JP' ? '自動補正ON' : lang === 'zh-TW' ? '自動扣減 1 小時' : '自动扣减 1 小时'}</span>
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Row 3: Structured Region Dropdown + Grouped Province/City Select Dropdown (Zero Typos) */}
@@ -504,6 +597,59 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             ))}
           </select>
         </label>
+      </div>
+
+      {/* Collapsible Advanced Astrology Rules (Late-Zi, Ziwei School/Sihua, Leap Month) */}
+      <div className="pt-1">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-[11px] text-[#7C756A] hover:text-[#1E1D1B] transition-colors cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#8C7A62]" />
+          <span>{labels.advToggle}</span>
+          {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        {showAdvanced && (
+          <div className="mt-2.5 rounded-xl bg-[#F6F3EC]/80 border border-[#E5DFD5] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <label className="space-y-1">
+              <span className="block text-[11px] text-[#6A655D]">{labels.lateZiTitle}</span>
+              <select
+                value={lateZiRule}
+                onChange={(e) => update('lateZiRule', e.target.value as LateZiRule)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+              >
+                <option value="current">{labels.lateZiCurrent}</option>
+                <option value="forward">{labels.lateZiForward}</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="block text-[11px] text-[#6A655D]">{labels.ziweiSchoolTitle}</span>
+              <select
+                value={ziweiSchool}
+                onChange={(e) => update('ziweiSchool', e.target.value as ZiweiSchool)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+              >
+                <option value="default">{labels.ziweiDefault}</option>
+                <option value="zhongzhou">{labels.ziweiZhongzhou}</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="block text-[11px] text-[#6A655D]">{labels.leapRuleTitle}</span>
+              <select
+                value={leapMonthRule}
+                onChange={(e) => update('leapMonthRule', e.target.value as LeapMonthRule)}
+                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+              >
+                <option value="split15">{labels.leapSplit}</option>
+                <option value="prev">{labels.leapPrev}</option>
+              </select>
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );

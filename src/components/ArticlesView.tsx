@@ -79,47 +79,387 @@ const COPY: Record<
   },
 };
 
-function renderSafeArticleBlocks(content: string): React.ReactNode[] {
-  const blocks = content
-    .split(/\n{2,}/)
-    .map((b) => b.trim())
-    .filter(Boolean);
+function isSafeHref(url: string): boolean {
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
-  return blocks.map((block, idx) => {
-    if (block.startsWith('## ')) {
-      return (
-        <h2
-          key={idx}
-          className="text-lg sm:text-xl font-serif font-semibold text-[#1E1D1B] pt-4 pb-1 border-b border-[#EDE8DF]"
+function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
+  // Matches [label](url), **bold**, `code`, ~~strike~~, *italic*, or bare https:// URLs via pure React nodes
+  const tokenRegex =
+    /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|~~([^~]+)~~|\*([^*\n]+)\*|(https?:\/\/[^\s)）\]】。,，;；!?！？]+)/g;
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let part = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    if (match[1] && match[2]) {
+      const label = match[1];
+      const href = match[2];
+      if (isSafeHref(href)) {
+        const isSameOrigin =
+          typeof window !== 'undefined' && href.startsWith(window.location.origin);
+        nodes.push(
+          <a
+            key={`${keyPrefix}-lnk-${part++}`}
+            href={href}
+            target={isSameOrigin || href.startsWith('/') ? undefined : '_blank'}
+            rel={isSameOrigin || href.startsWith('/') ? undefined : 'noopener noreferrer'}
+            className="text-[#B25749] underline underline-offset-4 hover:text-[#8E3F33] break-all transition-colors"
+          >
+            {label}
+          </a>
+        );
+      } else {
+        nodes.push(label);
+      }
+    } else if (match[3]) {
+      nodes.push(
+        <strong key={`${keyPrefix}-b-${part++}`} className="font-semibold text-[#1E1D1B]">
+          {match[3]}
+        </strong>
+      );
+    } else if (match[4]) {
+      nodes.push(
+        <code
+          key={`${keyPrefix}-c-${part++}`}
+          className="px-1.5 py-0.5 rounded bg-[#F0EAE0] text-[#7A3E33] font-mono text-[0.88em]"
         >
-          {block.slice(3).trim()}
+          {match[4]}
+        </code>
+      );
+    } else if (match[5]) {
+      nodes.push(
+        <del key={`${keyPrefix}-s-${part++}`} className="text-[#8C847A] line-through">
+          {match[5]}
+        </del>
+      );
+    } else if (match[6]) {
+      nodes.push(
+        <em key={`${keyPrefix}-i-${part++}`} className="italic text-[#4A463F]">
+          {match[6]}
+        </em>
+      );
+    } else if (match[7]) {
+      const bareUrl = match[7];
+      if (isSafeHref(bareUrl)) {
+        nodes.push(
+          <a
+            key={`${keyPrefix}-url-${part++}`}
+            href={bareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#B25749] underline underline-offset-4 hover:text-[#8E3F33] break-all transition-colors"
+          >
+            {bareUrl}
+          </a>
+        );
+      } else {
+        nodes.push(bareUrl);
+      }
+    }
+
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+type TableAlign = 'left' | 'center' | 'right';
+
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('-')) return false;
+  const cells = splitTableRow(trimmed);
+  return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function parseTableAlignments(line: string): TableAlign[] {
+  return splitTableRow(line).map((cell) => {
+    const starts = cell.startsWith(':');
+    const ends = cell.endsWith(':');
+    if (starts && ends) return 'center';
+    if (ends) return 'right';
+    return 'left';
+  });
+}
+
+function alignClass(align: TableAlign | undefined): string {
+  if (align === 'center') return 'text-center';
+  if (align === 'right') return 'text-right';
+  return 'text-left';
+}
+
+interface ParsedArticleOutput {
+  nodes: React.ReactNode[];
+  toc: { id: string; text: string }[];
+}
+
+function renderSafeArticleBlocks(content: string): ParsedArticleOutput {
+  const rawLines = content.replace(/\r\n/g, '\n').split('\n');
+  const nodes: React.ReactNode[] = [];
+  const toc: { id: string; text: string }[] = [];
+
+  let i = 0;
+  let keyIdx = 0;
+
+  while (i < rawLines.length) {
+    const line = rawLines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    // Horizontal Rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      nodes.push(<hr key={keyIdx++} className="my-5 border-t border-[#E5DFD5]" />);
+      i += 1;
+      continue;
+    }
+
+    // Standalone Safe Image: ![caption](url)
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (imgMatch && isSafeHref(imgMatch[2])) {
+      const alt = imgMatch[1].trim();
+      const src = imgMatch[2].trim();
+      nodes.push(
+        <figure key={keyIdx++} className="my-4 space-y-2">
+          <img
+            src={src}
+            alt={alt || '文章插图'}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="w-full rounded-xl border border-[#DFD9CE] object-cover max-h-[420px]"
+          />
+          {alt && (
+            <figcaption className="text-center text-xs text-[#8C847A]">{alt}</figcaption>
+          )}
+        </figure>
+      );
+      i += 1;
+      continue;
+    }
+
+    // H2 Heading (collect into TOC)
+    if (trimmed.startsWith('## ')) {
+      const headingText = trimmed.slice(3).trim();
+      const headingId = `sec-${toc.length + 1}`;
+      toc.push({ id: headingId, text: headingText.replace(/\*\*/g, '') });
+      nodes.push(
+        <h2
+          key={keyIdx++}
+          id={headingId}
+          className="scroll-mt-20 text-lg sm:text-xl font-serif font-semibold text-[#1E1D1B] pt-4 pb-1.5 border-b border-[#EDE8DF]"
+        >
+          {renderInlineMarkdown(headingText, `h2-${keyIdx}`)}
         </h2>
       );
+      i += 1;
+      continue;
     }
-    if (block.startsWith('### ')) {
-      return (
-        <h3 key={idx} className="text-base sm:text-lg font-serif font-semibold text-[#1E1D1B] pt-2">
-          {block.slice(4).trim()}
+
+    // H3 Heading
+    if (trimmed.startsWith('### ')) {
+      nodes.push(
+        <h3 key={keyIdx++} className="text-base sm:text-lg font-serif font-semibold text-[#1E1D1B] pt-2">
+          {renderInlineMarkdown(trimmed.slice(4).trim(), `h3-${keyIdx}`)}
         </h3>
       );
+      i += 1;
+      continue;
     }
-    const lines = block.split('\n');
-    const isBulletList = lines.every((l) => l.trim().startsWith('- ') || l.trim().startsWith('• '));
-    if (isBulletList) {
-      return (
-        <ul key={idx} className="list-disc pl-5 space-y-1.5 text-sm sm:text-base text-[#3F3C36] leading-relaxed">
-          {lines.map((line, li) => (
-            <li key={li}>{line.trim().replace(/^[-•]\s+/, '')}</li>
+
+    // GFM Markdown Table (Header line + Separator line + Body rows)
+    if (
+      trimmed.includes('|') &&
+      i + 1 < rawLines.length &&
+      isTableSeparatorLine(rawLines[i + 1])
+    ) {
+      const headers = splitTableRow(trimmed);
+      const alignments = parseTableAlignments(rawLines[i + 1]);
+      i += 2;
+
+      const bodyRows: string[][] = [];
+      while (i < rawLines.length) {
+        const rowLine = rawLines[i].trim();
+        if (!rowLine || !rowLine.includes('|')) break;
+        bodyRows.push(splitTableRow(rowLine));
+        i += 1;
+      }
+
+      const tableKey = keyIdx++;
+      nodes.push(
+        <div
+          key={tableKey}
+          className="my-4 overflow-x-auto rounded-xl border border-[#DFD9CE] bg-[#FCFBF8]"
+        >
+          <table className="w-full border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr className="bg-[#F6F3EC] border-b border-[#DFD9CE]">
+                {headers.map((h, ci) => (
+                  <th
+                    key={ci}
+                    className={`px-3.5 py-2.5 font-serif font-semibold text-[#1E1D1B] whitespace-nowrap ${alignClass(
+                      alignments[ci]
+                    )}`}
+                  >
+                    {renderInlineMarkdown(h, `th-${tableKey}-${ci}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EDE8DF]">
+              {bodyRows.map((row, ri) => (
+                <tr key={ri} className="hover:bg-[#F6F3EC]/55 transition-colors">
+                  {headers.map((_, ci) => (
+                    <td
+                      key={ci}
+                      className={`px-3.5 py-2.5 text-[#3F3C36] leading-relaxed align-top ${alignClass(
+                        alignments[ci]
+                      )}`}
+                    >
+                      {renderInlineMarkdown(row[ci] ?? '', `td-${tableKey}-${ri}-${ci}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Blockquote / Callout Box (> ...)
+    if (trimmed.startsWith('>')) {
+      const quoteLines: string[] = [];
+      while (i < rawLines.length && rawLines[i].trim().startsWith('>')) {
+        quoteLines.push(rawLines[i].trim().replace(/^>\s?/, ''));
+        i += 1;
+      }
+      let calloutBadge: string | null = null;
+      if (quoteLines[0] && /^\[!(TIP|NOTE|WARN|IMPORTANT)\]$/i.test(quoteLines[0].trim())) {
+        const kind = quoteLines.shift()!.trim().toUpperCase();
+        calloutBadge =
+          kind === '[!TIP]'
+            ? '觀象貼士'
+            : kind === '[!WARN]'
+              ? '溫柔提醒'
+              : kind === '[!IMPORTANT]'
+                ? '核心要點'
+                : '註記';
+      }
+      const bqKey = keyIdx++;
+      nodes.push(
+        <blockquote
+          key={bqKey}
+          className="my-3 border-l-2 border-[#B25749]/70 px-4 py-3 text-xs sm:text-sm text-[#4A463F] bg-[#F6F3EC]/75 rounded-r-xl leading-relaxed space-y-1"
+        >
+          {calloutBadge && (
+            <div className="text-[11px] font-serif font-semibold text-[#B25749]">
+              {calloutBadge}
+            </div>
+          )}
+          <div className="whitespace-pre-line">
+            {renderInlineMarkdown(quoteLines.join('\n'), `bq-${bqKey}`)}
+          </div>
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Bullet List (- / * / •)
+    if (/^[-•*]\s+/.test(trimmed)) {
+      const listItems: string[] = [];
+      while (i < rawLines.length && /^[-•*]\s+/.test(rawLines[i].trim())) {
+        listItems.push(rawLines[i].trim().replace(/^[-•*]\s+/, ''));
+        i += 1;
+      }
+      const ulKey = keyIdx++;
+      nodes.push(
+        <ul
+          key={ulKey}
+          className="list-disc pl-5 space-y-1.5 text-sm sm:text-base text-[#3F3C36] leading-relaxed"
+        >
+          {listItems.map((item, li) => (
+            <li key={li}>{renderInlineMarkdown(item, `ul-${ulKey}-${li}`)}</li>
           ))}
         </ul>
       );
+      continue;
     }
-    return (
-      <p key={idx} className="text-sm sm:text-base text-[#3F3C36] leading-[1.85] whitespace-pre-line">
-        {block}
+
+    // Ordered List (1. / 1、)
+    if (/^\d+[.、]\s+/.test(trimmed)) {
+      const listItems: string[] = [];
+      while (i < rawLines.length && /^\d+[.、]\s+/.test(rawLines[i].trim())) {
+        listItems.push(rawLines[i].trim().replace(/^\d+[.、]\s+/, ''));
+        i += 1;
+      }
+      const olKey = keyIdx++;
+      nodes.push(
+        <ol
+          key={olKey}
+          className="list-decimal pl-5 space-y-1.5 text-sm sm:text-base text-[#3F3C36] leading-relaxed"
+        >
+          {listItems.map((item, li) => (
+            <li key={li}>{renderInlineMarkdown(item, `ol-${olKey}-${li}`)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Normal Paragraph (consume consecutive plain lines until blank line or next block syntax)
+    const paraLines: string[] = [];
+    while (i < rawLines.length) {
+      const cur = rawLines[i].trim();
+      if (
+        !cur ||
+        cur.startsWith('## ') ||
+        cur.startsWith('### ') ||
+        cur.startsWith('>') ||
+        /^[-•*]\s+/.test(cur) ||
+        /^\d+[.、]\s+/.test(cur) ||
+        /^(-{3,}|\*{3,}|_{3,})$/.test(cur) ||
+        /^!\[([^\]]*)\]\(([^)\s]+)\)$/.test(cur) ||
+        (cur.includes('|') && i + 1 < rawLines.length && isTableSeparatorLine(rawLines[i + 1]))
+      ) {
+        break;
+      }
+      paraLines.push(rawLines[i]);
+      i += 1;
+    }
+    const pKey = keyIdx++;
+    nodes.push(
+      <p key={pKey} className="text-sm sm:text-base text-[#3F3C36] leading-[1.85] whitespace-pre-line">
+        {renderInlineMarkdown(paraLines.join('\n'), `p-${pKey}`)}
       </p>
     );
-  });
+  }
+
+  return { nodes, toc };
 }
 
 function estimateReadMinutes(text: string): number {
@@ -207,6 +547,8 @@ export function ArticlesView({
   }, [articles, filterLang, search]);
 
   if (selectedArticle) {
+    const parsedArticle = renderSafeArticleBlocks(selectedArticle.content);
+
     return (
       <article className="max-w-3xl mx-auto space-y-6">
         <button
@@ -247,8 +589,37 @@ export function ArticlesView({
             )}
           </header>
 
-          {/* Safe React Block Renderer (No dangerouslySetInnerHTML) */}
-          <div className="space-y-4">{renderSafeArticleBlocks(selectedArticle.content)}</div>
+          {/* Auto Table of Contents when article has 3+ sections */}
+          {parsedArticle.toc.length >= 3 && (
+            <nav
+              aria-label="Article table of contents"
+              className="rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-4 space-y-2"
+            >
+              <div className="text-[11px] font-serif font-semibold tracking-wider text-[#8C7A62]">
+                {lang === 'ja-JP' ? '目次' : lang === 'zh-TW' ? '本文目錄' : '本文目录'}
+              </div>
+              <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 text-xs text-[#4A463F]">
+                {parsedArticle.toc.map((item, idx) => (
+                  <li key={item.id} className="truncate">
+                    <a
+                      href={`#${item.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="hover:text-[#B25749] transition-colors"
+                    >
+                      <span className="font-mono text-[#9A9389] mr-1.5">0{idx + 1}.</span>
+                      <span>{item.text}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+
+          {/* Safe React Block Renderer (GFM Tables, Callouts, Lists, Links — No dangerouslySetInnerHTML) */}
+          <div className="space-y-4">{parsedArticle.nodes}</div>
 
           {/* Keywords Footer */}
           {selectedArticle.keywords.length > 0 && (

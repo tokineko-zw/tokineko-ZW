@@ -338,10 +338,10 @@ export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang): GanZhiNo
   const gans = cols.map((c) => c.gan);
   const zhis = cols.map((c) => c.zhi);
 
-  // Stem He & Clash
+  // Stem He & Clash (use 相合 rather than asserting full 化氣成格)
   for (const [a, b, el] of GAN_HE_PAIRS) {
     if (gans.includes(a) && gans.includes(b)) {
-      stemRelations.add(isJA ? `干合 ${a}${b}(${el})` : `${a}${b}合化${el}`);
+      stemRelations.add(isJA ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
     }
   }
   for (const [a, b] of GAN_CLASH_PAIRS) {
@@ -463,13 +463,15 @@ export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang): GanZhiNo
 }
 
 export interface DayMasterStrengthResult {
-  level: 'strong' | 'balanced' | 'weak';
+  level: 'very_strong' | 'strong' | 'balanced' | 'weak' | 'very_weak';
   levelLabel: string;
   samePartyPct: number;
   otherPartyPct: number;
   weightedScores: Record<ElementKey, number>;
   favorableElements: ElementKey[];
   tiaoHouHint: string;
+  scopeNote: string;
+  extremeHint?: string;
 }
 
 const GENERATES: Record<ElementKey, ElementKey> = {
@@ -487,18 +489,21 @@ const CONTROLLED_BY: Record<ElementKey, ElementKey> = {
 
 export function analyzeDayMasterStrength(
   pillars: { gan: string; zhi: string; ganElement: ElementKey; zhiElement: ElementKey }[],
-  lang: Lang
+  lang: Lang,
+  unknownTime = false
 ): DayMasterStrengthResult {
   const scores: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
-  const stemWeights = [10, 12, 0, 10]; // exclude Day Master itself from support count
-  const branchWeights = [12, 34, 18, 12]; // Month branch carries dominant 得令 weight
+  const stemWeights = unknownTime ? [10, 12, 0, 0] : [10, 12, 0, 10]; // exclude Day Master itself (and hour if unknown)
+  const branchWeights = unknownTime ? [12, 34, 18, 0] : [12, 34, 18, 12]; // Month branch carries dominant 得令 weight
 
   pillars.forEach((p, idx) => {
+    if (unknownTime && idx === 3) return;
     if (stemWeights[idx] > 0) {
       scores[p.ganElement] += stemWeights[idx];
     }
     const hidden = HIDDEN_STEMS_MAP[p.zhi] || [];
     const bw = branchWeights[idx];
+    if (bw <= 0) return;
     if (hidden.length === 1) {
       scores[STEM_ELEMENT[hidden[0]]] += bw;
     } else if (hidden.length === 2) {
@@ -518,33 +523,75 @@ export function analyzeDayMasterStrength(
   const samePartyPct = Math.round((sameParty / total) * 100);
   const otherPartyPct = 100 - samePartyPct;
 
-  let level: 'strong' | 'balanced' | 'weak' = 'balanced';
-  if (samePartyPct >= 55) level = 'strong';
+  let level: DayMasterStrengthResult['level'] = 'balanced';
+  if (samePartyPct >= 75) level = 'very_strong';
+  else if (samePartyPct >= 55) level = 'strong';
+  else if (samePartyPct <= 18) level = 'very_weak';
   else if (samePartyPct <= 44) level = 'weak';
 
   const levelLabel =
     lang === 'ja-JP'
-      ? level === 'strong'
-        ? '身強（旺）'
-        : level === 'weak'
-          ? '身弱（柔）'
-          : '中和（平衡）'
-      : lang === 'zh-CN'
-        ? level === 'strong'
-          ? '日主偏旺'
-          : level === 'weak'
-            ? '日主偏弱'
-            : '日主中和'
+      ? level === 'very_strong'
+        ? '極旺（専旺寄り）'
         : level === 'strong'
-          ? '日主偏旺'
-          : level === 'weak'
-            ? '日主偏弱'
-            : '日主中和';
+          ? '身強（旺）'
+          : level === 'very_weak'
+            ? '極弱（従格寄り）'
+            : level === 'weak'
+              ? '身弱（柔）'
+              : '中和（平衡）'
+      : lang === 'zh-CN'
+        ? level === 'very_strong'
+          ? '日主极旺（近专旺）'
+          : level === 'strong'
+            ? '日主偏旺'
+            : level === 'very_weak'
+              ? '日主极弱（近假从）'
+              : level === 'weak'
+                ? '日主偏弱'
+                : '日主中和'
+        : level === 'very_strong'
+          ? '日主極旺（近專旺）'
+          : level === 'strong'
+            ? '日主偏旺'
+            : level === 'very_weak'
+              ? '日主極弱（近假從）'
+              : level === 'weak'
+                ? '日主偏弱'
+                : '日主中和';
+
+  const extremeHint =
+    level === 'very_weak'
+      ? lang === 'ja-JP'
+        ? '同党が18%以下の極弱帯です。地支に強根や印星が残る場合は扶抑（印・比を喜ぶ）、無根無印なら従格の可能性もあるため歳運と併せて慎重に判断します。'
+        : lang === 'zh-CN'
+          ? '同党低于 18% 已处极弱边缘：若原局地支仍有余气通根或印星护身，仍按扶抑喜印比；若全盘无根无印，则需辨别是否入假从/从势格。'
+          : '同黨低於 18% 已處極弱邊緣：若原局地支仍有餘氣通根或印星護身，仍按扶抑喜印比；若全盤無根無印，則需辨別是否入假從／從勢格。'
+      : level === 'very_strong'
+        ? lang === 'ja-JP'
+          ? '同党が75%以上の極旺帯です。通常は食傷・財・官で洩らすのが定石ですが、専旺格に近づく場合は順勢の視点も併考します。'
+          : lang === 'zh-CN'
+            ? '同党高于 75% 已处极旺边缘：常规以食伤财官泄耗为用，若满盘一气专旺亦需参看顺势格局。'
+            : '同黨高於 75% 已處極旺邊緣：常規以食傷財官洩耗為用，若滿盤一氣專旺亦需參看順勢格局。'
+        : undefined;
+
+  const scopeNote =
+    lang === 'ja-JP'
+      ? unknownTime
+        ? '※ 出生時刻未定のため「年・月・日」三柱の天干・蔵干と月令ウェイトのみで算出（大運・流年は含みません）。'
+        : '※ 原局四柱の天干・地支蔵干および月令ウェイトのみで算出（選択中の大運・流年は含みません）。'
+      : lang === 'zh-CN'
+        ? unknownTime
+          ? '注：当前为「时辰不确定」三柱模式，仅按原局年、月、日三柱天干、地支藏干与月令权重计算（不含大运与流年）。'
+          : '注：此比例仅计原局四柱天干、地支藏干及月令得令权重（不含当前选中的大运与流年），用于判定先天旺衰基准。'
+        : unknownTime
+          ? '註：目前為「時辰不確定」三柱模式，僅按原局年、月、日三柱天干、地支藏干與月令權重計算（不含大運與流年）。'
+          : '註：此比例僅計原局四柱天干、地支藏干及月令得令權重（不含當前選中的大運與流年），用於判定先天旺衰基準。';
 
   const favorableElements: ElementKey[] =
-    level === 'strong'
+    level === 'strong' || level === 'very_strong'
       ? [GENERATES[dmEl], CONTROLS[dmEl], CONTROLLED_BY[dmEl]]
-      : level === 'weak'
+      : level === 'weak' || level === 'very_weak'
         ? [resourceEl, dmEl]
         : [GENERATES[dmEl], resourceEl];
 
@@ -584,5 +631,7 @@ export function analyzeDayMasterStrength(
     },
     favorableElements,
     tiaoHouHint,
+    scopeNote,
+    extremeHint,
   };
 }

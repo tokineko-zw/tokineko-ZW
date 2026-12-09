@@ -603,70 +603,299 @@ function escapeXml(str: string): string {
 }
 
 function getBaseUrl(req: Request): string {
-  const envUrl = process.env.APP_URL;
+  const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+  const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || '';
+  const hostWithoutPort = host.replace(/:\d+$/, '');
+  const isDomainHost = Boolean(hostWithoutPort && !net.isIP(hostWithoutPort) && hostWithoutPort !== 'localhost');
+
+  const envUrl = (process.env.APP_URL || '').trim();
   if (envUrl && envUrl !== 'MY_APP_URL' && /^https?:\/\//.test(envUrl)) {
-    return envUrl.replace(/\/+$/, '');
+    try {
+      const envHost = new URL(envUrl).hostname;
+      const envIsRawIp = Boolean(net.isIP(envHost));
+      if (!envIsRawIp || !isDomainHost) {
+        return envUrl.replace(/\/+$/, '');
+      }
+    } catch {
+      // Fall through to request host
+    }
   }
-  const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'http';
-  const host = (req.headers['x-forwarded-host'] as string) || req.get('host') || `localhost:${PORT}`;
-  return `${proto}://${host}`;
+  if (host) {
+    return `${proto}://${host}`;
+  }
+  return `http://localhost:${PORT}`;
 }
 
-function injectArticleSeoHtml(templateHtml: string, article: CmsArticle, baseUrl: string): string {
-  const pageTitle = escapeHtml(article.seoTitle || `${article.title}｜時猫觀象`);
-  const pageDesc = escapeHtml(article.seoDescription || article.excerpt);
-  const canonicalUrl = `${baseUrl}/article/${encodeURIComponent(article.slug)}`;
-  const jsonLd = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: article.title,
-    description: article.seoDescription || article.excerpt,
-    inLanguage: article.lang,
-    keywords: article.keywords.join(', '),
-    datePublished: article.createdAt,
-    dateModified: article.updatedAt,
-    publisher: {
-      '@type': 'Organization',
-      name: '時猫觀象 TOKINEKO',
-    },
-    mainEntityOfPage: canonicalUrl,
-  }).replace(/</g, '\\u003c');
+interface RouteSeoOptions {
+  title: string;
+  description: string;
+  keywords?: string;
+  canonicalUrl: string;
+  ogType?: 'website' | 'article' | 'profile';
+  ogImage?: string;
+  robots?: string;
+  jsonLd?: Record<string, unknown>;
+  rootHtml?: string;
+}
 
-  let html = templateHtml.replace(/<title>[\s\S]*?<\/title>/, `<title>${pageTitle}</title>`);
+function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
+  const safeTitle = escapeHtml(opts.title);
+  const safeDesc = escapeHtml(opts.description);
+  const safeCanonical = escapeHtml(opts.canonicalUrl);
+  const safeOgType = escapeHtml(opts.ogType || 'website');
+  const safeOgImage = escapeHtml(opts.ogImage || `${new URL(opts.canonicalUrl).origin}/og-cover.png`);
+  const safeRobots = escapeHtml(
+    opts.robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+  );
+
+  let html = templateHtml.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${safeTitle}</title>`);
   html = html.replace(
     /<meta\s+name="description"[\s\S]*?\/>/,
-    `<meta name="description" content="${pageDesc}" />`
+    () => `<meta name="description" content="${safeDesc}" />`
+  );
+  if (opts.keywords) {
+    const safeKeywords = escapeHtml(opts.keywords);
+    html = html.replace(
+      /<meta\s+name="keywords"[\s\S]*?\/>/,
+      () => `<meta name="keywords" content="${safeKeywords}" />`
+    );
+  }
+  html = html.replace(
+    /<meta\s+name="robots"[\s\S]*?\/>/,
+    () => `<meta name="robots" content="${safeRobots}" />`
+  );
+  html = html.replace(
+    /<link\s+rel="canonical"[\s\S]*?\/>/,
+    () => `<link rel="canonical" href="${safeCanonical}" />`
+  );
+  html = html.replace(
+    /<meta\s+property="og:url"[\s\S]*?\/>/,
+    () => `<meta property="og:url" content="${safeCanonical}" />`
   );
   html = html.replace(
     /<meta\s+property="og:title"[\s\S]*?\/>/,
-    `<meta property="og:title" content="${pageTitle}" />`
+    () => `<meta property="og:title" content="${safeTitle}" />`
   );
   html = html.replace(
     /<meta\s+property="og:description"[\s\S]*?\/>/,
-    `<meta property="og:description" content="${pageDesc}" />`
+    () => `<meta property="og:description" content="${safeDesc}" />`
   );
   html = html.replace(
     /<meta\s+property="og:type"[\s\S]*?\/>/,
-    `<meta property="og:type" content="article" />`
+    () => `<meta property="og:type" content="${safeOgType}" />`
   );
   html = html.replace(
-    '</head>',
-    `  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  <script type="application/ld+json">${jsonLd}</script>\n  </head>`
+    /<meta\s+property="og:image"[\s\S]*?\/>/,
+    () => `<meta property="og:image" content="${safeOgImage}" />`
   );
+  html = html.replace(
+    /<meta\s+name="twitter:title"[\s\S]*?\/>/,
+    () => `<meta name="twitter:title" content="${safeTitle}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:description"[\s\S]*?\/>/,
+    () => `<meta name="twitter:description" content="${safeDesc}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="twitter:image"[\s\S]*?\/>/,
+    () => `<meta name="twitter:image" content="${safeOgImage}" />`
+  );
+
+  if (opts.jsonLd) {
+    const safeJsonLd = JSON.stringify(opts.jsonLd).replace(/</g, '\\u003c');
+    html = html.replace(
+      /<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/,
+      () => `<script type="application/ld+json">${safeJsonLd}</script>`
+    );
+  }
+
+  if (opts.rootHtml) {
+    const safeRoot = opts.rootHtml;
+    html = html.replace('<div id="root"></div>', () => `<div id="root">${safeRoot}</div>`);
+  }
+
   return html;
 }
 
-function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: string): string {
-  const pageTitle = escapeHtml(`${bio.displayName} (${bio.handle})｜官方傳送門`);
-  const pageDesc = escapeHtml(bio.tagline || '八字 × 紫微斗數合參｜免費個人排盤與雙人合盤');
-  const canonicalUrl = `${baseUrl}/${encodeURIComponent(bio.slug)}`;
+function renderMarkdownToSafeCrawlerHtml(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  const splitRow = (line: string) =>
+    line
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim());
+  const isSep = (line: string) => {
+    const cells = splitRow(line);
+    return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+  };
 
-  let html = templateHtml.replace(/<title>[\s\S]*?<\/title>/, `<title>${pageTitle}</title>`);
-  html = html.replace(/<meta\s+name="description"[\s\S]*?\/>/, `<meta name="description" content="${pageDesc}" />`);
-  html = html.replace(/<meta\s+property="og:title"[\s\S]*?\/>/, `<meta property="og:title" content="${pageTitle}" />`);
-  html = html.replace(/<meta\s+property="og:description"[\s\S]*?\/>/, `<meta property="og:description" content="${pageDesc}" />`);
-  html = html.replace('</head>', `  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  </head>`);
-  return html;
+  let i = 0;
+  while (i < lines.length) {
+    const t = lines[i].trim();
+    if (!t) {
+      i += 1;
+      continue;
+    }
+    if (t.startsWith('## ')) {
+      out.push(`<h2>${escapeHtml(t.slice(3).trim())}</h2>`);
+      i += 1;
+      continue;
+    }
+    if (t.startsWith('### ')) {
+      out.push(`<h3>${escapeHtml(t.slice(4).trim())}</h3>`);
+      i += 1;
+      continue;
+    }
+    if (t.includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+      const headers = splitRow(t);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().includes('|')) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      const thHtml = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('');
+      const trHtml = rows
+        .map(
+          (r) => `<tr>${headers.map((_, ci) => `<td>${escapeHtml(r[ci] ?? '')}</td>`).join('')}</tr>`
+        )
+        .join('');
+      out.push(`<table><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table>`);
+      continue;
+    }
+    if (/^[-•*]\s+/.test(t)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-•*]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${escapeHtml(lines[i].trim().replace(/^[-•*]\s+/, ''))}</li>`);
+        i += 1;
+      }
+      out.push(`<ul>${items.join('')}</ul>`);
+      continue;
+    }
+    const para: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !lines[i].trim().startsWith('## ') &&
+      !lines[i].trim().startsWith('### ') &&
+      !/^[-•*]\s+/.test(lines[i].trim()) &&
+      !(lines[i].trim().includes('|') && i + 1 < lines.length && isSep(lines[i + 1]))
+    ) {
+      para.push(escapeHtml(lines[i].trim()));
+      i += 1;
+    }
+    if (para.length) {
+      out.push(`<p>${para.join('<br />')}</p>`);
+    }
+  }
+  return out.join('\n');
+}
+
+function injectArticleSeoHtml(
+  templateHtml: string,
+  article: CmsArticle,
+  baseUrl: string,
+  relatedArticles: CmsArticle[]
+): string {
+  const pageTitle = article.seoTitle || `${article.title}｜时猫观象`;
+  const pageDesc = article.seoDescription || article.excerpt;
+  const canonicalUrl = `${baseUrl}/article/${encodeURIComponent(article.slug)}`;
+  const ogImage = `${baseUrl}/og-cover.png`;
+
+  const relatedLinksHtml = relatedArticles
+    .filter((a) => a.id !== article.id)
+    .slice(0, 4)
+    .map(
+      (a) =>
+        `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a></li>`
+    )
+    .join('');
+
+  const rootHtml = `<main style="max-width:760px;margin:0 auto;padding:32px 20px;font-family:serif;color:#1E1D1B"><nav><a href="${escapeHtml(baseUrl)}/">首页</a> / <a href="${escapeHtml(baseUrl)}/articles">观象专栏</a></nav><article><h1>${escapeHtml(article.title)}</h1><p>${escapeHtml(article.excerpt)}</p>${renderMarkdownToSafeCrawlerHtml(article.content)}</article>${relatedLinksHtml ? `<section><h2>延伸阅读</h2><ul>${relatedLinksHtml}</ul></section>` : ''}</main>`;
+
+  return applySeoToHtml(templateHtml, {
+    title: pageTitle,
+    description: pageDesc,
+    keywords: article.keywords.join(','),
+    canonicalUrl,
+    ogType: 'article',
+    ogImage,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Article',
+          headline: article.title,
+          description: pageDesc,
+          image: [ogImage],
+          inLanguage: article.lang,
+          keywords: article.keywords.join(', '),
+          datePublished: article.createdAt,
+          dateModified: article.updatedAt,
+          author: {
+            '@type': 'Organization',
+            name: '时猫观象 TOKINEKO',
+            url: `${baseUrl}/`,
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: '时猫观象 TOKINEKO',
+            logo: {
+              '@type': 'ImageObject',
+              url: `${baseUrl}/favicon.svg`,
+            },
+          },
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': canonicalUrl,
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+            { '@type': 'ListItem', position: 2, name: '观象专栏', item: `${baseUrl}/articles` },
+            { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
+          ],
+        },
+      ],
+    },
+    rootHtml,
+  });
+}
+
+function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: string): string {
+  const pageTitle = `${bio.displayName} (${bio.handle})｜官方社群传送门`;
+  const pageDesc = bio.tagline || '八字 × 紫微斗数合参｜免费真太阳时个人排盘、双人合盘与预约咨询';
+  const canonicalUrl = `${baseUrl}/${encodeURIComponent(bio.slug)}`;
+  const linksListHtml = bio.links
+    .filter((l) => l.enabled)
+    .map((l) => `<li><strong>${escapeHtml(l.title)}</strong> — ${escapeHtml(l.subtitle)}</li>`)
+    .join('');
+
+  return applySeoToHtml(templateHtml, {
+    title: pageTitle,
+    description: pageDesc,
+    canonicalUrl,
+    ogType: 'profile',
+    ogImage: `${baseUrl}/og-cover.png`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      name: pageTitle,
+      url: canonicalUrl,
+      mainEntity: {
+        '@type': 'Organization',
+        name: bio.displayName,
+        description: pageDesc,
+        url: `${baseUrl}/`,
+      },
+    },
+    rootHtml: `<main style="max-width:640px;margin:0 auto;padding:32px 20px"><h1>${escapeHtml(bio.displayName)}</h1><p>${escapeHtml(pageDesc)}</p><ul>${linksListHtml}</ul><p><a href="${escapeHtml(baseUrl)}/">进入免费八字 × 紫微排盘主页</a></p></main>`,
+  });
 }
 
 async function startServer() {
@@ -1133,11 +1362,20 @@ async function startServer() {
   app.get('/sitemap.xml', (req, res) => {
     const store = ensureStore();
     const baseUrl = getBaseUrl(req);
-    const published = store.articles.filter((a) => a.status === 'published');
+    const published = store.articles
+      .filter((a) => a.status === 'published')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+    const today = new Date().toISOString().slice(0, 10);
+    const latestArticleDate = published[0]?.updatedAt.slice(0, 10) || today;
+
     const urls = [
-      `<url><loc>${escapeXml(baseUrl)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/${escapeXml(bioSlug)}</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/compatibility</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/daily</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/about</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/${escapeXml(bioSlug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       ...published.map(
         (a) =>
           `<url><loc>${escapeXml(baseUrl)}/article/${escapeXml(encodeURIComponent(a.slug))}</loc><lastmod>${escapeXml(a.updatedAt.slice(0, 10))}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
@@ -1152,7 +1390,7 @@ async function startServer() {
     const baseUrl = getBaseUrl(req);
     res
       .type('text/plain')
-      .send(`User-agent: *\nAllow: /\nDisallow: /api/admin/\nSitemap: ${baseUrl}/sitemap.xml\n`);
+      .send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${baseUrl}/sitemap.xml\n`);
   });
 
   // ========================
@@ -2023,27 +2261,227 @@ async function startServer() {
   });
 
   // ========================
-  // Vite Dev Middleware / Production Static + Dynamic Article & Bio SEO
+  // Vite Dev Middleware / Production Static + Dynamic Multi-Route SEO & Crawler Fallback
   // ========================
-  const applyDynamicSeo = (template: string, url: string, req: Request): string => {
+  const applyDynamicSeo = (
+    template: string,
+    url: string,
+    req: Request
+  ): { html: string; status: number } => {
     const cleanPath = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     const store = ensureStore();
+    const baseUrl = getBaseUrl(req);
+    const published = store.articles
+      .filter((a) => a.status === 'published')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+    if (cleanPath === '/admin') {
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '站长控制台｜时猫观象 TOKINEKO',
+          description: '时猫观象站点后台管理入口。',
+          canonicalUrl: `${baseUrl}/admin`,
+          robots: 'noindex, nofollow',
+        }),
+      };
+    }
 
     const articleMatch = cleanPath.match(/^\/article\/([^/]+)$/);
     if (articleMatch) {
       const slug = decodeURIComponent(articleMatch[1]);
-      const art = store.articles.find((a) => a.slug === slug && a.status === 'published');
+      const art = published.find((a) => a.slug === slug);
       if (art) {
-        return injectArticleSeoHtml(template, art, getBaseUrl(req));
+        return {
+          status: 200,
+          html: injectArticleSeoHtml(template, art, baseUrl, published),
+        };
       }
+      return {
+        status: 404,
+        html: applySeoToHtml(template, {
+          title: '未找到该专栏文章｜时猫观象 TOKINEKO',
+          description: '您访问的命理专栏页面不存在或已下线，请返回观象专栏浏览全部文章。',
+          canonicalUrl: `${baseUrl}/articles`,
+          robots: 'noindex, follow',
+        }),
+      };
     }
 
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
     if (cleanPath === `/${bioSlug}` || cleanPath === '/links') {
-      return injectBioSeoHtml(template, store.bioPage, getBaseUrl(req));
+      return {
+        status: 200,
+        html: injectBioSeoHtml(template, store.bioPage, baseUrl),
+      };
     }
 
-    return template;
+    if (cleanPath === '/compatibility') {
+      const canonicalUrl = `${baseUrl}/compatibility`;
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '免费双人合盘 · 八字合婚与紫微斗数情侣契合度测算｜时猫观象',
+          description:
+            '输入双方出生日期与城市，免费测算真太阳时八字五行互补、日主生克与紫微斗数夫妻宫互动，支持情侣、暧昧、夫妻与商业合伙四维合盘解析。',
+          keywords: '双人合盘,八字合婚,紫微斗数合盘,情侣契合度,免费合盘测算,五行互补,时猫观象',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'WebApplication',
+                name: '时猫观象免费双人合盘测算',
+                url: canonicalUrl,
+                applicationCategory: 'LifestyleApplication',
+                operatingSystem: 'All',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+              },
+              {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+                  { '@type': 'ListItem', position: 2, name: '双人合盘', item: canonicalUrl },
+                ],
+              },
+            ],
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费双人合盘 · 八字 × 紫微斗数契合度测算</h1><p>支持情侣恋爱、暧昧观察、婚姻伴侣与商业合伙关系，精准结合真太阳时五行互补、日主生克与紫微夫妻宫能量给出温柔解析。</p><p><a href="${escapeHtml(baseUrl)}/">返回免费个人排盘</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
+        }),
+      };
+    }
+
+    if (cleanPath === '/daily') {
+      const canonicalUrl = `${baseUrl}/daily`;
+      const now = new Date();
+      const solar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      const lunar = solar.getLunar();
+      const todayGanZhi = `${lunar.getYearInGanZhi()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`;
+      const todayLunar = `农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
+      const todayYi = (lunar.getDayYi() || []).slice(0, 5).join('、') || '静心修身';
+      const todayJi = (lunar.getDayJi() || []).slice(0, 5).join('、') || '急躁冲动';
+
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象',
+          description: `今日${todayGanZhi}（${todayLunar}），宜${todayYi}。静心摇一支宋式观象灵签，查看今日真实天干地支、五行纳音与温柔行动指引。`,
+          keywords: '每日抽签,观象灵签,今日运势,今日干支,黄历宜忌,每日一签,八字日签,时猫观象',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'WebPage',
+                name: '每日观象灵签与今日干支运势',
+                url: canonicalUrl,
+                description: `今日${todayGanZhi}（${todayLunar}），宜${todayYi}，忌${todayJi}。`,
+              },
+              {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+                  { '@type': 'ListItem', position: 2, name: '每日抽签', item: canonicalUrl },
+                ],
+              },
+            ],
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>每日观象灵签 · 今日干支运势</h1><p>今日干支：${escapeHtml(todayGanZhi)}（${escapeHtml(todayLunar)}）</p><p>今日宜：${escapeHtml(todayYi)}｜今日忌：${escapeHtml(todayJi)}</p><p><a href="${escapeHtml(baseUrl)}/">免费真太阳时八字排盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘测算</a></p></main>`,
+        }),
+      };
+    }
+
+    if (cleanPath === '/articles') {
+      const canonicalUrl = `${baseUrl}/articles`;
+      const itemsHtml = published
+        .slice(0, 30)
+        .map(
+          (a) =>
+            `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.excerpt)}</li>`
+        )
+        .join('');
+
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象',
+          description:
+            '用白话温柔拆解华盖、太极贵人、七杀、化忌、真太阳时校准与紫微十四主星，让零基础读者也能看懂自己的八字与紫微命盘。',
+          keywords: '八字科普,紫微斗数教程,神煞解释,华盖,太极贵人,真太阳时原理,命理专栏,时猫观象',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'CollectionPage',
+                name: '时猫观象 · 命理与星曜科普专栏',
+                url: canonicalUrl,
+                mainEntity: {
+                  '@type': 'ItemList',
+                  itemListElement: published.slice(0, 20).map((a, idx) => ({
+                    '@type': 'ListItem',
+                    position: idx + 1,
+                    url: `${baseUrl}/article/${encodeURIComponent(a.slug)}`,
+                    name: a.title,
+                  })),
+                },
+              },
+              {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+                  { '@type': 'ListItem', position: 2, name: '观象专栏', item: canonicalUrl },
+                ],
+              },
+            ],
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>观象专栏 · 八字神煞与紫微斗数科普</h1><ul>${itemsHtml}</ul></main>`,
+        }),
+      };
+    }
+
+    if (cleanPath === '/about') {
+      const canonicalUrl = `${baseUrl}/about`;
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO',
+          description:
+            '了解时猫观象（TOKINEKO）的真太阳时经度校准原理、八字 × 紫微双系统合参方法论、三语支持与一对一定盘咨询服务。',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'AboutPage',
+            name: '关于时猫观象 TOKINEKO',
+            url: canonicalUrl,
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>关于时猫观象 TOKINEKO</h1><p>融合子平八字与紫微斗数双系统合参，内置全球城市经度真太阳时校准与简体中文、繁体中文、日语三语界面。</p></main>`,
+        }),
+      };
+    }
+
+    // Home page ('/') — ensure canonical matches baseUrl and inject rich internal links for crawlers
+    const latestLinksHtml = published
+      .slice(0, 8)
+      .map(
+        (a) =>
+          `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a></li>`
+      )
+      .join('');
+
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参</h1><p>输入出生日期、时间与出生城市，自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/compatibility">免费双人合盘 · 八字合婚与情侣契合度测算</a></li><li><a href="${escapeHtml(baseUrl)}/daily">每日观象灵签 · 今日干支运势与宜忌</a></li><li><a href="${escapeHtml(baseUrl)}/articles">观象专栏 · 八字神煞与紫微斗数科普</a></li><li><a href="${escapeHtml(baseUrl)}/${escapeHtml(bioSlug)}">官方社群传送门</a></li></ul></nav>${latestLinksHtml ? `<section><h2>最新命理科普专栏</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
+
+    return {
+      status: 200,
+      html: applySeoToHtml(template, {
+        title: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘',
+        description:
+          '时猫观象（TOKINEKO）提供免费在线真太阳时八字排盘与紫微斗数十二宫合参，支持中国大陆、台湾、香港与日本经度校准，内置五行喜忌、神煞百科、双人合盘契合度与每日干支灵签。',
+        canonicalUrl: `${baseUrl}/`,
+        ogImage: `${baseUrl}/og-cover.png`,
+        rootHtml: homeRootHtml,
+      }),
+    };
   };
 
   if (!IS_PROD) {
@@ -2059,8 +2497,8 @@ async function startServer() {
         const url = req.originalUrl;
         let template = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
         template = await vite.transformIndexHtml(url, template);
-        template = applyDynamicSeo(template, url, req);
-        res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+        const result = applyDynamicSeo(template, url, req);
+        res.status(result.status).set({ 'Content-Type': 'text/html' }).end(result.html);
       } catch (e) {
         next(e);
       }
@@ -2071,8 +2509,8 @@ async function startServer() {
 
     app.use('*', (req, res) => {
       let template = fs.readFileSync(path.resolve(distDir, 'index.html'), 'utf8');
-      template = applyDynamicSeo(template, req.originalUrl, req);
-      res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
+      const result = applyDynamicSeo(template, req.originalUrl, req);
+      res.status(result.status).set({ 'Content-Type': 'text/html' }).end(result.html);
     });
   }
 

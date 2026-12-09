@@ -292,10 +292,40 @@ export interface TrueSolarResult {
   hour: number;
   minute: number;
   offsetMinutes: number;
+  dstDeducted: boolean;
   formatted: string;
   lon: number;
   tz: number;
   cityLabel: string;
+}
+
+/**
+ * Official Mainland China Daylight Saving Time (夏令时) windows (1986–1991).
+ * Dates are inclusive in local wall-clock time (start 02:00 → end 02:00).
+ */
+const CHINA_DST_WINDOWS: Record<number, { startM: number; startD: number; endM: number; endD: number }> = {
+  1986: { startM: 5, startD: 4, endM: 9, endD: 14 },
+  1987: { startM: 4, startD: 12, endM: 9, endD: 13 },
+  1988: { startM: 4, startD: 10, endM: 9, endD: 11 },
+  1989: { startM: 4, startD: 16, endM: 9, endD: 17 },
+  1990: { startM: 4, startD: 15, endM: 9, endD: 16 },
+  1991: { startM: 4, startD: 14, endM: 9, endD: 15 },
+};
+
+export function isChinaHistoricalDst(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  regionId: string
+): boolean {
+  if (regionId !== 'cn') return false;
+  const win = CHINA_DST_WINDOWS[year];
+  if (!win) return false;
+  const cur = month * 10000 + day * 100 + hour;
+  const start = win.startM * 10000 + win.startD * 100 + 2;
+  const end = win.endM * 10000 + win.endD * 100 + 2;
+  return cur >= start && cur < end;
 }
 
 export function calcTrueSolarTime(
@@ -304,16 +334,20 @@ export function calcTrueSolarTime(
   day: number,
   hour: number,
   minute: number,
-  loc: ResolvedLocation
+  loc: ResolvedLocation,
+  applyChinaDst = true
 ): TrueSolarResult {
+  const dstDeducted = applyChinaDst && isChinaHistoricalDst(year, month, day, hour, loc.regionId);
+  const dstOffsetMin = dstDeducted ? -60 : 0;
+
   const dt = new Date(Date.UTC(year, month - 1, day, hour, minute, 0));
   const startOfYear = new Date(Date.UTC(year, 0, 1));
   const dayOfYear = Math.floor((dt.getTime() - startOfYear.getTime()) / 86400000) + 1;
   const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
   const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
   const lonOffset = (loc.lon - loc.tz * 15) * 4;
-  const totalOffsetMin = Math.round(lonOffset + eot);
-  const adj = new Date(dt.getTime() + totalOffsetMin * 60000);
+  const solarOffsetMin = Math.round(lonOffset + eot);
+  const adj = new Date(dt.getTime() + (solarOffsetMin + dstOffsetMin) * 60000);
 
   const y = adj.getUTCFullYear();
   const m = adj.getUTCMonth() + 1;
@@ -327,7 +361,8 @@ export function calcTrueSolarTime(
     day: d,
     hour: h,
     minute: min,
-    offsetMinutes: totalOffsetMin,
+    offsetMinutes: solarOffsetMin,
+    dstDeducted,
     formatted: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')} ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`,
     lon: loc.lon,
     tz: loc.tz,
