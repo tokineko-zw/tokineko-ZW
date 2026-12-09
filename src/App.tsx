@@ -10,6 +10,7 @@ import {
   Info,
   ArrowRight,
   Link2,
+  Share2,
 } from 'lucide-react';
 import {
   computeCompatibility,
@@ -35,6 +36,8 @@ import { LinksBioView } from './components/LinksBioView';
 import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhilosophySections';
 import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { ChartPersonaCard } from './components/ChartPersonaCard';
+import { ShareChartModal } from './components/ShareChartModal';
+import type { SpiritId } from './lib/spiritPersonas';
 
 type ActiveTab = 'single' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
 
@@ -45,19 +48,19 @@ const DEFAULT_PERSON_A: BirthInput = {
   date: '1995-08-16',
   hour: 14,
   minute: 30,
-  regionId: 'tw',
-  city: '台北市',
+  regionId: 'cn',
+  city: '上海市',
 };
 
 const DEFAULT_PERSON_B: BirthInput = {
-  name: '陳先生',
+  name: '陈先生',
   gender: 'male',
   calendar: 'solar',
   date: '1993-11-22',
   hour: 9,
   minute: 15,
-  regionId: 'jp',
-  city: '東京都（渋谷 / 新宿 / 港區）',
+  regionId: 'cn',
+  city: '北京市',
 };
 
 const FALLBACK_BIO_PAGE: BioPageConfig = {
@@ -136,7 +139,7 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): { tab: ActiveTab; slug: str
 export default function App() {
   const initialRoute = useMemo(() => parseRouteFromUrl(), []);
 
-  const [lang, setLang] = useState<Lang>('zh-TW');
+  const [lang, setLang] = useState<Lang>('zh-CN');
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -153,8 +156,20 @@ export default function App() {
 
   const [conciergeOpen, setConciergeOpen] = useState<boolean>(false);
   const [conciergePrompt, setConciergePrompt] = useState<string | undefined>(undefined);
+  const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
+  const [shareSpiritId, setShareSpiritId] = useState<SpiritId | undefined>(undefined);
+
+  const openSharePoster = (spiritId?: SpiritId) => {
+    setShareSpiritId(spiritId);
+    setShareModalOpen(true);
+  };
 
   const t = I18N[lang];
+
+  useEffect(() => {
+    document.documentElement.lang =
+      lang === 'zh-CN' ? 'zh-Hans' : lang === 'ja-JP' ? 'ja' : 'zh-Hant';
+  }, [lang]);
 
   useEffect(() => {
     fetch('/api/links')
@@ -355,12 +370,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Language Switcher (繁 / 簡 / 日) */}
+          {/* Zone 3: Language Switcher (简 / 繁 / 日) */}
           <div className="flex items-center gap-1.5 text-xs shrink-0">
             {(
               [
+                { code: 'zh-CN', label: '简' },
                 { code: 'zh-TW', label: '繁' },
-                { code: 'zh-CN', label: '簡' },
                 { code: 'ja-JP', label: '日' },
               ] as const
             ).map((opt, idx) => (
@@ -512,15 +527,29 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between md:justify-end gap-3">
+              <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
                 <div className="text-xs text-[#6A655D] font-mono tabular-nums">
                   {singleChart.input.name || '命主'} · {singleChart.trueSolar.cityLabel} ·{' '}
                   {singleChart.solarDateText}
                 </div>
                 <button
                   type="button"
+                  onClick={() => openSharePoster()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B25749] bg-[#FDECE9]/55 text-[#9A3327] text-xs font-medium hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'ja-JP'
+                      ? 'シェア画像を生成'
+                      : lang === 'zh-TW'
+                        ? '生成分享海報'
+                        : '生成分享海报'}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setSingleFormOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>{singleFormOpen ? t.form.collapseToggle : t.form.editToggle}</span>
                   {singleFormOpen ? (
@@ -556,17 +585,10 @@ export default function App() {
               </form>
             )}
 
-            {/* Desktop 12-Col Asymmetric Chart Reading Grid (Top priority: BaZi Four Pillars + Ziwei) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left 5 Cols: BaZi Four Pillars */}
-              <div className="lg:col-span-5">
-                <BaziChartSection chart={singleChart} t={t} />
-              </div>
-
-              {/* Right 7 Cols: Interactive 4x4 Ziwei Dou Shu Grid */}
-              <div className="lg:col-span-7">
-                <ZiweiGridSection chart={singleChart} t={t} />
-              </div>
+            {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Spacious Ziwei 4x4 Palace Grid */}
+            <div className="space-y-6">
+              <BaziChartSection chart={singleChart} t={t} lang={lang} />
+              <ZiweiGridSection chart={singleChart} t={t} />
             </div>
 
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock */}
@@ -692,6 +714,15 @@ export default function App() {
               chart={singleChart}
               lang={lang}
               onAskConcierge={handleOpenConcierge}
+              onOpenShare={(spiritId) => openSharePoster(spiritId)}
+            />
+
+            <ShareChartModal
+              open={shareModalOpen}
+              onClose={() => setShareModalOpen(false)}
+              chart={singleChart}
+              lang={lang}
+              initialSpiritId={shareSpiritId}
             />
           </div>
         )}

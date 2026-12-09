@@ -1,9 +1,13 @@
-{$APP_DOMAIN::80} {
+{$APP_DOMAIN:shimaolab.com} {
 	encode gzip zstd
 	reverse_proxy tokineko:3000
 }
 
-{$N8N_DOMAIN:n8n.localhost} {
+{$WWW_DOMAIN:www.shimaolab.com} {
+	redir https://{$APP_DOMAIN:shimaolab.com}{uri} permanent
+}
+
+{$N8N_DOMAIN:n8n.shimaolab.com} {
 	encode gzip zstd
 	reverse_proxy n8n:5678
 }

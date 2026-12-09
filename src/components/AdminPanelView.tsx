@@ -71,7 +71,7 @@ interface ArticleDraft {
 const EMPTY_DRAFT: ArticleDraft = {
   title: '',
   slug: '',
-  lang: 'zh-TW',
+  lang: 'zh-CN',
   category: '星曜科普',
   status: 'published',
   excerpt: '',

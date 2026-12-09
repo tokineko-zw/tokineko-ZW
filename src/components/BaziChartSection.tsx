@@ -1,6 +1,15 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, X } from 'lucide-react';
 import type { ElementKey, FullChartResult } from '../lib/astroEngine';
-import type { UIStrings } from '../lib/i18n';
+import type { Lang, UIStrings } from '../lib/i18n';
+import {
+  analyzeGanZhiNotices,
+  BRANCH_ELEMENT,
+  STEM_ELEMENT,
+  type GanZhiColRef,
+} from '../lib/baziProCalc';
+import { lookupBaziTerm, type TermExplanation } from '../lib/baziGlossary';
+import { SPIRIT_MAP } from '../lib/spiritPersonas';
 
 export const ELEMENT_STYLE: Record<
   ElementKey,
@@ -55,152 +64,1215 @@ export const ELEMENT_STYLE: Record<
   },
 };
 
-const GAN_ELEMENT_MAP: Record<string, ElementKey> = {
-  甲: 'wood',
-  乙: 'wood',
-  丙: 'fire',
-  丁: 'fire',
-  戊: 'earth',
-  己: 'earth',
-  庚: 'metal',
-  辛: 'metal',
-  壬: 'water',
-  癸: 'water',
-};
-
-const ZHI_ELEMENT_MAP: Record<string, ElementKey> = {
-  寅: 'wood',
-  卯: 'wood',
-  巳: 'fire',
-  午: 'fire',
-  辰: 'earth',
-  戌: 'earth',
-  丑: 'earth',
-  未: 'earth',
-  申: 'metal',
-  酉: 'metal',
-  亥: 'water',
-  子: 'water',
-};
-
 const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 
-export function BaziChartSection({ chart, t }: { chart: FullChartResult; t: UIStrings }) {
+interface MatrixColumn {
+  key: string;
+  title: string;
+  subLabel?: string;
+  tenGod: string;
+  gan: string;
+  zhi: string;
+  ganElement: ElementKey;
+  zhiElement: ElementKey;
+  hiddenStems: { gan: string; tenGod: string }[];
+  lifeStage: string;
+  selfSeat: string;
+  xunKong: string;
+  naYin: string;
+  shenSha: string[];
+  kind: 'natal' | 'day' | 'sanhuan' | 'transit';
+}
+
+function inferLangFromStrings(t: UIStrings): Lang {
+  if (t.bazi.ageUnit === '歳') return 'ja-JP';
+  if (t.bazi.sectionTitle.includes('盘')) return 'zh-CN';
+  return 'zh-TW';
+}
+
+export function BaziChartSection({
+  chart,
+  t,
+  lang: langProp,
+}: {
+  chart: FullChartResult;
+  t: UIStrings;
+  lang?: Lang;
+}) {
+  const lang = langProp || inferLangFromStrings(t);
   const { bazi, trueSolar, lunarDateText } = chart;
 
+  const [viewMode, setViewMode] = useState<'pro' | 'compact'>('pro');
+  const [showSanHuan, setShowSanHuan] = useState(false);
+
+  // Default to the DaYun & LiuNian containing 2026 so the fine chart starts live right away
+  const defaultDaYunIdx = useMemo(() => {
+    const found = bazi.daYun.findIndex((dy) => 2026 >= dy.startYear && 2026 <= dy.endYear);
+    return found >= 0 ? found : 0;
+  }, [bazi.daYun]);
+
+  const [selectedDaYunIdx, setSelectedDaYunIdx] = useState<number>(defaultDaYunIdx);
+  const [selectedLiuNianYear, setSelectedLiuNianYear] = useState<number | null>(2026);
+  const [selectedLiuYueIdx, setSelectedLiuYueIdx] = useState<number | null>(null);
+  const [activeTerm, setActiveTerm] = useState<TermExplanation | null>(null);
+
+  const openTerm = (rawTerm: string, contextNote?: string) => {
+    setActiveTerm(lookupBaziTerm(rawTerm, lang, contextNote));
+  };
+
+  useEffect(() => {
+    if (!activeTerm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveTerm(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTerm]);
+
+  useEffect(() => {
+    setSelectedDaYunIdx(defaultDaYunIdx);
+    const dy = bazi.daYun[defaultDaYunIdx];
+    const has2026 = dy?.liuNian?.some((ln) => ln.year === 2026);
+    setSelectedLiuNianYear(has2026 ? 2026 : dy?.liuNian?.[0]?.year ?? null);
+    setSelectedLiuYueIdx(null);
+  }, [chart.solarDateText, chart.input.gender, defaultDaYunIdx, bazi.daYun]);
+
+  const activeDaYun = bazi.daYun[selectedDaYunIdx] || null;
+  const activeLiuNian = useMemo(() => {
+    if (!activeDaYun || selectedLiuNianYear === null) return null;
+    return activeDaYun.liuNian.find((ln) => ln.year === selectedLiuNianYear) || null;
+  }, [activeDaYun, selectedLiuNianYear]);
+
+  const activeLiuYue = useMemo(() => {
+    if (!activeLiuNian || selectedLiuYueIdx === null) return null;
+    return activeLiuNian.liuYue[selectedLiuYueIdx] || null;
+  }, [activeLiuNian, selectedLiuYueIdx]);
+
+  const ui =
+    lang === 'ja-JP'
+      ? {
+          proMode: '詳細細盤',
+          compactMode: '簡潔盤',
+          sanHuanToggle: '胎・命・身',
+          rows: {
+            pillar: '柱名',
+            mainStar: '主星',
+            stem: '天干',
+            branch: '地支',
+            hidden: '蔵干・副星',
+            starLuck: '星運',
+            selfSeat: '自坐',
+            xunKong: '空亡',
+            naYin: '納音',
+            shenSha: '神煞',
+          },
+          transitLabels: { daYun: '大運', liuNian: '流年', liuYue: '流月' },
+          noticeTitle: '干支留意（原局 × 選択中の歳運リアルタイム演算）',
+          stemRel: '天干留意',
+          branchHarm: '地支合局',
+          branchClash: '地支刑冲破害',
+          transitAlert: '歳運特別シグナル',
+          noNotice: '目立った沖合なし（平和）',
+          strengthTitle: '日主旺衰・五行エネルギー配分',
+          sameParty: '同党（印・比）',
+          otherParty: '異党（食傷・財・官）',
+          favorableLabel: '扶抑喜用参考',
+          liuNianTitle: '流年（クリックで細盤に代入）',
+          liuYueTitle: '流月（クリックで細盤に代入・再クリックで解除）',
+          prevJie: '前節気',
+          nextJie: '後節気',
+          clickHint: '盤内の柱名・十神・星運・納音・神煞・干支留意をタップすると白話解説と古典出典を表示します',
+          modalSourceLabel: '古典出典・原典',
+          modalFormulaLabel: '伝統查法・口訣',
+          modalClose: '閉じる',
+          contextPillar: (colTitle: string, gz: string, naYin: string) => `本盤【${colTitle}】：${gz} · ${naYin}`,
+          contextInPillar: (colTitle: string, gz: string) => `本盤【${colTitle} ${gz}】に配置`,
+        }
+      : lang === 'zh-CN'
+        ? {
+            proMode: '专业细盘',
+            compactMode: '简洁盘',
+            sanHuanToggle: '胎命身',
+            rows: {
+              pillar: '日期',
+              mainStar: '主星',
+              stem: '天干',
+              branch: '地支',
+              hidden: '藏干副星',
+              starLuck: '星运',
+              selfSeat: '自坐',
+              xunKong: '空亡',
+              naYin: '纳音',
+              shenSha: '神煞',
+            },
+            transitLabels: { daYun: '大运', liuNian: '流年', liuYue: '流月' },
+            noticeTitle: '干支留意（原局 × 当前所选岁运实时联动）',
+            stemRel: '天干留意',
+            branchHarm: '地支合局',
+            branchClash: '地支刑冲破害',
+            transitAlert: '岁运重点引动',
+            noNotice: '原局及所选岁运平稳，无明显刑冲',
+            strengthTitle: '日主旺衰与五行加权能量',
+            sameParty: '同党（印比）',
+            otherParty: '异党（食伤财官）',
+            favorableLabel: '扶抑喜用参考',
+            liuNianTitle: '流年（点选代入细盘对比）',
+            liuYueTitle: '流月（点选代入细盘，再次点击取消）',
+            prevJie: '前节气',
+            nextJie: '后节气',
+            clickHint: '点击盘中任意柱位、十神、星运、纳音、神煞或干支留意词条，可弹窗查看白话详解与古籍出处',
+            modalSourceLabel: '古籍出处与原典',
+            modalFormulaLabel: '传统查法 / 口诀',
+            modalClose: '关闭',
+            contextPillar: (colTitle: string, gz: string, naYin: string) => `本盘【${colTitle}】：${gz} · ${naYin}`,
+            contextInPillar: (colTitle: string, gz: string) => `落于本盘【${colTitle} ${gz}】`,
+          }
+        : {
+            proMode: '專業細盤',
+            compactMode: '簡潔盤',
+            sanHuanToggle: '胎命身',
+            rows: {
+              pillar: '柱位',
+              mainStar: '主星',
+              stem: '天干',
+              branch: '地支',
+              hidden: '藏干副星',
+              starLuck: '星運',
+              selfSeat: '自坐',
+              xunKong: '空亡',
+              naYin: '納音',
+              shenSha: '神煞',
+            },
+            transitLabels: { daYun: '大運', liuNian: '流年', liuYue: '流月' },
+            noticeTitle: '干支留意（原局 × 當前所選歲運實時連動）',
+            stemRel: '天干留意',
+            branchHarm: '地支合局',
+            branchClash: '地支刑沖破害',
+            transitAlert: '歲運重點引動',
+            noNotice: '原局與所選歲運平穩，無明顯刑沖',
+            strengthTitle: '日主旺衰與五行加權能量',
+            sameParty: '同黨（印比）',
+            otherParty: '異黨（食傷財官）',
+            favorableLabel: '扶抑喜用參考',
+            liuNianTitle: '流年（點選代入細盤對照）',
+            liuYueTitle: '流月（點選代入細盤，再點一次取消）',
+            prevJie: '前節氣',
+            nextJie: '後節氣',
+            clickHint: '點擊盤中任意柱位、十神、星運、納音、神煞或干支留意詞條，可彈窗查看白話詳解與古籍出處',
+            modalSourceLabel: '古籍出處與原典',
+            modalFormulaLabel: '傳統查法／口訣',
+            modalClose: '關閉',
+            contextPillar: (colTitle: string, gz: string, naYin: string) => `本盤【${colTitle}】：${gz} · ${naYin}`,
+            contextInPillar: (colTitle: string, gz: string) => `落於本盤【${colTitle} ${gz}】`,
+          };
+
+  const termBtnClass =
+    'cursor-pointer underline decoration-dotted decoration-[#CFC7BA] underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus:outline-none focus-visible:text-[#B25749]';
+
+  // Assemble live matrix columns: 4 Natal + optional 3 SanHuan + live DaYun / LiuNian / LiuYue
+  const matrixColumns = useMemo<MatrixColumn[]>(() => {
+    const cols: MatrixColumn[] = bazi.pillars.map((p, idx) => ({
+      key: `natal-${idx}`,
+      title: t.bazi.pillars[idx],
+      tenGod: p.tenGod,
+      gan: p.gan,
+      zhi: p.zhi,
+      ganElement: p.ganElement,
+      zhiElement: p.zhiElement,
+      hiddenStems: p.hiddenStems,
+      lifeStage: p.lifeStage,
+      selfSeat: p.selfSeat,
+      xunKong: p.xunKong,
+      naYin: p.naYin,
+      shenSha: p.pillarShenSha,
+      kind: idx === 2 ? 'day' : 'natal',
+    }));
+
+    if (showSanHuan && bazi.sanHuan?.length) {
+      bazi.sanHuan.forEach((sh) => {
+        cols.push({
+          key: `sh-${sh.key}`,
+          title: sh.label,
+          tenGod: sh.tenGod,
+          gan: sh.gan,
+          zhi: sh.zhi,
+          ganElement: sh.ganElement,
+          zhiElement: sh.zhiElement,
+          hiddenStems: sh.hiddenStems,
+          lifeStage: sh.lifeStage,
+          selfSeat: sh.selfSeat,
+          xunKong: sh.xunKong,
+          naYin: sh.naYin,
+          shenSha: sh.pillarShenSha,
+          kind: 'sanhuan',
+        });
+      });
+    }
+
+    if (activeDaYun) {
+      cols.push({
+        key: `dy-${activeDaYun.startYear}`,
+        title: ui.transitLabels.daYun,
+        subLabel: `${activeDaYun.startAge}${t.bazi.ageUnit}`,
+        tenGod: activeDaYun.tenGod,
+        gan: activeDaYun.gan,
+        zhi: activeDaYun.zhi,
+        ganElement: STEM_ELEMENT[activeDaYun.gan] || 'earth',
+        zhiElement: BRANCH_ELEMENT[activeDaYun.zhi] || 'earth',
+        hiddenStems: activeDaYun.hiddenStems,
+        lifeStage: activeDaYun.lifeStage,
+        selfSeat: activeDaYun.selfSeat,
+        xunKong: activeDaYun.xunKong,
+        naYin: activeDaYun.naYin,
+        shenSha: activeDaYun.shenSha,
+        kind: 'transit',
+      });
+    }
+
+    if (activeLiuNian) {
+      cols.push({
+        key: `ln-${activeLiuNian.year}`,
+        title: ui.transitLabels.liuNian,
+        subLabel: `${activeLiuNian.year}`,
+        tenGod: activeLiuNian.tenGod,
+        gan: activeLiuNian.gan,
+        zhi: activeLiuNian.zhi,
+        ganElement: STEM_ELEMENT[activeLiuNian.gan] || 'earth',
+        zhiElement: BRANCH_ELEMENT[activeLiuNian.zhi] || 'earth',
+        hiddenStems: activeLiuNian.hiddenStems,
+        lifeStage: activeLiuNian.lifeStage,
+        selfSeat: activeLiuNian.selfSeat,
+        xunKong: activeLiuNian.xunKong,
+        naYin: activeLiuNian.naYin,
+        shenSha: activeLiuNian.shenSha,
+        kind: 'transit',
+      });
+    }
+
+    if (activeLiuYue) {
+      cols.push({
+        key: `lm-${activeLiuYue.monthLabel}`,
+        title: ui.transitLabels.liuYue,
+        subLabel: activeLiuYue.monthLabel,
+        tenGod: activeLiuYue.tenGod,
+        gan: activeLiuYue.gan,
+        zhi: activeLiuYue.zhi,
+        ganElement: STEM_ELEMENT[activeLiuYue.gan] || 'earth',
+        zhiElement: BRANCH_ELEMENT[activeLiuYue.zhi] || 'earth',
+        hiddenStems: activeLiuYue.hiddenStems,
+        lifeStage: activeLiuYue.lifeStage,
+        selfSeat: activeLiuYue.selfSeat,
+        xunKong: activeLiuYue.xunKong,
+        naYin: activeLiuYue.naYin,
+        shenSha: activeLiuYue.shenSha,
+        kind: 'transit',
+      });
+    }
+
+    return cols;
+  }, [bazi.pillars, bazi.sanHuan, showSanHuan, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, t.bazi.ageUnit, ui.transitLabels]);
+
+  // Real-time 干支留意 across Natal 4 pillars + active DaYun/LiuNian/LiuYue
+  const liveNotices = useMemo(() => {
+    const refs: GanZhiColRef[] = bazi.pillars.map((p, idx) => ({
+      label: t.bazi.pillars[idx],
+      gan: p.gan,
+      zhi: p.zhi,
+      isTransit: false,
+    }));
+    if (activeDaYun) {
+      refs.push({ label: ui.transitLabels.daYun, gan: activeDaYun.gan, zhi: activeDaYun.zhi, isTransit: true });
+    }
+    if (activeLiuNian) {
+      refs.push({
+        label: `${activeLiuNian.year}${ui.transitLabels.liuNian}`,
+        gan: activeLiuNian.gan,
+        zhi: activeLiuNian.zhi,
+        isTransit: true,
+      });
+    }
+    if (activeLiuYue) {
+      refs.push({
+        label: `${activeLiuYue.monthLabel}${ui.transitLabels.liuYue}`,
+        gan: activeLiuYue.gan,
+        zhi: activeLiuYue.zhi,
+        isTransit: true,
+      });
+    }
+    return analyzeGanZhiNotices(refs, lang);
+  }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
+
   return (
-    <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-6 print-card">
-      {/* Header & Unboxed Metadata */}
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 border-b border-[#EDE8DF] pb-4">
-        <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
-          {t.bazi.sectionTitle}
-        </h2>
-        <div className="text-xs text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{lunarDateText}</span>
-          <span aria-hidden="true">·</span>
+    <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5 print-card">
+      {/* Header Row + View Mode Switcher */}
+      <div className="flex flex-col gap-3 border-b border-[#EDE8DF] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
+              {t.bazi.sectionTitle}
+            </h2>
+            <span className="text-xs font-serif font-medium text-[#B25749]">
+              {bazi.solarTerms.genderLabel}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === 'pro' && (
+              <button
+                type="button"
+                onClick={() => setShowSanHuan((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  showSanHuan
+                    ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
+                    : 'bg-[#F6F3EC] text-[#5C564E] border-[#DFD9CE] hover:border-[#B25749]'
+                }`}
+              >
+                {showSanHuan ? '✓ ' : '+ '}
+                {ui.sanHuanToggle}
+              </button>
+            )}
+
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
+              <button
+                type="button"
+                onClick={() => setViewMode('pro')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  viewMode === 'pro'
+                    ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                    : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                }`}
+              >
+                {ui.proMode}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('compact')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  viewMode === 'compact'
+                    ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                    : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                }`}
+              >
+                {ui.compactMode}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms) */}
+        <div className="text-[11px] text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
+          <span className="font-sans text-[#4A463F]">{lunarDateText}</span>
+          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span>
             {t.form.trueSolarLabel} {trueSolar.formatted.slice(11)} ({trueSolar.offsetMinutes >= 0 ? '+' : ''}
             {trueSolar.offsetMinutes}m)
           </span>
+          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+          <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>
+          {viewMode === 'pro' && (
+            <>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span>
+                {ui.prevJie} {bazi.solarTerms.prevJie}
+              </span>
+              <span aria-hidden="true" className="text-[#CFC7BA]">/</span>
+              <span>
+                {ui.nextJie} {bazi.solarTerms.nextJie}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Quiet 1-line Glossary Affordance Tip */}
+        <div className="flex items-center gap-1.5 text-[11px] text-[#8C847A]">
+          <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+          <span>{ui.clickHint}</span>
         </div>
       </div>
 
-      {/* Four Pillars Prominent Five-Element Color Blocks */}
-      <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
-        {bazi.pillars.map((pillar, idx) => {
-          const ganStyle = ELEMENT_STYLE[pillar.ganElement];
-          const zhiStyle = ELEMENT_STYLE[pillar.zhiElement];
-          const isDay = idx === 2;
-          return (
-            <div
-              key={idx}
-              className={`rounded-xl border transition-colors overflow-hidden ${
-                isDay
-                  ? 'border-[#C83E32]/70 bg-[#FAF6F0] shadow-[0_6px_18px_-12px_rgba(200,62,50,0.28)]'
-                  : 'border-[#E2DACD] bg-[#FCFBF8]'
-              }`}
-            >
-              {/* Top Pillar Label + Ten God */}
-              <div
-                className={`px-2 py-2 text-center border-b ${
-                  isDay
-                    ? 'border-[#C83E32]/25 bg-[#FDECE9]/55'
-                    : 'border-[#EDE8DF] bg-[#F6F3EC]/75'
-                }`}
-              >
-                <div className={`text-[11px] ${isDay ? 'text-[#B03126] font-medium' : 'text-[#6A655D]'}`}>
-                  {t.bazi.pillars[idx]}
-                </div>
-                <div className={`text-xs font-semibold mt-0.5 truncate ${isDay ? 'text-[#B03126]' : 'text-[#1E1D1B]'}`}>
-                  {pillar.tenGod}
-                </div>
-              </div>
+      {/* ======================== */}
+      {/* MODE A: WENZHEN-GRADE PRO FINE CHART IN SONG RICE-PAPER AESTHETIC */}
+      {/* ======================== */}
+      {viewMode === 'pro' ? (
+        <div className="space-y-5">
+          {/* Pro Fine Chart Matrix Table */}
+          <div className="overflow-x-auto -mx-2 px-2">
+            <table className="w-full min-w-[540px] border-collapse text-center">
+              <thead>
+                <tr className="border-b border-[#E5DFD5]">
+                  <th className="py-2 pr-2 text-left text-[11px] font-medium text-[#9A9389] w-[66px] sm:w-[76px]">
+                    {ui.rows.pillar}
+                  </th>
+                  {matrixColumns.map((col) => (
+                    <th
+                      key={col.key}
+                      className={`py-2 px-1.5 text-center font-medium ${
+                        col.kind === 'day'
+                          ? 'bg-[#FDECE9]/45 text-[#B03126] rounded-t-lg'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F6F3EC]/80 text-[#7A5B36]'
+                            : col.kind === 'sanhuan'
+                              ? 'bg-[#F2EFE8]/60 text-[#5C6B73]'
+                              : 'text-[#6A655D]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.title, ui.contextPillar(col.title, `${col.gan}${col.zhi}`, col.naYin))
+                        }
+                        className={`text-xs font-serif font-semibold ${termBtnClass}`}
+                      >
+                        {col.title}
+                      </button>
+                      {col.subLabel && (
+                        <div className="text-[10px] font-mono tabular-nums opacity-75 mt-0.5">
+                          {col.subLabel}
+                        </div>
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
 
-              {/* Gan & Zhi Distinct Five-Element Color Blocks */}
-              <div className="p-2.5 sm:p-3 flex flex-col items-center gap-2.5">
-                {/* Heavenly Stem (Solid Vivid Element Block) */}
-                <div
-                  className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${ganStyle.bg} text-[#FCFBF8] shadow-xs flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
-                  title={`${pillar.gan} · ${t.bazi.elements[pillar.ganElement]}`}
-                >
-                  <span>{pillar.gan}</span>
-                  <span className="absolute top-1 right-1.5 text-[9px] font-sans font-medium opacity-85 leading-none">
-                    {ganStyle.char}
-                  </span>
-                </div>
+              <tbody className="divide-y divide-[#EFEAE1] text-xs">
+                {/* 1. Main Star (主星 / 十神) */}
+                <tr>
+                  <td className="py-2 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.mainStar)} className={termBtnClass}>
+                      {ui.rows.mainStar}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-2 px-1 font-medium whitespace-nowrap ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE] text-[#B03126] font-semibold'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70 text-[#4A463F]'
+                            : 'text-[#1E1D1B]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.tenGod, ui.contextInPillar(col.title, `${col.gan}${col.zhi}`))
+                        }
+                        className={termBtnClass}
+                      >
+                        {col.tenGod}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
 
-                {/* Earthly Branch (Rich Tinted Element Block with Crisp Element Border) */}
-                <div
-                  className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${zhiStyle.softBg} ${zhiStyle.text} border-[1.5px] ${zhiStyle.border} flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
-                  title={`${pillar.zhi} · ${t.bazi.elements[pillar.zhiElement]}`}
-                >
-                  <span>{pillar.zhi}</span>
-                  <span className="absolute top-1 right-1.5 text-[9px] font-sans font-semibold opacity-80 leading-none">
-                    {zhiStyle.char}
-                  </span>
-                </div>
-              </div>
-
-              {/* Color-Coded Hidden Stems & Life Stage */}
-              <div className="px-1.5 pb-2.5 pt-1.5 text-center border-t border-[#EDE8DF]/80 space-y-1">
-                <div
-                  className="flex items-center justify-center gap-1.5 text-[11px] font-semibold"
-                  title={pillar.hiddenStems.map((h) => `${h.gan}${h.tenGod}`).join(' ')}
-                >
-                  {pillar.hiddenStems.map((h, hIdx) => {
-                    const hEl = GAN_ELEMENT_MAP[h.gan] || 'earth';
+                {/* 2. Heavenly Stem (天干 — Vivid Solid Mineral Color Block) */}
+                <tr>
+                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.stem)} className={termBtnClass}>
+                      {ui.rows.stem}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => {
+                    const st = ELEMENT_STYLE[col.ganElement];
                     return (
-                      <span key={hIdx} className={ELEMENT_STYLE[hEl].text}>
-                        {h.gan}
-                      </span>
+                      <td
+                        key={col.key}
+                        className={`py-2.5 px-1 ${
+                          col.kind === 'day'
+                            ? 'bg-[#FAF5EE]'
+                            : col.kind === 'transit'
+                              ? 'bg-[#F9F6F0]/70'
+                              : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openTerm(ui.rows.stem, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${col.gan}（${t.bazi.elements[col.ganElement]}）`)
+                          }
+                          className={`relative mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${st.bg} text-[#FCFBF8] shadow-xs flex items-center justify-center font-serif text-xl sm:text-2xl font-semibold cursor-pointer hover:brightness-105 transition`}
+                          title={`${col.gan} · ${t.bazi.elements[col.ganElement]}`}
+                        >
+                          <span>{col.gan}</span>
+                          <span className="absolute top-1 right-1 text-[8px] font-sans opacity-85 leading-none">
+                            {st.char}
+                          </span>
+                        </button>
+                      </td>
                     );
                   })}
+                </tr>
+
+                {/* 3. Earthly Branch (地支 — Soft Tinted Mineral Color Block) */}
+                <tr>
+                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.branch)} className={termBtnClass}>
+                      {ui.rows.branch}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => {
+                    const st = ELEMENT_STYLE[col.zhiElement];
+                    return (
+                      <td
+                        key={col.key}
+                        className={`py-2.5 px-1 ${
+                          col.kind === 'day'
+                            ? 'bg-[#FAF5EE]'
+                            : col.kind === 'transit'
+                              ? 'bg-[#F9F6F0]/70'
+                              : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openTerm(ui.rows.branch, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${col.zhi}（${t.bazi.elements[col.zhiElement]}）`)
+                          }
+                          className={`relative mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${st.softBg} ${st.text} border-[1.5px] ${st.border} flex items-center justify-center font-serif text-xl sm:text-2xl font-semibold cursor-pointer hover:brightness-95 transition`}
+                          title={`${col.zhi} · ${t.bazi.elements[col.zhiElement]}`}
+                        >
+                          <span>{col.zhi}</span>
+                          <span className="absolute top-1 right-1 text-[8px] font-sans font-semibold opacity-80 leading-none">
+                            {st.char}
+                          </span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                {/* 4. Hidden Stems + Sub-Stars (藏干 · 副星) */}
+                <tr>
+                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium align-top">
+                    <button type="button" onClick={() => openTerm(ui.rows.hidden)} className={termBtnClass}>
+                      {ui.rows.hidden}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-2 px-1 align-top ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE]'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <div className="flex flex-col items-center gap-0.5 leading-tight">
+                        {col.hiddenStems.map((h, i) => {
+                          const el = STEM_ELEMENT[h.gan] || 'earth';
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() =>
+                                openTerm(h.tenGod, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · 藏干 ${h.gan}（${h.tenGod}）`)
+                              }
+                              className="text-[11px] whitespace-nowrap cursor-pointer hover:text-[#B25749] transition-colors"
+                            >
+                              <span className={`font-semibold ${ELEMENT_STYLE[el].text}`}>{h.gan}</span>{' '}
+                              <span className="text-[#6A655D] text-[10px] underline decoration-dotted decoration-[#D5CEC2] underline-offset-2 hover:text-[#B25749]">
+                                {h.tenGod}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+
+                {/* 5. Star Luck (星運 — Day Master 12 Life Stages) */}
+                <tr>
+                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.starLuck)} className={termBtnClass}>
+                      {ui.rows.starLuck}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-1.5 px-1 text-[11px] text-[#3F3C36] ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE] font-medium'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.lifeStage, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${ui.rows.starLuck}`)
+                        }
+                        className={termBtnClass}
+                      >
+                        {col.lifeStage}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+
+                {/* 6. Self Seat (自坐 — Pillar Stem on Pillar Branch) */}
+                <tr>
+                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.selfSeat)} className={termBtnClass}>
+                      {ui.rows.selfSeat}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-1.5 px-1 text-[11px] text-[#6A655D] ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE]'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.selfSeat, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${ui.rows.selfSeat}`)
+                        }
+                        className={termBtnClass}
+                      >
+                        {col.selfSeat}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+
+                {/* 7. XunKong (空亡) */}
+                <tr>
+                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.xunKong)} className={termBtnClass}>
+                      {ui.rows.xunKong}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-1.5 px-1 text-[11px] font-mono text-[#7C756A] ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE]'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.xunKong, ui.contextInPillar(col.title, `${col.gan}${col.zhi}`))
+                        }
+                        className={termBtnClass}
+                      >
+                        {col.xunKong}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+
+                {/* 8. NaYin (納音) */}
+                <tr>
+                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                    <button type="button" onClick={() => openTerm(ui.rows.naYin)} className={termBtnClass}>
+                      {ui.rows.naYin}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-1.5 px-1 text-[11px] text-[#5C564E] whitespace-nowrap ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE]'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openTerm(col.naYin, ui.contextInPillar(col.title, `${col.gan}${col.zhi}`))
+                        }
+                        className={termBtnClass}
+                      >
+                        {col.naYin}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+
+                {/* 9. Per-Pillar ShenSha (逐柱神煞) */}
+                <tr>
+                  <td className="py-2 pr-2 text-left text-[11px] text-[#9A9389] font-medium align-top">
+                    <button type="button" onClick={() => openTerm(ui.rows.shenSha)} className={termBtnClass}>
+                      {ui.rows.shenSha}
+                    </button>
+                  </td>
+                  {matrixColumns.map((col) => (
+                    <td
+                      key={col.key}
+                      className={`py-2 px-1 align-top ${
+                        col.kind === 'day'
+                          ? 'bg-[#FAF5EE] rounded-b-lg'
+                          : col.kind === 'transit'
+                            ? 'bg-[#F9F6F0]/70'
+                            : ''
+                      }`}
+                    >
+                      <div className="flex flex-col items-center gap-0.5 text-[10px] leading-snug text-[#5C564E]">
+                        {col.shenSha.length > 0 ? (
+                          col.shenSha.slice(0, 6).map((ss) => (
+                            <button
+                              key={ss}
+                              type="button"
+                              onClick={() =>
+                                openTerm(ss, ui.contextInPillar(col.title, `${col.gan}${col.zhi}`))
+                              }
+                              className={`whitespace-nowrap ${termBtnClass}`}
+                            >
+                              {ss}
+                            </button>
+                          ))
+                        ) : (
+                          <span className="text-[#C7C0B5]">—</span>
+                        )}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Live 干支留意 (Real-Time Natal + Selected Transit Relations) */}
+          <div className="rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] p-4 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-serif font-semibold text-[#1E1D1B]">{ui.noticeTitle}</span>
+              <span className="text-[11px] font-mono tabular-nums text-[#8C7A62]">
+                {[
+                  activeDaYun ? `${ui.transitLabels.daYun} ${activeDaYun.ganZhi}` : null,
+                  activeLiuNian ? `${activeLiuNian.year} ${activeLiuNian.ganZhi}` : null,
+                  activeLiuYue ? `${activeLiuYue.monthLabel} ${activeLiuYue.ganZhi}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+
+            {liveNotices.transitAlerts.length > 0 && (
+              <div className="text-[#B03126] font-medium leading-relaxed flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="text-[11px] text-[#9A4B3F] mr-1">{ui.transitAlert}：</span>
+                {liveNotices.transitAlerts.map((item, idx) => (
+                  <React.Fragment key={`${item}-${idx}`}>
+                    {idx > 0 && <span className="text-[#D4A69E]" aria-hidden="true">·</span>}
+                    <button
+                      type="button"
+                      onClick={() => openTerm(item, ui.transitAlert)}
+                      className="cursor-pointer underline decoration-dotted decoration-[#D4A69E] underline-offset-4 hover:text-[#7E1F17] transition-colors text-left"
+                    >
+                      {item}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1 border-t border-[#E8E2D7] leading-relaxed">
+              <div>
+                <span className="text-[11px] text-[#8C847A] block mb-0.5">{ui.stemRel}</span>
+                <div className="text-[#1E1D1B] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  {liveNotices.stemRelations.length > 0 ? (
+                    liveNotices.stemRelations.map((item, idx) => (
+                      <React.Fragment key={`${item}-${idx}`}>
+                        {idx > 0 && <span className="text-[#CFC7BA]" aria-hidden="true">·</span>}
+                        <button
+                          type="button"
+                          onClick={() => openTerm(item, ui.stemRel)}
+                          className={`${termBtnClass} text-left`}
+                        >
+                          {item}
+                        </button>
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    <span>—</span>
+                  )}
                 </div>
-                <div className="text-[10px] text-[#8C847A] truncate">
-                  {pillar.lifeStage} · {pillar.naYin}
+              </div>
+              <div>
+                <span className="text-[11px] text-[#8C847A] block mb-0.5">{ui.branchHarm}</span>
+                <div className="text-[#1F6547] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  {liveNotices.branchHarmonies.length > 0 ? (
+                    liveNotices.branchHarmonies.map((item, idx) => (
+                      <React.Fragment key={`${item}-${idx}`}>
+                        {idx > 0 && <span className="text-[#A8C8B8]" aria-hidden="true">·</span>}
+                        <button
+                          type="button"
+                          onClick={() => openTerm(item, ui.branchHarm)}
+                          className="cursor-pointer underline decoration-dotted decoration-[#9EC2B1] underline-offset-4 hover:text-[#144732] transition-colors text-left"
+                        >
+                          {item}
+                        </button>
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    <span>—</span>
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className="text-[11px] text-[#8C847A] block mb-0.5">{ui.branchClash}</span>
+                <div className="text-[#9E5232] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  {liveNotices.branchClashes.length > 0 ? (
+                    liveNotices.branchClashes.map((item, idx) => (
+                      <React.Fragment key={`${item}-${idx}`}>
+                        {idx > 0 && <span className="text-[#D4B5A5]" aria-hidden="true">·</span>}
+                        <button
+                          type="button"
+                          onClick={() => openTerm(item, ui.branchClash)}
+                          className="cursor-pointer underline decoration-dotted decoration-[#CFA896] underline-offset-4 hover:text-[#6E351D] transition-colors text-left"
+                        >
+                          {item}
+                        </button>
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    <span>{ui.noNotice}</span>
+                  )}
                 </div>
               </div>
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Five Elements Horizontal Balance Bar with Prominent Color Indicators */}
-      <div className="space-y-2.5 pt-1">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-[#1E1D1B]">{t.bazi.balanceTitle}</span>
+          {/* 3-Tier Interactive DaYun → LiuNian → LiuYue Timeline (Signature Wenzhen UX) */}
+          <div className="space-y-4 pt-2 border-t border-[#EDE8DF]">
+            {/* Tier 1: 十年大運 */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => openTerm(ui.transitLabels.daYun, bazi.solarTerms.startYunText)}
+                  className={`font-medium text-[#1E1D1B] ${termBtnClass}`}
+                >
+                  {t.bazi.dayunTitle}
+                </button>
+                <span className="text-[11px] text-[#8C847A]">{bazi.solarTerms.startYunText}</span>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {bazi.daYun.map((dy, i) => {
+                  const isSelected = i === selectedDaYunIdx;
+                  const gEl = STEM_ELEMENT[dy.gan] || 'earth';
+                  const zEl = BRANCH_ELEMENT[dy.zhi] || 'earth';
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDaYunIdx(i);
+                        setSelectedLiuNianYear(dy.liuNian[0]?.year ?? null);
+                        setSelectedLiuYueIdx(null);
+                      }}
+                      className={`shrink-0 px-3 py-2 rounded-xl border text-center min-w-[76px] transition-all ${
+                        isSelected
+                          ? 'border-[#C83E32] bg-[#FDECE9]/55 shadow-2xs'
+                          : 'border-[#E5DFD5] bg-[#F6F3EC]/50 hover:border-[#C7B9A5]'
+                      }`}
+                    >
+                      <div className="text-[10px] text-[#7C756A] truncate">{dy.tenGod}</div>
+                      <div className="font-serif text-base font-semibold tracking-wide my-0.5">
+                        <span className={ELEMENT_STYLE[gEl].text}>{dy.gan}</span>
+                        <span className={ELEMENT_STYLE[zEl].text}>{dy.zhi}</span>
+                      </div>
+                      <div className="text-[10px] font-mono tabular-nums text-[#4A463F]">
+                        {dy.startYear}
+                      </div>
+                      <div className="text-[10px] font-mono tabular-nums text-[#9A9389]">
+                        {dy.startAge}
+                        {t.bazi.ageUnit}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tier 2: 流年 (10 Years inside Selected DaYun) */}
+            {activeDaYun && activeDaYun.liuNian.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-[#6A655D]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTerm(
+                        ui.transitLabels.liuNian,
+                        `${activeDaYun.ganZhi} ${ui.transitLabels.daYun}（${activeDaYun.startYear}–${activeDaYun.endYear}）`
+                      )
+                    }
+                    className={termBtnClass}
+                  >
+                    {ui.liuNianTitle}（{activeDaYun.startYear}–{activeDaYun.endYear}）
+                  </button>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {activeDaYun.liuNian.map((ln) => {
+                    const isSelected = ln.year === selectedLiuNianYear;
+                    const gEl = STEM_ELEMENT[ln.gan] || 'earth';
+                    const zEl = BRANCH_ELEMENT[ln.zhi] || 'earth';
+                    return (
+                      <button
+                        key={ln.year}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            setSelectedLiuNianYear(null);
+                            setSelectedLiuYueIdx(null);
+                          } else {
+                            setSelectedLiuNianYear(ln.year);
+                            setSelectedLiuYueIdx(null);
+                          }
+                        }}
+                        className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-center min-w-[64px] transition-all ${
+                          isSelected
+                            ? 'border-[#9E6A32] bg-[#F6ECDF] shadow-2xs'
+                            : 'border-[#E8E2D7] bg-[#FCFBF8] hover:border-[#C7B9A5]'
+                        }`}
+                      >
+                        <div className="text-[10px] font-mono tabular-nums text-[#6A655D]">{ln.year}</div>
+                        <div className="font-serif text-sm font-semibold my-0.5">
+                          <span className={ELEMENT_STYLE[gEl].text}>{ln.gan}</span>
+                          <span className={ELEMENT_STYLE[zEl].text}>{ln.zhi}</span>
+                        </div>
+                        <div className="text-[9px] text-[#8C847A] truncate">
+                          {ln.tenGod} · {ln.age}
+                          {t.bazi.ageUnit}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Tier 3: 流月 (12 Solar-Term Months inside Selected LiuNian) */}
+            {activeLiuNian && activeLiuNian.liuYue.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-[#6A655D]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTerm(
+                        ui.transitLabels.liuYue,
+                        `${activeLiuNian.year} ${activeLiuNian.ganZhi}`
+                      )
+                    }
+                    className={termBtnClass}
+                  >
+                    {ui.liuYueTitle}（{activeLiuNian.year} {activeLiuNian.ganZhi}）
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+                  {activeLiuNian.liuYue.map((lm, mIdx) => {
+                    const isSelected = selectedLiuYueIdx === mIdx;
+                    const gEl = STEM_ELEMENT[lm.gan] || 'earth';
+                    const zEl = BRANCH_ELEMENT[lm.zhi] || 'earth';
+                    return (
+                      <button
+                        key={mIdx}
+                        type="button"
+                        onClick={() => setSelectedLiuYueIdx(isSelected ? null : mIdx)}
+                        className={`px-1.5 py-1.5 rounded-lg border text-center transition-all ${
+                          isSelected
+                            ? 'border-[#2E7D5B] bg-[#E3F3EB] shadow-2xs'
+                            : 'border-[#EBE5DA] bg-[#FCFBF8] hover:border-[#C7B9A5]'
+                        }`}
+                      >
+                        <div className="text-[10px] text-[#7C756A] truncate">
+                          {lm.monthLabel}
+                          <span className="text-[9px] opacity-75 ml-0.5">{lm.jieQiHint}</span>
+                        </div>
+                        <div className="font-serif text-sm font-semibold my-0.5">
+                          <span className={ELEMENT_STYLE[gEl].text}>{lm.gan}</span>
+                          <span className={ELEMENT_STYLE[zEl].text}>{lm.zhi}</span>
+                        </div>
+                        <div className="text-[9px] text-[#8C847A] truncate">{lm.tenGod}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* ======================== */
+        /* MODE B: COMPACT 4-PILLAR SNAPSHOT */
+        /* ======================== */
+        <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
+          {bazi.pillars.map((pillar, idx) => {
+            const ganStyle = ELEMENT_STYLE[pillar.ganElement];
+            const zhiStyle = ELEMENT_STYLE[pillar.zhiElement];
+            const isDay = idx === 2;
+            return (
+              <div
+                key={idx}
+                className={`rounded-xl border transition-colors overflow-hidden ${
+                  isDay
+                    ? 'border-[#C83E32]/70 bg-[#FAF6F0] shadow-[0_6px_18px_-12px_rgba(200,62,50,0.28)]'
+                    : 'border-[#E2DACD] bg-[#FCFBF8]'
+                }`}
+              >
+                <div
+                  className={`px-2 py-2 text-center border-b ${
+                    isDay
+                      ? 'border-[#C83E32]/25 bg-[#FDECE9]/55'
+                      : 'border-[#EDE8DF] bg-[#F6F3EC]/75'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTerm(
+                        t.bazi.pillars[idx],
+                        ui.contextPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`, pillar.naYin)
+                      )
+                    }
+                    className={`block mx-auto text-[11px] ${termBtnClass} ${isDay ? 'text-[#B03126] font-medium' : 'text-[#6A655D]'}`}
+                  >
+                    {t.bazi.pillars[idx]}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openTerm(pillar.tenGod, ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`))
+                    }
+                    className={`block mx-auto text-xs font-semibold mt-0.5 truncate ${termBtnClass} ${isDay ? 'text-[#B03126]' : 'text-[#1E1D1B]'}`}
+                  >
+                    {pillar.tenGod}
+                  </button>
+                </div>
+
+                <div className="p-2.5 sm:p-3 flex flex-col items-center gap-2.5">
+                  <div
+                    className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${ganStyle.bg} text-[#FCFBF8] shadow-xs flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
+                    title={`${pillar.gan} · ${t.bazi.elements[pillar.ganElement]}`}
+                  >
+                    <span>{pillar.gan}</span>
+                    <span className="absolute top-1 right-1.5 text-[9px] font-sans font-medium opacity-85 leading-none">
+                      {ganStyle.char}
+                    </span>
+                  </div>
+
+                  <div
+                    className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${zhiStyle.softBg} ${zhiStyle.text} border-[1.5px] ${zhiStyle.border} flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
+                    title={`${pillar.zhi} · ${t.bazi.elements[pillar.zhiElement]}`}
+                  >
+                    <span>{pillar.zhi}</span>
+                    <span className="absolute top-1 right-1.5 text-[9px] font-sans font-semibold opacity-80 leading-none">
+                      {zhiStyle.char}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="px-1.5 pb-2.5 pt-1.5 text-center border-t border-[#EDE8DF]/80 space-y-1">
+                  <div
+                    className="flex items-center justify-center gap-1.5 text-[11px] font-semibold"
+                    title={pillar.hiddenStems.map((h) => `${h.gan}${h.tenGod}`).join(' ')}
+                  >
+                    {pillar.hiddenStems.map((h, hIdx) => {
+                      const hEl = STEM_ELEMENT[h.gan] || 'earth';
+                      return (
+                        <button
+                          key={hIdx}
+                          type="button"
+                          onClick={() =>
+                            openTerm(
+                              h.tenGod,
+                              `${ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`)} · 藏干 ${h.gan}（${h.tenGod}）`
+                            )
+                          }
+                          className={`${ELEMENT_STYLE[hEl].text} cursor-pointer hover:underline`}
+                        >
+                          {h.gan}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[10px] text-[#8C847A] flex items-center justify-center gap-1 truncate">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTerm(pillar.lifeStage, ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`))
+                      }
+                      className={termBtnClass}
+                    >
+                      {pillar.lifeStage}
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTerm(pillar.naYin, ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`))
+                      }
+                      className={termBtnClass}
+                    >
+                      {pillar.naYin}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Day Master Strength & Weighted Five-Element Balance + TiaoHou Reference */}
+      <div className="space-y-3 pt-3 border-t border-[#EDE8DF]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#1E1D1B]">{ui.strengthTitle}</span>
           <span className="text-[#6A655D] tabular-nums">
             {t.bazi.dayMaster}{' '}
             <strong className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
               {bazi.dayMaster}({ELEMENT_STYLE[bazi.dayMasterElement].char})
             </strong>{' '}
-            · {t.bazi.xunKong} {bazi.xunKong}
+            · <strong className="text-[#1E1D1B]">{bazi.strength.levelLabel}</strong> · {t.bazi.xunKong}{' '}
+            {bazi.xunKong}
           </span>
         </div>
 
-        <div className="h-3 w-full rounded-full overflow-hidden flex bg-[#EDE8DF] shadow-inner">
+        {/* Same-Party vs Other-Party Dual Bar */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] tabular-nums text-[#5C564E]">
+            <span>
+              {ui.sameParty} <strong>{bazi.strength.samePartyPct}%</strong>
+            </span>
+            <span>
+              {ui.otherParty} <strong>{bazi.strength.otherPartyPct}%</strong>
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full overflow-hidden flex bg-[#EDE8DF]">
+            <div
+              className="h-full bg-[#B25749] transition-all duration-300"
+              style={{ width: `${bazi.strength.samePartyPct}%` }}
+            />
+            <div
+              className="h-full bg-[#4E657C] transition-all duration-300"
+              style={{ width: `${bazi.strength.otherPartyPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Five Elements Weighted Distribution Bar */}
+        <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#EDE8DF] shadow-inner">
           {ELEMENT_ORDER.map((el) => {
-            const pct = bazi.elementPercents[el];
+            const pct = bazi.strength.weightedScores[el];
             if (pct <= 0) return null;
             return (
               <div
@@ -213,79 +1285,141 @@ export function BaziChartSection({ chart, t }: { chart: FullChartResult; t: UISt
           })}
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 pt-0.5 text-center">
+        <div className="grid grid-cols-5 gap-1.5 text-center">
           {ELEMENT_ORDER.map((el) => {
             const st = ELEMENT_STYLE[el];
             const count = bazi.elementCounts[el];
+            const weightPct = bazi.strength.weightedScores[el];
             return (
               <div
                 key={el}
-                className={`rounded-lg py-1 px-1 border ${
+                className={`rounded-lg py-1.5 px-1 border ${
                   count > 0 ? `${st.softBg} ${st.border}` : 'bg-[#F6F3EC]/70 border-[#EAE4D9] opacity-65'
-                } text-[11px] tabular-nums flex items-center justify-center gap-1`}
+                } text-[11px] tabular-nums flex flex-col items-center justify-center`}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: st.bar }}
-                  aria-hidden="true"
-                />
-                <span className={`font-semibold ${st.text}`}>{st.char}</span>
-                <span className="font-mono font-semibold text-[#1E1D1B]">{count}</span>
+                <div className="flex items-center gap-1">
+                  <span className={`font-semibold ${st.text}`}>{st.char}</span>
+                  <span className="font-mono font-semibold text-[#1E1D1B]">{count}</span>
+                </div>
+                <span className="text-[10px] font-mono text-[#7C756A]">{weightPct}%</span>
               </div>
             );
           })}
         </div>
+
+        <div className="text-[11px] text-[#5C564E] flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 leading-relaxed">
+          <span>
+            <strong className="text-[#1E1D1B]">{ui.favorableLabel}：</strong>
+            {bazi.strength.favorableElements.map((el, i) => (
+              <React.Fragment key={el}>
+                {i > 0 && ' · '}
+                <span className={`font-semibold ${ELEMENT_STYLE[el].text}`}>
+                  {ELEMENT_STYLE[el].char}
+                </span>
+              </React.Fragment>
+            ))}
+          </span>
+          <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
+          <span>{bazi.strength.tiaoHouHint}</span>
+        </div>
       </div>
 
-      {/* Clean Unboxed ShenSha & Interactions Metadata */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#EDE8DF] text-xs">
-        <div className="space-y-1">
-          <div className="text-[#9A9389]">{t.bazi.shenSha}</div>
-          <div className="text-[#1E1D1B] leading-relaxed">
-            {bazi.shenSha.length > 0 ? bazi.shenSha.join(' · ') : '—'}
-          </div>
-        </div>
-        <div className="space-y-1">
-          <div className="text-[#9A9389]">{t.bazi.interactions}</div>
-          <div className="text-[#1E1D1B] leading-relaxed">
-            {bazi.interactions.length > 0 ? bazi.interactions.join(' · ') : t.bazi.noneDetected}
-          </div>
-        </div>
-      </div>
+      {/* Song-Editorial Term Explanation & Classical Citation Modal */}
+      {activeTerm && (() => {
+        const matchedSpirit = activeTerm.spiritId ? SPIRIT_MAP[activeTerm.spiritId] : null;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bazi-term-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E1D1B]/40 backdrop-blur-[2px]"
+            onClick={() => setActiveTerm(null)}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.35)] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="px-6 pt-5 pb-4 border-b border-[#EDE8DF] flex items-start justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[11px] font-medium tracking-[0.14em] text-[#B25749]">
+                    {activeTerm.category}
+                  </div>
+                  <h3
+                    id="bazi-term-modal-title"
+                    className="text-xl sm:text-2xl font-serif font-semibold text-[#1E1D1B] leading-snug"
+                  >
+                    {activeTerm.title}
+                  </h3>
+                  {activeTerm.contextNote && (
+                    <div className="text-xs text-[#7C756A] pt-0.5">{activeTerm.contextNote}</div>
+                  )}
+                </div>
 
-      {/* DaYun Horizontal Scroll Timeline (with Five-Element Colored GanZhi) */}
-      <div className="space-y-2.5 pt-3 border-t border-[#EDE8DF]">
-        <div className="text-xs font-medium text-[#6A655D]">{t.bazi.dayunTitle}</div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {bazi.daYun.map((dy, i) => {
-            const isCurrent = 2026 >= dy.startYear && 2026 <= dy.endYear;
-            const gChar = dy.ganZhi.charAt(0);
-            const zChar = dy.ganZhi.charAt(1);
-            const gEl = GAN_ELEMENT_MAP[gChar] || 'earth';
-            const zEl = ZHI_ELEMENT_MAP[zChar] || 'earth';
-            return (
-              <div
-                key={i}
-                className={`shrink-0 px-3 py-2 rounded-lg border text-center min-w-[68px] ${
-                  isCurrent
-                    ? 'border-[#C83E32] bg-[#FDECE9]/55 text-[#1E1D1B]'
-                    : 'border-[#E5DFD5] bg-[#F6F3EC]/50 text-[#6A655D]'
-                }`}
-              >
-                <div className="font-serif text-base font-semibold tracking-wide">
-                  <span className={ELEMENT_STYLE[gEl].text}>{gChar}</span>
-                  <span className={ELEMENT_STYLE[zEl].text}>{zChar}</span>
-                </div>
-                <div className="text-[10px] font-mono tabular-nums mt-0.5">{dy.startYear}</div>
-                <div className="text-[10px] font-mono tabular-nums text-[#9A9389]">
-                  {dy.startAge}
-                  {t.bazi.ageUnit}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTerm(null)}
+                  aria-label={ui.modalClose}
+                  className="p-1.5 rounded-lg text-[#7C756A] hover:text-[#1E1D1B] hover:bg-[#F2ECE2] transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-            );
-          })}
-        </div>
-      </div>
+
+              {/* Body */}
+              <div className="px-6 py-5 space-y-4">
+                <div className="flex items-start gap-4">
+                  <p className="text-sm leading-relaxed text-[#383530] flex-1">
+                    {activeTerm.summary}
+                  </p>
+
+                  {matchedSpirit && (
+                    <div className="shrink-0 w-20 sm:w-24 rounded-xl bg-[#F6F3EC] border border-[#E6DFD3] p-1.5 text-center">
+                      <img
+                        src={matchedSpirit.image}
+                        alt={matchedSpirit.copy[lang].name}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-full aspect-[3/4] object-cover rounded-lg mix-blend-multiply"
+                      />
+                      <div className="text-[10px] font-serif text-[#5C564E] mt-1 truncate">
+                        {matchedSpirit.copy[lang].name}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Classical Source Citation */}
+                <div className="rounded-xl bg-[#F6F3EC]/85 border border-[#E6DFD3] p-4 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#8C7A62]">
+                    <BookOpen className="w-3.5 h-3.5 text-[#B25749]" />
+                    <span>{ui.modalSourceLabel}</span>
+                    <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+                    <span className="text-[#4A463F] font-serif">{activeTerm.classicalSource}</span>
+                  </div>
+                  {activeTerm.classicalQuote && (
+                    <blockquote className="text-[13px] font-serif italic text-[#3F3B35] leading-relaxed pt-0.5">
+                      {activeTerm.classicalQuote}
+                    </blockquote>
+                  )}
+                </div>
+
+                {/* Traditional Formula / Lookup Rule */}
+                {activeTerm.formula && (
+                  <div className="text-xs leading-relaxed text-[#5C564E] border-t border-[#EDE8DF] pt-3">
+                    <span className="font-medium text-[#1E1D1B] mr-1.5">
+                      {ui.modalFormulaLabel}：
+                    </span>
+                    <span>{activeTerm.formula}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

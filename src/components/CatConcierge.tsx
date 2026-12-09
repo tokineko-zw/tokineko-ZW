@@ -158,7 +158,10 @@ export function CatConcierge({
   }, [open, initialPrompt]);
 
   const activeHandle = contactTab === 'line' ? lineHandle : wechatHandle;
-  const activeQrUrl = contactTab === 'line' ? settings?.lineQrUrl : settings?.wechatQrUrl;
+  const activeQrUrl =
+    contactTab === 'line'
+      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const hasValidQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
 
   const handleCopy = async (value: string) => {
@@ -307,13 +310,13 @@ export function CatConcierge({
             {showQr && (
               <div className="flex flex-col items-center pt-1 pb-0.5 space-y-1.5">
                 {hasValidQr && activeQrUrl ? (
-                  <div className="w-32 h-32 p-1.5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-lg overflow-hidden">
+                  <div className="w-36 h-36 rounded-xl overflow-hidden shadow-xs">
                     <img
                       src={activeQrUrl}
                       alt={`${contactTab === 'line' ? 'LINE' : 'WeChat'} QR`}
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                      className="w-full h-full object-contain rounded"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                 ) : (

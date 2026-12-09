@@ -2,6 +2,19 @@ import { astro } from 'iztro';
 import { Solar, Lunar } from 'lunar-javascript';
 import type { Lang } from './i18n';
 import { calcTrueSolarTime, resolveCityLocally, type TrueSolarResult } from './locations';
+import {
+  analyzeDayMasterStrength,
+  BRANCH_ELEMENT,
+  getHiddenStemsWithTenGod,
+  getNaYinByGanZhi,
+  getPillarShenSha,
+  getTenGod,
+  getTwelveStage,
+  getXunKongByGanZhi,
+  STEM_ELEMENT,
+  type DayMasterStrengthResult,
+  type ShenShaContext,
+} from './baziProCalc';
 
 export type ElementKey = 'wood' | 'fire' | 'earth' | 'metal' | 'water';
 export type RelationType = 'romantic' | 'situationship' | 'marriage' | 'business';
@@ -26,6 +39,72 @@ export interface PillarItem {
   hiddenStems: { gan: string; tenGod: string }[];
   naYin: string;
   lifeStage: string;
+  selfSeat: string;
+  xunKong: string;
+  pillarShenSha: string[];
+}
+
+export interface ExtraPillarItem extends PillarItem {
+  key: 'taiYuan' | 'mingGong' | 'shenGong';
+  label: string;
+}
+
+export interface LiuYueItem {
+  monthLabel: string;
+  jieQiHint: string;
+  ganZhi: string;
+  gan: string;
+  zhi: string;
+  tenGod: string;
+  zhiTenGod: string;
+  lifeStage: string;
+  selfSeat: string;
+  naYin: string;
+  xunKong: string;
+  hiddenStems: { gan: string; tenGod: string }[];
+  shenSha: string[];
+}
+
+export interface LiuNianItem {
+  year: number;
+  age: number;
+  ganZhi: string;
+  gan: string;
+  zhi: string;
+  tenGod: string;
+  zhiTenGod: string;
+  lifeStage: string;
+  selfSeat: string;
+  naYin: string;
+  xunKong: string;
+  hiddenStems: { gan: string; tenGod: string }[];
+  shenSha: string[];
+  liuYue: LiuYueItem[];
+}
+
+export interface DaYunItem {
+  startYear: number;
+  endYear: number;
+  startAge: number;
+  ganZhi: string;
+  gan: string;
+  zhi: string;
+  tenGod: string;
+  zhiTenGod: string;
+  lifeStage: string;
+  selfSeat: string;
+  naYin: string;
+  xunKong: string;
+  hiddenStems: { gan: string; tenGod: string }[];
+  shenSha: string[];
+  liuNian: LiuNianItem[];
+}
+
+export interface SolarTermsInfo {
+  prevJie: string;
+  nextJie: string;
+  startYunText: string;
+  genderLabel: string;
 }
 
 export interface ZiweiStar {
@@ -66,6 +145,9 @@ export interface FullChartResult {
   lunarDateText: string;
   bazi: {
     pillars: [PillarItem, PillarItem, PillarItem, PillarItem];
+    sanHuan: ExtraPillarItem[];
+    solarTerms: SolarTermsInfo;
+    strength: DayMasterStrengthResult;
     dayMaster: string;
     dayMasterElement: ElementKey;
     elementCounts: Record<ElementKey, number>;
@@ -75,7 +157,7 @@ export interface FullChartResult {
     xunKong: string;
     shenSha: string[];
     interactions: string[];
-    daYun: { startYear: number; endYear: number; startAge: number; ganZhi: string }[];
+    daYun: DaYunItem[];
   };
   ziwei: {
     fiveElementsClass: string;
@@ -129,6 +211,8 @@ const TERM_MAP: Record<Lang, Record<string, string>> = {
     劫财: '劫財', 伤官: '傷官', 偏财: '偏財', 正财: '正財', 七杀: '七殺',
     长生: '長生', 冠带: '冠帶', 临官: '臨官', 绝: '絕', 养: '養',
     天乙贵人: '天乙貴人', 太极贵人: '太極貴人', 文昌贵人: '文昌貴人', 驿马: '驛馬', 华盖: '華蓋', 将星: '將星', 禄神: '祿神',
+    红鸾: '紅鸞', 天喜: '天喜', 天德贵人: '天德貴人', 月德贵人: '月德貴人', 国印贵人: '國印貴人',
+    天官贵人: '天官貴人', 十干学堂: '十干學堂', 福星贵人: '福星貴人', 三奇贵人: '三奇貴人', 帝座: '帝座',
   },
   'ja-JP': {
     比肩: '比肩', 劫财: '劫財', 食神: '食神', 伤官: '傷官',
@@ -139,6 +223,8 @@ const TERM_MAP: Record<Lang, Record<string, string>> = {
     墓: '墓', 绝: '絶', 胎: '胎', 养: '養',
     天乙贵人: '天乙貴人', 太极贵人: '太極貴人', 文昌贵人: '文昌貴人', 桃花: '咸池',
     驿马: '駅馬', 华盖: '華蓋', 羊刃: '羊刃', 将星: '将星', 禄神: '禄神',
+    红鸾: '紅鸞', 天喜: '天喜', 天德贵人: '天徳貴人', 月德贵人: '月徳貴人', 国印贵人: '国印貴人',
+    天官贵人: '天官貴人', 十干学堂: '十干学堂', 福星贵人: '福星貴人', 三奇贵人: '三奇貴人', 帝座: '帝座',
   },
 };
 
@@ -202,13 +288,28 @@ function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string
   return res;
 }
 
-function analyzeShenSha(dayGan: string, yearZhi: string, dayZhi: string, allZhis: string[], lang: Lang): string[] {
+function analyzeShenSha(
+  dayGan: string,
+  yearGan: string,
+  yearZhi: string,
+  monthZhi: string,
+  dayZhi: string,
+  allGans: string[],
+  allZhis: string[],
+  lang: Lang
+): string[] {
   const found = new Set<string>();
-  const check = (name: string, targets: string[]) => {
+  const checkZhi = (name: string, targets: string[]) => {
     for (const z of targets) {
       if (allZhis.includes(z)) found.add(`${locTerm(name, lang)}`);
     }
   };
+  const checkGan = (name: string, targets: string[]) => {
+    for (const g of targets) {
+      if (allGans.includes(g)) found.add(`${locTerm(name, lang)}`);
+    }
+  };
+
   const tianYi: Record<string, string[]> = {
     甲: ['丑', '未'], 戊: ['丑', '未'], 庚: ['丑', '未'], 乙: ['子', '申'], 己: ['子', '申'],
     丙: ['亥', '酉'], 丁: ['亥', '酉'], 壬: ['卯', '巳'], 癸: ['卯', '巳'], 辛: ['午', '寅'],
@@ -226,16 +327,85 @@ function analyzeShenSha(dayGan: string, yearZhi: string, dayZhi: string, allZhis
     戊: ['辰', '戌', '丑', '未'], 己: ['辰', '戌', '丑', '未'],
     庚: ['寅', '亥'], 辛: ['寅', '亥'], 壬: ['巳', '申'], 癸: ['巳', '申'],
   };
-  check('天乙贵人', tianYi[dayGan] || []);
-  check('太极贵人', taiJi[dayGan] || []);
-  check('文昌贵人', wenChang[dayGan] || []);
-  check('禄神', luShen[dayGan] || []);
+  const guoYin: Record<string, string[]> = {
+    甲: ['戌'], 乙: ['亥'], 丙: ['丑'], 丁: ['寅'], 戊: ['丑'],
+    己: ['寅'], 庚: ['辰'], 辛: ['巳'], 壬: ['未'], 癸: ['申'],
+  };
+  const tianGuan: Record<string, string[]> = {
+    甲: ['未'], 乙: ['辰'], 丙: ['巳'], 丁: ['酉'], 戊: ['戌'],
+    己: ['卯'], 庚: ['亥'], 辛: ['申'], 壬: ['寅'], 癸: ['午'],
+  };
+  const xueTang: Record<string, string[]> = {
+    甲: ['亥'], 乙: ['午'], 丙: ['寅'], 丁: ['酉'], 戊: ['寅'],
+    己: ['酉'], 庚: ['巳'], 辛: ['子'], 壬: ['申'], 癸: ['卯'],
+  };
+  const fuXing: Record<string, string[]> = {
+    甲: ['寅', '子'], 丙: ['寅', '子'], 乙: ['丑', '卯'], 癸: ['丑', '卯'],
+    丁: ['亥'], 戊: ['申'], 己: ['未'], 庚: ['午'], 辛: ['巳'], 壬: ['辰'],
+  };
+  const diZuoByDayGan: Record<string, string[]> = {
+    甲: ['卯'], 乙: ['寅'], 丙: ['午'], 丁: ['巳'], 戊: ['午'],
+    己: ['巳'], 庚: ['酉'], 辛: ['申'], 壬: ['子'], 癸: ['亥'],
+  };
+  const tianDeByMonth: Record<string, string> = {
+    寅: '丁', 卯: '申', 辰: '壬', 巳: '辛', 午: '亥', 未: '甲',
+    申: '癸', 酉: '寅', 戌: '丙', 亥: '乙', 子: '巳', 丑: '庚',
+  };
+  const hongLuanByYear: Record<string, string> = {
+    子: '卯', 丑: '寅', 寅: '丑', 卯: '子', 辰: '亥', 巳: '戌',
+    午: '酉', 未: '申', 申: '未', 酉: '午', 戌: '巳', 亥: '辰',
+  };
+  const tianXiByYear: Record<string, string> = {
+    子: '酉', 丑: '申', 寅: '未', 卯: '午', 辰: '巳', 巳: '辰',
+    午: '卯', 未: '寅', 申: '丑', 酉: '子', 戌: '亥', 亥: '戌',
+  };
+
+  checkZhi('天乙贵人', tianYi[dayGan] || []);
+  checkZhi('天官贵人', [...(tianGuan[dayGan] || []), ...(tianGuan[yearGan] || [])]);
+  checkZhi('太极贵人', taiJi[dayGan] || []);
+  checkZhi('十干学堂', [...(xueTang[dayGan] || []), ...(xueTang[yearGan] || [])]);
+  checkZhi('福星贵人', [...(fuXing[dayGan] || []), ...(fuXing[yearGan] || [])]);
+  checkZhi('文昌贵人', wenChang[dayGan] || []);
+  checkZhi('禄神', luShen[dayGan] || []);
+  checkZhi('国印贵人', [...(guoYin[dayGan] || []), ...(guoYin[yearGan] || [])]);
+  checkZhi('帝座', diZuoByDayGan[dayGan] || []);
+
+  // 三奇贵人: 天上三奇(甲戊庚) / 地下三奇(乙丙丁) / 人中三奇(壬癸辛)
+  const ganSeq = allGans.join('');
+  const hasSanQi =
+    /甲戊庚|乙丙丁|壬癸辛/.test(ganSeq) ||
+    (['甲', '戊', '庚'].every((g) => allGans.includes(g))) ||
+    (['乙', '丙', '丁'].every((g) => allGans.includes(g))) ||
+    (['壬', '癸', '辛'].every((g) => allGans.includes(g)));
+  if (hasSanQi) {
+    found.add(locTerm('三奇贵人', lang));
+  }
+
+  const tdTarget = tianDeByMonth[monthZhi];
+  if (tdTarget && (allGans.includes(tdTarget) || allZhis.includes(tdTarget))) {
+    found.add(locTerm('天德贵人', lang));
+  }
+  if ('寅午戌'.includes(monthZhi)) checkGan('月德贵人', ['丙']);
+  if ('申子辰'.includes(monthZhi)) checkGan('月德贵人', ['壬']);
+  if ('亥卯未'.includes(monthZhi)) checkGan('月德贵人', ['甲']);
+  if ('巳酉丑'.includes(monthZhi)) checkGan('月德贵人', ['庚']);
+
+  if (hongLuanByYear[yearZhi]) checkZhi('红鸾', [hongLuanByYear[yearZhi]]);
+  if (tianXiByYear[yearZhi]) checkZhi('天喜', [tianXiByYear[yearZhi]]);
 
   const byGroup = (ref: string) => {
-    if ('申子辰'.includes(ref)) { check('桃花', ['酉']); check('驿马', ['寅']); check('华盖', ['辰']); }
-    if ('寅午戌'.includes(ref)) { check('桃花', ['卯']); check('驿马', ['申']); check('华盖', ['戌']); }
-    if ('巳酉丑'.includes(ref)) { check('桃花', ['午']); check('驿马', ['亥']); check('华盖', ['丑']); }
-    if ('亥卯未'.includes(ref)) { check('桃花', ['子']); check('驿马', ['巳']); check('华盖', ['未']); }
+    if ('申子辰'.includes(ref)) {
+      checkZhi('桃花', ['酉']); checkZhi('驿马', ['寅']); checkZhi('华盖', ['辰']); checkZhi('将星', ['子']);
+    }
+    if ('寅午戌'.includes(ref)) {
+      checkZhi('桃花', ['卯']); checkZhi('驿马', ['申']); checkZhi('华盖', ['戌']); checkZhi('将星', ['午']);
+    }
+    if ('巳酉丑'.includes(ref)) {
+      checkZhi('桃花', ['午']); checkZhi('驿马', ['亥']); checkZhi('华盖', ['丑']); checkZhi('将星', ['酉']);
+    }
+    if ('亥卯未'.includes(ref)) {
+      checkZhi('桃花', ['子']); checkZhi('驿马', ['巳']); checkZhi('华盖', ['未']); checkZhi('将星', ['卯']);
+    }
   };
   byGroup(yearZhi);
   byGroup(dayZhi);
@@ -297,6 +467,24 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const buildHidden = (hGans: string[], hSS: string[]) =>
     hGans.map((g, i) => ({ gan: g, tenGod: locTerm(hSS[i] || '', lang) }));
 
+  const shenShaCtx: ShenShaContext = {
+    dayGan: ec.getDayGan(),
+    yearGan: ec.getYearGan(),
+    yearZhi: ec.getYearZhi(),
+    monthZhi: ec.getMonthZhi(),
+    dayZhi: ec.getDayZhi(),
+    lang,
+  };
+
+  const dayMasterLabelText =
+    lang === 'ja-JP'
+      ? input.gender === 'male'
+        ? '元男(日干)'
+        : '元女(日干)'
+      : input.gender === 'male'
+        ? '元男'
+        : '元女';
+
   const pillars: [PillarItem, PillarItem, PillarItem, PillarItem] = [
     {
       gan: ec.getYearGan(),
@@ -307,6 +495,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       hiddenStems: buildHidden(ec.getYearHideGan(), ec.getYearShiShenZhi()),
       naYin: locNaYin(ec.getYearNaYin(), lang),
       lifeStage: locTerm(ec.getYearDiShi(), lang),
+      selfSeat: getTwelveStage(ec.getYearGan(), ec.getYearZhi(), lang),
+      xunKong: ec.getYearXunKong(),
+      pillarShenSha: getPillarShenSha(ec.getYearGan(), ec.getYearZhi(), shenShaCtx),
     },
     {
       gan: ec.getMonthGan(),
@@ -317,16 +508,22 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       hiddenStems: buildHidden(ec.getMonthHideGan(), ec.getMonthShiShenZhi()),
       naYin: locNaYin(ec.getMonthNaYin(), lang),
       lifeStage: locTerm(ec.getMonthDiShi(), lang),
+      selfSeat: getTwelveStage(ec.getMonthGan(), ec.getMonthZhi(), lang),
+      xunKong: ec.getMonthXunKong(),
+      pillarShenSha: getPillarShenSha(ec.getMonthGan(), ec.getMonthZhi(), shenShaCtx),
     },
     {
       gan: ec.getDayGan(),
       zhi: ec.getDayZhi(),
       ganElement: GAN_EL[ec.getDayGan()] || 'earth',
       zhiElement: ZHI_EL[ec.getDayZhi()] || 'earth',
-      tenGod: lang === 'ja-JP' ? '日干' : '日主',
+      tenGod: dayMasterLabelText,
       hiddenStems: buildHidden(ec.getDayHideGan(), ec.getDayShiShenZhi()),
       naYin: locNaYin(ec.getDayNaYin(), lang),
       lifeStage: locTerm(ec.getDayDiShi(), lang),
+      selfSeat: getTwelveStage(ec.getDayGan(), ec.getDayZhi(), lang),
+      xunKong: ec.getDayXunKong(),
+      pillarShenSha: getPillarShenSha(ec.getDayGan(), ec.getDayZhi(), shenShaCtx),
     },
     {
       gan: ec.getTimeGan(),
@@ -337,8 +534,44 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       hiddenStems: buildHidden(ec.getTimeHideGan(), ec.getTimeShiShenZhi()),
       naYin: locNaYin(ec.getTimeNaYin(), lang),
       lifeStage: locTerm(ec.getTimeDiShi(), lang),
+      selfSeat: getTwelveStage(ec.getTimeGan(), ec.getTimeZhi(), lang),
+      xunKong: ec.getTimeXunKong(),
+      pillarShenSha: getPillarShenSha(ec.getTimeGan(), ec.getTimeZhi(), shenShaCtx),
     },
   ];
+
+  const makeExtraPillar = (
+    key: 'taiYuan' | 'mingGong' | 'shenGong',
+    label: string,
+    gz: string,
+    rawNaYin: string
+  ): ExtraPillarItem => {
+    const g = gz.charAt(0);
+    const z = gz.charAt(1);
+    return {
+      key,
+      label,
+      gan: g,
+      zhi: z,
+      ganElement: STEM_ELEMENT[g] || 'earth',
+      zhiElement: BRANCH_ELEMENT[z] || 'earth',
+      tenGod: getTenGod(ec.getDayGan(), g, lang),
+      hiddenStems: getHiddenStemsWithTenGod(ec.getDayGan(), z, lang),
+      naYin: locNaYin(rawNaYin, lang) || getNaYinByGanZhi(g, z, lang),
+      lifeStage: getTwelveStage(ec.getDayGan(), z, lang),
+      selfSeat: getTwelveStage(g, z, lang),
+      xunKong: getXunKongByGanZhi(g, z),
+      pillarShenSha: getPillarShenSha(g, z, shenShaCtx),
+    };
+  };
+
+  const sanHuan: ExtraPillarItem[] = [
+    makeExtraPillar('taiYuan', '胎元', ec.getTaiYuan(), ec.getTaiYuanNaYin()),
+    makeExtraPillar('mingGong', lang === 'zh-CN' ? '命宫' : '命宮', ec.getMingGong(), ec.getMingGongNaYin()),
+    makeExtraPillar('shenGong', lang === 'zh-CN' ? '身宫' : '身宮', ec.getShenGong(), ec.getShenGongNaYin()),
+  ];
+
+  const strength = analyzeDayMasterStrength(pillars, lang);
 
   const elementCounts: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
   pillars.forEach((p) => {
@@ -362,19 +595,107 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const gans = pillars.map((p) => p.gan);
   const zhis = pillars.map((p) => p.zhi);
   const interactions = analyzeInteractions(gans, zhis, lang);
-  const shenSha = analyzeShenSha(ec.getDayGan(), ec.getYearZhi(), ec.getDayZhi(), zhis, lang);
+  const shenSha = analyzeShenSha(
+    ec.getDayGan(),
+    ec.getYearGan(),
+    ec.getYearZhi(),
+    ec.getMonthZhi(),
+    ec.getDayZhi(),
+    gans,
+    zhis,
+    lang
+  );
 
   const yun = ec.getYun(input.gender === 'male' ? 1 : 0);
-  const daYun = yun
+  const prevJieObj = lunarObj.getPrevJie();
+  const nextJieObj = lunarObj.getNextJie();
+  const startYunText =
+    lang === 'ja-JP'
+      ? `出生後 ${yun.getStartYear()}年${yun.getStartMonth()}ヶ月${yun.getStartDay()}日で立運`
+      : lang === 'zh-CN'
+        ? `出生后 ${yun.getStartYear()}年${yun.getStartMonth()}个月${yun.getStartDay()}天 起运`
+        : `出生後 ${yun.getStartYear()}年${yun.getStartMonth()}個月${yun.getStartDay()}天 起運`;
+
+  const solarTerms: SolarTermsInfo = {
+    prevJie: prevJieObj ? `${prevJieObj.getName()} ${prevJieObj.getSolar().toYmdHms().slice(0, 16)}` : '—',
+    nextJie: nextJieObj ? `${nextJieObj.getName()} ${nextJieObj.getSolar().toYmdHms().slice(0, 16)}` : '—',
+    startYunText,
+    genderLabel: input.gender === 'male' ? '乾造' : '坤造',
+  };
+
+  const LIU_YUE_JIEQI = ['立春', '驚蟄', '清明', '立夏', '芒種', '小暑', '立秋', '白露', '寒露', '立冬', '大雪', '小寒'];
+  const LIU_YUE_JIEQI_CN = ['立春', '惊蛰', '清明', '立夏', '芒种', '小暑', '立秋', '白露', '寒露', '立冬', '大雪', '小寒'];
+
+  const daYun: DaYunItem[] = yun
     .getDaYun(9)
     .filter((dy) => dy.getGanZhi())
     .slice(0, 8)
-    .map((dy) => ({
-      startYear: dy.getStartYear(),
-      endYear: dy.getEndYear(),
-      startAge: dy.getStartAge(),
-      ganZhi: dy.getGanZhi(),
-    }));
+    .map((dy) => {
+      const gz = dy.getGanZhi();
+      const g = gz.charAt(0);
+      const z = gz.charAt(1);
+      const hidden = getHiddenStemsWithTenGod(ec.getDayGan(), z, lang);
+      const liuNianList: LiuNianItem[] = (dy.getLiuNian() || []).map((ln) => {
+        const lnGz = ln.getGanZhi();
+        const lg = lnGz.charAt(0);
+        const lz = lnGz.charAt(1);
+        const lnHidden = getHiddenStemsWithTenGod(ec.getDayGan(), lz, lang);
+        const liuYueList: LiuYueItem[] = (ln.getLiuYue() || []).map((lm, mIdx) => {
+          const lmGz = lm.getGanZhi();
+          const mg = lmGz.charAt(0);
+          const mz = lmGz.charAt(1);
+          const lmHidden = getHiddenStemsWithTenGod(ec.getDayGan(), mz, lang);
+          return {
+            monthLabel: `${lm.getMonthInChinese()}月`,
+            jieQiHint: (lang === 'zh-CN' ? LIU_YUE_JIEQI_CN : LIU_YUE_JIEQI)[mIdx] || '',
+            ganZhi: lmGz,
+            gan: mg,
+            zhi: mz,
+            tenGod: getTenGod(ec.getDayGan(), mg, lang),
+            zhiTenGod: lmHidden[0]?.tenGod || '—',
+            lifeStage: getTwelveStage(ec.getDayGan(), mz, lang),
+            selfSeat: getTwelveStage(mg, mz, lang),
+            naYin: getNaYinByGanZhi(mg, mz, lang),
+            xunKong: getXunKongByGanZhi(mg, mz),
+            hiddenStems: lmHidden,
+            shenSha: getPillarShenSha(mg, mz, shenShaCtx),
+          };
+        });
+        return {
+          year: ln.getYear(),
+          age: ln.getAge(),
+          ganZhi: lnGz,
+          gan: lg,
+          zhi: lz,
+          tenGod: getTenGod(ec.getDayGan(), lg, lang),
+          zhiTenGod: lnHidden[0]?.tenGod || '—',
+          lifeStage: getTwelveStage(ec.getDayGan(), lz, lang),
+          selfSeat: getTwelveStage(lg, lz, lang),
+          naYin: getNaYinByGanZhi(lg, lz, lang),
+          xunKong: getXunKongByGanZhi(lg, lz),
+          hiddenStems: lnHidden,
+          shenSha: getPillarShenSha(lg, lz, shenShaCtx),
+          liuYue: liuYueList,
+        };
+      });
+      return {
+        startYear: dy.getStartYear(),
+        endYear: dy.getEndYear(),
+        startAge: dy.getStartAge(),
+        ganZhi: gz,
+        gan: g,
+        zhi: z,
+        tenGod: getTenGod(ec.getDayGan(), g, lang),
+        zhiTenGod: hidden[0]?.tenGod || '—',
+        lifeStage: getTwelveStage(ec.getDayGan(), z, lang),
+        selfSeat: getTwelveStage(g, z, lang),
+        naYin: getNaYinByGanZhi(g, z, lang),
+        xunKong: getXunKongByGanZhi(g, z),
+        hiddenStems: hidden,
+        shenSha: getPillarShenSha(g, z, shenShaCtx),
+        liuNian: liuNianList,
+      };
+    });
 
   // Ziwei Dou Shu via iztro
   const timeIndex = hourToTimeIndex(trueSolar.hour);
@@ -652,6 +973,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     lunarDateText: lunarObj.toString(),
     bazi: {
       pillars,
+      sanHuan,
+      solarTerms,
+      strength,
       dayMaster: ec.getDayGan(),
       dayMasterElement: dayEl,
       elementCounts,

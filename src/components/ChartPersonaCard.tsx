@@ -1,37 +1,67 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Share2, Sparkles } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
-import { resolveChartPersona, type SpiritProfile } from '../lib/spiritPersonas';
+import {
+  resolveChartPersona,
+  SPIRIT_CATEGORY_LABELS,
+  SPIRIT_PROFILES,
+  type SpiritCategory,
+  type SpiritId,
+  type SpiritProfile,
+} from '../lib/spiritPersonas';
 
 interface ChartPersonaCardProps {
   chart: FullChartResult;
   lang: Lang;
   onAskConcierge?: (prompt?: string) => void;
+  onOpenShare?: (spiritId: SpiritId) => void;
 }
 
-export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCardProps) {
+export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: ChartPersonaCardProps) {
   const persona = useMemo(() => resolveChartPersona(chart, lang), [chart, lang]);
-  const [selectedSpiritId, setSelectedSpiritId] = useState<string>(persona.primarySpirit.id);
+  const [selectedSpiritId, setSelectedSpiritId] = useState<SpiritId>(persona.primarySpirit.id);
+  const [viewMode, setViewMode] = useState<'unlocked' | 'album'>('unlocked');
+  const [albumCategory, setAlbumCategory] = useState<'all' | SpiritCategory>('all');
   const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setSelectedSpiritId(persona.primarySpirit.id);
+    setViewMode('unlocked');
   }, [persona.primarySpirit.id, chart.solarDateText, chart.input.name]);
 
+  const unlockedIdSet = useMemo(
+    () => new Set(persona.unlockedSpirits.map((s) => s.id)),
+    [persona.unlockedSpirits]
+  );
+
   const activeSpirit: SpiritProfile =
-    persona.unlockedSpirits.find((s) => s.id === selectedSpiritId) || persona.primarySpirit;
+    SPIRIT_PROFILES.find((s) => s.id === selectedSpiritId) || persona.primarySpirit;
   const activeCopy = activeSpirit.copy[lang];
+  const isActiveUnlocked = unlockedIdSet.has(activeSpirit.id);
   const hasImgError = Boolean(imgErrorIds[activeSpirit.id]);
+  const catLabels = SPIRIT_CATEGORY_LABELS[lang];
+
+  const albumSpirits = useMemo(
+    () =>
+      albumCategory === 'all'
+        ? SPIRIT_PROFILES
+        : SPIRIT_PROFILES.filter((s) => s.category === albumCategory),
+    [albumCategory]
+  );
 
   const ui =
     lang === 'ja-JP'
       ? {
           kicker: 'あなたの星霊イメージカード',
-          brand: '時猫観象 · 命盤画像',
-          yourType: '本盤の主星霊 #',
+          yourType: isActiveUnlocked ? '本盤の星霊 #' : '図鑑プレビュー #',
+          notInChartNote: '※この星霊は図鑑プレビューです（あなたの原局外）',
           spectrumTitle: '五行 × 紫微 · 五維気質スペクトル',
-          unlockedTitle: 'この命盤に宿る星霊（切替可）',
+          unlockedTitle: `本盤で解放された星霊（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 切替可）`,
+          tabUnlocked: `解放済み (${persona.unlockedSpirits.length})`,
+          tabAlbum: `全${SPIRIT_PROFILES.length}種図鑑`,
+          unlockedLabel: '原局に宿る',
+          lockedLabel: '原局外',
           verticalTabs: ['星霊画像', '五維気質', '文化覚書'],
           askBtn: `「${activeCopy.name}」の活かし方を相談する →`,
           shareHint: '画面を保存してシェアできます',
@@ -39,24 +69,34 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
       : lang === 'zh-CN'
         ? {
             kicker: '您的专属命盘星灵画像卡',
-            brand: '時猫观象 · 星灵图鉴',
-            yourType: '您的命盘主星灵 #',
+            yourType: isActiveUnlocked ? '您的命盘星灵 #' : '图鉴预览 #',
+            notInChartNote: '此卡片为图鉴预览（当前原局未带此神煞）',
             spectrumTitle: '五行 × 紫微 · 五维气质光谱',
-            unlockedTitle: '本盘已觉醒神煞星灵（点击切换）',
+            unlockedTitle: `本盘已觉醒神煞星灵（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 点击切换）`,
+            tabUnlocked: `本盘已觉醒 (${persona.unlockedSpirits.length})`,
+            tabAlbum: `全套 ${SPIRIT_PROFILES.length} 图鉴`,
+            unlockedLabel: '原局已觉醒',
+            lockedLabel: '未落原局',
             verticalTabs: ['星灵画像', '五维气质', '白话札记'],
             askBtn: `想多聊聊盘里的「${activeCopy.name}」与流年节奏？ →`,
             shareHint: '支持直接截图留存或分享给朋友',
           }
         : {
             kicker: '您的專屬命盤星靈畫像卡',
-            brand: '時猫觀象 · 星靈圖鑑',
-            yourType: '您的命盤主星靈 #',
+            yourType: isActiveUnlocked ? '您的命盤星靈 #' : '圖鑑預覽 #',
+            notInChartNote: '此卡片為圖鑑預覽（當前原局未帶此神煞）',
             spectrumTitle: '五行 × 紫微 · 五維氣質光譜',
-            unlockedTitle: '本盤已覺醒神煞星靈（點擊切換）',
+            unlockedTitle: `本盤已覺醒神煞星靈（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 點擊切換）`,
+            tabUnlocked: `本盤已覺醒 (${persona.unlockedSpirits.length})`,
+            tabAlbum: `全套 ${SPIRIT_PROFILES.length} 圖鑑`,
+            unlockedLabel: '原局已覺醒',
+            lockedLabel: '未落原局',
             verticalTabs: ['星靈畫像', '五維氣質', '白話札記'],
             askBtn: `想多聊聊盤裡的「${activeCopy.name}」與流年節奏？ →`,
             shareHint: '支援直接截圖留存或分享給朋友',
           };
+
+  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm'];
 
   return (
     <section
@@ -82,15 +122,46 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
         }}
       />
 
-      {/* Card Header Strip */}
-      <div className="relative px-5 sm:px-8 pt-5 pb-3.5 border-b border-[#E8E2D7] flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* Card Header Strip + View Mode Toggle */}
+      <div className="relative px-5 sm:px-8 pt-5 pb-3.5 border-b border-[#E8E2D7] flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-[#4A463F]">
           <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: activeSpirit.accentColor }} />
           <span className="font-serif font-semibold tracking-wider text-[#1E1D1B]">{ui.kicker}</span>
+          <span className="hidden sm:inline text-[#CFC7BA]" aria-hidden="true">·</span>
+          <span className="hidden sm:inline text-[11px] font-mono tabular-nums text-[#7C756A]">
+            {chart.input.name || '命主'} · {persona.dayMasterLabel} · {chart.ziwei.fiveElementsClass}
+          </span>
         </div>
-        <div className="text-[11px] font-mono tabular-nums text-[#7C756A]">
-          {chart.input.name || (lang === 'ja-JP' ? '命主' : '命主')} · {persona.dayMasterLabel} ·{' '}
-          {chart.ziwei.fiveElementsClass}
+
+        {/* Interactive Mode Switch: Personal Unlocked View vs Full 12-Spirit Album */}
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('unlocked');
+              if (!unlockedIdSet.has(selectedSpiritId)) {
+                setSelectedSpiritId(persona.primarySpirit.id);
+              }
+            }}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+              viewMode === 'unlocked'
+                ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                : 'text-[#6A655D] hover:text-[#1E1D1B]'
+            }`}
+          >
+            {ui.tabUnlocked}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('album')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+              viewMode === 'album'
+                ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                : 'text-[#6A655D] hover:text-[#1E1D1B]'
+            }`}
+          >
+            {ui.tabAlbum}
+          </button>
         </div>
       </div>
 
@@ -105,6 +176,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
               <span className="font-mono tracking-[0.16em]" style={{ color: activeSpirit.accentColor }}>
                 {activeSpirit.code}
               </span>
+              <span aria-hidden="true">·</span>
+              <span>{catLabels[activeSpirit.category]}</span>
               <span aria-hidden="true">·</span>
               <span>{persona.dayMasterLabel}</span>
             </div>
@@ -121,6 +194,10 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
               </span>
             </div>
 
+            {!isActiveUnlocked && (
+              <p className="text-[11px] text-[#8C7A62]">{ui.notInChartNote}</p>
+            )}
+
             <p className="text-sm text-[#3F3C36] font-medium leading-relaxed">
               「{activeCopy.tagline}」
             </p>
@@ -129,32 +206,30 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
             </p>
           </div>
 
-          {/* Unlocked Spirits Switcher (when the chart carries multiple ShenSha) */}
-          {persona.unlockedSpirits.length > 1 && (
-            <div className="space-y-2 pt-1">
-              <div className="text-[11px] text-[#8C7A62]">{ui.unlockedTitle}</div>
-              <div className="flex flex-wrap items-center gap-2">
-                {persona.unlockedSpirits.map((sp) => {
-                  const isSelected = sp.id === activeSpirit.id;
-                  return (
-                    <button
-                      key={sp.id}
-                      type="button"
-                      onClick={() => setSelectedSpiritId(sp.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap border ${
-                        isSelected
-                          ? 'text-[#FCFBF8] border-transparent shadow-xs'
-                          : 'bg-[#FCFBF8]/90 text-[#4A463F] border-[#DFD9CE] hover:border-[#B25749]/60 hover:text-[#1E1D1B]'
-                      }`}
-                      style={isSelected ? { backgroundColor: sp.accentColor } : undefined}
-                    >
-                      {sp.copy[lang].name}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Unlocked Spirits Switcher */}
+          <div className="space-y-2 pt-1">
+            <div className="text-[11px] text-[#8C7A62]">{ui.unlockedTitle}</div>
+            <div className="flex flex-wrap items-center gap-2">
+              {persona.unlockedSpirits.map((sp) => {
+                const isSelected = sp.id === activeSpirit.id;
+                return (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => setSelectedSpiritId(sp.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap border ${
+                      isSelected
+                        ? 'text-[#FCFBF8] border-transparent shadow-xs'
+                        : 'bg-[#FCFBF8]/90 text-[#4A463F] border-[#DFD9CE] hover:border-[#B25749]/60 hover:text-[#1E1D1B]'
+                    }`}
+                    style={isSelected ? { backgroundColor: sp.accentColor } : undefined}
+                  >
+                    {sp.copy[lang].name}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
 
           {/* 5 MBTI64-Style Dual-Pole Horizontal Mineral Spectrum Bars */}
           <div className="pt-3 border-t border-dashed border-[#DFD9CE] space-y-3.5">
@@ -271,7 +346,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
               </span>
             </div>
 
-            {/* Subtle Song Editorial Vertical Margin Bookmarks (echoing MBTI64 right-edge bookmarks) */}
+            {/* Subtle Song Editorial Vertical Margin Bookmarks */}
             <div
               className="hidden sm:flex flex-col gap-2 absolute -right-4 top-6 select-none"
               aria-hidden="true"
@@ -298,6 +373,90 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
         </div>
       </div>
 
+      {/* Expandable 12-ShenSha Collection Album Drawer (Unlocked vs Remaining) */}
+      {viewMode === 'album' && (
+        <div className="relative px-5 sm:px-8 pb-6 pt-4 border-t border-[#E8E2D7] bg-[#F8F5EE]/75 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[#EDE8DF] border border-[#E2DACD]">
+              {categories.map((cat) => {
+                const isActive = albumCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setAlbumCategory(cat)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                    }`}
+                  >
+                    {catLabels[cat]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="text-[11px] text-[#7C756A] tabular-nums">
+              {persona.unlockedSpirits.length} / {SPIRIT_PROFILES.length} {ui.unlockedLabel}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {albumSpirits.map((sp) => {
+              const isUnlocked = unlockedIdSet.has(sp.id);
+              const isSelected = sp.id === activeSpirit.id;
+              const spCopy = sp.copy[lang];
+              const isImgErr = Boolean(imgErrorIds[sp.id]);
+
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  onClick={() => setSelectedSpiritId(sp.id)}
+                  className={`rounded-xl border p-2.5 text-left transition-all flex flex-col items-center gap-2 ${
+                    isSelected
+                      ? 'bg-[#FCFBF8] border-[#B25749] shadow-xs'
+                      : isUnlocked
+                        ? 'bg-[#FCFBF8] border-[#DFD9CE] hover:border-[#B25749]/60'
+                        : 'bg-[#F5F1E9]/70 border-[#E8E2D7] opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <div className="w-full aspect-[3/4] rounded-lg bg-[#FCFBF8] overflow-hidden flex items-center justify-center p-0.5">
+                    {!isImgErr ? (
+                      <img
+                        src={sp.image}
+                        alt={spCopy.name}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgErrorIds((prev) => ({ ...prev, [sp.id]: true }))}
+                        className={`w-full h-full object-contain mix-blend-multiply transition-all ${
+                          isUnlocked ? '' : 'grayscale-[45%] opacity-80'
+                        }`}
+                      />
+                    ) : (
+                      <span className="font-serif text-lg" style={{ color: sp.accentColor }}>
+                        {sp.sealChar}
+                      </span>
+                    )}
+                  </div>
+                  <div className="w-full text-center space-y-0.5">
+                    <div
+                      className="font-serif text-xs font-semibold truncate"
+                      style={{ color: isUnlocked ? sp.accentColor : '#6A655D' }}
+                    >
+                      {spCopy.name}
+                    </div>
+                    <div className="text-[10px] text-[#8C847A] truncate">
+                      {isUnlocked ? ui.unlockedLabel : ui.lockedLabel}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Quiet Footer Metadata Strip (Zero Pills: Clean Typographic Separators) */}
       <div className="relative px-5 sm:px-8 py-3.5 border-t border-[#E8E2D7] bg-[#F6F3EC]/65 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         <div className="text-[#4A463F]">
@@ -306,7 +465,24 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
           <span className="text-[#6A655D]">{activeCopy.traits.join(' · ')}</span>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {onOpenShare && (
+            <button
+              type="button"
+              onClick={() => onOpenShare(activeSpirit.id)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ja-JP'
+                  ? 'この星霊でシェア画像を作る'
+                  : lang === 'zh-TW'
+                    ? '生成此神煞分享海報'
+                    : '生成此神煞分享海报'}
+              </span>
+            </button>
+          )}
+
           {onAskConcierge ? (
             <button
               type="button"
@@ -319,7 +495,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge }: ChartPersonaCa
                       : `想詳細了解我盤裡的「${activeCopy.name}」怎麼發揮優勢`
                 )
               }
-              className="text-[#B25749] hover:underline font-medium transition-colors text-left"
+              className="text-[#B25749] hover:underline font-medium transition-colors text-left cursor-pointer"
             >
               {ui.askBtn}
             </button>

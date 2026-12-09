@@ -315,8 +315,8 @@ export function ArticlesView({
           {(
             [
               { id: 'all', label: c.allLangs },
-              { id: 'zh-TW', label: '繁體' },
               { id: 'zh-CN', label: '简体' },
+              { id: 'zh-TW', label: '繁體' },
               { id: 'ja-JP', label: '日本語' },
             ] as const
           ).map((opt) => (

@@ -81,7 +81,7 @@ export function HomePricingAndQrSection({
   onNavigate,
   onOpenConcierge,
 }: HomePricingAndQrSectionProps) {
-  const [channel, setChannel] = useState<'line' | 'wechat'>('line');
+  const [channel, setChannel] = useState<'line' | 'wechat'>(lang === 'zh-CN' ? 'wechat' : 'line');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
 
@@ -90,7 +90,10 @@ export function HomePricingAndQrSection({
     channel === 'line'
       ? settings?.lineHandle || baseContact.handle
       : settings?.wechatHandle || baseContact.handle;
-  const activeQrUrl = channel === 'line' ? settings?.lineQrUrl : settings?.wechatQrUrl;
+  const activeQrUrl =
+    channel === 'line'
+      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const showRealQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
   const accentColor = channel === 'line' ? '#6B8874' : '#4E6174';
 
@@ -296,7 +299,7 @@ export function HomePricingAndQrSection({
           {/* Right QR Code Display Card */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center p-5 rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] space-y-3 text-center">
             {showRealQr && activeQrUrl ? (
-              <div className="w-40 h-40 p-2 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center overflow-hidden">
+              <div className="w-48 h-48 rounded-2xl overflow-hidden shadow-[0_10px_28px_-14px_rgba(30,29,27,0.22)]">
                 <img
                   src={activeQrUrl}
                   alt={`${channel === 'line' ? 'LINE' : 'WeChat'} QR`}
@@ -304,17 +307,30 @@ export function HomePricingAndQrSection({
                   onError={() =>
                     setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))
                   }
-                  className="w-full h-full object-contain rounded-lg"
+                  className="w-full h-full object-contain"
                 />
               </div>
             ) : (
               <StyledQrMatrix accent={accentColor} />
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <div className="text-xs font-medium text-[#1E1D1B]">
                 {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat} · {activeHandle}
               </div>
               <div className="text-[11px] text-[#6A655D]">{baseContact.scanHint}</div>
+              {showRealQr && activeQrUrl && (
+                <a
+                  href={activeQrUrl}
+                  download={channel === 'line' ? 'tokineko-line-qr.png' : 'tokineko-wechat-qr.png'}
+                  className="inline-block pt-0.5 text-[11px] text-[#B25749] hover:underline underline-offset-4"
+                >
+                  {lang === 'ja-JP'
+                    ? 'QR画像を保存'
+                    : lang === 'zh-TW'
+                      ? '下載高清二維碼圖'
+                      : '保存高清二维码图'}
+                </a>
+              )}
             </div>
           </div>
         </div>

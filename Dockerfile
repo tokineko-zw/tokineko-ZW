@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Install dependencies first for Docker layer caching
 COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+RUN npm install --legacy-peer-deps
 
 # Copy source and build production frontend bundle
 COPY . .

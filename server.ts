@@ -178,9 +178,9 @@ const DEFAULT_SETTINGS: SiteSettings = {
   disclaimerText:
     '本網站內容屬傳統民俗文化科普與自我探索參考，請理性看待，不構成醫療、心理諮商、法律或投資建議。',
   lineHandle: '@tokineko_ai',
-  lineQrUrl: '',
+  lineQrUrl: '/assets/qr-line-song.png',
   wechatHandle: 'tokineko_bazi',
-  wechatQrUrl: '',
+  wechatQrUrl: '/assets/qr-wechat-song.png',
   threadsUrl: 'https://www.threads.net',
   instagramUrl: 'https://www.instagram.com',
   xUrl: 'https://x.com',
@@ -814,7 +814,7 @@ async function startServer() {
       return;
     }
 
-    const lang: Lang = body.lang === 'zh-CN' || body.lang === 'ja-JP' ? body.lang : 'zh-TW';
+    const lang: Lang = body.lang === 'zh-TW' || body.lang === 'ja-JP' ? body.lang : 'zh-CN';
     const rawConvId = String(body.conversationId || '').trim().slice(0, 80);
     const conversationId = /^[a-zA-Z0-9_-]+$/.test(rawConvId) ? rawConvId : '';
 
@@ -1037,7 +1037,7 @@ async function startServer() {
 
     const rawSlug = sanitizeSlug(body.slug) || `article-${Date.now()}`;
     const slug = store.articles.some((a) => a.slug === rawSlug) ? `${rawSlug}-${Date.now().toString().slice(-4)}` : rawSlug;
-    const lang = body.lang === 'zh-CN' || body.lang === 'ja-JP' ? body.lang : 'zh-TW';
+    const lang = body.lang === 'zh-TW' || body.lang === 'ja-JP' ? body.lang : 'zh-CN';
     const status = body.status === 'draft' ? 'draft' : 'published';
     const keywords = Array.isArray(body.keywords)
       ? body.keywords.map((k: unknown) => String(k).trim()).filter(Boolean).slice(0, 12)
@@ -1471,7 +1471,7 @@ async function startServer() {
     const minute = Number.isFinite(rawMinute) ? Math.max(0, Math.min(59, Math.floor(rawMinute))) : 0;
     const gender = body.gender === 'male' ? 'male' : 'female';
     const calendar = body.calendar === 'lunar' ? 'lunar' : 'solar';
-    const lang: Lang = body.lang === 'zh-CN' || body.lang === 'ja-JP' ? body.lang : 'zh-TW';
+    const lang: Lang = body.lang === 'zh-TW' || body.lang === 'ja-JP' ? body.lang : 'zh-CN';
     const regionId = String(body.regionId || 'tw').trim().slice(0, 16);
     const city = String(body.city || '台北市').trim().slice(0, 48);
     const name = String(body.name || '').trim().slice(0, 32);
@@ -1550,7 +1550,7 @@ async function startServer() {
     const baseUrl = getBaseUrl(req);
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
     const rawSlug = sanitizeSlug(body.slug) || `post-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex')}`;
-    const lang = body.lang === 'zh-CN' || body.lang === 'ja-JP' ? body.lang : 'zh-TW';
+    const lang = body.lang === 'zh-TW' || body.lang === 'ja-JP' ? body.lang : 'zh-CN';
     const status = body.status === 'draft' ? 'draft' : 'published';
     const upsertBySlug = body.upsertBySlug !== false;
     const keywords = Array.isArray(body.keywords)

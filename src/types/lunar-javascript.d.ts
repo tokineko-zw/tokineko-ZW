@@ -1,10 +1,24 @@
 declare module 'lunar-javascript' {
+  export interface LiuYue {
+    getIndex(): number;
+    getMonthInChinese(): string;
+    getGanZhi(): string;
+  }
+
+  export interface LiuNian {
+    getYear(): number;
+    getAge(): number;
+    getGanZhi(): string;
+    getLiuYue(): LiuYue[];
+  }
+
   export interface DaYun {
     getStartYear(): number;
     getEndYear(): number;
     getStartAge(): number;
     getEndAge(): number;
     getGanZhi(): string;
+    getLiuNian(n?: number): LiuNian[];
   }
 
   export interface Yun {
@@ -12,6 +26,11 @@ declare module 'lunar-javascript' {
     getStartMonth(): number;
     getStartDay(): number;
     getDaYun(n?: number): DaYun[];
+  }
+
+  export interface JieQi {
+    getName(): string;
+    getSolar(): SolarInstance;
   }
 
   export interface EightChar {
@@ -47,8 +66,16 @@ declare module 'lunar-javascript' {
     getMonthDiShi(): string;
     getDayDiShi(): string;
     getTimeDiShi(): string;
-    getDayXunKong(): string;
     getYearXunKong(): string;
+    getMonthXunKong(): string;
+    getDayXunKong(): string;
+    getTimeXunKong(): string;
+    getTaiYuan(): string;
+    getTaiYuanNaYin(): string;
+    getMingGong(): string;
+    getMingGongNaYin(): string;
+    getShenGong(): string;
+    getShenGongNaYin(): string;
     getYun(gender: number, sect?: number): Yun;
   }
 
@@ -66,6 +93,8 @@ declare module 'lunar-javascript' {
     getDayYi(): string[];
     getDayJi(): string[];
     getJieQi(): string;
+    getPrevJie(wholeDay?: boolean): JieQi;
+    getNextJie(wholeDay?: boolean): JieQi;
   }
 
   export interface SolarInstance {
@@ -75,6 +104,7 @@ declare module 'lunar-javascript' {
     getHour(): number;
     getMinute(): number;
     toYmd(): string;
+    toYmdHms(): string;
     getLunar(): LunarInstance;
   }
 

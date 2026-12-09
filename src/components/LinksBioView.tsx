@@ -262,7 +262,10 @@ export function LinksBioView({
     qrChannel === 'line'
       ? settings?.lineHandle || t.contactQr.lineInfo.handle
       : settings?.wechatHandle || t.contactQr.wechatInfo.handle;
-  const activeQrUrl = qrChannel === 'line' ? settings?.lineQrUrl : settings?.wechatQrUrl;
+  const activeQrUrl =
+    qrChannel === 'line'
+      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const showRealQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
 
   const handleCopyBioUrl = async () => {
@@ -343,8 +346,8 @@ export function LinksBioView({
           <div className="flex items-center gap-1">
             {(
               [
+                { code: 'zh-CN', label: '简' },
                 { code: 'zh-TW', label: '繁' },
-                { code: 'zh-CN', label: '簡' },
                 { code: 'ja-JP', label: '日' },
               ] as const
             ).map((opt, idx) => (
@@ -599,13 +602,13 @@ export function LinksBioView({
 
             <div className="text-center space-y-3 pt-1">
               {showRealQr && activeQrUrl ? (
-                <div className="w-36 h-36 mx-auto p-2 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center overflow-hidden">
+                <div className="w-44 h-44 mx-auto rounded-2xl overflow-hidden shadow-xs">
                   <img
                     src={activeQrUrl}
                     alt={qrChannel === 'line' ? 'LINE QR' : 'WeChat QR'}
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                    className="w-full h-full object-contain rounded"
+                    className="w-full h-full object-contain"
                   />
                 </div>
               ) : (
