@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy, KeyRound, RefreshCw, Trash2, Bot, Workflow } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, KeyRound, RefreshCw, Trash2, Bot, Workflow } from 'lucide-react';
 import type { AutomationStatus } from '../lib/cmsTypes';
 
 interface AgentIntegrationPanelProps {
@@ -91,23 +91,178 @@ export function AgentIntegrationPanel({
 
   const n8nSamplePayload = JSON.stringify(
     {
-      title: '2026 流年天機化祿：面對轉職與人際取捨的溫柔節奏',
+      title: '2026 流年天机化禄：面对转职与人际取舍的温柔节奏',
       slug: '2026-tianji-hualu-rhythm',
-      lang: 'zh-TW',
-      category: '流年隨筆',
+      lang: 'zh-CN',
+      category: '流年随笔',
       status: 'draft',
-      excerpt: '流年星曜變動從不是催你做決定，而是提醒你哪一段路適合先停下來看清方向。',
-      keywords: ['2026流年', '紫微斗數', '八字排盤'],
-      content: '## 今年的整體氣候\n\n（由 n8n + Dify 自動撰寫並先存成草稿，人工審閱後一鍵發布）',
+      excerpt: '流年星曜变动从不是催你做决定，而是提醒你哪一段路适合先停下来看清方向。',
+      keywords: ['2026流年', '紫微斗数', '八字排盘'],
+      content: '## 今年的整体气候\n\n（由 n8n 自动撰写并先存成草稿，人工审阅后一键发布）',
     },
     null,
     2
   );
 
+  const n8nWorkflowJson = JSON.stringify(
+    {
+      name: '时猫观象 · 每日真实干支 SEO 专栏自动草稿',
+      nodes: [
+        {
+          parameters: {
+            rule: {
+              interval: [{ field: 'cronExpression', expression: '30 8 * * *' }],
+            },
+          },
+          id: 'schedule-daily',
+          name: '每日 08:30 触发',
+          type: 'n8n-nodes-base.scheduleTrigger',
+          typeVersion: 1.2,
+          position: [220, 300],
+        },
+        {
+          parameters: {
+            url: `${baseUrl}/api/automation/daily-brief`,
+            sendHeaders: true,
+            headerParameters: {
+              parameters: [
+                {
+                  name: 'X-API-Key',
+                  value: freshApiKey || 'YOUR_TOKINEKO_API_KEY',
+                },
+              ],
+            },
+          },
+          id: 'fetch-brief',
+          name: '1. 获取今日真实干支与节气',
+          type: 'n8n-nodes-base.httpRequest',
+          typeVersion: 4.2,
+          position: [460, 300],
+        },
+        {
+          parameters: {
+            method: 'POST',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+            sendHeaders: true,
+            headerParameters: {
+              parameters: [
+                { name: 'x-goog-api-key', value: 'YOUR_GEMINI_API_KEY' },
+                { name: 'Content-Type', value: 'application/json' },
+              ],
+            },
+            sendBody: true,
+            specifyBody: 'json',
+            jsonBody: `={{ JSON.stringify({
+  generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
+  contents: [{
+    role: "user",
+    parts: [{
+      text: "你是「时猫观象（TOKINEKO）」专栏作者，文风宋式极简、温柔克制、白话易懂、绝不恐吓焦虑。请严格依据以下真实干支数据写一篇 900 字左右的简体中文命理日签专栏文章，并只输出 JSON（字段：title, slug, excerpt, keywords数组, content的Markdown正文）：\\n日期：" + $json.solarDate + "（" + $json.lunarDate + "）\\n干支：" + $json.yearGanZhi + "年 " + $json.monthGanZhi + "月 " + $json.dayGanZhi + "日（纳音：" + $json.dayNaYin + "）\\n节气：" + ($json.jieQi || "平日") + "\\n宜：" + ($json.yi || []).join("、") + "\\n忌：" + ($json.ji || []).join("、") + "\\n要求：slug 用英文小写短横线（含日期 " + $json.date + "），文末自然引导读者体验免费真太阳时排盘（" + $json.urls.mainSite + "）。"
+    }]
+  }]
+}) }}`,
+          },
+          id: 'gemini-write',
+          name: '2. Gemini 撰写今日观象专栏',
+          type: 'n8n-nodes-base.httpRequest',
+          typeVersion: 4.2,
+          position: [720, 300],
+        },
+        {
+          parameters: {
+            jsCode: `const rawText = $input.first().json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+const parsed = JSON.parse(rawText);
+return [{
+  json: {
+    title: parsed.title || '今日观象日签',
+    slug: parsed.slug || ('daily-' + new Date().toISOString().slice(0, 10)),
+    lang: 'zh-CN',
+    category: '每日观象',
+    status: 'draft',
+    excerpt: parsed.excerpt || '',
+    keywords: Array.isArray(parsed.keywords) ? parsed.keywords : ['八字排盘', '紫微斗数', '今日干支'],
+    content: parsed.content || ''
+  }
+}];`,
+          },
+          id: 'parse-article',
+          name: '3. 解析文章 JSON',
+          type: 'n8n-nodes-base.code',
+          typeVersion: 2,
+          position: [980, 300],
+        },
+        {
+          parameters: {
+            method: 'POST',
+            url: `${baseUrl}/api/automation/articles`,
+            sendHeaders: true,
+            headerParameters: {
+              parameters: [
+                {
+                  name: 'X-API-Key',
+                  value: freshApiKey || 'YOUR_TOKINEKO_API_KEY',
+                },
+                { name: 'Content-Type', value: 'application/json' },
+              ],
+            },
+            sendBody: true,
+            specifyBody: 'json',
+            jsonBody: '={{ JSON.stringify($json) }}',
+          },
+          id: 'publish-draft',
+          name: '4. 自动写入时猫观象草稿箱',
+          type: 'n8n-nodes-base.httpRequest',
+          typeVersion: 4.2,
+          position: [1220, 300],
+        },
+      ],
+      connections: {
+        '每日 08:30 触发': { main: [[{ node: '1. 获取今日真实干支与节气', type: 'main', index: 0 }]] },
+        '1. 获取今日真实干支与节气': { main: [[{ node: '2. Gemini 撰写今日观象专栏', type: 'main', index: 0 }]] },
+        '2. Gemini 撰写今日观象专栏': { main: [[{ node: '3. 解析文章 JSON', type: 'main', index: 0 }]] },
+        '3. 解析文章 JSON': { main: [[{ node: '4. 自动写入时猫观象草稿箱', type: 'main', index: 0 }]] },
+      },
+      settings: { timezone: 'Asia/Shanghai' },
+    },
+    null,
+    2
+  );
+
+  const downloadN8nWorkflow = () => {
+    const blob = new Blob([n8nWorkflowJson], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tokineko-daily-seo-workflow.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      {/* Top 3 Connection Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Top 4 Connection Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-[#6A655D]">新預約即時推播 → n8n</span>
+            <span
+              className={`text-xs font-medium ${
+                status?.bookingWebhookConfigured ? 'text-[#6B8874]' : 'text-[#9A9389]'
+              }`}
+            >
+              {status?.bookingWebhookConfigured ? '已連線推播' : '僅站內保存'}
+            </span>
+          </div>
+          <div className="text-sm font-serif font-semibold text-[#1E1D1B]">
+            N8N_BOOKING_WEBHOOK_URL
+          </div>
+          <p className="text-xs text-[#6A655D] leading-relaxed">
+            客戶提交帶盤預約單時，立即推播姓名、微信/LINE 與全盤摘要至 n8n，轉發手機 Telegram / Email / 企微。
+          </p>
+        </div>
+
         <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#6A655D]">站內 AI 客服 → Dify</span>
@@ -328,6 +483,80 @@ export function AgentIntegrationPanel({
           </pre>
         </section>
       </div>
+
+      {/* One-Click Importable n8n Daily SEO Workflow Template */}
+      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-3">
+          <div className="space-y-0.5">
+            <div className="text-sm font-serif font-semibold text-[#1E1D1B] inline-flex items-center gap-2">
+              <Workflow className="w-4 h-4 text-[#B25749]" />
+              <span>一键导入 n8n 每日自动写稿工作流（.json）</span>
+            </div>
+            <p className="text-xs text-[#6A655D]">
+              每天 08:30 自动读取今日真实干支与节气 → 调用 Gemini 撰写专栏 → 写入本站草稿箱（审核后发布，或把 status 改为 published 全自动发布）。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={downloadN8nWorkflow}
+              className="h-9 px-3.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>下载工作流 JSON</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => copyText('n8n-workflow', n8nWorkflowJson)}
+              className="h-9 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] text-xs text-[#1E1D1B] hover:bg-[#EDE8DF] inline-flex items-center gap-1 cursor-pointer"
+            >
+              {copiedId === 'n8n-workflow' ? <Check className="w-3.5 h-3.5 text-[#6B8874]" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedId === 'n8n-workflow' ? '已复制' : '复制 JSON'}</span>
+            </button>
+            <a
+              href="https://n8n.shimaolab.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-9 px-3 rounded-lg border border-[#B25749]/40 text-xs text-[#B25749] hover:bg-[#B25749]/8 inline-flex items-center gap-1"
+            >
+              <span>打开 n8n</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+        <ol className="text-xs text-[#4A463F] space-y-1 list-decimal list-inside leading-relaxed">
+          <li>先在上方点击「产生 API Key」（若刚生成，下载的 JSON 会自动帮你填好站内密钥与域名）。</li>
+          <li>打开 <span className="font-mono">https://n8n.shimaolab.com</span> → 新建 Workflow → 右上角「⋯」选择 <strong>Import from File</strong> 导入刚下载的文件。</li>
+          <li>点开第 2 个节点「Gemini 撰写今日观象专栏」，将 <span className="font-mono">YOUR_GEMINI_API_KEY</span> 换成你的 Gemini API Key，点击 <strong>Test workflow</strong> 即可看到首篇草稿入库。</li>
+        </ol>
+      </section>
+
+      {/* n8n Booking Instant Push Guide */}
+      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDE8DF] pb-3">
+          <div className="text-sm font-serif font-semibold text-[#1E1D1B]">
+            新客戶預約即時手機推播設定（n8n Webhook）
+          </div>
+          <span
+            className={`text-xs font-medium ${
+              status?.bookingWebhookConfigured ? 'text-[#2E7D5B]' : 'text-[#8C847A]'
+            }`}
+          >
+            {status?.bookingWebhookConfigured ? '狀態：已配置並啟用' : '狀態：尚未配置（預約仍會存入後台）'}
+          </span>
+        </div>
+        <ol className="text-xs text-[#4A463F] space-y-1.5 list-decimal list-inside leading-relaxed">
+          <li>
+            打開 <span className="font-mono">https://n8n.shimaolab.com</span> → 新建 Workflow → 新增 <strong>Webhook</strong> 節點（Method 選 <span className="font-mono">POST</span>，Path 填 <span className="font-mono">tokineko-booking</span>）。
+          </li>
+          <li>
+            後方接 <strong>Telegram / Email / 企業微信 / LINE Notify</strong> 節點，即可直接引用 <span className="font-mono">{'{{ $json.body.booking.referenceCode }}'}</span>、<span className="font-mono">{'{{ $json.body.booking.contactValue }}'}</span> 與 <span className="font-mono">{'{{ $json.body.booking.chartSnapshot.promptSummary }}'}</span>。
+          </li>
+          <li>
+            在 VPS 的 <span className="font-mono">/opt/tokineko/.env</span> 加入 <span className="font-mono">N8N_BOOKING_WEBHOOK_URL=https://n8n.shimaolab.com/webhook/tokineko-booking</span> 並重啟容器即可秒級提醒。
+          </li>
+        </ol>
+      </section>
 
       {/* n8n SEO Auto-Draft Payload Example */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-3">

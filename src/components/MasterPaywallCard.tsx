@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Lock, Unlock, Printer, MessageCircle, KeyRound, Check } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
-import type { SiteSettings } from '../lib/cmsTypes';
+import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 
 interface MasterPaywallCardProps {
   chart: FullChartResult;
@@ -10,6 +10,7 @@ interface MasterPaywallCardProps {
   t: UIStrings;
   settings?: SiteSettings | null;
   onOpenConcierge: (prompt?: string) => void;
+  onOpenBooking?: (serviceType?: BookingServiceType) => void;
 }
 
 const SIHUA_DOT_COLORS: Record<string, string> = {
@@ -25,6 +26,7 @@ export function MasterPaywallCard({
   t,
   settings,
   onOpenConcierge,
+  onOpenBooking,
 }: MasterPaywallCardProps) {
   const [unlocked, setUnlocked] = useState(false);
   const [activeYear, setActiveYear] = useState<number>(2026);
@@ -90,7 +92,7 @@ export function MasterPaywallCard({
               '流年四化（禄·权·科·忌）与事业财富窗口',
               '可导出 PDF 留存 ＋ 私聊 1 对 1 答疑',
             ],
-            primaryCta: '加微信 / LINE 预约付费解锁',
+            primaryCta: '一键带盘预约详批解锁',
             codeToggle: '已有专属解锁码？输入开启',
             codePlaceholder: '输入私聊获取的 TK-XXXX-XXXX',
             codeSubmit: '验证开启',
@@ -113,7 +115,7 @@ export function MasterPaywallCard({
               '流年四化（祿·權·科·忌）與事業財富窗口',
               '可存 PDF 留存 ＋ 私聊 1 對 1 答疑',
             ],
-            primaryCta: '加 LINE / 微信預約付費解鎖',
+            primaryCta: '一鍵帶盤預約詳批解鎖',
             codeToggle: '已有專屬解鎖碼？輸入開啟',
             codePlaceholder: '輸入私聊獲取的 TK-XXXX-XXXX',
             codeSubmit: '驗證開啟',
@@ -296,7 +298,11 @@ export function MasterPaywallCard({
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => onOpenConcierge(ui.conciergePrompt)}
+                    onClick={() =>
+                      onOpenBooking
+                        ? onOpenBooking('master_report')
+                        : onOpenConcierge(ui.conciergePrompt)
+                    }
                     className="w-full h-11 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs whitespace-nowrap"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" />
@@ -304,7 +310,7 @@ export function MasterPaywallCard({
                   </button>
 
                   {!showCodeBox ? (
-                    <div className="flex items-center justify-center text-[11px] text-[#7A6A55] pt-0.5">
+                    <div className="flex items-center justify-center gap-4 text-[11px] text-[#7A6A55] pt-0.5">
                       <button
                         type="button"
                         onClick={() => setShowCodeBox(true)}
@@ -313,6 +319,15 @@ export function MasterPaywallCard({
                         <KeyRound className="w-3 h-3" />
                         <span>{ui.codeToggle}</span>
                       </button>
+                      {onOpenBooking && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenConcierge(ui.conciergePrompt)}
+                          className="hover:text-[#1E1D1B] underline underline-offset-4 transition-colors"
+                        >
+                          {lang === 'ja-JP' ? '直接QR相談' : lang === 'zh-TW' ? '直接掃碼私訊' : '直接扫码私聊'}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <form onSubmit={handleCodeSubmit} className="space-y-1.5 pt-1">

@@ -110,6 +110,7 @@ export interface AutomationStatus {
   totalPublished: number;
   difyConfigured: boolean;
   n8nChatConfigured: boolean;
+  bookingWebhookConfigured?: boolean;
 }
 
 export interface UnlockCodeItem {
@@ -123,4 +124,40 @@ export interface UnlockCodeItem {
   expiresAt: string | null;
   lastUsedAt: string | null;
 }
+
+export type BookingContactChannel = 'wechat' | 'line' | 'email';
+export type BookingServiceType = 'master_report' | 'rectify_hour' | 'compat_deep' | 'annual_consult';
+export type BookingStatus = 'new' | 'contacted' | 'completed' | 'archived';
+
+export interface BookingChartSnapshot {
+  solarDate: string;
+  lunarDate: string;
+  cityLabel: string;
+  gender: 'female' | 'male';
+  pillarsText: string;
+  dayMaster: string;
+  strengthLabel: string;
+  ziweiMing: string;
+  fiveElementsClass: string;
+  shenSha: string[];
+  promptSummary: string;
+}
+
+export interface ConsultationBooking {
+  id: string;
+  referenceCode: string;
+  name: string;
+  contactChannel: BookingContactChannel;
+  contactValue: string;
+  serviceType: BookingServiceType;
+  question: string;
+  lang: Lang;
+  status: BookingStatus;
+  adminNote: string;
+  chartSnapshot: BookingChartSnapshot | null;
+  webhookDispatched: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 

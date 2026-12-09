@@ -25,6 +25,7 @@ import {
   Sparkles,
   PenSquare,
   KeyRound,
+  CalendarCheck2,
 } from 'lucide-react';
 import type {
   AdminAuthStatus,
@@ -34,7 +35,9 @@ import type {
   BioLinkItem,
   BioLinkTarget,
   BioPageConfig,
+  BookingStatus,
   CmsArticle,
+  ConsultationBooking,
   SiteSettings,
   UnlockCodeItem,
 } from '../lib/cmsTypes';
@@ -43,6 +46,7 @@ import { CatSealSquare } from './BrandMarks';
 import { BioAnalyticsPanel } from './BioAnalyticsPanel';
 import { AgentIntegrationPanel } from './AgentIntegrationPanel';
 import { UnlockCodesPanel } from './UnlockCodesPanel';
+import { BookingsAdminPanel } from './BookingsAdminPanel';
 
 interface AdminPanelViewProps {
   onSettingsUpdated: (settings: SiteSettings) => void;
@@ -52,7 +56,7 @@ interface AdminPanelViewProps {
   onExitToSite: () => void;
 }
 
-type AdminSection = 'dashboard' | 'articles' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
+type AdminSection = 'dashboard' | 'bookings' | 'articles' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
 
 interface ArticleDraft {
   id?: string;
@@ -134,6 +138,9 @@ export function AdminPanelView({
 
   const [unlockCodes, setUnlockCodes] = useState<UnlockCodeItem[]>([]);
   const [loadingUnlockCodes, setLoadingUnlockCodes] = useState(false);
+
+  const [bookings, setBookings] = useState<ConsultationBooking[]>([]);
+  const [loadingBookings, setLoadingBookings] = useState(false);
 
   useEffect(() => {
     fetch('/api/admin/status')
@@ -291,13 +298,60 @@ export function AdminPanelView({
     }
   };
 
+  const loadBookings = async (activeToken: string) => {
+    setLoadingBookings(true);
+    try {
+      const res = await fetch('/api/admin/bookings', {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { bookings?: ConsultationBooking[] };
+        if (Array.isArray(data.bookings)) setBookings(data.bookings);
+      }
+    } finally {
+      setLoadingBookings(false);
+    }
+  };
+
+  const handleUpdateBooking = async (
+    id: string,
+    patch: { status?: BookingStatus; adminNote?: string }
+  ) => {
+    if (!token) return;
+    const res = await fetch(`/api/admin/bookings/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { bookings?: ConsultationBooking[] };
+      if (Array.isArray(data.bookings)) setBookings(data.bookings);
+    }
+  };
+
+  const handleDeleteBooking = async (id: string) => {
+    if (!token) return;
+    const res = await fetch(`/api/admin/bookings/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { bookings?: ConsultationBooking[] };
+      if (Array.isArray(data.bookings)) setBookings(data.bookings);
+    }
+  };
+
   const loadAdminData = async (activeToken: string) => {
-    const [artRes, linksRes, statsRes, autoRes, unlockRes] = await Promise.all([
+    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes] = await Promise.all([
       fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/links'),
       fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/automation', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/unlock-codes', { headers: { Authorization: `Bearer ${activeToken}` } }),
+      fetch('/api/admin/bookings', { headers: { Authorization: `Bearer ${activeToken}` } }),
     ]);
     if (artRes.status === 401 || statsRes.status === 401) {
       setToken(null);
@@ -308,6 +362,9 @@ export function AdminPanelView({
     const statsData = (await statsRes.json()) as { analytics?: BioAnalyticsData };
     const autoData = autoRes.ok ? ((await autoRes.json()) as { status?: AutomationStatus }) : {};
     const unlockData = unlockRes.ok ? ((await unlockRes.json()) as { codes?: UnlockCodeItem[] }) : {};
+    const bookingsData = bookingsRes.ok
+      ? ((await bookingsRes.json()) as { bookings?: ConsultationBooking[] })
+      : {};
     const list = Array.isArray(artData.articles) ? artData.articles : [];
     setArticles(list);
     if (list.length > 0 && !draft.id && !draft.title) {
@@ -318,6 +375,7 @@ export function AdminPanelView({
     if (statsData.analytics) setAnalytics(statsData.analytics);
     if (autoData.status) setAutomationStatus(autoData.status);
     if (Array.isArray(unlockData.codes)) setUnlockCodes(unlockData.codes);
+    if (Array.isArray(bookingsData.bookings)) setBookings(bookingsData.bookings);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -573,6 +631,8 @@ export function AdminPanelView({
     '在這裡填寫適合搜尋引擎點擊的 120–160 字摘要說明…';
   const serpSlug = draft.slug.trim() || 'your-article-slug';
 
+  const newBookingsCount = bookings.filter((b) => b.status === 'new').length;
+
   const sidebarItems: {
     id: AdminSection;
     label: string;
@@ -580,6 +640,12 @@ export function AdminPanelView({
     badge?: string;
   }[] = [
     { id: 'dashboard', label: '儀表板總覽', icon: LayoutDashboard },
+    {
+      id: 'bookings',
+      label: '客戶帶盤預約單',
+      icon: CalendarCheck2,
+      badge: newBookingsCount > 0 ? `${newBookingsCount} 新` : String(bookings.length),
+    },
     { id: 'articles', label: '文章與星曜科普', icon: FileText, badge: String(articles.length) },
     { id: 'unlock', label: '詳批解鎖碼 (一客一碼)', icon: KeyRound, badge: String(unlockCodes.length) },
     { id: 'settings', label: '外觀文案與設定', icon: Settings },
@@ -591,6 +657,7 @@ export function AdminPanelView({
   const handleSelectSection = (id: AdminSection) => {
     setSubTab(id);
     setMobileMenuOpen(false);
+    if (id === 'bookings' && token) void loadBookings(token);
     if (id === 'analytics' && token) void loadAnalytics(token);
     if (id === 'agent' && token) void loadAutomation(token);
     if (id === 'unlock' && token) void loadUnlockCodes(token);
@@ -831,6 +898,19 @@ export function AdminPanelView({
                     <h2 className="text-base font-serif font-semibold text-[#1E1D1B]">私人接單常用操作</h2>
                   </div>
                   <div className="space-y-2.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSection('bookings')}
+                      className="w-full p-3.5 rounded-xl bg-[#FDECE9]/55 border border-[#B25749]/40 hover:border-[#B25749] text-left transition-colors space-y-0.5"
+                    >
+                      <div className="font-semibold text-[#1E1D1B]">
+                        處理客戶帶盤預約單（待跟進 {newBookingsCount} 筆）
+                      </div>
+                      <div className="text-[#6A655D]">
+                        查看訪客留資帳號、問題與伺服器核驗的八字紫微摘要，一鍵複製開單
+                      </div>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setSubTab('settings')}
@@ -1820,6 +1900,19 @@ export function AdminPanelView({
               onCreate={handleCreateUnlockCode}
               onDelete={handleDeleteUnlockCode}
               onRefresh={() => token && loadUnlockCodes(token)}
+            />
+          )}
+
+          {/* 8. Client Chart-Attached Bookings CRM */}
+          {subTab === 'bookings' && (
+            <BookingsAdminPanel
+              bookings={bookings}
+              loading={loadingBookings}
+              bookingWebhookConfigured={automationStatus?.bookingWebhookConfigured}
+              onUpdate={handleUpdateBooking}
+              onDelete={handleDeleteBooking}
+              onRefresh={() => token && loadBookings(token)}
+              onGoAgent={() => handleSelectSection('agent')}
             />
           )}
         </main>

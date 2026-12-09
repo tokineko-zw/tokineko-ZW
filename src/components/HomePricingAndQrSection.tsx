@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, ArrowRight } from 'lucide-react';
 import type { Lang, UIStrings } from '../lib/i18n';
-import type { SiteSettings } from '../lib/cmsTypes';
+import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 import { CatSealSquare } from './BrandMarks';
 
 interface HomePricingAndQrSectionProps {
@@ -10,6 +10,7 @@ interface HomePricingAndQrSectionProps {
   settings?: SiteSettings | null;
   onNavigate: (tab: 'single' | 'compatibility' | 'master') => void;
   onOpenConcierge: (prompt?: string) => void;
+  onOpenBooking?: (serviceType?: BookingServiceType) => void;
 }
 
 function isSafeImageUrl(url: string | undefined): boolean {
@@ -80,10 +81,15 @@ export function HomePricingAndQrSection({
   settings,
   onNavigate,
   onOpenConcierge,
+  onOpenBooking,
 }: HomePricingAndQrSectionProps) {
   const [channel, setChannel] = useState<'line' | 'wechat'>(lang === 'zh-CN' ? 'wechat' : 'line');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setChannel(lang === 'zh-CN' ? 'wechat' : 'line');
+  }, [lang]);
 
   const baseContact = channel === 'line' ? t.contactQr.lineInfo : t.contactQr.wechatInfo;
   const activeHandle =
@@ -267,6 +273,23 @@ export function HomePricingAndQrSection({
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
+                {onOpenBooking && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenBooking('annual_consult')}
+                    className="h-10 px-4 rounded-lg bg-[#B25749] text-[#FCFBF8] hover:bg-[#9D4A3D] text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <span>
+                      {lang === 'ja-JP'
+                        ? 'オンライン予約フォーム'
+                        : lang === 'zh-TW'
+                          ? '填寫線上預約單'
+                          : '填写在线预约单'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => handleCopy(activeHandle)}
@@ -282,7 +305,7 @@ export function HomePricingAndQrSection({
                 <button
                   type="button"
                   onClick={() => onOpenConcierge()}
-                  className="h-10 px-4 rounded-lg text-xs font-medium text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-4 transition-colors whitespace-nowrap"
+                  className="h-10 px-3 rounded-lg text-xs font-medium text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-4 transition-colors whitespace-nowrap"
                 >
                   {t.master.askMaster}
                 </button>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Link2,
   Share2,
+  CalendarCheck2,
 } from 'lucide-react';
 import {
   computeCompatibility,
@@ -19,7 +20,7 @@ import {
   type RelationType,
 } from './lib/astroEngine';
 import { I18N, type Lang } from './lib/i18n';
-import type { BioPageConfig, SiteSettings } from './lib/cmsTypes';
+import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
 import { BirthInputFields } from './components/BirthInputForm';
 import { BaziChartSection } from './components/BaziChartSection';
@@ -37,6 +38,7 @@ import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhiloso
 import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { ChartPersonaCard } from './components/ChartPersonaCard';
 import { ShareChartModal } from './components/ShareChartModal';
+import { BookingConsultModal } from './components/BookingConsultModal';
 import type { SpiritId } from './lib/spiritPersonas';
 
 type ActiveTab = 'single' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
@@ -136,10 +138,27 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): { tab: ActiveTab; slug: str
   return { tab: 'single', slug: null };
 }
 
+const LANG_STORAGE_KEY = 'tokineko_user_lang';
+
+function readSavedLang(): Lang | null {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'zh-CN' || saved === 'zh-TW' || saved === 'ja-JP') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframe/private contexts
+  }
+  return null;
+}
+
 export default function App() {
   const initialRoute = useMemo(() => parseRouteFromUrl(), []);
+  const initialSavedLang = useMemo(() => readSavedLang(), []);
 
-  const [lang, setLang] = useState<Lang>('zh-CN');
+  const [lang, setLang] = useState<Lang>(initialSavedLang ?? 'zh-CN');
+  const manualLangRef = useRef<boolean>(initialSavedLang !== null);
+  const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -158,10 +177,27 @@ export default function App() {
   const [conciergePrompt, setConciergePrompt] = useState<string | undefined>(undefined);
   const [shareModalOpen, setShareModalOpen] = useState<boolean>(false);
   const [shareSpiritId, setShareSpiritId] = useState<SpiritId | undefined>(undefined);
+  const [bookingModalOpen, setBookingModalOpen] = useState<boolean>(false);
+  const [bookingService, setBookingService] = useState<BookingServiceType>('master_report');
+
+  const handleSelectLang = (nextLang: Lang) => {
+    manualLangRef.current = true;
+    setLang(nextLang);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   const openSharePoster = (spiritId?: SpiritId) => {
     setShareSpiritId(spiritId);
     setShareModalOpen(true);
+  };
+
+  const handleOpenBooking = (serviceType: BookingServiceType = 'master_report') => {
+    setBookingService(serviceType);
+    setBookingModalOpen(true);
   };
 
   const t = I18N[lang];
@@ -170,6 +206,69 @@ export default function App() {
     document.documentElement.lang =
       lang === 'zh-CN' ? 'zh-Hans' : lang === 'ja-JP' ? 'ja' : 'zh-Hant';
   }, [lang]);
+
+  // Auto-detect default language from visitor IP on first visit (unless user manually picked a language)
+  useEffect(() => {
+    if (manualLangRef.current) return;
+    const controller = new AbortController();
+
+    fetch('/api/geo-lang', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { lang?: string; country?: string } | null) => {
+        if (!data || manualLangRef.current) return;
+        const detected = data.lang;
+        if (detected === 'zh-CN' || detected === 'zh-TW' || detected === 'ja-JP') {
+          setLang(detected);
+        }
+
+        // Gently align default birth region/city to visitor's region before user edits the form
+        if (!formTouchedRef.current) {
+          const cc = String(data.country || '').toUpperCase();
+          if (cc === 'JP') {
+            setSingleDraft((prev) => ({
+              ...prev,
+              regionId: 'jp',
+              city: '东京都（涩谷 / 新宿 / 港区）',
+            }));
+            setSingleInput((prev) => ({
+              ...prev,
+              regionId: 'jp',
+              city: '东京都（涩谷 / 新宿 / 港区）',
+            }));
+          } else if (cc === 'TW') {
+            setSingleDraft((prev) => ({ ...prev, regionId: 'tw', city: '台北市' }));
+            setSingleInput((prev) => ({ ...prev, regionId: 'tw', city: '台北市' }));
+          } else if (cc === 'HK') {
+            setSingleDraft((prev) => ({
+              ...prev,
+              regionId: 'hkmo',
+              city: '香港岛（中环 / 铜锣湾）',
+            }));
+            setSingleInput((prev) => ({
+              ...prev,
+              regionId: 'hkmo',
+              city: '香港岛（中环 / 铜锣湾）',
+            }));
+          } else if (cc === 'MO') {
+            setSingleDraft((prev) => ({
+              ...prev,
+              regionId: 'hkmo',
+              city: '澳门（半岛 / 氹仔）',
+            }));
+            setSingleInput((prev) => ({
+              ...prev,
+              regionId: 'hkmo',
+              city: '澳门（半岛 / 氹仔）',
+            }));
+          }
+        }
+      })
+      .catch(() => {
+        // Keep default zh-CN silently on network/abort errors
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     fetch('/api/links')
@@ -304,7 +403,7 @@ export default function App() {
     return (
       <LinksBioView
         lang={lang}
-        onChangeLang={setLang}
+        onChangeLang={handleSelectLang}
         t={t}
         bioPage={bioPage}
         settings={siteSettings}
@@ -383,7 +482,7 @@ export default function App() {
                 {idx > 0 && <span className="text-[#CFC7BA] select-none">/</span>}
                 <button
                   type="button"
-                  onClick={() => setLang(opt.code)}
+                  onClick={() => handleSelectLang(opt.code)}
                   className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap ${
                     lang === opt.code
                       ? 'text-[#B25749] font-semibold'
@@ -453,7 +552,10 @@ export default function App() {
               >
                 <BirthInputFields
                   value={singleDraft}
-                  onChange={setSingleDraft}
+                  onChange={(next) => {
+                    formTouchedRef.current = true;
+                    setSingleDraft(next);
+                  }}
                   lang={lang}
                   t={t}
                   idPrefix="home-intake"
@@ -498,6 +600,7 @@ export default function App() {
                 }
               }}
               onOpenConcierge={handleOpenConcierge}
+              onOpenBooking={handleOpenBooking}
             />
           </div>
         )}
@@ -532,6 +635,20 @@ export default function App() {
                   {singleChart.input.name || '命主'} · {singleChart.trueSolar.cityLabel} ·{' '}
                   {singleChart.solarDateText}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenBooking('master_report')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9B483B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <CalendarCheck2 className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'ja-JP'
+                      ? '命盤付き個別予約'
+                      : lang === 'zh-TW'
+                        ? '帶盤預約詳批'
+                        : '带盘预约详批'}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => openSharePoster()}
@@ -677,14 +794,14 @@ export default function App() {
                 <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
-                    onClick={() => handleOpenConcierge()}
+                    onClick={() => handleOpenBooking('annual_consult')}
                     className="text-xs text-[#7A5D3A] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left"
                   >
                     {lang === 'ja-JP'
-                      ? '盤上の星の意味や個別鑑定について相談する →'
+                      ? '盤上の星の意味や個別鑑定を予約相談する →'
                       : lang === 'zh-CN'
-                        ? '对盘里的华盖、七杀或某段大运有疑问？私聊小助手 →'
-                        : '對盤裡的華蓋、七殺或某段大運有疑問？私聊小助手 →'}
+                        ? '对盘里的华盖、七杀或某段大运有疑问？一键带盘预约咨询 →'
+                        : '對盤裡的華蓋、七殺或某段大運有疑問？一鍵帶盤預約諮詢 →'}
                   </button>
 
                   <button
@@ -705,6 +822,7 @@ export default function App() {
                   t={t}
                   settings={siteSettings}
                   onOpenConcierge={handleOpenConcierge}
+                  onOpenBooking={handleOpenBooking}
                 />
               </div>
             </div>
@@ -943,6 +1061,16 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* Chart-Attached Consultation Booking Modal */}
+      <BookingConsultModal
+        open={bookingModalOpen}
+        onClose={() => setBookingModalOpen(false)}
+        chart={hasGeneratedChart ? singleChart : null}
+        defaultService={bookingService}
+        lang={lang}
+        settings={siteSettings}
+      />
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
       <CatConcierge

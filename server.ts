@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
+import net from 'net';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { Solar } from 'lunar-javascript';
@@ -13,7 +14,12 @@ import type {
   BioLinkItem,
   BioLinkTarget,
   BioPageConfig,
+  BookingChartSnapshot,
+  BookingContactChannel,
+  BookingServiceType,
+  BookingStatus,
   CmsArticle,
+  ConsultationBooking,
   SiteSettings,
   UnlockCodeItem,
 } from './src/lib/cmsTypes';
@@ -49,6 +55,7 @@ interface CmsStoreData {
   analytics: BioAnalyticsData;
   automation: StoredAutomationConfig;
   unlockCodes: UnlockCodeItem[];
+  bookings: ConsultationBooking[];
 }
 
 const CURRENT_SEED_VERSION = 2;
@@ -342,6 +349,7 @@ function ensureStore(): CmsStoreData {
       analytics: createEmptyAnalytics(),
       automation: createEmptyAutomation(),
       unlockCodes: [],
+      bookings: [],
     };
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
@@ -389,6 +397,7 @@ function ensureStore(): CmsStoreData {
         ? { ...createEmptyAutomation(), ...parsed.automation }
         : createEmptyAutomation(),
       unlockCodes: Array.isArray(parsed.unlockCodes) ? parsed.unlockCodes : [],
+      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
     };
 
     if (shouldPersistMigration) {
@@ -405,6 +414,7 @@ function ensureStore(): CmsStoreData {
       analytics: createEmptyAnalytics(),
       automation: createEmptyAutomation(),
       unlockCodes: [],
+      bookings: [],
     };
   }
 }
@@ -935,6 +945,189 @@ async function startServer() {
   });
 
   // ========================
+  // IP Geolocation Default Language Detection
+  // JP -> ja-JP | TW / HK / MO -> zh-TW | CN & all other regions -> zh-CN
+  // ========================
+  const GEO_CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+  const geoIpCache = new Map<string, { country: string; expiresAt: number }>();
+
+  const normalizeIp = (raw: string): string => {
+    let cleaned = raw.trim().replace(/^\[|\]$/g, '');
+    if (cleaned.startsWith('::ffff:')) {
+      cleaned = cleaned.slice(7);
+    }
+    // Strip IPv4 port if present (e.g. "1.2.3.4:54321")
+    if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(cleaned)) {
+      cleaned = cleaned.split(':')[0];
+    }
+    return cleaned;
+  };
+
+  const isPublicIp = (ip: string): boolean => {
+    const version = net.isIP(ip);
+    if (version === 4) {
+      const parts = ip.split('.').map(Number);
+      if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+        return false;
+      }
+      const [a, b] = parts;
+      if (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 192 && b === 0 && parts[2] === 2) ||
+        (a === 198 && (b === 18 || b === 19)) ||
+        a >= 224
+      ) {
+        return false;
+      }
+      return true;
+    }
+    if (version === 6) {
+      const lower = ip.toLowerCase();
+      if (
+        lower === '::' ||
+        lower === '::1' ||
+        lower.startsWith('fc') ||
+        lower.startsWith('fd') ||
+        lower.startsWith('fe8') ||
+        lower.startsWith('fe9') ||
+        lower.startsWith('fea') ||
+        lower.startsWith('feb') ||
+        lower.startsWith('ff')
+      ) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const extractPublicClientIp = (req: Request): string | null => {
+    const candidates: string[] = [];
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string') candidates.push(cfIp);
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string') {
+      candidates.push(...xff.split(','));
+    }
+    const realIp = req.headers['x-real-ip'];
+    if (typeof realIp === 'string') candidates.push(realIp);
+    if (req.socket?.remoteAddress) candidates.push(req.socket.remoteAddress);
+
+    for (const raw of candidates) {
+      const ip = normalizeIp(raw);
+      if (ip && isPublicIp(ip)) return ip;
+    }
+    return null;
+  };
+
+  const mapCountryCodeToLang = (countryCode: string): Lang => {
+    const cc = countryCode.trim().toUpperCase();
+    if (cc === 'JP') return 'ja-JP';
+    if (cc === 'TW' || cc === 'HK' || cc === 'MO') return 'zh-TW';
+    return 'zh-CN';
+  };
+
+  const lookupCountryCodeByIp = async (ip: string): Promise<string | null> => {
+    const now = Date.now();
+    const cached = geoIpCache.get(ip);
+    if (cached && cached.expiresAt > now) {
+      return cached.country;
+    }
+
+    let country: string | null = null;
+
+    // Primary fast HTTPS geo lookup (api.country.is)
+    try {
+      const resp = await fetch(`https://api.country.is/${encodeURIComponent(ip)}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(2500),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { country?: string };
+        if (typeof data.country === 'string' && /^[A-Z]{2}$/i.test(data.country.trim())) {
+          country = data.country.trim().toUpperCase();
+        }
+      }
+    } catch {
+      // Fall through to backup provider
+    }
+
+    // Secondary fallback HTTPS geo lookup (ipwho.is)
+    if (!country) {
+      try {
+        const resp = await fetch(
+          `https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code`,
+          {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(2500),
+          }
+        );
+        if (resp.ok) {
+          const data = (await resp.json()) as { success?: boolean; country_code?: string };
+          if (
+            data.success &&
+            typeof data.country_code === 'string' &&
+            /^[A-Z]{2}$/i.test(data.country_code.trim())
+          ) {
+            country = data.country_code.trim().toUpperCase();
+          }
+        }
+      } catch {
+        // Graceful fallback
+      }
+    }
+
+    if (country) {
+      if (geoIpCache.size >= 5000) {
+        const oldestKey = geoIpCache.keys().next().value;
+        if (oldestKey) geoIpCache.delete(oldestKey);
+      }
+      geoIpCache.set(ip, { country, expiresAt: now + GEO_CACHE_TTL_MS });
+    }
+    return country;
+  };
+
+  app.get('/api/geo-lang', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+
+    // 1. Prefer trusted edge/CDN country headers when present (Cloudflare, Cloud Run, Vercel)
+    const headerCandidates = [
+      req.headers['cf-ipcountry'],
+      req.headers['x-vercel-ip-country'],
+      req.headers['x-appengine-country'],
+      req.headers['x-country-code'],
+    ];
+    for (const h of headerCandidates) {
+      if (typeof h === 'string') {
+        const code = h.trim().toUpperCase();
+        if (/^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1' && code !== 'ZZ') {
+          res.json({ lang: mapCountryCodeToLang(code), country: code, source: 'header' });
+          return;
+        }
+      }
+    }
+
+    // 2. Look up visitor's public IP via server-side geolocation with caching
+    const publicIp = extractPublicClientIp(req);
+    if (publicIp) {
+      const country = await lookupCountryCodeByIp(publicIp);
+      if (country) {
+        res.json({ lang: mapCountryCodeToLang(country), country, source: 'ip' });
+        return;
+      }
+    }
+
+    // 3. Default to Simplified Chinese (Mainland China & all other countries)
+    res.json({ lang: 'zh-CN', country: 'DEFAULT', source: 'fallback' });
+  });
+
+  // ========================
   // SEO Endpoints (sitemap.xml & robots.txt)
   // ========================
   app.get('/sitemap.xml', (req, res) => {
@@ -1242,6 +1435,7 @@ async function startServer() {
       isSafeOutboundAgentUrl(process.env.DIFY_API_URL || '') && (process.env.DIFY_API_KEY || '').trim()
     );
     const n8nChatConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_CHAT_WEBHOOK_URL || ''));
+    const bookingWebhookConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || ''));
 
     if (envKey) {
       return {
@@ -1253,6 +1447,7 @@ async function startServer() {
         totalPublished: store.automation.totalPublished,
         difyConfigured,
         n8nChatConfigured,
+        bookingWebhookConfigured,
       };
     }
     if (store.automation.keyHash) {
@@ -1265,6 +1460,7 @@ async function startServer() {
         totalPublished: store.automation.totalPublished,
         difyConfigured,
         n8nChatConfigured,
+        bookingWebhookConfigured,
       };
     }
     return {
@@ -1276,6 +1472,7 @@ async function startServer() {
       totalPublished: store.automation.totalPublished,
       difyConfigured,
       n8nChatConfigured,
+      bookingWebhookConfigured,
     };
   };
 
@@ -1378,6 +1575,212 @@ async function startServer() {
     store.unlockCodes.splice(idx, 1);
     writeStore(store);
     res.json({ ok: true, codes: store.unlockCodes });
+  });
+
+  // ========================
+  // Chart-Attached Consultation Bookings (Public Submit + Admin CRM + Optional n8n Push)
+  // ========================
+  const bookingRateMap = new Map<string, { count: number; resetAt: number }>();
+  const checkBookingRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const cur = bookingRateMap.get(ip);
+    if (!cur || now > cur.resetAt) {
+      bookingRateMap.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return true;
+    }
+    if (cur.count >= 6) return false;
+    cur.count += 1;
+    return true;
+  };
+
+  app.post('/api/bookings', async (req, res) => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkBookingRateLimit(ip)) {
+      res.status(429).json({ error: 'Too many requests, please wait a few minutes.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const name = String(body.name || '').trim().slice(0, 40) || '匿名命主';
+    const rawChannel = String(body.contactChannel || 'wechat').trim();
+    const contactChannel: BookingContactChannel =
+      rawChannel === 'line' || rawChannel === 'email' ? rawChannel : 'wechat';
+    const contactValue = String(body.contactValue || '').trim().slice(0, 80);
+    if (contactValue.length < 2) {
+      res.status(400).json({ error: 'contactValue is required' });
+      return;
+    }
+
+    const rawService = String(body.serviceType || 'master_report').trim();
+    const serviceType: BookingServiceType =
+      rawService === 'rectify_hour' ||
+      rawService === 'compat_deep' ||
+      rawService === 'annual_consult'
+        ? rawService
+        : 'master_report';
+    const question = String(body.question || '').trim().slice(0, 800);
+    const lang: Lang = body.lang === 'zh-TW' || body.lang === 'ja-JP' ? body.lang : 'zh-CN';
+
+    // Server-side deterministic chart verification from birthInput so owner always receives exact data
+    let chartSnapshot: BookingChartSnapshot | null = null;
+    const rawBirth = body.birthInput && typeof body.birthInput === 'object' ? body.birthInput : null;
+    if (rawBirth && /^\d{4}-\d{2}-\d{2}$/.test(String(rawBirth.date || '').trim())) {
+      try {
+        const bDate = String(rawBirth.date).trim();
+        const bHour = Number.isFinite(Number(rawBirth.hour))
+          ? Math.max(0, Math.min(23, Math.floor(Number(rawBirth.hour))))
+          : 12;
+        const bMin = Number.isFinite(Number(rawBirth.minute))
+          ? Math.max(0, Math.min(59, Math.floor(Number(rawBirth.minute))))
+          : 0;
+        const bGender = rawBirth.gender === 'male' ? 'male' : 'female';
+        const bCal = rawBirth.calendar === 'lunar' ? 'lunar' : 'solar';
+        const bRegion = String(rawBirth.regionId || 'cn').trim().slice(0, 16);
+        const bCity = String(rawBirth.city || '上海市').trim().slice(0, 48);
+
+        const computed = computeDualChart(
+          {
+            name,
+            gender: bGender,
+            calendar: bCal,
+            date: bDate,
+            hour: bHour,
+            minute: bMin,
+            regionId: bRegion,
+            city: bCity,
+          },
+          lang
+        );
+
+        const lifePalace = computed.ziwei.palaces[computed.ziwei.lifePalaceIndex];
+        const pillarsText = computed.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ');
+        const lifeStars = lifePalace?.majorStars.map((s) => s.name).join('·') || '命无正曜';
+        const ziweiMing = lifePalace
+          ? `${lifeStars}（${lifePalace.heavenlyStem}${lifePalace.earthlyBranch}宫）`
+          : lifeStars;
+
+        chartSnapshot = {
+          solarDate: computed.solarDateText,
+          lunarDate: computed.lunarDateText,
+          cityLabel: computed.trueSolar.cityLabel,
+          gender: bGender,
+          pillarsText,
+          dayMaster: `${computed.bazi.dayMaster}`,
+          strengthLabel: computed.bazi.strength.levelLabel,
+          ziweiMing,
+          fiveElementsClass: computed.ziwei.fiveElementsClass,
+          shenSha: computed.bazi.shenSha.slice(0, 8),
+          promptSummary: [
+            `称呼：${name}（${bGender === 'male' ? '男/乾造' : '女/坤造'}）`,
+            `真太阳时：${computed.solarDateText}（${computed.trueSolar.cityLabel}，校正 ${computed.trueSolar.offsetMinutes} 分）`,
+            `农历：${computed.lunarDateText}`,
+            `八字四柱：${pillarsText}（日主 ${computed.bazi.dayMaster} · ${computed.bazi.strength.levelLabel} · 旬空 ${computed.bazi.xunKong}）`,
+            `紫微格局：${computed.ziwei.fiveElementsClass} · 命宫 ${ziweiMing}`,
+            `核心神煞：${computed.bazi.shenSha.slice(0, 6).join('、') || '原局平和'}`,
+          ].join('\n'),
+        };
+      } catch {
+        chartSnapshot = null;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const referenceCode = `TK${now.slice(2, 10).replace(/-/g, '')}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}`;
+
+    const booking: ConsultationBooking = {
+      id: `bk-${crypto.randomBytes(5).toString('hex')}`,
+      referenceCode,
+      name,
+      contactChannel,
+      contactValue,
+      serviceType,
+      question,
+      lang,
+      status: 'new',
+      adminNote: '',
+      chartSnapshot,
+      webhookDispatched: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // Optional instant push notification to owner via n8n webhook (env-only, SSRF-checked)
+    const bookingWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+    if (bookingWebhookUrl) {
+      const token = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+      try {
+        const resp = await fetch(bookingWebhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            event: 'tokineko.booking.created',
+            booking,
+          }),
+          signal: AbortSignal.timeout(7000),
+        });
+        booking.webhookDispatched = resp.ok;
+      } catch {
+        booking.webhookDispatched = false;
+      }
+    }
+
+    const store = ensureStore();
+    store.bookings.unshift(booking);
+    if (store.bookings.length > 500) {
+      store.bookings = store.bookings.slice(0, 500);
+    }
+    writeStore(store);
+
+    res.status(201).json({
+      ok: true,
+      referenceCode: booking.referenceCode,
+      webhookDispatched: booking.webhookDispatched,
+    });
+  });
+
+  app.get('/api/admin/bookings', requireAdmin, (_req, res) => {
+    const store = ensureStore();
+    res.json({ bookings: store.bookings });
+  });
+
+  app.patch('/api/admin/bookings/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const target = store.bookings.find((b) => b.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+    const body = req.body || {};
+    const validStatuses: BookingStatus[] = ['new', 'contacted', 'completed', 'archived'];
+    if (typeof body.status === 'string' && validStatuses.includes(body.status as BookingStatus)) {
+      target.status = body.status as BookingStatus;
+    }
+    if (typeof body.adminNote === 'string') {
+      target.adminNote = body.adminNote.trim().slice(0, 500);
+    }
+    target.updatedAt = new Date().toISOString();
+    writeStore(store);
+    res.json({ ok: true, booking: target, bookings: store.bookings });
+  });
+
+  app.delete('/api/admin/bookings/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.bookings.findIndex((b) => b.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+    store.bookings.splice(idx, 1);
+    writeStore(store);
+    res.json({ ok: true, bookings: store.bookings });
   });
 
   // ========================
