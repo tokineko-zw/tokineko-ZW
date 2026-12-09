@@ -13,6 +13,7 @@ interface BookingConsultModalProps {
   onClose: () => void;
   chart?: FullChartResult | null;
   defaultService?: BookingServiceType;
+  initialQuestion?: string;
   lang: Lang;
   settings?: SiteSettings | null;
 }
@@ -32,6 +33,7 @@ export function BookingConsultModal({
   onClose,
   chart,
   defaultService = 'master_report',
+  initialQuestion,
   lang,
   settings,
 }: BookingConsultModalProps) {
@@ -52,10 +54,11 @@ export function BookingConsultModal({
       setServiceType(defaultService);
       setContactChannel(lang === 'zh-CN' ? 'wechat' : 'line');
       setName(chart?.input.name?.trim() || '');
+      setQuestion(initialQuestion?.trim() || '');
       setErrorMsg('');
       setSubmittedRef(null);
     }
-  }, [open, defaultService, lang, chart?.input.name]);
+  }, [open, defaultService, initialQuestion, lang, chart?.input.name]);
 
   useEffect(() => {
     if (!open) return;
@@ -158,7 +161,7 @@ export function BookingConsultModal({
                   ? '請輸入微信號（方便搜尋添加）'
                   : '請輸入 LINE ID 或暱稱',
             nameLabel: '您的稱呼',
-            namePlaceholder: '例：林小姐 / 陳先生',
+            namePlaceholder: '請輸入稱呼或暱稱',
             questionLabel: '最想了解的 1 個問題（選填）',
             questionPlaceholder: '例：今年適不適合換工作？或想確認感情正緣與流年節奏…',
             quickPrompts: [
@@ -205,7 +208,7 @@ export function BookingConsultModal({
                   ? '请输入 LINE ID 或昵称'
                   : '请输入微信号（方便搜索添加）',
             nameLabel: '您的称呼',
-            namePlaceholder: '例：林小姐 / 陈先生',
+            namePlaceholder: '请输入称呼或昵称',
             questionLabel: '最想了解的 1 个问题（选填）',
             questionPlaceholder: '例：今年适不适合换工作？或想确认感情正缘与流年节奏…',
             quickPrompts: [
@@ -442,16 +445,16 @@ export function BookingConsultModal({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[#3F3C36]">{ui.channelLabel} *</span>
-                  <div className="inline-flex rounded-lg bg-[#EDE8DF] p-0.5 border border-[#DFD9CE]">
+                  <div className="inline-flex gap-0.5 rounded-lg bg-[#ECE7DE] p-0.5 border border-[#DDD6CA]">
                     {ui.channels.map((ch) => (
                       <button
                         key={ch.id}
                         type="button"
                         onClick={() => setContactChannel(ch.id)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                           contactChannel === ch.id
-                            ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                            : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                            ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                            : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
                         }`}
                       >
                         {ch.label}

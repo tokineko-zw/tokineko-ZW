@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { BookOpen, Search, X } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import {
+  getSpiritRarityLabel,
   SPIRIT_CATEGORY_LABELS,
   SPIRIT_PROFILES,
   type SpiritCategory,
   type SpiritId,
 } from '../lib/spiritPersonas';
+import { SpiritCardArtwork } from './SpiritCardArtwork';
 
 interface HomeSpiritGalleryProps {
   lang: Lang;
@@ -14,57 +16,87 @@ interface HomeSpiritGalleryProps {
 }
 
 /**
- * Compact 12-ShenSha preview strip tucked quietly at the bottom of the primary
- * Birth Intake card, plus an optional museum-editorial full 12-card compendium modal.
+ * Compact preview strip tucked quietly at the bottom of the primary Birth Intake card,
+ * plus an optional searchable 58-card Song-editorial ShenSha Spirit Compendium modal.
  */
 export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryProps) {
   const [activeId, setActiveId] = useState<SpiritId>('tianyi');
   const [category, setCategory] = useState<'all' | SpiritCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showAtlas, setShowAtlas] = useState(false);
-  const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
 
   const catLabels = SPIRIT_CATEGORY_LABELS[lang];
-  const filteredSpirits = useMemo(
-    () => (category === 'all' ? SPIRIT_PROFILES : SPIRIT_PROFILES.filter((s) => s.category === category)),
-    [category]
+  const totalCount = SPIRIT_PROFILES.length;
+  const rareCount = useMemo(
+    () => SPIRIT_PROFILES.filter((s) => s.category === 'rare').length,
+    []
   );
 
+  // Curated horizontal strip on home page: 12 painted ancient celestial deities first + top ultra-rare stars
+  const previewStripSpirits = useMemo(() => {
+    const painted = SPIRIT_PROFILES.filter((s) => Boolean(s.image));
+    const rareEmblems = SPIRIT_PROFILES.filter((s) => !s.image && s.category === 'rare').slice(0, 6);
+    return [...painted, ...rareEmblems];
+  }, []);
+
+  const filteredSpirits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return SPIRIT_PROFILES.filter((s) => {
+      if (category !== 'all' && s.category !== category) return false;
+      if (!q) return true;
+      const c = s.copy[lang];
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.archetype.toLowerCase().includes(q) ||
+        c.shortTrait.toLowerCase().includes(q) ||
+        c.plainNote.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q)
+      );
+    });
+  }, [category, searchQuery, lang]);
+
   const activeSpirit =
-    filteredSpirits.find((s) => s.id === activeId) ||
-    SPIRIT_PROFILES.find((s) => s.id === activeId) ||
-    SPIRIT_PROFILES[0];
+    SPIRIT_PROFILES.find((s) => s.id === activeId) || SPIRIT_PROFILES[0];
   const activeCopy = activeSpirit.copy[lang];
 
-  const totalCount = SPIRIT_PROFILES.length;
   const ui =
     lang === 'ja-JP'
       ? {
-          label: `排盤後に自動解放される全${totalCount}種の神煞星霊カード（クリックでプレビュー）`,
+          label: `排盤後に自動解放される全${totalCount}種の古風神煞星霊カード（うち稀世レア格 ${rareCount} 種）`,
           openAtlas: `全${totalCount}種図鑑を見る`,
           atlasTitle: `時猫観象 · 神煞星霊全${totalCount}種図鑑`,
-          atlasSub: '生年月日の四柱と紫微命盤から、あなたの原局に宿る星霊カードが自動で解放されます。',
+          atlasSub:
+            '主流吉神から極稀な重畳格局（重畳華蓋・三奇貴人・天赦大吉等）まで収録。生年月日から原局に宿る星霊が自動で解放されます。',
+          searchPlaceholder: '星霊名・特徴で検索（例：華蓋、天乙、三奇、魁罡、天赦）',
+          emptyText: '一致する星霊カードが見つかりませんでした',
           ctaChart: '生年月日を入力して自分の星霊を見る',
           closeLabel: '閉じる',
         }
       : lang === 'zh-CN'
         ? {
-            label: `起盘后自动匹配以下 ${totalCount} 张国风神煞星灵画卡（轻点预览）`,
-            openAtlas: `展开 ${totalCount} 神煞全图鉴`,
+            label: `起盘自动点亮 ${totalCount} 张古风神煞星灵画卡（含 ${rareCount} 张稀世罕格 · 轻点预览）`,
+            openAtlas: `展开 ${totalCount} 星灵全图鉴`,
             atlasTitle: `時猫观象 · ${totalCount} 神煞星灵全图鉴`,
-            atlasSub: '系统根据真太阳时四柱八字与紫微命盘，真实演算并点亮你原局自带的专属神煞星灵卡片。',
+            atlasSub:
+              '收录 12 尊古仙工笔画神像与主流吉神、极稀有命格（重重华盖、三奇贵人、天赦大吉、拱禄等），依真太阳时四柱自动解锁。',
+            searchPlaceholder: '搜索星灵名称或特征（如：华盖、天乙、三奇、魁罡、天赦）',
+            emptyText: '未找到匹配的星灵画卡',
             ctaChart: '立即起盘，测我命带哪几张',
             closeLabel: '关闭',
           }
         : {
-            label: `起盤後自動匹配以下 ${totalCount} 張國風神煞星靈畫卡（輕點預覽）`,
-            openAtlas: `展開 ${totalCount} 神煞全圖鑑`,
+            label: `起盤自動點亮 ${totalCount} 張古風神煞星靈畫卡（含 ${rareCount} 張稀世罕格 · 輕點預覽）`,
+            openAtlas: `展開 ${totalCount} 星靈全圖鑑`,
             atlasTitle: `時猫觀象 · ${totalCount} 神煞星靈全圖鑑`,
-            atlasSub: '系統依真太陽時四柱八字與紫微命盤，真實演算並點亮您原局自帶的專屬神煞星靈畫卡。',
+            atlasSub:
+              '收錄 12 尊古仙工筆畫神像與主流吉神、極稀有命格（重重華蓋、三奇貴人、天赦大吉、拱祿等），依真太陽時四柱自動解鎖。',
+            searchPlaceholder: '搜尋星靈名稱或特徵（如：華蓋、天乙、三奇、魁罡、天赦）',
+            emptyText: '未找到匹配的星靈畫卡',
             ctaChart: '立即起盤，測我命帶哪幾張',
             closeLabel: '關閉',
           };
 
-  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm'];
+  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'rare'];
 
   return (
     <>
@@ -75,7 +107,11 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
 
           <button
             type="button"
-            onClick={() => setShowAtlas(true)}
+            onClick={() => {
+              setSearchQuery('');
+              setCategory('all');
+              setShowAtlas(true);
+            }}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D8CFC0] bg-[#FCFBF8] text-[11px] font-medium text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <BookOpen className="w-3 h-3" />
@@ -83,12 +119,12 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
           </button>
         </div>
 
-        {/* Single-Row Horizontal Scrollable Preview Strip (preserves primary focus on Birth Intake CTA) */}
+        {/* Single-Row Horizontal Scrollable Preview Strip (12 Painted Deities + 6 Top Rare Cards) */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {SPIRIT_PROFILES.map((spirit) => {
+          {previewStripSpirits.map((spirit) => {
             const c = spirit.copy[lang];
             const isSelected = spirit.id === activeSpirit.id;
-            const isImgErr = Boolean(imgErrorIds[spirit.id]);
+            const isRare = spirit.rarityTier === 'legendary' || spirit.rarityTier === 'rare';
             return (
               <button
                 key={spirit.id}
@@ -100,19 +136,8 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                     : 'bg-[#FCFBF8]/65 border-[#E2DACD] hover:border-[#C7B9A5]'
                 }`}
               >
-                <div className="w-6 h-8 rounded overflow-hidden bg-[#FCFBF8] shrink-0 flex items-center justify-center">
-                  {!isImgErr ? (
-                    <img
-                      src={spirit.image}
-                      alt={c.name}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgErrorIds((prev) => ({ ...prev, [spirit.id]: true }))}
-                      className="w-full h-full object-contain mix-blend-multiply"
-                    />
-                  ) : (
-                    <span className="font-serif text-xs text-[#7A6A55]">{spirit.sealChar}</span>
-                  )}
+                <div className="w-6 h-8 rounded overflow-hidden bg-[#FAF8F2] shrink-0 flex items-center justify-center">
+                  <SpiritCardArtwork spirit={spirit} alt={c.name} compact />
                 </div>
                 <div className="min-w-0">
                   <div
@@ -121,7 +146,13 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                   >
                     {c.name}
                   </div>
-                  <div className="text-[10px] text-[#8C847A] whitespace-nowrap">{catLabels[spirit.category]}</div>
+                  <div className="text-[10px] whitespace-nowrap">
+                    <span className={isRare ? 'text-[#B25749] font-medium' : 'text-[#8C847A]'}>
+                      {isRare && spirit.rarityHint
+                        ? `${getSpiritRarityLabel(spirit.rarityTier, lang)} · ${spirit.rarityHint}`
+                        : catLabels[spirit.category]}
+                    </span>
+                  </div>
                 </div>
               </button>
             );
@@ -136,13 +167,18 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
           >
             {activeCopy.name}
           </span>
+          {activeSpirit.rarityHint && (
+            <span className="font-mono tabular-nums text-[10px] text-[#B25749]">
+              {getSpiritRarityLabel(activeSpirit.rarityTier, lang)} {activeSpirit.rarityHint}
+            </span>
+          )}
           <span className="text-[#8C7A62]">{activeCopy.shortTrait}</span>
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span className="text-[#4A463F]">{activeCopy.tagline}</span>
         </div>
       </div>
 
-      {/* Full 12-ShenSha Compendium Modal */}
+      {/* Full 58-ShenSha Compendium Modal */}
       {showAtlas && (
         <div
           className="fixed inset-0 z-50 bg-[#1E1D1B]/45 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
@@ -156,7 +192,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 sm:px-7 py-4 border-b border-[#E8E2D7] flex items-start justify-between gap-4 bg-[#F6F3EC]/70">
+            <div className="px-5 sm:px-7 py-4 border-b border-[#E8E2D7] flex items-start justify-between gap-4 bg-[#F6F3EC]/70 shrink-0">
               <div className="space-y-1">
                 <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#1E1D1B]">
                   {ui.atlasTitle}
@@ -167,111 +203,128 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                 type="button"
                 onClick={() => setShowAtlas(false)}
                 aria-label={ui.closeLabel}
-                className="p-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#5C564E] hover:text-[#1E1D1B] hover:border-[#B25749] transition-colors shrink-0"
+                className="p-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#5C564E] hover:text-[#1E1D1B] hover:border-[#B25749] transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Category Filter Bar inside Modal */}
-            <div className="px-5 sm:px-7 py-3 border-b border-[#EFEAE1] flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F3EFE6] border border-[#E5DFD5]">
-                {categories.map((cat) => {
-                  const isActive = category === cat;
-                  const count =
-                    cat === 'all'
-                      ? SPIRIT_PROFILES.length
-                      : SPIRIT_PROFILES.filter((s) => s.category === cat).length;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCategory(cat)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                          : 'text-[#6A655D] hover:text-[#1E1D1B]'
-                      }`}
-                    >
-                      {catLabels[cat]} ({count})
-                    </button>
-                  );
-                })}
+            {/* Search + Category Filter Bar inside Modal */}
+            <div className="px-5 sm:px-7 py-3 border-b border-[#EFEAE1] space-y-2.5 shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-3.5 h-3.5 text-[#9A9389] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={ui.searchPlaceholder}
+                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#DFD9CE] bg-[#F8F5EE]/70 text-xs text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#B25749] focus:bg-[#FCFBF8]"
+                  />
+                </div>
+
+                {onStartReading && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAtlas(false);
+                      onStartReading();
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {ui.ctaChart}
+                  </button>
+                )}
               </div>
 
-              {onStartReading && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAtlas(false);
-                    onStartReading();
-                  }}
-                  className="px-4 py-2 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#B25749] transition-colors whitespace-nowrap shrink-0"
-                >
-                  {ui.ctaChart}
-                </button>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F3EFE6] border border-[#E5DFD5]">
+                  {categories.map((cat) => {
+                    const isActive = category === cat;
+                    const count =
+                      cat === 'all'
+                        ? SPIRIT_PROFILES.length
+                        : SPIRIT_PROFILES.filter((s) => s.category === cat).length;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategory(cat)}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isActive
+                            ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                            : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                        }`}
+                      >
+                        {catLabels[cat]} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="text-[11px] font-mono tabular-nums text-[#8C847A]">
+                  {filteredSpirits.length} / {totalCount}
+                </span>
+              </div>
             </div>
 
-            {/* Scrollable 12-Card Editorial Grid */}
+            {/* Scrollable 58-Card Editorial Grid */}
             <div className="p-5 sm:p-7 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {filteredSpirits.map((spirit) => {
-                const c = spirit.copy[lang];
-                const isImgErr = Boolean(imgErrorIds[spirit.id]);
-                return (
-                  <article
-                    key={spirit.id}
-                    className="rounded-2xl border border-[#E5DFD5] bg-[#FCFBF8] p-4 flex flex-col gap-3 hover:border-[#C7B9A5] transition-colors"
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className="w-20 aspect-[3/4] rounded-xl bg-[#F7F4ED] border border-[#ECE6DB] overflow-hidden shrink-0 flex items-center justify-center p-1">
-                        {!isImgErr ? (
-                          <img
-                            src={spirit.image}
-                            alt={c.name}
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              setImgErrorIds((prev) => ({ ...prev, [spirit.id]: true }))
-                            }
-                            className="w-full h-full object-contain mix-blend-multiply"
-                          />
-                        ) : (
-                          <span
-                            className="font-serif text-xl font-semibold"
+              {filteredSpirits.length === 0 ? (
+                <div className="col-span-full py-12 text-center text-xs text-[#7C756A]">
+                  {ui.emptyText}
+                </div>
+              ) : (
+                filteredSpirits.map((spirit) => {
+                  const c = spirit.copy[lang];
+                  const isRare = spirit.rarityTier === 'legendary' || spirit.rarityTier === 'rare';
+                  return (
+                    <article
+                      key={spirit.id}
+                      className={`rounded-2xl border p-4 flex flex-col gap-3 transition-colors ${
+                        isRare
+                          ? 'border-[#DFC6B3] bg-[#FDF9F4] hover:border-[#B25749]/70'
+                          : 'border-[#E5DFD5] bg-[#FCFBF8] hover:border-[#C7B9A5]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-20 aspect-[3/4] rounded-xl bg-[#FAF8F2] border border-[#ECE6DB] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                          <SpiritCardArtwork spirit={spirit} alt={c.name} />
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-[10px] font-mono tracking-[0.1em] text-[#8C847A] flex flex-wrap items-center gap-x-1.5">
+                            <span>{catLabels[spirit.category]}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className={isRare ? 'text-[#B25749] font-semibold' : ''}>
+                              {getSpiritRarityLabel(spirit.rarityTier, lang)}
+                              {spirit.rarityHint ? ` ${spirit.rarityHint}` : ''}
+                            </span>
+                          </div>
+                          <h4
+                            className="font-serif text-lg font-semibold leading-snug"
                             style={{ color: spirit.accentColor }}
                           >
-                            {spirit.sealChar}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="text-[10px] font-mono tracking-[0.14em] text-[#8C847A]">
-                          {spirit.code} · {catLabels[spirit.category]}
+                            {c.name}
+                          </h4>
+                          <div className="text-xs font-medium text-[#1E1D1B]">{c.archetype}</div>
+                          <p className="text-[11px] text-[#6A655D] leading-relaxed pt-0.5">
+                            「{c.tagline}」
+                          </p>
                         </div>
-                        <h4
-                          className="font-serif text-lg font-semibold leading-snug"
-                          style={{ color: spirit.accentColor }}
-                        >
-                          {c.name}
-                        </h4>
-                        <div className="text-xs font-medium text-[#1E1D1B]">{c.archetype}</div>
-                        <p className="text-[11px] text-[#6A655D] leading-relaxed pt-0.5">
-                          「{c.tagline}」
-                        </p>
                       </div>
-                    </div>
 
-                    <p className="text-xs text-[#5C564E] leading-relaxed border-t border-[#F0EAE0] pt-2.5 flex-1">
-                      {c.plainNote}
-                    </p>
+                      <p className="text-xs text-[#5C564E] leading-relaxed border-t border-[#F0EAE0] pt-2.5 flex-1">
+                        {c.plainNote}
+                      </p>
 
-                    <div className="text-[11px] text-[#7C756A] pt-1">
-                      {c.traits.join(' · ')}
-                    </div>
-                  </article>
-                );
-              })}
+                      <div className="text-[11px] text-[#7C756A] pt-1">
+                        {c.traits.join(' · ')}
+                      </div>
+                    </article>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

@@ -44,6 +44,10 @@ export interface SiteSettings {
   priceMasterCn: string;
   priceCompatJp: string;
   priceMasterJp: string;
+  pricePalmTw?: string;
+  pricePalmCn?: string;
+  pricePalmJp?: string;
+  palmCheckoutUrl?: string;
 }
 
 export interface AdminAuthStatus {
@@ -159,5 +163,120 @@ export interface ConsultationBooking {
   createdAt: string;
   updatedAt: string;
 }
+
+export type TrendDomainKey = 'bazi' | 'ziwei' | 'xiangshu' | 'annual';
+export type TrendPlatformKey = 'xiaohongshu' | 'threads' | 'youtube' | 'zhihu_dcard' | 'x';
+
+export interface TrendSourceCitation {
+  title: string;
+  uri: string;
+}
+
+export interface TrendTopicItem {
+  id: string;
+  title: string;
+  domain: TrendDomainKey;
+  platform: string;
+  heatScore: number;
+  viralHook: string;
+  contentAngle: string;
+  targetKeywords: string[];
+  sampleTitle: string;
+  sourceNote: string;
+  draftArticleId?: string;
+}
+
+export interface TrendPlatformPulse {
+  platform: string;
+  highlight: string;
+  bestFormat: string;
+}
+
+export interface TrendReportRecord {
+  id: string;
+  createdAt: string;
+  lang: Lang;
+  domains: TrendDomainKey[];
+  platforms: TrendPlatformKey[];
+  focusKeyword: string;
+  executiveSummary: string;
+  topics: TrendTopicItem[];
+  platformPulses: TrendPlatformPulse[];
+  sources: TrendSourceCitation[];
+}
+
+export type PalmHandSide = 'left' | 'right';
+export type PalmFocusArea = 'overall' | 'love' | 'career' | 'turning';
+
+export interface PalmLineReading {
+  trait: string;
+  reading: string;
+}
+
+export interface PalmAuxiliaryLine {
+  key: 'venusRing' | 'sunLine' | 'mercuryLine' | 'marriageLine' | 'braceletLine';
+  name: string;
+  presence: 'clear' | 'faint' | 'absent';
+  trait: string;
+  reading: string;
+}
+
+export interface PalmMountReading {
+  key: 'jupiter' | 'saturn' | 'apollo' | 'mercury' | 'venus' | 'luna';
+  name: string;
+  level: number;
+  note: string;
+}
+
+export interface PalmRareMark {
+  name: string;
+  location: string;
+  rarity: 'rare' | 'uncommon' | 'notable';
+  meaning: string;
+}
+
+export interface PalmAgeMilestone {
+  ageRange: string;
+  focus: string;
+  note: string;
+}
+
+export interface PalmSpecialMark {
+  name: string;
+  meaning: string;
+}
+
+export interface PalmReadingReport {
+  id: string;
+  createdAt: string;
+  handSide: PalmHandSide;
+  gender: 'female' | 'male';
+  focusArea: PalmFocusArea;
+  handElementType: string;
+  handShapeTagline: string;
+  palmColorAndTexture?: string;
+  overallSummary: string;
+  scores: {
+    vitality: number;
+    wisdom: number;
+    love: number;
+    wealth: number;
+  };
+  lines: {
+    lifeLine: PalmLineReading;
+    headLine: PalmLineReading;
+    heartLine: PalmLineReading;
+    fateLine: PalmLineReading;
+  };
+  auxiliaryLines?: PalmAuxiliaryLine[];
+  mounts?: PalmMountReading[];
+  rareMarks?: PalmRareMark[];
+  ageMilestones?: PalmAgeMilestone[];
+  specialMarks: PalmSpecialMark[];
+  nearTermAdvice: string;
+  upsellHook: string;
+}
+
+
 
 

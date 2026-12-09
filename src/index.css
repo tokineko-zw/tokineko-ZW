@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Noto Serif SC", "Songti SC", "PingFang TC", "Hiragino Mincho ProN", "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Noto Sans SC", "PingFang SC", "PingFang TC", "Hiragino Sans", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Cormorant Garamond", "Noto Serif SC", "Songti SC", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "PingFang TC", "Hiragino Mincho ProN", Georgia, serif;
+  --font-sans: "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-paper: #F6F3EC;
   --color-paper-soft: #FCFBF8;
@@ -84,8 +84,69 @@
   animation: bamboo-shake 0.42s ease-in-out infinite;
 }
 
+@keyframes celestial-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes celestial-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes star-twinkle {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.12);
+  }
+}
+
+.celestial-spin-slow {
+  animation: celestial-spin-cw 135s linear infinite;
+  will-change: transform;
+}
+
+.celestial-spin-reverse {
+  animation: celestial-spin-ccw 96s linear infinite;
+  will-change: transform;
+}
+
+.celestial-spin-inner {
+  animation: celestial-spin-cw 64s linear infinite;
+  will-change: transform;
+}
+
+.celestial-spin-halo {
+  animation: celestial-spin-cw 48s linear infinite;
+  will-change: transform;
+}
+
+.celestial-twinkle {
+  animation: star-twinkle 5.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: opacity, transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-bamboo-shake {
+  .animate-bamboo-shake,
+  .celestial-spin-slow,
+  .celestial-spin-reverse,
+  .celestial-spin-inner,
+  .celestial-spin-halo,
+  .celestial-twinkle {
     animation: none;
   }
 }

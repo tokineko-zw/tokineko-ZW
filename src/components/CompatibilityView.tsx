@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Lock, Unlock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Lock, ShieldCheck, Unlock } from 'lucide-react';
 import type {
   BirthInput,
   CompatibilityResult,
@@ -12,6 +12,7 @@ import { BirthInputFields } from './BirthInputForm';
 import { BaziChartSection, ELEMENT_STYLE } from './BaziChartSection';
 import { ZiweiGridSection } from './ZiweiGridSection';
 import { resolveChartPersona } from '../lib/spiritPersonas';
+import { SpiritCardArtwork } from './SpiritCardArtwork';
 
 interface CompatibilityViewProps {
   inputA: BirthInput;
@@ -291,6 +292,20 @@ export function CompatibilityView({
             },
           };
 
+  const reassuranceText =
+    lang === 'ja-JP'
+      ? '相性合盤の視点：二人の関係は干支や単一の星だけで決めつけるものではなく、八字の五行補完・十神の調和と紫微十二宮の歩幅を全体から読み解き、心地よい付き合い方を見つけるためのものです。'
+      : lang === 'zh-CN'
+        ? '理性合盘说明：双人合盘看的是八字五行互补、十神互动与紫微宫位节律的全局磨合，绝非单凭生肖属相或单一凶星就轻率下定论。'
+        : '理性合盤說明：雙人合盤看的是八字五行互補、十神互動與紫微宮位節律的全局磨合，絕非單憑生肖屬相或單一凶星就輕率下定論。';
+
+  const privacyNoteText =
+    lang === 'ja-JP'
+      ? 'ブラウザ内で即時演算し、おふたりの生年月日データは一切保存しません · 伝統文化参考'
+      : lang === 'zh-CN'
+        ? '纯本地实时演算，不储存双方的个人生辰资料 · 传统文化参考'
+        : '純本地即時演算，不儲存雙方的個人生辰資料 · 傳統文化參考';
+
   // Stage 1: Dedicated Dual-Birth Intake Form (actual排盤程序 before showing results)
   if (!hasGenerated) {
     return (
@@ -336,6 +351,9 @@ export function CompatibilityView({
             <div className="text-xs text-[#7A5D3A] bg-[#F6F3EC] border border-[#E5DFD5] rounded-lg px-3 py-2">
               {copy.relationFocus[draftRel]}
             </div>
+            <div className="text-[11px] text-[#5C564E] bg-[#FAF4EA]/75 border border-[#E8DAC4] rounded-lg px-3 py-2 leading-relaxed">
+              {reassuranceText}
+            </div>
           </div>
 
           {/* Dual Side-by-Side Birth Input Forms */}
@@ -362,22 +380,28 @@ export function CompatibilityView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={handleOpenSample}
-              className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left"
-            >
-              {copy.sampleBtn} →
-            </button>
+          <div className="pt-3 border-t border-[#EDE8DF] space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <button
+                type="button"
+                onClick={handleOpenSample}
+                className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left cursor-pointer"
+              >
+                {copy.sampleBtn} →
+              </button>
 
-            <button
-              type="submit"
-              className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-            >
-              <span>{t.form.submitCompat}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              <button
+                type="submit"
+                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+              >
+                <span>{t.form.submitCompat}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] text-[#8C847A]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+              <span>{privacyNoteText}</span>
+            </div>
           </div>
         </form>
       </div>
@@ -456,6 +480,10 @@ export function CompatibilityView({
           <div className="text-xs text-[#7A5D3A]">
             {copy.relationFocus[relationType]}
           </div>
+        </div>
+
+        <div className="text-[11px] text-[#5C564E] bg-[#FAF4EA]/75 border border-[#E8DAC4] rounded-lg px-3.5 py-2 leading-relaxed">
+          {reassuranceText}
         </div>
 
         {formOpen && (
@@ -640,18 +668,8 @@ export function CompatibilityView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Person A Compact Spirit Card */}
             <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3.5 flex items-center gap-3.5">
-              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FCFBF8] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-1">
-                {!spiritImgErr[`a-${spiritA.id}`] ? (
-                  <img
-                    src={spiritA.image}
-                    alt={`${nameA} - ${spiritACopy.name}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setSpiritImgErr((prev) => ({ ...prev, [`a-${spiritA.id}`]: true }))}
-                    className="w-full h-full object-contain mix-blend-multiply"
-                  />
-                ) : (
-                  <span className="font-serif text-xl text-[#7A6A55]">{spiritA.sealChar}</span>
-                )}
+              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                <SpiritCardArtwork spirit={spiritA} alt={`${nameA} - ${spiritACopy.name}`} />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="text-[11px] font-mono text-[#7C756A] truncate">
@@ -674,18 +692,8 @@ export function CompatibilityView({
 
             {/* Person B Compact Spirit Card */}
             <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3.5 flex items-center gap-3.5">
-              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FCFBF8] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-1">
-                {!spiritImgErr[`b-${spiritB.id}`] ? (
-                  <img
-                    src={spiritB.image}
-                    alt={`${nameB} - ${spiritBCopy.name}`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setSpiritImgErr((prev) => ({ ...prev, [`b-${spiritB.id}`]: true }))}
-                    className="w-full h-full object-contain mix-blend-multiply"
-                  />
-                ) : (
-                  <span className="font-serif text-xl text-[#7A6A55]">{spiritB.sealChar}</span>
-                )}
+              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                <SpiritCardArtwork spirit={spiritB} alt={`${nameB} - ${spiritBCopy.name}`} />
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="text-[11px] font-mono text-[#7C756A] truncate">
@@ -717,14 +725,14 @@ export function CompatibilityView({
             <p className="text-xs text-[#6A655D]">{copy.fullChartsSub}</p>
           </div>
 
-          <div className="inline-flex p-1 rounded-lg bg-[#EDE8DF] border border-[#DFD9CE] self-start sm:self-auto">
+          <div className="inline-flex gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setChartViewMode('bazi')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                 chartViewMode === 'bazi'
-                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                  : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                  : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
               }`}
             >
               {copy.tabBazi}
@@ -732,10 +740,10 @@ export function CompatibilityView({
             <button
               type="button"
               onClick={() => setChartViewMode('ziwei')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                 chartViewMode === 'ziwei'
-                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                  : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                  : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
               }`}
             >
               {copy.tabZiwei}

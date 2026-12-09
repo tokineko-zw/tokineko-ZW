@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
-import { KeyRound, Plus, Copy, Check, Trash2, RefreshCw } from 'lucide-react';
+import { KeyRound, Plus, Copy, Check, Trash2, RefreshCw, Layers } from 'lucide-react';
 import type { UnlockCodeItem } from '../lib/cmsTypes';
 
 interface UnlockCodesPanelProps {
   codes: UnlockCodeItem[];
   loading: boolean;
   onCreate: (payload: { note: string; maxUses: number; validDays: number; customCode?: string }) => Promise<string | null>;
+  onBatchCreate?: (payload: {
+    count: number;
+    maxUses: number;
+    validDays: number;
+    prefix: string;
+    note: string;
+  }) => Promise<{ createdCodes?: string[]; error?: string }>;
   onDelete: (id: string) => Promise<void>;
   onRefresh: () => void;
 }
@@ -14,6 +21,7 @@ export function UnlockCodesPanel({
   codes,
   loading,
   onCreate,
+  onBatchCreate,
   onDelete,
   onRefresh,
 }: UnlockCodesPanelProps) {
@@ -25,6 +33,17 @@ export function UnlockCodesPanel({
   const [formError, setFormError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Batch auto-delivery generator state (for ¥19.9 Palm Reading / Weidian / Mianbaoduo / Stripe)
+  const [batchCount, setBatchCount] = useState(20);
+  const [batchPrefix, setBatchPrefix] = useState('PALM');
+  const [batchMaxUses, setBatchMaxUses] = useState(2);
+  const [batchValidDays, setBatchValidDays] = useState(90);
+  const [batchNote, setBatchNote] = useState('¥19.9 手相初診自動發卡');
+  const [batchCreating, setBatchCreating] = useState(false);
+  const [batchError, setBatchError] = useState('');
+  const [batchOutput, setBatchOutput] = useState<string[]>([]);
+  const [copiedBatch, setCopiedBatch] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +62,37 @@ export function UnlockCodesPanel({
       setNote('');
       setCustomCode('');
     }
+  };
+
+  const handleBatchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onBatchCreate) return;
+    setBatchCreating(true);
+    setBatchError('');
+    const res = await onBatchCreate({
+      count: batchCount,
+      maxUses: batchMaxUses,
+      validDays: batchValidDays,
+      prefix: batchPrefix.trim() || 'PALM',
+      note: batchNote.trim() || '手相初診自動發卡',
+    });
+    setBatchCreating(false);
+    if (res.error) {
+      setBatchError(res.error);
+    } else if (Array.isArray(res.createdCodes)) {
+      setBatchOutput(res.createdCodes);
+    }
+  };
+
+  const handleCopyBatch = async () => {
+    if (batchOutput.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(batchOutput.join('\n'));
+    } catch {
+      // Clipboard may be restricted in iframe
+    }
+    setCopiedBatch(true);
+    window.setTimeout(() => setCopiedBatch(false), 1800);
   };
 
   const handleCopy = async (id: string, code: string) => {
@@ -70,9 +120,9 @@ export function UnlockCodesPanel({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">大師詳批解鎖碼管理</h1>
+          <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">大師詳批與手相解鎖碼管理</h1>
           <p className="text-xs text-[#6A655D] mt-1">
-            一客一碼模式：顧客透過 LINE / 微信付款後，在此一鍵產生專屬解鎖碼（伺服器端驗證），傳給對方即可解鎖詳批。
+            所有解鎖碼均於伺服器端校驗：支援「一客一碼」手動發放，亦支援「批次產碼」直接匯入微店／麵包多／小紅書店鋪自動發卡。
           </p>
         </div>
         <button
@@ -86,14 +136,14 @@ export function UnlockCodesPanel({
         </button>
       </div>
 
-      {/* Create New Unlock Code Form */}
+      {/* Create New Single Unlock Code Form */}
       <form
         onSubmit={handleSubmit}
         className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl p-5 space-y-4"
       >
         <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
           <KeyRound className="w-4 h-4 text-[#B25749]" />
-          <span>產生新的一客一碼</span>
+          <span>產生單組一客一碼</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -110,7 +160,7 @@ export function UnlockCodesPanel({
           </label>
 
           <label className="space-y-1 text-xs">
-            <span className="text-[#6A655D]">可用次數（建議 3 次）</span>
+            <span className="text-[#6A655D]">可用次數（建議 2–3 次）</span>
             <input
               type="number"
               min={1}
@@ -158,6 +208,123 @@ export function UnlockCodesPanel({
           </button>
         </div>
       </form>
+
+      {/* Batch Auto-Delivery Code Generator for ¥19.9 Palm Reading */}
+      {onBatchCreate && (
+        <form
+          onSubmit={handleBatchSubmit}
+          className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl p-5 space-y-4"
+        >
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
+              <Layers className="w-4 h-4 text-[#8C7A62]" />
+              <span>批次產生自動發卡卡密（¥19.9 手相初診 · 微店／麵包多／小紅書／Stripe 專用）</span>
+            </div>
+            <p className="text-xs text-[#6A655D]">
+              一次生成 10–50 組卡密（每行一組），直接貼進微店、麵包多、小紅書店鋪或海外自動發貨商品庫存，顧客下單後無需加微信即可自助解鎖。
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <label className="space-y-1 text-xs">
+              <span className="text-[#6A655D]">批次數量</span>
+              <select
+                value={batchCount}
+                onChange={(e) => setBatchCount(Number(e.target.value))}
+                className="w-full h-10 px-2.5 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono text-[#1E1D1B]"
+              >
+                <option value={10}>10 組</option>
+                <option value={20}>20 組</option>
+                <option value={30}>30 組</option>
+                <option value={50}>50 組</option>
+              </select>
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="text-[#6A655D]">卡密前綴</span>
+              <input
+                type="text"
+                value={batchPrefix}
+                onChange={(e) => setBatchPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                placeholder="PALM"
+                maxLength={6}
+                className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono text-[#1E1D1B]"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="text-[#6A655D]">每碼可用次數</span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={batchMaxUses}
+                onChange={(e) => setBatchMaxUses(Math.max(1, Number(e.target.value) || 2))}
+                className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono text-[#1E1D1B]"
+              />
+            </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="text-[#6A655D]">有效天數</span>
+              <input
+                type="number"
+                min={0}
+                max={365}
+                value={batchValidDays}
+                onChange={(e) => setBatchValidDays(Math.max(0, Number(e.target.value) || 90))}
+                className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono text-[#1E1D1B]"
+              />
+            </label>
+
+            <label className="col-span-2 sm:col-span-1 space-y-1 text-xs">
+              <span className="text-[#6A655D]">批次備註</span>
+              <input
+                type="text"
+                value={batchNote}
+                onChange={(e) => setBatchNote(e.target.value)}
+                maxLength={60}
+                className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B]"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[#B25749]">{batchError}</div>
+            <button
+              type="submit"
+              disabled={batchCreating}
+              className="h-10 px-5 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#32302C] disabled:opacity-60 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Layers className="w-4 h-4" />
+              <span>{batchCreating ? '批次生成中…' : `批次產生 ${batchCount} 組自動發卡碼`}</span>
+            </button>
+          </div>
+
+          {batchOutput.length > 0 && (
+            <div className="rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#1E1D1B]">
+                  已生成 {batchOutput.length} 組新卡密（每行一組，可直接匯入自動發卡後台）
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyBatch}
+                  className="h-8 px-3 rounded-lg bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9C493C] inline-flex items-center gap-1.5 transition-colors"
+                >
+                  {copiedBatch ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedBatch ? '已複製全部卡密' : '一鍵複製全部'}</span>
+                </button>
+              </div>
+              <textarea
+                readOnly
+                rows={Math.min(8, batchOutput.length)}
+                value={batchOutput.join('\n')}
+                className="w-full p-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] font-mono text-xs text-[#1E1D1B] leading-relaxed"
+              />
+            </div>
+          )}
+        </form>
+      )}
 
       {/* Active & Historical Unlock Codes Table */}
       <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl overflow-hidden">

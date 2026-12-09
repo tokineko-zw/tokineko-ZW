@@ -7,7 +7,7 @@ interface ArticlesViewProps {
   lang: Lang;
   initialSlug?: string | null;
   onSlugChange?: (slug: string | null) => void;
-  onNavigate: (tab: 'single' | 'compatibility' | 'master' | 'about') => void;
+  onNavigate: (tab: 'single' | 'compatibility' | 'master' | 'about' | 'links') => void;
 }
 
 const COPY: Record<
@@ -59,7 +59,7 @@ const COPY: Record<
     ctaSub: '支持大陆、台湾、港澳、日本与全球主要城市真太阳时精准校准',
     ctaSingle: '免费个人命盘排盘',
     ctaCompat: '测测双人命盘契合度',
-    aboutLink: '关于時猫观象与社媒入口',
+    aboutLink: '关于时猫观象',
   },
   'ja-JP': {
     eyebrow: 'EDITORIAL & SEO COLUMN · 観象コラム',
@@ -474,7 +474,6 @@ export function ArticlesView({
 }: ArticlesViewProps) {
   const [articles, setArticles] = useState<CmsArticle[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterLang, setFilterLang] = useState<'all' | Lang>('all');
   const [search, setSearch] = useState('');
   const [activeSlug, setActiveSlug] = useState<string | null>(initialSlug || null);
 
@@ -535,7 +534,8 @@ export function ArticlesView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return articles.filter((a) => {
-      if (filterLang !== 'all' && a.lang !== filterLang) return false;
+      // Strictly isolate each locale's column list so languages never mix
+      if (a.lang !== lang) return false;
       if (!q) return true;
       return (
         a.title.toLowerCase().includes(q) ||
@@ -544,7 +544,7 @@ export function ArticlesView({
         a.keywords.some((k) => k.toLowerCase().includes(q))
       );
     });
-  }, [articles, filterLang, search]);
+  }, [articles, lang, search]);
 
   if (selectedArticle) {
     const parsedArticle = renderSafeArticleBlocks(selectedArticle.content);
@@ -634,26 +634,45 @@ export function ArticlesView({
           )}
         </div>
 
-        {/* Conversion CTA Card */}
-        <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">{c.ctaHeading}</h2>
-            <p className="text-xs sm:text-sm text-[#6A655D]">{c.ctaSub}</p>
+        {/* Conversion CTA Card + Quiet End-of-Article Social Portal Link */}
+        <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">{c.ctaHeading}</h2>
+              <p className="text-xs sm:text-sm text-[#6A655D]">{c.ctaSub}</p>
+            </div>
+            <div className="flex flex-wrap gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('single')}
+                className="h-10 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {c.ctaSingle}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('compatibility')}
+                className="h-10 px-4 rounded-xl border border-[#CFC7BA] bg-[#F6F3EC] text-[#1E1D1B] text-xs font-medium hover:bg-[#EDE8DF] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {c.ctaCompat}
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
+
+          <div className="pt-3 border-t border-[#EDE8DF] flex flex-wrap items-center justify-between gap-2 text-xs text-[#7C756A]">
+            <span>
+              {lang === 'ja-JP'
+                ? '日々の観象ノートやSNS・個別鑑定の窓口はこちら'
+                : lang === 'zh-CN'
+                  ? '想继续关注命理随笔、社媒更新或预约一对一定盘？'
+                  : '想繼續關注命理隨筆、社群更新或預約一對一定盤？'}
+            </span>
             <button
               type="button"
-              onClick={() => onNavigate('single')}
-              className="h-10 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap"
+              onClick={() => onNavigate('links')}
+              className="text-[#B25749] hover:underline underline-offset-4 font-medium whitespace-nowrap cursor-pointer"
             >
-              {c.ctaSingle}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('compatibility')}
-              className="h-10 px-4 rounded-xl border border-[#CFC7BA] bg-[#F6F3EC] text-[#1E1D1B] text-xs font-medium hover:bg-[#EDE8DF] transition-colors whitespace-nowrap"
-            >
-              {c.ctaCompat}
+              {lang === 'ja-JP' ? '公式リンク集へ →' : lang === 'zh-CN' ? '前往社媒传送门 →' : '前往社群傳送門 →'}
             </button>
           </div>
         </section>
@@ -680,30 +699,14 @@ export function ArticlesView({
         </button>
       </div>
 
-      {/* Filter & Search Toolbar */}
+      {/* Locale Scope Label & Search Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-4 text-xs border-b sm:border-b-0 border-[#EDE8DF] pb-2 sm:pb-0">
-          {(
-            [
-              { id: 'all', label: c.allLangs },
-              { id: 'zh-CN', label: '简体' },
-              { id: 'zh-TW', label: '繁體' },
-              { id: 'ja-JP', label: '日本語' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setFilterLang(opt.id)}
-              className={`pb-1 transition-colors whitespace-nowrap ${
-                filterLang === opt.id
-                  ? 'text-[#B25749] font-semibold border-b-2 border-[#B25749]'
-                  : 'text-[#6A655D] hover:text-[#1E1D1B]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="text-xs text-[#7C756A]">
+          {lang === 'ja-JP'
+            ? '表示中の語系：日本語コラム（右上の「简 / 繁 / 日」から切替可能）'
+            : lang === 'zh-TW'
+              ? '目前顯示語系：繁體中文專欄（可由右上角「简 / 繁 / 日」切換）'
+              : '当前显示语系：简体中文专栏（可由右上角「简 / 繁 / 日」切换）'}
         </div>
 
         <div className="relative w-full sm:w-72">

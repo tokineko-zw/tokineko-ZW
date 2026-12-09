@@ -258,12 +258,12 @@ export function DailyFortuneSection({ lang, onAskAi }: DailyFortuneSectionProps)
     if (!activeStick || generatingCard) return;
     setGeneratingCard(true);
     try {
+      const rawHost = typeof window !== 'undefined' ? window.location.hostname : '';
       const host =
-        typeof window !== 'undefined' &&
-        window.location.hostname &&
-        !window.location.hostname.includes('localhost') &&
-        !/^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname)
-          ? window.location.hostname
+        rawHost &&
+        !/localhost|127\.0\.0\.1|0\.0\.0\.0|\.run\.app$|\.web\.app$|\.firebaseapp\.com$/i.test(rawHost) &&
+        !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawHost)
+          ? rawHost
           : 'shimaolab.com';
       const dataUrl = await renderDailyStickPoster({
         almanac,

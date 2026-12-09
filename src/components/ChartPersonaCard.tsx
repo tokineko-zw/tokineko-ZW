@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Share2, Sparkles } from 'lucide-react';
+import { Search, Share2, Sparkles } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import {
+  getSpiritRarityLabel,
   resolveChartPersona,
   SPIRIT_CATEGORY_LABELS,
   SPIRIT_PROFILES,
@@ -10,6 +11,7 @@ import {
   type SpiritId,
   type SpiritProfile,
 } from '../lib/spiritPersonas';
+import { SpiritCardArtwork } from './SpiritCardArtwork';
 
 interface ChartPersonaCardProps {
   chart: FullChartResult;
@@ -23,7 +25,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
   const [selectedSpiritId, setSelectedSpiritId] = useState<SpiritId>(persona.primarySpirit.id);
   const [viewMode, setViewMode] = useState<'unlocked' | 'album'>('unlocked');
   const [albumCategory, setAlbumCategory] = useState<'all' | SpiritCategory>('all');
-  const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
+  const [albumSearch, setAlbumSearch] = useState('');
 
   useEffect(() => {
     setSelectedSpiritId(persona.primarySpirit.id);
@@ -39,16 +41,21 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
     SPIRIT_PROFILES.find((s) => s.id === selectedSpiritId) || persona.primarySpirit;
   const activeCopy = activeSpirit.copy[lang];
   const isActiveUnlocked = unlockedIdSet.has(activeSpirit.id);
-  const hasImgError = Boolean(imgErrorIds[activeSpirit.id]);
   const catLabels = SPIRIT_CATEGORY_LABELS[lang];
 
-  const albumSpirits = useMemo(
-    () =>
-      albumCategory === 'all'
-        ? SPIRIT_PROFILES
-        : SPIRIT_PROFILES.filter((s) => s.category === albumCategory),
-    [albumCategory]
-  );
+  const albumSpirits = useMemo(() => {
+    const q = albumSearch.trim().toLowerCase();
+    return SPIRIT_PROFILES.filter((s) => {
+      if (albumCategory !== 'all' && s.category !== albumCategory) return false;
+      if (!q) return true;
+      const c = s.copy[lang];
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.shortTrait.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q)
+      );
+    });
+  }, [albumCategory, albumSearch, lang]);
 
   const ui =
     lang === 'ja-JP'
@@ -96,7 +103,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             shareHint: '支援直接截圖留存或分享給朋友',
           };
 
-  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm'];
+  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'rare'];
 
   return (
     <section
@@ -311,30 +318,11 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
 
             {/* Character Portrait Frame */}
             <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden flex items-center justify-center bg-[#FCFBF8]/60">
-              {!hasImgError ? (
-                <img
-                  src={activeSpirit.image}
-                  alt={`${activeCopy.name} - ${activeCopy.archetype}`}
-                  referrerPolicy="no-referrer"
-                  onError={() =>
-                    setImgErrorIds((prev) => ({ ...prev, [activeSpirit.id]: true }))
-                  }
-                  className="w-full h-full object-contain mix-blend-multiply select-none transition-opacity duration-300"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center gap-3 border border-[#E5DFD5] rounded-2xl bg-[#F6F3EC] p-6 text-center">
-                  <div
-                    className="w-16 h-16 rounded-2xl flex items-center justify-center font-serif text-3xl text-[#FCFBF8]"
-                    style={{ backgroundColor: activeSpirit.accentColor }}
-                  >
-                    {activeSpirit.sealChar}
-                  </div>
-                  <div className="font-serif text-lg font-semibold text-[#1E1D1B]">
-                    {activeCopy.name}
-                  </div>
-                  <div className="text-xs text-[#6A655D]">{activeCopy.archetype}</div>
-                </div>
-              )}
+              <SpiritCardArtwork
+                spirit={activeSpirit}
+                alt={`${activeCopy.name} - ${activeCopy.archetype}`}
+                className="select-none transition-opacity duration-300"
+              />
 
               {/* Subtle Top-Left Literary Quote Mark */}
               <span
@@ -376,45 +364,61 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
       {/* Expandable 12-ShenSha Collection Album Drawer (Unlocked vs Remaining) */}
       {viewMode === 'album' && (
         <div className="relative px-5 sm:px-8 pb-6 pt-4 border-t border-[#E8E2D7] bg-[#F8F5EE]/75 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[#EDE8DF] border border-[#E2DACD]">
               {categories.map((cat) => {
                 const isActive = albumCategory === cat;
+                const catCount =
+                  cat === 'all'
+                    ? SPIRIT_PROFILES.length
+                    : SPIRIT_PROFILES.filter((s) => s.category === cat).length;
                 return (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setAlbumCategory(cat)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
                         : 'text-[#6A655D] hover:text-[#1E1D1B]'
                     }`}
                   >
-                    {catLabels[cat]}
+                    {catLabels[cat]} ({catCount})
                   </button>
                 );
               })}
             </div>
 
-            <div className="text-[11px] text-[#7C756A] tabular-nums">
-              {persona.unlockedSpirits.length} / {SPIRIT_PROFILES.length} {ui.unlockedLabel}
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#9A9389] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={albumSearch}
+                  onChange={(e) => setAlbumSearch(e.target.value)}
+                  placeholder={lang === 'ja-JP' ? '星霊検索' : lang === 'zh-CN' ? '搜星灵...' : '搜星靈...'}
+                  className="h-7 w-32 sm:w-40 pl-7 pr-2 rounded-lg border border-[#DDD5C7] bg-[#FCFBF8] text-[11px] text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#B25749]"
+                />
+              </div>
+              <div className="text-[11px] text-[#7C756A] tabular-nums whitespace-nowrap">
+                {persona.unlockedSpirits.length} / {SPIRIT_PROFILES.length} {ui.unlockedLabel}
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
             {albumSpirits.map((sp) => {
               const isUnlocked = unlockedIdSet.has(sp.id);
               const isSelected = sp.id === activeSpirit.id;
               const spCopy = sp.copy[lang];
-              const isImgErr = Boolean(imgErrorIds[sp.id]);
+              const isRare = sp.rarityTier === 'legendary' || sp.rarityTier === 'rare';
 
               return (
                 <button
                   key={sp.id}
                   type="button"
                   onClick={() => setSelectedSpiritId(sp.id)}
-                  className={`rounded-xl border p-2.5 text-left transition-all flex flex-col items-center gap-2 ${
+                  className={`rounded-xl border p-2 text-left transition-all flex flex-col items-center gap-1.5 cursor-pointer ${
                     isSelected
                       ? 'bg-[#FCFBF8] border-[#B25749] shadow-xs'
                       : isUnlocked
@@ -422,22 +426,12 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                         : 'bg-[#F5F1E9]/70 border-[#E8E2D7] opacity-75 hover:opacity-100'
                   }`}
                 >
-                  <div className="w-full aspect-[3/4] rounded-lg bg-[#FCFBF8] overflow-hidden flex items-center justify-center p-0.5">
-                    {!isImgErr ? (
-                      <img
-                        src={sp.image}
-                        alt={spCopy.name}
-                        referrerPolicy="no-referrer"
-                        onError={() => setImgErrorIds((prev) => ({ ...prev, [sp.id]: true }))}
-                        className={`w-full h-full object-contain mix-blend-multiply transition-all ${
-                          isUnlocked ? '' : 'grayscale-[45%] opacity-80'
-                        }`}
-                      />
-                    ) : (
-                      <span className="font-serif text-lg" style={{ color: sp.accentColor }}>
-                        {sp.sealChar}
-                      </span>
-                    )}
+                  <div className="w-full aspect-[3/4] rounded-lg bg-[#FAF8F2] overflow-hidden flex items-center justify-center p-0.5">
+                    <SpiritCardArtwork
+                      spirit={sp}
+                      alt={spCopy.name}
+                      className={`transition-all ${isUnlocked ? '' : 'grayscale-[45%] opacity-80'}`}
+                    />
                   </div>
                   <div className="w-full text-center space-y-0.5">
                     <div
@@ -446,8 +440,18 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                     >
                       {spCopy.name}
                     </div>
-                    <div className="text-[10px] text-[#8C847A] truncate">
-                      {isUnlocked ? ui.unlockedLabel : ui.lockedLabel}
+                    <div className="text-[10px] truncate">
+                      {isUnlocked ? (
+                        <span className={isRare ? 'text-[#B25749] font-medium' : 'text-[#2E7D5B]'}>
+                          {isRare && sp.rarityHint
+                            ? `${getSpiritRarityLabel(sp.rarityTier, lang)} · ${sp.rarityHint}`
+                            : ui.unlockedLabel}
+                        </span>
+                      ) : (
+                        <span className="text-[#8C847A]">
+                          {isRare && sp.rarityHint ? `${getSpiritRarityLabel(sp.rarityTier, lang)} ${sp.rarityHint}` : ui.lockedLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>

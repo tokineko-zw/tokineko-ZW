@@ -26,6 +26,7 @@ import {
   PenSquare,
   KeyRound,
   CalendarCheck2,
+  Radar,
 } from 'lucide-react';
 import type {
   AdminAuthStatus,
@@ -39,6 +40,10 @@ import type {
   CmsArticle,
   ConsultationBooking,
   SiteSettings,
+  TrendDomainKey,
+  TrendPlatformKey,
+  TrendReportRecord,
+  TrendTopicItem,
   UnlockCodeItem,
 } from '../lib/cmsTypes';
 import type { Lang } from '../lib/i18n';
@@ -47,6 +52,7 @@ import { BioAnalyticsPanel } from './BioAnalyticsPanel';
 import { AgentIntegrationPanel } from './AgentIntegrationPanel';
 import { UnlockCodesPanel } from './UnlockCodesPanel';
 import { BookingsAdminPanel } from './BookingsAdminPanel';
+import { TrendRadarPanel } from './TrendRadarPanel';
 
 interface AdminPanelViewProps {
   onSettingsUpdated: (settings: SiteSettings) => void;
@@ -56,7 +62,7 @@ interface AdminPanelViewProps {
   onExitToSite: () => void;
 }
 
-type AdminSection = 'dashboard' | 'bookings' | 'articles' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
+type AdminSection = 'dashboard' | 'bookings' | 'articles' | 'trends' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
 
 interface ArticleDraft {
   id?: string;
@@ -141,6 +147,9 @@ export function AdminPanelView({
 
   const [bookings, setBookings] = useState<ConsultationBooking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
+
+  const [trendReports, setTrendReports] = useState<TrendReportRecord[]>([]);
+  const [loadingTrends, setLoadingTrends] = useState(false);
 
   useEffect(() => {
     fetch('/api/admin/status')
@@ -286,6 +295,36 @@ export function AdminPanelView({
     return null;
   };
 
+  const handleBatchCreateUnlockCodes = async (payload: {
+    count: number;
+    maxUses: number;
+    validDays: number;
+    prefix: string;
+    note: string;
+  }): Promise<{ createdCodes?: string[]; error?: string }> => {
+    if (!token) return { error: '登入已逾時，請重新登入' };
+    try {
+      const res = await fetch('/api/admin/unlock-codes/batch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        createdCodes?: string[];
+        codes?: UnlockCodeItem[];
+        error?: string;
+      };
+      if (!res.ok) return { error: data.error || '批次產生失敗' };
+      if (Array.isArray(data.codes)) setUnlockCodes(data.codes);
+      return { createdCodes: data.createdCodes || [] };
+    } catch {
+      return { error: '網路連線異常，請稍後再試' };
+    }
+  };
+
   const handleDeleteUnlockCode = async (id: string) => {
     if (!token) return;
     const res = await fetch(`/api/admin/unlock-codes/${encodeURIComponent(id)}`, {
@@ -344,14 +383,120 @@ export function AdminPanelView({
     }
   };
 
+  const loadTrendReports = async (activeToken: string) => {
+    setLoadingTrends(true);
+    try {
+      const res = await fetch('/api/admin/trends', {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { reports?: TrendReportRecord[] };
+        if (Array.isArray(data.reports)) setTrendReports(data.reports);
+      }
+    } finally {
+      setLoadingTrends(false);
+    }
+  };
+
+  const handleScanTrends = async (payload: {
+    domains: TrendDomainKey[];
+    platforms: TrendPlatformKey[];
+    lang: Lang;
+    focusKeyword: string;
+  }): Promise<{ report?: TrendReportRecord; error?: string }> => {
+    if (!token) return { error: '登入已逾時，請重新登入' };
+    try {
+      const res = await fetch('/api/admin/trends/scan', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        report?: TrendReportRecord;
+        reports?: TrendReportRecord[];
+        error?: string;
+      };
+      if (!res.ok) return { error: data.error || '社媒趨勢掃描失敗，請稍後再試' };
+      if (Array.isArray(data.reports)) setTrendReports(data.reports);
+      return { report: data.report };
+    } catch {
+      return { error: '網路連線異常，請稍後重試' };
+    }
+  };
+
+  const handleGenerateTrendDraft = async (payload: {
+    reportId: string;
+    topic: TrendTopicItem;
+    lang: Lang;
+  }): Promise<{ article?: CmsArticle; error?: string }> => {
+    if (!token) return { error: '登入已逾時，請重新登入' };
+    try {
+      const res = await fetch('/api/admin/trends/generate-draft', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          reportId: payload.reportId,
+          topicId: payload.topic.id,
+          title: payload.topic.title,
+          sampleTitle: payload.topic.sampleTitle,
+          domain: payload.topic.domain,
+          platform: payload.topic.platform,
+          viralHook: payload.topic.viralHook,
+          contentAngle: payload.topic.contentAngle,
+          targetKeywords: payload.topic.targetKeywords,
+          lang: payload.lang,
+        }),
+      });
+      const data = (await res.json()) as {
+        article?: CmsArticle;
+        articles?: CmsArticle[];
+        reports?: TrendReportRecord[];
+        error?: string;
+      };
+      if (!res.ok) return { error: data.error || '生成草稿失敗，請稍後再試' };
+      if (Array.isArray(data.articles)) setArticles(data.articles);
+      if (Array.isArray(data.reports)) setTrendReports(data.reports);
+      return { article: data.article };
+    } catch {
+      return { error: '網路連線異常，請稍後重試' };
+    }
+  };
+
+  const handleDeleteTrendReport = async (id: string) => {
+    if (!token) return;
+    const res = await fetch(`/api/admin/trends/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { reports?: TrendReportRecord[] };
+      if (Array.isArray(data.reports)) setTrendReports(data.reports);
+    }
+  };
+
+  const handleOpenTrendDraftArticle = (articleId: string) => {
+    const found = articles.find((a) => a.id === articleId);
+    if (found) {
+      selectArticleForEdit(found);
+    }
+    setSubTab('articles');
+  };
+
   const loadAdminData = async (activeToken: string) => {
-    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes] = await Promise.all([
+    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes] = await Promise.all([
       fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/links'),
       fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/automation', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/unlock-codes', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/bookings', { headers: { Authorization: `Bearer ${activeToken}` } }),
+      fetch('/api/admin/trends', { headers: { Authorization: `Bearer ${activeToken}` } }),
     ]);
     if (artRes.status === 401 || statsRes.status === 401) {
       setToken(null);
@@ -365,6 +510,9 @@ export function AdminPanelView({
     const bookingsData = bookingsRes.ok
       ? ((await bookingsRes.json()) as { bookings?: ConsultationBooking[] })
       : {};
+    const trendsData = trendsRes.ok
+      ? ((await trendsRes.json()) as { reports?: TrendReportRecord[] })
+      : {};
     const list = Array.isArray(artData.articles) ? artData.articles : [];
     setArticles(list);
     if (list.length > 0 && !draft.id && !draft.title) {
@@ -376,6 +524,7 @@ export function AdminPanelView({
     if (autoData.status) setAutomationStatus(autoData.status);
     if (Array.isArray(unlockData.codes)) setUnlockCodes(unlockData.codes);
     if (Array.isArray(bookingsData.bookings)) setBookings(bookingsData.bookings);
+    if (Array.isArray(trendsData.reports)) setTrendReports(trendsData.reports);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -647,6 +796,12 @@ export function AdminPanelView({
       badge: newBookingsCount > 0 ? `${newBookingsCount} 新` : String(bookings.length),
     },
     { id: 'articles', label: '文章與星曜科普', icon: FileText, badge: String(articles.length) },
+    {
+      id: 'trends',
+      label: '社媒爆款選題雷達',
+      icon: Radar,
+      badge: trendReports.length > 0 ? String(trendReports.length) : undefined,
+    },
     { id: 'unlock', label: '詳批解鎖碼 (一客一碼)', icon: KeyRound, badge: String(unlockCodes.length) },
     { id: 'settings', label: '外觀文案與設定', icon: Settings },
     { id: 'links', label: `社群傳送門 (/${bioForm?.slug || 'tokineko'})`, icon: Link2 },
@@ -658,6 +813,7 @@ export function AdminPanelView({
     setSubTab(id);
     setMobileMenuOpen(false);
     if (id === 'bookings' && token) void loadBookings(token);
+    if (id === 'trends' && token) void loadTrendReports(token);
     if (id === 'analytics' && token) void loadAnalytics(token);
     if (id === 'agent' && token) void loadAutomation(token);
     if (id === 'unlock' && token) void loadUnlockCodes(token);
@@ -901,13 +1057,26 @@ export function AdminPanelView({
                     <button
                       type="button"
                       onClick={() => handleSelectSection('bookings')}
-                      className="w-full p-3.5 rounded-xl bg-[#FDECE9]/55 border border-[#B25749]/40 hover:border-[#B25749] text-left transition-colors space-y-0.5"
+                      className="w-full p-3.5 rounded-xl bg-[#FDECE9]/55 border border-[#B25749]/40 hover:border-[#B25749] text-left transition-colors space-y-0.5 cursor-pointer"
                     >
                       <div className="font-semibold text-[#1E1D1B]">
                         處理客戶帶盤預約單（待跟進 {newBookingsCount} 筆）
                       </div>
                       <div className="text-[#6A655D]">
                         查看訪客留資帳號、問題與伺服器核驗的八字紫微摘要，一鍵複製開單
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSection('trends')}
+                      className="w-full p-3.5 rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] hover:border-[#B25749] text-left transition-colors space-y-0.5 cursor-pointer"
+                    >
+                      <div className="font-semibold text-[#1E1D1B]">
+                        社媒爆款命理選題雷達（八字 / 紫微 / 相術）
+                      </div>
+                      <div className="text-[#6A655D]">
+                        即時檢索小紅書、Threads、YouTube 最火話題，一鍵生成含對照表的專欄草稿
                       </div>
                     </button>
 
@@ -1472,6 +1641,15 @@ export function AdminPanelView({
                         className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
                       />
                     </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#6A655D]">手相初診價 (/palm)</span>
+                      <input
+                        type="text"
+                        value={settingsForm.pricePalmTw || 'NT$ 99'}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, pricePalmTw: e.target.value })}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
+                      />
+                    </label>
                   </div>
 
                   <div className="space-y-2 p-3.5 rounded-xl bg-[#F6F3EC] border border-[#E5DFD5]">
@@ -1491,6 +1669,15 @@ export function AdminPanelView({
                         type="text"
                         value={settingsForm.priceMasterCn}
                         onChange={(e) => setSettingsForm({ ...settingsForm, priceMasterCn: e.target.value })}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#6A655D]">手相初诊价 (/palm)</span>
+                      <input
+                        type="text"
+                        value={settingsForm.pricePalmCn || '¥19.9'}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, pricePalmCn: e.target.value })}
                         className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
                       />
                     </label>
@@ -1516,7 +1703,35 @@ export function AdminPanelView({
                         className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
                       />
                     </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#6A655D]">手相初診 (/palm)</span>
+                      <input
+                        type="text"
+                        value={settingsForm.pricePalmJp || '¥450'}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, pricePalmJp: e.target.value })}
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono"
+                      />
+                    </label>
                   </div>
+                </div>
+
+                {/* Dedicated Paid Palm Checkout Link */}
+                <div className="p-4 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] space-y-1.5">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-[#1E1D1B]">
+                      ¥19.9 手相初診自動發卡收款連結（微店 / 麵包多 / 小紅書店鋪 / Stripe Payment Link）
+                    </span>
+                    <input
+                      type="url"
+                      value={settingsForm.palmCheckoutUrl || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, palmCheckoutUrl: e.target.value })}
+                      placeholder="https://...（貼上商品連結後，前台 /palm 將自動出現「立即下單取得解鎖碼」按鈕）"
+                      className="w-full h-10 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono text-[#1E1D1B]"
+                    />
+                  </label>
+                  <p className="text-[11px] text-[#6A655D]">
+                    留空時，前台 /palm 會引導顧客透過 LINE / 微信取得解鎖碼；填入連結後，顧客可全程自助下單領碼解鎖。
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EDE8DF]">
@@ -1920,12 +2135,13 @@ export function AdminPanelView({
             />
           )}
 
-          {/* 7. Per-Customer Master Report Unlock Codes */}
+          {/* 7. Per-Customer Master Report & Palm Unlock Codes */}
           {subTab === 'unlock' && (
             <UnlockCodesPanel
               codes={unlockCodes}
               loading={loadingUnlockCodes}
               onCreate={handleCreateUnlockCode}
+              onBatchCreate={handleBatchCreateUnlockCodes}
               onDelete={handleDeleteUnlockCode}
               onRefresh={() => token && loadUnlockCodes(token)}
             />
@@ -1941,6 +2157,19 @@ export function AdminPanelView({
               onDelete={handleDeleteBooking}
               onRefresh={() => token && loadBookings(token)}
               onGoAgent={() => handleSelectSection('agent')}
+            />
+          )}
+
+          {/* 9. Live Social Media Metaphysics Trend Radar & Auto-Draft */}
+          {subTab === 'trends' && (
+            <TrendRadarPanel
+              reports={trendReports}
+              loading={loadingTrends}
+              onScan={handleScanTrends}
+              onGenerateDraft={handleGenerateTrendDraft}
+              onDeleteReport={handleDeleteTrendReport}
+              onRefresh={() => token && loadTrendReports(token)}
+              onOpenDraftArticle={handleOpenTrendDraftArticle}
             />
           )}
         </main>

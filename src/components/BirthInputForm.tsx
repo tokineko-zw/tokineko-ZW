@@ -281,7 +281,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           };
 
   const selectClass =
-    'w-full h-11 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-sm text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B] transition-colors cursor-pointer';
+    'w-full h-11 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DDD6CA] text-sm text-[#1E1D1B] focus:outline-none focus:border-[#6B645B] transition-colors cursor-pointer';
 
   return (
     <div className="space-y-4">
@@ -300,23 +300,23 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             value={value.name}
             onChange={(e) => update('name', e.target.value)}
             placeholder={t.form.namePlaceholder}
-            className="w-full h-11 px-3.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-sm text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#1E1D1B] transition-colors"
+            className="w-full h-11 px-3.5 rounded-lg bg-[#FCFBF8] border border-[#DDD6CA] text-sm text-[#1E1D1B] placeholder:text-[#A39B90] focus:outline-none focus:border-[#6B645B] transition-colors"
           />
         </label>
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1.5">
             <span className="block text-xs text-[#6A655D]">{t.form.gender}</span>
-            <div className="grid grid-cols-2 p-1 rounded-lg bg-[#EDE8DF] h-11">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] h-11">
               {(['female', 'male'] as const).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => update('gender', g)}
-                  className={`rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                     value.gender === g
-                      ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                      : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
                   }`}
                 >
                   {g === 'female' ? t.form.female : t.form.male}
@@ -327,16 +327,16 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
           <div className="space-y-1.5">
             <span className="block text-xs text-[#6A655D]">{t.form.calendar}</span>
-            <div className="grid grid-cols-2 p-1 rounded-lg bg-[#EDE8DF] h-11">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] h-11">
               {(['solar', 'lunar'] as const).map((cal) => (
                 <button
                   key={cal}
                   type="button"
                   onClick={() => updateDatePart(year, month, safeDay, cal)}
-                  className={`rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
                     value.calendar === cal
-                      ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                      : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
                   }`}
                 >
                   {cal === 'solar' ? t.form.solar.split(' ')[0] : t.form.lunar.split(' ')[0]}

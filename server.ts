@@ -20,9 +20,22 @@ import type {
   BookingStatus,
   CmsArticle,
   ConsultationBooking,
+  PalmFocusArea,
+  PalmHandSide,
   SiteSettings,
+  TrendDomainKey,
+  TrendReportRecord,
   UnlockCodeItem,
 } from './src/lib/cmsTypes';
+import {
+  generateTrendArticleDraft,
+  sanitizeScanInput,
+  scanSocialMetaphysicsTrends,
+} from './server/trendRadarService';
+import {
+  analyzePalmImage,
+  validatePalmImagePayload,
+} from './server/palmReadingService';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -56,9 +69,10 @@ interface CmsStoreData {
   automation: StoredAutomationConfig;
   unlockCodes: UnlockCodeItem[];
   bookings: ConsultationBooking[];
+  trendReports: TrendReportRecord[];
 }
 
-const CURRENT_SEED_VERSION = 2;
+const CURRENT_SEED_VERSION = 3;
 
 function createEmptyAutomation(): StoredAutomationConfig {
   return {
@@ -94,6 +108,9 @@ const RESERVED_SLUGS = new Set([
   'sitemap.xml',
   'robots.txt',
   'favicon.ico',
+  'zh-cn',
+  'zh-tw',
+  'ja',
 ]);
 
 function sanitizeVanitySlug(input: unknown): string {
@@ -200,6 +217,10 @@ const DEFAULT_SETTINGS: SiteSettings = {
   priceMasterCn: '¥ 199',
   priceCompatJp: '¥ 1,980',
   priceMasterJp: '¥ 4,280',
+  pricePalmTw: 'NT$ 99',
+  pricePalmCn: '¥ 19.9',
+  pricePalmJp: '¥ 450',
+  palmCheckoutUrl: '',
 };
 
 const DEFAULT_BIO_PAGE: BioPageConfig = {
@@ -258,6 +279,66 @@ const DEFAULT_BIO_PAGE: BioPageConfig = {
 };
 
 const SEED_ARTICLES: CmsArticle[] = [
+  {
+    id: 'art-true-solar-time-cn',
+    slug: 'why-true-solar-time-matters-zh-cn',
+    lang: 'zh-CN',
+    category: '排盘心法',
+    title: '为什么排八字与紫微斗数一定要校准「真太阳时」？',
+    excerpt: '出生在中国西部、东北或海外的朋友，若直接用北京时间排盘，遇到时辰交界点可能差之毫厘、整张紫微十二宫全盘偏移。',
+    content: `很多人第一次排八字或紫微斗数时，习惯直接把出生证明上的钟表时间填进去，却忽略了现代「北京时间」是以东经 120° 划定的行政标准时，并非太阳真正在出生地头顶运行的位置。\n\n## 一、经度差如何改变你的时柱与命宫？\n地球每相差 15 度经度，地方太阳时就相差整整 1 小时（每 1 度约 4 分钟）。例如出生在上海（121.47°E）大约只快 6 分钟，但若出生在成都（104.06°E），真太阳时比北京时间慢了整整 64 分钟；出生在乌鲁木齐甚至相差近 2 小时。\n\n如果刚好出生在奇数整点前后（如 13:05 或 23:10），这 1 小时的落差会直接让你的「八字时柱」与「紫微斗数十二宫」整体移动一格。\n\n## 二、天文均时差与 1986–1991 历史夏令时\n除了经度之外，由于地球公转轨道是椭圆形且地轴倾斜，一年四季太阳经过正午的时间还会有正负 14 分钟的波动（均时差）。此外，1986 至 1991 年中国大陆夏季曾实行夏令时，期间出生还需先扣减 1 小时。时猫观象已全部自动纳入换算。\n\n## 三、不确定准确出生时辰怎么办？\n在首页勾选「不确定出生时辰（三柱排盘）」，即可先以年、月、日三柱锚定先天五行底色与大运主轴，避免随意填选造成误判。`,
+    seoTitle: '为什么八字与紫微斗数必须校准真太阳时？完整原理解析｜时猫观象',
+    seoDescription: '深入解析经度差、天文均时差与历史夏令时如何影响八字时柱与紫微斗数十二宫，教你正确使用真太阳时在线排盘。',
+    keywords: ['真太阳时', '八字排盘', '紫微斗数', '夏令时校准'],
+    status: 'published',
+    createdAt: '2026-12-01T08:00:00.000Z',
+    updatedAt: '2026-12-08T10:00:00.000Z',
+  },
+  {
+    id: 'art-compatibility-guide-cn',
+    slug: 'bazi-ziwei-compatibility-guide-zh-cn',
+    lang: 'zh-CN',
+    category: '双人合盘',
+    title: '双人合盘怎么看才准？八字五行互补 × 紫微夫妻宫全景攻略',
+    excerpt: '感情里最怕的从来不是性格不同，而是节奏错频。本文教你从五行互补、日主互动与紫微宫位节律，客观看懂两人的相处模式。',
+    content: `很多人会问：「合盘分数高就一定不会吵架吗？或者生肖相冲是不是就没戏了？」其实恰恰相反——专业命理合盘从来不凭单一属相或一颗星曜就轻率下结论，而是看两人全局的五行补缺与相处节奏。\n\n## 一、八字合盘看底层磁场与五行互补\n当一方原局偏燥缺水，而另一方水木清润，两人相处时自然会生出一种「待在对方身边很安心」的体感。若日干构成天干五合或日支六合，更说明彼此在生活习惯与底层需求上容易同频。\n\n## 二、紫微斗数看沟通风格与情感期待\n八字看大势与耐力，紫微则把日常互动的细节照得清清楚楚。例如夫妻宫或命宫见天机、太阴的人重情绪细腻度；见武曲、七杀的人更习惯用行动表达爱意。读懂彼此的星曜语言，能化解大半无谓的猜疑。\n\n## 三、理性看待双人合盘\n合盘的价值不是给感情判分，而是提前看见彼此的情绪开关与磨合重点，让关系走得更从容温和。`,
+    seoTitle: '双人合盘怎么看？八字五行互补与紫微夫妻宫实战攻略｜时猫观象',
+    seoDescription: '情侣、暧昧与伴侣必看！结合子平八字五行互补与紫微斗数夫妻宫互动，客观看懂两人契合度与相处节奏。',
+    keywords: ['双人合盘', '八字合婚', '紫微夫妻宫', '情侣契合度'],
+    status: 'published',
+    createdAt: '2026-12-03T09:30:00.000Z',
+    updatedAt: '2026-12-08T10:20:00.000Z',
+  },
+  {
+    id: 'art-huagai-taiji-cn',
+    slug: 'huagai-and-taiji-guiren-zh-cn',
+    lang: 'zh-CN',
+    category: '星曜科普',
+    title: '命盘里出现「华盖」与「太极贵人」，真的代表孤独吗？',
+    excerpt: '很多人排完八字看见神煞栏写着「华盖」或「太极贵人」就先紧张。其实这两组符号真正指向的，是审美敏锐度、独处充电与洞察天赋。',
+    content: `不少朋友第一次排出自己的八字四柱时，看到神煞里写着「华盖」或「太极贵人」，容易被陈旧口诀吓一跳。其实放回现代生活语境里看，这两个星曜符号反而很有魅力。\n\n## 一、华盖：不是孤僻，而是「精神世界比较宽」\n「华盖」本意是古代仪仗上的丝绸伞盖，自带静气与格调。命带华盖的人，在人群里懂得顾及礼貌，但内心很需要独处来把电充满，对音乐、设计、文字、美学或哲学天生有感应。\n\n## 二、太极贵人：对万物规律的好奇与定力\n如果说华盖偏向「审美与安静」，那么「太极贵人」就偏向「洞察与悟性」。带着太极贵人的人，往往不满足于表面热闹，总想看懂事物背后的因果脉络，遇到起伏时也更容易在沉淀中生出定力。\n\n## 三、温柔提醒\n传统神煞只是性格底色的一笔注脚，从来不是命运标签。本文为传统文化与自我探索参考，请理性看待。`,
+    seoTitle: '八字「华盖」与「太极贵人」是什么意思？温和白话解读｜时猫观象',
+    seoDescription: '命盘出现华盖与太极贵人代表孤独吗？从传统文化与现代性格原型切入，白话解析这两大星曜的审美天赋与独处需求。',
+    keywords: ['华盖', '太极贵人', '八字神煞', '命盘科普'],
+    status: 'published',
+    createdAt: '2026-12-06T03:00:00.000Z',
+    updatedAt: '2026-12-08T10:40:00.000Z',
+  },
+  {
+    id: 'art-qisha-guide-cn',
+    slug: 'understanding-qisha-zh-cn',
+    lang: 'zh-CN',
+    category: '星曜科普',
+    title: '盘里见「七杀」不用慌：看懂内在张力与破局节奏',
+    excerpt: '一听到「七杀」两个字，许多人直觉联想到压力与波折。换个现代视角来看，七杀其实是一股极强的行动力、边界感与扛事底气。',
+    content: `无论在子平八字的十神里，还是紫微斗数的十四主星里，「七杀」大概是最容易被名字误会的符号之一。\n\n## 一、七杀的本质：不服输的推进力与清晰边界\n正官像温和的秩序与规范，七杀则像开疆拓土的将星——不爱拖泥带水，遇到问题第一反应是「怎么破局」。盘里七杀鲜明的人往往反应快、能扛事、界线分明，只是习惯在心里悄悄给自己加压。\n\n## 二、如何把七杀走成自己的顺风局？\n八字常讲「食神制杀」或「印星化杀」，白话来说就是用「持续输出」或「沉淀学习」来引导这股锋芒。把大目标拆解成一件件可攻克的小节点，再刻意留出放松的余白，七杀往往是成就独立与专业的最好推手。\n\n注：以上为传统命理符号之文化科普与性格参考，请理性阅读。`,
+    seoTitle: '八字与紫微「七杀」是什么意思？别被名字吓到｜时猫观象',
+    seoDescription: '白话解析八字十神与紫微主星「七杀」的真实含义：内在推进力、边界感，以及如何把压力转化为破局动能。',
+    keywords: ['七杀', '八字十神', '紫微斗数七杀', '食神制杀'],
+    status: 'published',
+    createdAt: '2026-12-06T06:00:00.000Z',
+    updatedAt: '2026-12-08T11:00:00.000Z',
+  },
   {
     id: 'art-true-solar-time',
     slug: 'why-true-solar-time-matters-bazi-ziwei',
@@ -350,6 +431,7 @@ function ensureStore(): CmsStoreData {
       automation: createEmptyAutomation(),
       unlockCodes: [],
       bookings: [],
+      trendReports: [],
     };
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
@@ -398,6 +480,7 @@ function ensureStore(): CmsStoreData {
         : createEmptyAutomation(),
       unlockCodes: Array.isArray(parsed.unlockCodes) ? parsed.unlockCodes : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+      trendReports: Array.isArray(parsed.trendReports) ? parsed.trendReports : [],
     };
 
     if (shouldPersistMigration) {
@@ -415,6 +498,7 @@ function ensureStore(): CmsStoreData {
       automation: createEmptyAutomation(),
       unlockCodes: [],
       bookings: [],
+      trendReports: [],
     };
   }
 }
@@ -631,6 +715,9 @@ interface RouteSeoOptions {
   description: string;
   keywords?: string;
   canonicalUrl: string;
+  htmlLang?: string;
+  ogLocale?: string;
+  hreflangs?: { lang: string; href: string }[];
   ogType?: 'website' | 'article' | 'profile';
   ogImage?: string;
   robots?: string;
@@ -649,6 +736,15 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
   );
 
   let html = templateHtml.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${safeTitle}</title>`);
+  if (opts.htmlLang) {
+    html = html.replace(/<html\s+lang="[^"]*"/, () => `<html lang="${escapeHtml(opts.htmlLang!)}"`);
+  }
+  if (opts.ogLocale) {
+    html = html.replace(
+      /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/>/,
+      () => `<meta property="og:locale" content="${escapeHtml(opts.ogLocale!)}" />`
+    );
+  }
   html = html.replace(
     /<meta\s+name="description"[\s\S]*?\/>/,
     () => `<meta name="description" content="${safeDesc}" />`
@@ -664,9 +760,12 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
     /<meta\s+name="robots"[\s\S]*?\/>/,
     () => `<meta name="robots" content="${safeRobots}" />`
   );
+  const hreflangTags = (opts.hreflangs || [])
+    .map((h) => `\n    <link rel="alternate" hreflang="${escapeHtml(h.lang)}" href="${escapeHtml(h.href)}" />`)
+    .join('');
   html = html.replace(
     /<link\s+rel="canonical"[\s\S]*?\/>/,
-    () => `<link rel="canonical" href="${safeCanonical}" />`
+    () => `<link rel="canonical" href="${safeCanonical}" />${hreflangTags}`
   );
   html = html.replace(
     /<meta\s+property="og:url"[\s\S]*?\/>/,
@@ -806,7 +905,7 @@ function injectArticleSeoHtml(
   const ogImage = `${baseUrl}/og-cover.png`;
 
   const relatedLinksHtml = relatedArticles
-    .filter((a) => a.id !== article.id)
+    .filter((a) => a.id !== article.id && a.lang === article.lang)
     .slice(0, 4)
     .map(
       (a) =>
@@ -814,13 +913,22 @@ function injectArticleSeoHtml(
     )
     .join('');
 
-  const rootHtml = `<main style="max-width:760px;margin:0 auto;padding:32px 20px;font-family:serif;color:#1E1D1B"><nav><a href="${escapeHtml(baseUrl)}/">首页</a> / <a href="${escapeHtml(baseUrl)}/articles">观象专栏</a></nav><article><h1>${escapeHtml(article.title)}</h1><p>${escapeHtml(article.excerpt)}</p>${renderMarkdownToSafeCrawlerHtml(article.content)}</article>${relatedLinksHtml ? `<section><h2>延伸阅读</h2><ul>${relatedLinksHtml}</ul></section>` : ''}</main>`;
+  const langPrefix = article.lang === 'zh-TW' ? '/zh-TW' : article.lang === 'ja-JP' ? '/ja' : '';
+  const homeLabel = article.lang === 'ja-JP' ? 'ホーム' : article.lang === 'zh-TW' ? '首頁' : '首页';
+  const colLabel = article.lang === 'ja-JP' ? '観象コラム' : article.lang === 'zh-TW' ? '觀象專欄' : '观象专栏';
+  const moreLabel = article.lang === 'ja-JP' ? '関連記事' : article.lang === 'zh-TW' ? '延伸閱讀' : '延伸阅读';
+  const htmlLang = article.lang === 'ja-JP' ? 'ja' : article.lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
+  const ogLocale = article.lang === 'ja-JP' ? 'ja_JP' : article.lang === 'zh-TW' ? 'zh_TW' : 'zh_CN';
+
+  const rootHtml = `<main style="max-width:760px;margin:0 auto;padding:32px 20px;font-family:serif;color:#1E1D1B"><nav><a href="${escapeHtml(baseUrl)}${langPrefix || '/'}">${homeLabel}</a> / <a href="${escapeHtml(baseUrl)}${langPrefix}/articles">${colLabel}</a></nav><article><h1>${escapeHtml(article.title)}</h1><p>${escapeHtml(article.excerpt)}</p>${renderMarkdownToSafeCrawlerHtml(article.content)}</article>${relatedLinksHtml ? `<section><h2>${moreLabel}</h2><ul>${relatedLinksHtml}</ul></section>` : ''}</main>`;
 
   return applySeoToHtml(templateHtml, {
     title: pageTitle,
     description: pageDesc,
     keywords: article.keywords.join(','),
     canonicalUrl,
+    htmlLang,
+    ogLocale,
     ogType: 'article',
     ogImage,
     jsonLd: {
@@ -900,8 +1008,15 @@ function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: str
 
 async function startServer() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '1mb' }));
+
+  // Prevent CDNs and browsers from caching dynamic API responses
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
 
   // Ensure initial store exists
   ensureStore();
@@ -1371,9 +1486,15 @@ async function startServer() {
 
     const urls = [
       `<url><loc>${escapeXml(baseUrl)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/zh-TW</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/ja</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/ziwei</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.95</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/palm</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.92</priority></url>`,
       `<url><loc>${escapeXml(baseUrl)}/compatibility</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
       `<url><loc>${escapeXml(baseUrl)}/daily</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
       `<url><loc>${escapeXml(baseUrl)}/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/zh-TW/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
+      `<url><loc>${escapeXml(baseUrl)}/ja/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
       `<url><loc>${escapeXml(baseUrl)}/about</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`,
       `<url><loc>${escapeXml(baseUrl)}/${escapeXml(bioSlug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       ...published.map(
@@ -1381,14 +1502,18 @@ async function startServer() {
           `<url><loc>${escapeXml(baseUrl)}/article/${escapeXml(encodeURIComponent(a.slug))}</loc><lastmod>${escapeXml(a.updatedAt.slice(0, 10))}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
       ),
     ];
-    res.type('application/xml').send(
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
-    );
+    res
+      .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
+      .type('application/xml')
+      .send(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
+      );
   });
 
   app.get('/robots.txt', (req, res) => {
     const baseUrl = getBaseUrl(req);
     res
+      .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
       .type('text/plain')
       .send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${baseUrl}/sitemap.xml\n`);
   });
@@ -1595,6 +1720,10 @@ async function startServer() {
       priceMasterCn: String(body.priceMasterCn ?? store.settings.priceMasterCn).trim().slice(0, 30),
       priceCompatJp: String(body.priceCompatJp ?? store.settings.priceCompatJp).trim().slice(0, 30),
       priceMasterJp: String(body.priceMasterJp ?? store.settings.priceMasterJp).trim().slice(0, 30),
+      pricePalmTw: String(body.pricePalmTw ?? store.settings.pricePalmTw ?? 'NT$ 99').trim().slice(0, 30),
+      pricePalmCn: String(body.pricePalmCn ?? store.settings.pricePalmCn ?? '¥ 19.9').trim().slice(0, 30),
+      pricePalmJp: String(body.pricePalmJp ?? store.settings.pricePalmJp ?? '¥ 450').trim().slice(0, 30),
+      palmCheckoutUrl: sanitizeUrl(body.palmCheckoutUrl, ''),
     };
     store.settings = next;
     writeStore(store);
@@ -1815,6 +1944,221 @@ async function startServer() {
     res.json({ ok: true, codes: store.unlockCodes });
   });
 
+  // Admin: Batch-generate unlock codes for auto-delivery platforms (微店 / 麵包多 / 小紅書店鋪 / Stripe)
+  app.post('/api/admin/unlock-codes/batch', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const body = (req.body || {}) as Record<string, unknown>;
+    const countRaw = Number(body.count);
+    const count = Number.isFinite(countRaw) ? Math.max(1, Math.min(50, Math.round(countRaw))) : 10;
+    const maxUsesRaw = Number(body.maxUses);
+    const maxUses = Number.isFinite(maxUsesRaw) ? Math.max(1, Math.min(20, Math.round(maxUsesRaw))) : 2;
+    const validDaysRaw = Number(body.validDays);
+    const validDays = Number.isFinite(validDaysRaw) ? Math.max(0, Math.min(365, Math.round(validDaysRaw))) : 90;
+    const prefixClean = String(body.prefix || 'PALM')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 6) || 'PALM';
+    const note = String(body.note || '').trim().slice(0, 80) || '19.9手相初診自動發卡';
+
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const genWithPrefix = () => {
+      const seg = () => {
+        const bytes = crypto.randomBytes(4);
+        let out = '';
+        for (let i = 0; i < 4; i += 1) {
+          out += alphabet[bytes[i] % alphabet.length];
+        }
+        return out;
+      };
+      return `${prefixClean}-${seg()}-${seg()}`;
+    };
+
+    const existingSet = new Set(store.unlockCodes.map((c) => c.code));
+    const now = new Date();
+    const expiresAt = validDays > 0 ? new Date(now.getTime() + validDays * 86_400_000).toISOString() : null;
+    const createdCodes: string[] = [];
+
+    for (let i = 0; i < count; i += 1) {
+      let code = genWithPrefix();
+      while (existingSet.has(code)) {
+        code = genWithPrefix();
+      }
+      existingSet.add(code);
+      createdCodes.push(code);
+      store.unlockCodes.unshift({
+        id: `uc-${crypto.randomBytes(4).toString('hex')}`,
+        code,
+        note: `${note} #${i + 1}`,
+        maxUses,
+        usedCount: 0,
+        enabled: true,
+        createdAt: now.toISOString(),
+        expiresAt,
+        lastUsedAt: null,
+      });
+    }
+
+    writeStore(store);
+    res.status(201).json({ ok: true, createdCodes, codes: store.unlockCodes });
+  });
+
+  // ========================
+  // Paid AI Palm Reading APIs (Server-Side Unlock Verification + Gemini Multimodal Analysis)
+  // ========================
+  const palmRateMap = new Map<string, { count: number; resetAt: number }>();
+  const checkPalmRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const cur = palmRateMap.get(ip);
+    if (!cur || now > cur.resetAt) {
+      palmRateMap.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+      return true;
+    }
+    if (cur.count >= 25) return false;
+    cur.count += 1;
+    return true;
+  };
+
+  const findUsableUnlockCode = (
+    store: CmsStoreData,
+    rawCode: unknown
+  ): { item: UnlockCodeItem } | { status: number; error: string } => {
+    const normalized = String(rawCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '');
+    if (normalized.length < 4 || normalized.length > 32) {
+      return { status: 400, error: '請輸入正確格式的解鎖碼（例如 PALM-XXXX-XXXX）。' };
+    }
+    const found = store.unlockCodes.find((c) => c.code.toUpperCase() === normalized);
+    if (!found || !found.enabled) {
+      return { status: 403, error: '找不到此解鎖碼或已停用，請核對卡密是否輸入完整。' };
+    }
+    if (found.expiresAt && Date.now() > Date.parse(found.expiresAt)) {
+      return { status: 403, error: '此解鎖碼已過有效期限，請聯繫客服或重新取得。' };
+    }
+    if (found.usedCount >= found.maxUses) {
+      return { status: 403, error: '此解鎖碼的可用次數已用完，如需再次測算請使用新解鎖碼。' };
+    }
+    return { item: found };
+  };
+
+  app.post('/api/palm/verify-code', (req, res) => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkPalmRateLimit(ip)) {
+      res.status(429).json({ error: '驗證次數過於頻繁，請稍候再試。' });
+      return;
+    }
+    const store = ensureStore();
+    const check = findUsableUnlockCode(store, req.body?.code);
+    if ('error' in check) {
+      res.status(check.status).json({ error: check.error });
+      return;
+    }
+    res.json({
+      ok: true,
+      code: check.item.code,
+      remainingUses: Math.max(0, check.item.maxUses - check.item.usedCount),
+      maxUses: check.item.maxUses,
+    });
+  });
+
+  app.post('/api/palm/analyze', express.json({ limit: '5mb' }), async (req, res) => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+      .split(',')[0]
+      .trim();
+    if (!checkPalmRateLimit(ip)) {
+      res.status(429).json({ error: '請求次數過於頻繁，請稍候再試。' });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const store = ensureStore();
+    const check = findUsableUnlockCode(store, body.code);
+    if ('error' in check) {
+      res.status(check.status).json({ error: check.error });
+      return;
+    }
+
+    const imgCheck = validatePalmImagePayload(body.imageBase64, body.mimeType);
+    if ('error' in imgCheck) {
+      res.status(400).json({ error: imgCheck.error });
+      return;
+    }
+
+    const handSide: PalmHandSide = body.handSide === 'right' ? 'right' : 'left';
+    const gender: 'female' | 'male' = body.gender === 'male' ? 'male' : 'female';
+    const allowedFocus: PalmFocusArea[] = ['overall', 'love', 'career', 'turning'];
+    const focusArea: PalmFocusArea = allowedFocus.includes(body.focusArea as PalmFocusArea)
+      ? (body.focusArea as PalmFocusArea)
+      : 'overall';
+    const langRaw = String(body.lang || 'zh-TW').trim();
+    const lang: Lang = langRaw === 'zh-CN' || langRaw === 'ja-JP' || langRaw === 'zh-TW' ? langRaw : 'zh-TW';
+
+    try {
+      const outcome = await analyzePalmImage({
+        imageBase64: imgCheck.base64,
+        mimeType: imgCheck.mimeType,
+        handSide,
+        gender,
+        focusArea,
+        lang,
+      });
+
+      if (!outcome.isValidPalmPhoto || !outcome.report) {
+        res.status(422).json({
+          error:
+            outcome.rejectionReason ||
+            '未偵測到清晰展開的手掌照片，請於明亮光線下攤平掌心重新拍攝（未扣除次數）。',
+          remainingUses: Math.max(0, check.item.maxUses - check.item.usedCount),
+        });
+        return;
+      }
+
+      // Deduct 1 use only after valid palm analysis succeeds
+      const freshStore = ensureStore();
+      const targetCode = freshStore.unlockCodes.find((c) => c.id === check.item.id);
+      let remainingUses = Math.max(0, check.item.maxUses - check.item.usedCount - 1);
+      if (targetCode) {
+        targetCode.usedCount += 1;
+        targetCode.lastUsedAt = new Date().toISOString();
+        remainingUses = Math.max(0, targetCode.maxUses - targetCode.usedCount);
+        writeStore(freshStore);
+      }
+
+      res.status(200).json({
+        ok: true,
+        report: outcome.report,
+        remainingUses,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (msg === 'GEMINI_API_KEY_MISSING') {
+        res.status(503).json({
+          error: '伺服器尚未設定 GEMINI_API_KEY（請於 Settings > Secrets 配置），本次未扣除解鎖次數。',
+        });
+        return;
+      }
+      if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+        res.status(403).json({
+          error: 'AI 視覺服務金鑰無效或權限不足，請聯絡站長檢查設定（本次未扣除解鎖次數）。',
+        });
+        return;
+      }
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({
+          error: '目前分析請求較多，請稍候片刻再試（本次未扣除解鎖次數）。',
+        });
+        return;
+      }
+      res.status(502).json({
+        error: '手相分析服務暫時忙碌，請重新點擊分析（本次未扣除解鎖次數）。',
+      });
+    }
+  });
+
   // ========================
   // Chart-Attached Consultation Bookings (Public Submit + Admin CRM + Optional n8n Push)
   // ========================
@@ -2022,6 +2366,150 @@ async function startServer() {
   });
 
   // ========================
+  // Admin Social Media Metaphysics Trend Radar & Auto-Draft APIs (Server-Side Gemini + Google Search Grounding)
+  // ========================
+  const formatTrendApiError = (err: unknown): { status: number; error: string } => {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (msg === 'GEMINI_API_KEY_MISSING') {
+      return {
+        status: 503,
+        error: '尚未在伺服器環境（Settings > Secrets）偵測到有效的 GEMINI_API_KEY，請先設定金鑰後再執行即時社媒掃描。',
+      };
+    }
+    if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+      return {
+        status: 403,
+        error: 'Gemini API 金鑰無效或權限不足，請在 Settings > Secrets 檢查您的 API 金鑰設定。',
+      };
+    }
+    if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+      return {
+        status: 429,
+        error: '目前 Gemini API 請求配額已達上限，請稍候片刻再試，或於 Settings > Secrets 升級配額。',
+      };
+    }
+    if (msg === 'AI_JSON_PARSE_FAILED' || msg === 'AI_EMPTY_TRENDS' || msg === 'AI_DRAFT_INCOMPLETE') {
+      return {
+        status: 502,
+        error: '模型回傳格式解析未完整，請點擊重試以重新取得最新社媒分析報告。',
+      };
+    }
+    return {
+      status: 502,
+      error: '連線至即時趨勢搜尋服務時發生異常，請稍後再試。',
+    };
+  };
+
+  app.get('/api/admin/trends', requireAdmin, (_req, res) => {
+    const store = ensureStore();
+    res.json({ reports: store.trendReports });
+  });
+
+  app.post('/api/admin/trends/scan', requireAdmin, async (req, res) => {
+    try {
+      const input = sanitizeScanInput((req.body || {}) as Record<string, unknown>);
+      const report = await scanSocialMetaphysicsTrends(input);
+      const store = ensureStore();
+      store.trendReports.unshift(report);
+      if (store.trendReports.length > 20) {
+        store.trendReports = store.trendReports.slice(0, 20);
+      }
+      writeStore(store);
+      res.status(201).json({ ok: true, report, reports: store.trendReports });
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  });
+
+  app.post('/api/admin/trends/generate-draft', requireAdmin, async (req, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const title = String(body.title || '').trim().slice(0, 140);
+      if (!title) {
+        res.status(400).json({ error: '缺少選題標題' });
+        return;
+      }
+      const allowedDomains: TrendDomainKey[] = ['bazi', 'ziwei', 'xiangshu', 'annual'];
+      const rawDomain = String(body.domain || 'bazi').trim() as TrendDomainKey;
+      const domain: TrendDomainKey = allowedDomains.includes(rawDomain) ? rawDomain : 'bazi';
+      const langRaw = String(body.lang || 'zh-TW').trim();
+      const lang: Lang = langRaw === 'zh-CN' || langRaw === 'ja-JP' || langRaw === 'zh-TW' ? langRaw : 'zh-TW';
+      const targetKeywords = Array.isArray(body.targetKeywords)
+        ? body.targetKeywords.map((k) => String(k || '').trim()).filter(Boolean).slice(0, 8)
+        : [];
+
+      const generated = await generateTrendArticleDraft({
+        title,
+        sampleTitle: String(body.sampleTitle || '').trim().slice(0, 140),
+        domain,
+        platform: String(body.platform || '').trim().slice(0, 50),
+        viralHook: String(body.viralHook || '').trim().slice(0, 300),
+        contentAngle: String(body.contentAngle || '').trim().slice(0, 320),
+        targetKeywords,
+        lang,
+      });
+
+      const store = ensureStore();
+      let slug = sanitizeSlug(generated.slug) || `trend-${Date.now()}`;
+      if (store.articles.some((a) => a.slug === slug)) {
+        slug = `${slug.slice(0, 54)}-${crypto.randomBytes(2).toString('hex')}`;
+      }
+
+      const now = new Date().toISOString();
+      const article: CmsArticle = {
+        id: `art-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        slug,
+        lang,
+        category: generated.category,
+        title: generated.title,
+        excerpt: generated.excerpt,
+        content: generated.content,
+        seoTitle: generated.seoTitle,
+        seoDescription: generated.seoDescription,
+        keywords: generated.keywords,
+        status: 'draft',
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.articles.unshift(article);
+
+      const reportId = String(body.reportId || '').trim();
+      const topicId = String(body.topicId || '').trim();
+      if (reportId && topicId) {
+        const rep = store.trendReports.find((r) => r.id === reportId);
+        const top = rep?.topics.find((t) => t.id === topicId);
+        if (top) {
+          top.draftArticleId = article.id;
+        }
+      }
+
+      writeStore(store);
+      res.status(201).json({
+        ok: true,
+        article,
+        articles: store.articles,
+        reports: store.trendReports,
+      });
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  });
+
+  app.delete('/api/admin/trends/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.trendReports.findIndex((r) => r.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Trend report not found' });
+      return;
+    }
+    store.trendReports.splice(idx, 1);
+    writeStore(store);
+    res.json({ ok: true, reports: store.trendReports });
+  });
+
+  // ========================
   // n8n Inbound Automation Webhook APIs (Authenticated by X-API-Key or Bearer)
   // ========================
   const requireAutomationKey = (req: Request, res: Response, next: NextFunction): void => {
@@ -2178,6 +2666,24 @@ async function startServer() {
     }
   });
 
+  app.post('/api/automation/trends/scan', requireAutomationKey, async (req, res) => {
+    try {
+      const input = sanitizeScanInput((req.body || {}) as Record<string, unknown>);
+      const report = await scanSocialMetaphysicsTrends(input);
+      const store = ensureStore();
+      store.trendReports.unshift(report);
+      if (store.trendReports.length > 20) {
+        store.trendReports = store.trendReports.slice(0, 20);
+      }
+      store.automation.lastUsedAt = new Date().toISOString();
+      writeStore(store);
+      res.status(201).json({ ok: true, report });
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  });
+
   app.post('/api/automation/articles', requireAutomationKey, (req, res) => {
     const store = ensureStore();
     const body = req.body || {};
@@ -2268,12 +2774,33 @@ async function startServer() {
     url: string,
     req: Request
   ): { html: string; status: number } => {
-    const cleanPath = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+    const rawPath = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+    // Detect optional language prefix (/zh-CN, /zh-TW, /ja) so each locale renders strictly isolated content
+    let routeLang: Lang = 'zh-CN';
+    let langPrefix = '';
+    let cleanPath = rawPath;
+    const langMatch = rawPath.match(/^\/(zh-CN|zh-TW|ja)(\/.*)?$/i);
+    if (langMatch) {
+      const code = langMatch[1].toLowerCase();
+      if (code === 'zh-tw') {
+        routeLang = 'zh-TW';
+        langPrefix = '/zh-TW';
+      } else if (code === 'ja') {
+        routeLang = 'ja-JP';
+        langPrefix = '/ja';
+      } else {
+        routeLang = 'zh-CN';
+        langPrefix = '/zh-CN';
+      }
+      cleanPath = (langMatch[2] || '/').replace(/\/+$/, '') || '/';
+    }
+
     const store = ensureStore();
     const baseUrl = getBaseUrl(req);
     const published = store.articles
       .filter((a) => a.status === 'published')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const localizedPublished = published.filter((a) => a.lang === routeLang);
 
     if (cleanPath === '/admin') {
       return {
@@ -2316,6 +2843,75 @@ async function startServer() {
       };
     }
 
+    if (cleanPath === '/ziwei') {
+      const canonicalUrl = `${baseUrl}/ziwei`;
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象',
+          description:
+            '输入出生日期与真太阳时城市，免费生成专业紫微斗数四乘四十二宫方盘，支持点击任意宫位联动三方四正飞线、生年四化（禄权科忌）及本命、大限、流年三层切换。',
+          keywords: '紫微斗数排盘,免费紫微命盘,紫微十二宫,三方四正,生年四化,大限流年,真太阳时紫微,时猫观象',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'WebApplication',
+                name: '时猫观象免费紫微斗数排盘',
+                url: canonicalUrl,
+                applicationCategory: 'LifestyleApplication',
+                operatingSystem: 'All',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+              },
+              {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+                  { '@type': 'ListItem', position: 2, name: '紫微命盘', item: canonicalUrl },
+                ],
+              },
+            ],
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费紫微斗数排盘 · 十二宫三方四正与生年四化</h1><p>依真太阳时精准定盘，呈现传统四乘四十二宫方盘、三方四正飞线联动、生年四化落宫以及本命 / 大限 / 流年三层切换。纯本地实时演算，不储存个人生辰资料。</p><p><a href="${escapeHtml(baseUrl)}/">前往八字四柱排盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘测算</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
+        }),
+      };
+    }
+
+    if (cleanPath === '/palm') {
+      const canonicalUrl = `${baseUrl}/palm`;
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: 'AI 手相初诊 · 宋式宣纸《手相初诊报告》与掌纹解析｜时猫观象',
+          description:
+            '预览真实宋式宣纸《手相初诊报告》示例，支持凭解锁码自助上传左右手掌照片，即时辨识五行掌形、生命线、智慧线、感情线、事业线与特色吉纹，并享全额折抵升级一对一八字紫微详批。',
+          keywords: '手相分析,AI看手相,手相初诊报告,生命线感情线事业线,五行掌形,麻衣相法,时猫观象',
+          canonicalUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'Service',
+                name: '时猫观象 · 宋式宣纸《手相初诊报告》',
+                url: canonicalUrl,
+                description: '自助上传手掌照片即时生成宋式宣纸手相初诊报告，解析五行掌形与四大主线。',
+                offers: { '@type': 'Offer', price: '19.9', priceCurrency: 'CNY' },
+              },
+              {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
+                  { '@type': 'ListItem', position: 2, name: '手相初诊', item: canonicalUrl },
+                ],
+              },
+            ],
+          },
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>AI 手相初诊 · 宋式宣纸《手相初诊报告》</h1><p>先浏览真实宋式宣纸手相初诊报告示例，下单取得解锁码后即可自助上传手掌照片，即时解析五行掌形、四大主线与掌丘吉纹；原始照片仅作当次辨识，不留存服务器。7天内预约老师一对一八字紫微详批可全额折抵。</p><p><a href="${escapeHtml(baseUrl)}/">免费八字排盘</a> · <a href="${escapeHtml(baseUrl)}/ziwei">紫微十二宫命盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘</a></p></main>`,
+        }),
+      };
+    }
+
     if (cleanPath === '/compatibility') {
       const canonicalUrl = `${baseUrl}/compatibility`;
       return {
@@ -2346,7 +2942,7 @@ async function startServer() {
               },
             ],
           },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费双人合盘 · 八字 × 紫微斗数契合度测算</h1><p>支持情侣恋爱、暧昧观察、婚姻伴侣与商业合伙关系，精准结合真太阳时五行互补、日主生克与紫微夫妻宫能量给出温柔解析。</p><p><a href="${escapeHtml(baseUrl)}/">返回免费个人排盘</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费双人合盘 · 八字 × 紫微斗数契合度测算</h1><p>支持情侣恋爱、暧昧观察、婚姻伴侣与商业合伙关系，精准结合真太阳时五行互补、日主生克与紫微夫妻宫能量给出温柔解析。纯本地实时演算，不储存个人生辰资料。</p><p><a href="${escapeHtml(baseUrl)}/">返回免费个人排盘</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
         }),
       };
     }
@@ -2392,8 +2988,8 @@ async function startServer() {
     }
 
     if (cleanPath === '/articles') {
-      const canonicalUrl = `${baseUrl}/articles`;
-      const itemsHtml = published
+      const canonicalUrl = `${baseUrl}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
+      const itemsHtml = localizedPublished
         .slice(0, 30)
         .map(
           (a) =>
@@ -2401,24 +2997,68 @@ async function startServer() {
         )
         .join('');
 
+      const articlesMeta =
+        routeLang === 'ja-JP'
+          ? {
+              htmlLang: 'ja',
+              ogLocale: 'ja_JP',
+              title: '観象コラム · 四柱推命・紫微斗数・年運ガイド｜時猫観象',
+              description:
+                '真太陽時の原理、五行バランス、四柱推命と紫微斗数の読み解き方をやさしく解説するコラム一覧。',
+              keywords: '四柱推命,紫微斗数,真太陽時,年運コラム,時猫観象',
+              h1: '観象コラム · 四柱推命と紫微斗数の解説',
+              homeName: 'ホーム',
+              colName: '観象コラム',
+            }
+          : routeLang === 'zh-TW'
+            ? {
+                htmlLang: 'zh-Hant',
+                ogLocale: 'zh_TW',
+                title: '觀象專欄 · 八字神煞、紫微斗數與流年科普百科｜時猫觀象',
+                description:
+                  '用白話溫柔拆解華蓋、太極貴人、七殺、真太陽時校準與紫微十四主星，讓零基礎讀者也能看懂自己的八字與紫微命盤。',
+                keywords: '八字科普,紫微斗數教學,神煞解釋,華蓋,太極貴人,真太陽時原理,時猫觀象',
+                h1: '觀象專欄 · 八字神煞與紫微斗數科普',
+                homeName: '首頁',
+                colName: '觀象專欄',
+              }
+            : {
+                htmlLang: 'zh-Hans',
+                ogLocale: 'zh_CN',
+                title: '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象',
+                description:
+                  '用白话温柔拆解华盖、太极贵人、七杀、真太阳时校准与紫微十四主星，让零基础读者也能看懂自己的八字与紫微命盘。',
+                keywords: '八字科普,紫微斗数教程,神煞解释,华盖,太极贵人,真太阳时原理,命理专栏,时猫观象',
+                h1: '观象专栏 · 八字神煞与紫微斗数科普',
+                homeName: '首页',
+                colName: '观象专栏',
+              };
+
       return {
         status: 200,
         html: applySeoToHtml(template, {
-          title: '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象',
-          description:
-            '用白话温柔拆解华盖、太极贵人、七杀、化忌、真太阳时校准与紫微十四主星，让零基础读者也能看懂自己的八字与紫微命盘。',
-          keywords: '八字科普,紫微斗数教程,神煞解释,华盖,太极贵人,真太阳时原理,命理专栏,时猫观象',
+          title: articlesMeta.title,
+          description: articlesMeta.description,
+          keywords: articlesMeta.keywords,
           canonicalUrl,
+          htmlLang: articlesMeta.htmlLang,
+          ogLocale: articlesMeta.ogLocale,
+          hreflangs: [
+            { lang: 'zh-Hans', href: `${baseUrl}/articles` },
+            { lang: 'zh-Hant', href: `${baseUrl}/zh-TW/articles` },
+            { lang: 'ja', href: `${baseUrl}/ja/articles` },
+            { lang: 'x-default', href: `${baseUrl}/articles` },
+          ],
           jsonLd: {
             '@context': 'https://schema.org',
             '@graph': [
               {
                 '@type': 'CollectionPage',
-                name: '时猫观象 · 命理与星曜科普专栏',
+                name: articlesMeta.h1,
                 url: canonicalUrl,
                 mainEntity: {
                   '@type': 'ItemList',
-                  itemListElement: published.slice(0, 20).map((a, idx) => ({
+                  itemListElement: localizedPublished.slice(0, 20).map((a, idx) => ({
                     '@type': 'ListItem',
                     position: idx + 1,
                     url: `${baseUrl}/article/${encodeURIComponent(a.slug)}`,
@@ -2429,13 +3069,13 @@ async function startServer() {
               {
                 '@type': 'BreadcrumbList',
                 itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-                  { '@type': 'ListItem', position: 2, name: '观象专栏', item: canonicalUrl },
+                  { '@type': 'ListItem', position: 1, name: articlesMeta.homeName, item: `${baseUrl}${langPrefix === '/zh-CN' ? '' : langPrefix}/` },
+                  { '@type': 'ListItem', position: 2, name: articlesMeta.colName, item: canonicalUrl },
                 ],
               },
             ],
           },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>观象专栏 · 八字神煞与紫微斗数科普</h1><ul>${itemsHtml}</ul></main>`,
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>${escapeHtml(articlesMeta.h1)}</h1><ul>${itemsHtml}</ul></main>`,
         }),
       };
     }
@@ -2447,7 +3087,7 @@ async function startServer() {
         html: applySeoToHtml(template, {
           title: '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO',
           description:
-            '了解时猫观象（TOKINEKO）的真太阳时经度校准原理、八字 × 紫微双系统合参方法论、三语支持与一对一定盘咨询服务。',
+            '了解时猫观象（TOKINEKO）的真太阳时经度校准原理、八字 × 紫微双系统合参方法论、隐私保护与一对一定盘咨询服务。',
           canonicalUrl,
           jsonLd: {
             '@context': 'https://schema.org',
@@ -2455,13 +3095,13 @@ async function startServer() {
             name: '关于时猫观象 TOKINEKO',
             url: canonicalUrl,
           },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>关于时猫观象 TOKINEKO</h1><p>融合子平八字与紫微斗数双系统合参，内置全球城市经度真太阳时校准与简体中文、繁体中文、日语三语界面。</p></main>`,
+          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>关于时猫观象 TOKINEKO</h1><p>融合子平八字与紫微斗数双系统合参，内置全球城市经度真太阳时校准。排盘纯本地实时演算，不储存个人生辰资料。</p></main>`,
         }),
       };
     }
 
-    // Home page ('/') — ensure canonical matches baseUrl and inject rich internal links for crawlers
-    const latestLinksHtml = published
+    // Home page ('/', '/zh-CN', '/zh-TW', '/ja') — strictly isolated by language, core tools only in nav
+    const latestLinksHtml = localizedPublished
       .slice(0, 8)
       .map(
         (a) =>
@@ -2469,15 +3109,66 @@ async function startServer() {
       )
       .join('');
 
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参</h1><p>输入出生日期、时间与出生城市，自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/compatibility">免费双人合盘 · 八字合婚与情侣契合度测算</a></li><li><a href="${escapeHtml(baseUrl)}/daily">每日观象灵签 · 今日干支运势与宜忌</a></li><li><a href="${escapeHtml(baseUrl)}/articles">观象专栏 · 八字神煞与紫微斗数科普</a></li><li><a href="${escapeHtml(baseUrl)}/${escapeHtml(bioSlug)}">官方社群传送门</a></li></ul></nav>${latestLinksHtml ? `<section><h2>最新命理科普专栏</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
+    const homeCopy =
+      routeLang === 'ja-JP'
+        ? {
+            htmlLang: 'ja',
+            ogLocale: 'ja_JP',
+            canonical: `${baseUrl}/ja`,
+            title: '時猫観象 TOKINEKO — 無料・真太陽時 四柱推命 × 紫微斗数 精密命盤',
+            desc: '時猫観象（TOKINEKO）は、日本・台湾・海外主要都市の経度から真太陽時を補正し、四柱推命と紫微斗数十二宮の精密命盤・相性診断・毎日のおみくじを無料で提供します。',
+            h1: '時猫観象 TOKINEKO — 無料・真太陽時 四柱推命 × 紫微斗数',
+            lead: '生年月日と出生地から真太陽時を自動補正し、ブラウザ内で即時演算（個人生辰データは保存しません）。',
+            navCompat: '無料・二人の相性合盤（四柱推命 × 紫微斗数）',
+            navDaily: '今日の干支おみくじ · 毎日の観象霊籤',
+            navArticles: '観象コラム · 四柱推命・紫微斗数ガイド',
+            colHeading: '最新コラム',
+          }
+        : routeLang === 'zh-TW'
+          ? {
+              htmlLang: 'zh-Hant',
+              ogLocale: 'zh_TW',
+              canonical: `${baseUrl}/zh-TW`,
+              title: '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參 · 雙人合盤',
+              desc: '時猫觀象（TOKINEKO）提供免費線上真太陽時八字排盤與紫微斗數十二宮合參，支援台灣、港澳、大陸與日本經度校準，內建五行喜忌、神煞百科、雙人合盤契合度與每日干支靈籤。',
+              h1: '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參',
+              lead: '輸入出生日期、時間與出生城市，純本地即時演算（不儲存個人生辰資料），精準呈現真太陽時八字四柱與紫微斗數十二宮互動命盤。',
+              navCompat: '免費雙人合盤 · 八字合婚與情侶契合度測算',
+              navDaily: '每日觀象靈籤 · 今日干支運勢與宜忌',
+              navArticles: '觀象專欄 · 八字神煞與紫微斗數科普',
+              colHeading: '最新命理科普專欄',
+            }
+          : {
+              htmlLang: 'zh-Hans',
+              ogLocale: 'zh_CN',
+              canonical: `${baseUrl}/`,
+              title: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘',
+              desc: '时猫观象（TOKINEKO）提供免费在线真太阳时八字排盘与紫微斗数十二宫合参，支持中国大陆、台湾、香港与日本经度校准，内置五行喜忌、神煞百科、双人合盘契合度与每日干支灵签。',
+              h1: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参',
+              lead: '输入出生日期、时间与出生城市，纯本地实时演算（不储存您的个人生辰资料），自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。',
+              navCompat: '免费双人合盘 · 八字合婚与情侣契合度测算',
+              navDaily: '每日观象灵签 · 今日干支运势与宜忌',
+              navArticles: '观象专栏 · 八字神煞与紫微斗数科普',
+              colHeading: '最新命理科普专栏',
+            };
+
+    const articlesHref = `${escapeHtml(baseUrl)}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/compatibility">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${escapeHtml(baseUrl)}/daily">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${articlesHref}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
 
     return {
       status: 200,
       html: applySeoToHtml(template, {
-        title: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘',
-        description:
-          '时猫观象（TOKINEKO）提供免费在线真太阳时八字排盘与紫微斗数十二宫合参，支持中国大陆、台湾、香港与日本经度校准，内置五行喜忌、神煞百科、双人合盘契合度与每日干支灵签。',
-        canonicalUrl: `${baseUrl}/`,
+        title: homeCopy.title,
+        description: homeCopy.desc,
+        canonicalUrl: homeCopy.canonical,
+        htmlLang: homeCopy.htmlLang,
+        ogLocale: homeCopy.ogLocale,
+        hreflangs: [
+          { lang: 'zh-Hans', href: `${baseUrl}/` },
+          { lang: 'zh-Hant', href: `${baseUrl}/zh-TW` },
+          { lang: 'ja', href: `${baseUrl}/ja` },
+          { lang: 'x-default', href: `${baseUrl}/` },
+        ],
         ogImage: `${baseUrl}/og-cover.png`,
         rootHtml: homeRootHtml,
       }),
@@ -2505,12 +3196,44 @@ async function startServer() {
     });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir, { index: false }));
+    app.use(
+      express.static(distDir, {
+        index: false,
+        etag: true,
+        lastModified: true,
+        setHeaders(res, filePath) {
+          const rel = path.relative(distDir, filePath).split(path.sep).join('/');
+          const isHashedViteAsset =
+            rel.startsWith('assets/') &&
+            !rel.startsWith('assets/aistudio/') &&
+            /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/i.test(rel);
+          if (isHashedViteAsset) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          }
+        },
+      })
+    );
 
     app.use('*', (req, res) => {
       let template = fs.readFileSync(path.resolve(distDir, 'index.html'), 'utf8');
       const result = applyDynamicSeo(template, req.originalUrl, req);
-      res.status(result.status).set({ 'Content-Type': 'text/html' }).end(result.html);
+      const cleanPath = (req.path || '/').replace(/\/+$/, '') || '/';
+      const isPrivateRoute = cleanPath === '/admin' || cleanPath.startsWith('/admin/');
+      const cacheControl = isPrivateRoute
+        ? 'no-store, no-cache, must-revalidate, private'
+        : result.status >= 400
+          ? 'no-store'
+          : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300';
+      res
+        .status(result.status)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': cacheControl,
+          Vary: 'Accept-Encoding',
+        })
+        .end(result.html);
     });
   }
 

@@ -4,6 +4,17 @@ import {
   type FortuneStick,
   type TodayAlmanac,
 } from './fortuneSticks';
+import brandLogoUrl from '../assets/images/tokineko_brand_logo_1796811882424.jpg';
+
+function loadLogoImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
 
 export interface DailyStickPosterOptions {
   almanac: TodayAlmanac;
@@ -205,28 +216,52 @@ export async function renderDailyStickPoster(
   const innerW = W - padX * 2;
   let y = 104;
 
-  // 2. Top Brand Row + Cinnabar Seal + Date
-  // Cinnabar vertical seal on left
-  ctx.fillStyle = '#B25749';
-  roundRectPath(ctx, padX, y - 6, 44, 62, 6);
-  ctx.fill();
-  ctx.fillStyle = '#FCFBF8';
-  ctx.font = `600 22px ${SERIF}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(l.sealTop, padX + 22, y + 12);
-  ctx.fillText(l.sealBottom, padX + 22, y + 38);
+  // 2. Top Brand Row + Circular Mystical Cat Logo + Date
+  const logoSize = 60;
+  const logoCx = padX + logoSize / 2;
+  const logoCy = y + 25;
+  const brandLogoImg = await loadLogoImage(brandLogoUrl);
+  if (brandLogoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, logoSize / 2, 0, Math.PI * 2);
+    ctx.clip();
+    const drawSize = logoSize * 1.095;
+    ctx.drawImage(
+      brandLogoImg,
+      logoCx - drawSize / 2,
+      logoCy - drawSize / 2,
+      drawSize,
+      drawSize
+    );
+    ctx.restore();
+    ctx.strokeStyle = '#D7C9AE';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, logoSize / 2, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1E1C1A';
+    ctx.beginPath();
+    ctx.arc(logoCx, logoCy, logoSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#EFE2C6';
+    ctx.font = `600 20px ${SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(l.sealTop, logoCx, logoCy);
+  }
 
   // Brand title
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#1E1D1B';
   ctx.font = `600 34px ${SERIF}`;
-  ctx.fillText(l.brand, padX + 60, y + 26);
+  ctx.fillText(l.brand, padX + 76, y + 26);
 
   ctx.fillStyle = '#9A9389';
   ctx.font = `500 17px ${MONO}`;
-  ctx.fillText('TOKINEKO', padX + 62, y + 52);
+  ctx.fillText('TOKINEKO', padX + 78, y + 52);
 
   // Right-aligned Solar + Lunar date
   ctx.textAlign = 'right';

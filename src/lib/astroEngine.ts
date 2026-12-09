@@ -7,14 +7,18 @@ import {
   BRANCH_ELEMENT,
   getHiddenStemsWithTenGod,
   getNaYinByGanZhi,
-  getPillarShenSha,
   getTenGod,
   getTwelveStage,
   getXunKongByGanZhi,
   STEM_ELEMENT,
   type DayMasterStrengthResult,
-  type ShenShaContext,
 } from './baziProCalc';
+import {
+  analyzeChartShenShaFull,
+  computeColumnShenSha,
+  type ChartShenShaSummaryItem,
+  type ExtendedShenShaContext,
+} from './shenShaEngine';
 
 export type ElementKey = 'wood' | 'fire' | 'earth' | 'metal' | 'water';
 export type RelationType = 'romantic' | 'situationship' | 'marriage' | 'business';
@@ -177,6 +181,8 @@ export interface FullChartResult {
     lackingElement: ElementKey;
     xunKong: string;
     shenSha: string[];
+    shenShaFull: ChartShenShaSummaryItem[];
+    shenShaCatalogTotal: number;
     interactions: string[];
     daYun: DaYunItem[];
   };
@@ -497,13 +503,21 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const buildHidden = (hGans: string[], hSS: string[]) =>
     hGans.map((g, i) => ({ gan: g, tenGod: locTerm(hSS[i] || '', lang) }));
 
-  const shenShaCtx: ShenShaContext = {
-    dayGan: ec.getDayGan(),
+  const extShenShaCtx: ExtendedShenShaContext = {
     yearGan: ec.getYearGan(),
     yearZhi: ec.getYearZhi(),
+    monthGan: ec.getMonthGan(),
     monthZhi: ec.getMonthZhi(),
+    dayGan: ec.getDayGan(),
     dayZhi: ec.getDayZhi(),
+    timeGan: ec.getTimeGan(),
+    timeZhi: ec.getTimeZhi(),
+    gender: input.gender,
+    yearNaYin: ec.getYearNaYin(),
+    yearXunKong: ec.getYearXunKong(),
+    dayXunKong: ec.getDayXunKong(),
     lang,
+    unknownTime,
   };
 
   const dayMasterLabelText =
@@ -527,7 +541,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lifeStage: locTerm(ec.getYearDiShi(), lang),
       selfSeat: getTwelveStage(ec.getYearGan(), ec.getYearZhi(), lang),
       xunKong: ec.getYearXunKong(),
-      pillarShenSha: getPillarShenSha(ec.getYearGan(), ec.getYearZhi(), shenShaCtx),
+      pillarShenSha: computeColumnShenSha(ec.getYearGan(), ec.getYearZhi(), extShenShaCtx, 'year').map((s) => s.name),
     },
     {
       gan: ec.getMonthGan(),
@@ -540,7 +554,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lifeStage: locTerm(ec.getMonthDiShi(), lang),
       selfSeat: getTwelveStage(ec.getMonthGan(), ec.getMonthZhi(), lang),
       xunKong: ec.getMonthXunKong(),
-      pillarShenSha: getPillarShenSha(ec.getMonthGan(), ec.getMonthZhi(), shenShaCtx),
+      pillarShenSha: computeColumnShenSha(ec.getMonthGan(), ec.getMonthZhi(), extShenShaCtx, 'month').map((s) => s.name),
     },
     {
       gan: ec.getDayGan(),
@@ -553,7 +567,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lifeStage: locTerm(ec.getDayDiShi(), lang),
       selfSeat: getTwelveStage(ec.getDayGan(), ec.getDayZhi(), lang),
       xunKong: ec.getDayXunKong(),
-      pillarShenSha: getPillarShenSha(ec.getDayGan(), ec.getDayZhi(), shenShaCtx),
+      pillarShenSha: computeColumnShenSha(ec.getDayGan(), ec.getDayZhi(), extShenShaCtx, 'day').map((s) => s.name),
     },
     {
       gan: ec.getTimeGan(),
@@ -566,7 +580,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lifeStage: locTerm(ec.getTimeDiShi(), lang),
       selfSeat: getTwelveStage(ec.getTimeGan(), ec.getTimeZhi(), lang),
       xunKong: ec.getTimeXunKong(),
-      pillarShenSha: getPillarShenSha(ec.getTimeGan(), ec.getTimeZhi(), shenShaCtx),
+      pillarShenSha: unknownTime
+        ? []
+        : computeColumnShenSha(ec.getTimeGan(), ec.getTimeZhi(), extShenShaCtx, 'time').map((s) => s.name),
     },
   ];
 
@@ -591,7 +607,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lifeStage: getTwelveStage(ec.getDayGan(), z, lang),
       selfSeat: getTwelveStage(g, z, lang),
       xunKong: getXunKongByGanZhi(g, z),
-      pillarShenSha: getPillarShenSha(g, z, shenShaCtx),
+      pillarShenSha: computeColumnShenSha(g, z, extShenShaCtx, 'extra').map((s) => s.name),
     };
   };
 
@@ -626,7 +642,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const gans = activePillars.map((p) => p.gan);
   const zhis = activePillars.map((p) => p.zhi);
   const interactions = analyzeInteractions(gans, zhis, lang);
-  const shenSha = analyzeShenSha(
+  const legacyShenSha = analyzeShenSha(
     ec.getDayGan(),
     ec.getYearGan(),
     ec.getYearZhi(),
@@ -636,6 +652,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     zhis,
     lang
   );
+  const fullShenShaReport = analyzeChartShenShaFull(pillars, extShenShaCtx);
+  const shenSha = Array.from(new Set([...legacyShenSha, ...fullShenShaReport.coreNames]));
 
   const yun = ec.getYun(input.gender === 'male' ? 1 : 0);
   const prevJieObj = lunarObj.getPrevJie();
@@ -689,7 +707,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             naYin: getNaYinByGanZhi(mg, mz, lang),
             xunKong: getXunKongByGanZhi(mg, mz),
             hiddenStems: lmHidden,
-            shenSha: getPillarShenSha(mg, mz, shenShaCtx),
+            shenSha: computeColumnShenSha(mg, mz, extShenShaCtx, 'transit').map((s) => s.name),
           };
         });
         return {
@@ -705,7 +723,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
           naYin: getNaYinByGanZhi(lg, lz, lang),
           xunKong: getXunKongByGanZhi(lg, lz),
           hiddenStems: lnHidden,
-          shenSha: getPillarShenSha(lg, lz, shenShaCtx),
+          shenSha: computeColumnShenSha(lg, lz, extShenShaCtx, 'transit').map((s) => s.name),
           liuYue: liuYueList,
         };
       });
@@ -723,7 +741,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
         naYin: getNaYinByGanZhi(g, z, lang),
         xunKong: getXunKongByGanZhi(g, z),
         hiddenStems: hidden,
-        shenSha: getPillarShenSha(g, z, shenShaCtx),
+        shenSha: computeColumnShenSha(g, z, extShenShaCtx, 'transit').map((s) => s.name),
         liuNian: liuNianList,
       };
     });
@@ -1117,6 +1135,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       lackingElement,
       xunKong: ec.getDayXunKong(),
       shenSha,
+      shenShaFull: fullShenShaReport.summary,
+      shenShaCatalogTotal: fullShenShaReport.totalCatalogCount,
       interactions,
       daYun,
     },

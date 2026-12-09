@@ -1,5 +1,6 @@
 import type { Lang } from './i18n';
 import type { SpiritId } from './spiritPersonas';
+import { SHENSHA_BY_NAME, getShenShaLocalizedDesc } from './shenShaEngine';
 
 export interface TermExplanation {
   title: string;
@@ -660,6 +661,91 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
       classicalSource: adaptZh(entry.source, lang),
       classicalQuote: entry.quote ? adaptZh(entry.quote, lang) : undefined,
       contextNote,
+    };
+  }
+
+  // Match against our full 120-star classical ShenSha encyclopedia (strip optional ×N stack badge)
+  const strippedShenSha = rawTerm.replace(/×\d+$/, '').trim();
+  const ssMeta = SHENSHA_BY_NAME[strippedShenSha];
+  if (ssMeta) {
+    const loc = getShenShaLocalizedDesc(ssMeta, lang);
+    const catName =
+      ssMeta.category === 'noble'
+        ? '貴人吉神'
+        : ssMeta.category === 'talent'
+          ? '才華官祿'
+          : ssMeta.category === 'charm'
+            ? '桃花情緣'
+            : ssMeta.category === 'special'
+              ? '特殊干支神煞'
+              : '歲運制化煞曜';
+    const spiritLinkMap: Partial<Record<string, SpiritId>> = {
+      tianyi: 'tianyi',
+      fuxing: 'fuxing',
+      sanqi_tian: 'sanqi',
+      sanqi_di: 'sanqi',
+      sanqi_ren: 'sanqi',
+      tiande: 'tiande',
+      yuede: 'yuede',
+      tiandehe: 'tiandehe',
+      yuedehe: 'yuedehe',
+      taiji: 'taiji',
+      tianyi_doc: 'tianyi_doc',
+      tianchu: 'tianchu',
+      dexiu: 'dexiu',
+      tianfu: 'tianfu',
+      longde: 'longde',
+      tianluo_jie: 'tianluo_jie',
+      huagai: 'huagai',
+      xuetang: 'xuetang',
+      wenchang: 'wenchang',
+      guoyin: 'guoyin',
+      ciguan: 'ciguan',
+      wenqu: 'wenqu',
+      jinyu: 'jinyu',
+      fengge: 'fengge',
+      mochi: 'mochi',
+      longchi: 'longchi',
+      shiling: 'shiling',
+      dizuo: 'dizuo',
+      tianguan: 'tianguan',
+      lushen: 'lushen',
+      jiangxing: 'jiangxing',
+      yangren: 'yangren',
+      kuigang: 'kuigang',
+      jinshen_ji: 'jinshen_ji',
+      anlu: 'anlu',
+      jiedu: 'jiedu',
+      santai: 'santai',
+      jin_feng: 'jin_feng',
+      taohua: 'taohua',
+      hongluan: 'hongluan',
+      tianxi: 'tianxi',
+      yima: 'yima',
+      hongyan: 'hongyan',
+      qiangwai_taohua: 'qiangwai_taohua',
+      liuxia: 'liuxia',
+      liuxiu: 'liuxiu',
+      tianshe: 'tianshe',
+      jinshen: 'jinshen',
+      gonglu: 'gonglu',
+      jialu: 'jialu',
+      luma_jiaochi: 'luma_jiaochi',
+      luma_tongxiang: 'luma_tongxiang',
+      yutang: 'yutang',
+      yuede_tiande: 'yuede_tiande',
+      rilu_guishi: 'rilu_guishi',
+      bianye_taohua: 'bianye_taohua',
+      jiang_yin: 'jiang_yin',
+    };
+    return {
+      title: loc.name,
+      category: adaptZh(`120 神煞 · ${catName}`, lang),
+      summary: loc.summary,
+      classicalSource: loc.source,
+      formula: loc.formula,
+      contextNote,
+      spiritId: spiritLinkMap[ssMeta.id],
     };
   }
 

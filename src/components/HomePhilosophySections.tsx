@@ -251,26 +251,28 @@ export function HomeHeroPhilosophy({
           {/* Subtle Illustrated Spirit Avatars Preview Strip above the fold */}
           <div className="pt-2 flex items-center gap-3.5">
             <div className="flex -space-x-2.5 shrink-0">
-              {SPIRIT_PROFILES.slice(0, 4).map((sp) => (
-                <div
-                  key={sp.id}
-                  className="w-10 h-10 rounded-full border-2 border-[#F6F3EC] bg-[#FCFBF8] overflow-hidden shadow-xs"
-                >
-                  <img
-                    src={sp.image}
-                    alt={sp.copy[lang].name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top mix-blend-multiply"
-                  />
-                </div>
-              ))}
+              {SPIRIT_PROFILES.filter((s) => Boolean(s.image))
+                .slice(0, 4)
+                .map((sp) => (
+                  <div
+                    key={sp.id}
+                    className="w-10 h-10 rounded-full border-2 border-[#F6F3EC] bg-[#FCFBF8] overflow-hidden shadow-xs"
+                  >
+                    <img
+                      src={sp.image}
+                      alt={sp.copy[lang].name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-top mix-blend-multiply"
+                    />
+                  </div>
+                ))}
             </div>
             <div className="text-xs text-[#6A655D] leading-snug">
               {lang === 'ja-JP'
-                ? '排盤すると「華蓋・太極・天乙・七殺・文昌・桃花」から専属星霊カードが自動生成されます'
+                ? `排盤すると全${SPIRIT_PROFILES.length}種の古風神煞星霊カード（三奇・華蓋・天乙・天赦等）が自動解放されます`
                 : lang === 'zh-CN'
-                  ? '起盘自动匹配华盖、太极、天乙、七杀、文昌、桃花等国风卡通星灵画卡'
-                  : '起盤自動匹配華蓋、太極、天乙、七殺、文昌、桃花等國風卡通星靈畫卡'}
+                  ? `起盘自动点亮 ${SPIRIT_PROFILES.length} 张古风神煞星灵画卡（含天乙、华盖、三奇、天赦等稀世罕格）`
+                  : `起盤自動點亮 ${SPIRIT_PROFILES.length} 張古風神煞星靈畫卡（含天乙、華蓋、三奇、天赦等稀世罕格）`}
             </div>
           </div>
         </div>

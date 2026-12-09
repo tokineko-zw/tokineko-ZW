@@ -9,6 +9,8 @@ interface MasterPaywallCardProps {
   lang: Lang;
   t: UIStrings;
   settings?: SiteSettings | null;
+  unlocked?: boolean;
+  onUnlockedChange?: (next: boolean) => void;
   onOpenConcierge: (prompt?: string) => void;
   onOpenBooking?: (serviceType?: BookingServiceType) => void;
 }
@@ -25,10 +27,17 @@ export function MasterPaywallCard({
   lang,
   t,
   settings,
+  unlocked: controlledUnlocked,
+  onUnlockedChange,
   onOpenConcierge,
   onOpenBooking,
 }: MasterPaywallCardProps) {
-  const [unlocked, setUnlocked] = useState(false);
+  const [internalUnlocked, setInternalUnlocked] = useState(false);
+  const unlocked = controlledUnlocked !== undefined ? controlledUnlocked : internalUnlocked;
+  const setUnlocked = (next: boolean) => {
+    setInternalUnlocked(next);
+    onUnlockedChange?.(next);
+  };
   const [activeYear, setActiveYear] = useState<number>(2026);
   const [showCodeBox, setShowCodeBox] = useState(false);
   const [codeInput, setCodeInput] = useState('');
@@ -37,7 +46,7 @@ export function MasterPaywallCard({
 
   // Reset lock when switching to a brand-new birth chart
   useEffect(() => {
-    setUnlocked(false);
+    setInternalUnlocked(false);
     setShowCodeBox(false);
     setCodeInput('');
     setCodeError('');

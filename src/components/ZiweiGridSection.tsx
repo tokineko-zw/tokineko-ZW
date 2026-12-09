@@ -75,16 +75,16 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
           )}
         </div>
 
-        <div className="inline-flex p-1 rounded-lg bg-[#EDE8DF] self-start sm:self-auto">
+        <div className="inline-flex gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] self-start sm:self-auto">
           {(['natal', 'decadal', 'yearly'] as const).map((l) => (
             <button
               key={l}
               type="button"
               onClick={() => setLayer(l)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap cursor-pointer ${
                 layer === l
-                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                  : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
+                  : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
               }`}
             >
               {t.ziwei.layers[l]}

@@ -4,14 +4,17 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  Hand,
   HeartHandshake,
+  LayoutGrid,
   Sparkles,
   FileText,
-  Info,
   ArrowRight,
   Link2,
   Share2,
   CalendarCheck2,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   computeCompatibility,
@@ -24,9 +27,10 @@ import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsT
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
 import { BirthInputFields } from './components/BirthInputForm';
 import { BaziChartSection } from './components/BaziChartSection';
-import { ZiweiGridSection } from './components/ZiweiGridSection';
+import { ZiweiPageView } from './components/ZiweiPageView';
 import { CompatibilityView } from './components/CompatibilityView';
 import { MasterPaywallCard } from './components/MasterPaywallCard';
+import { RarePatternMasterCard } from './components/RarePatternMasterCard';
 import { AboutHubView } from './components/AboutHubView';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
@@ -40,12 +44,13 @@ import { ChartPersonaCard } from './components/ChartPersonaCard';
 import { ShareChartModal } from './components/ShareChartModal';
 import { BookingConsultModal } from './components/BookingConsultModal';
 import { HomeFaqSection } from './components/HomeFaqSection';
+import { PalmReadingPageView } from './components/PalmReadingPageView';
 import type { SpiritId } from './lib/spiritPersonas';
 
-type ActiveTab = 'single' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
+type ActiveTab = 'single' | 'ziwei' | 'palm' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
 
 const DEFAULT_PERSON_A: BirthInput = {
-  name: '林小姐',
+  name: '',
   gender: 'female',
   calendar: 'solar',
   date: '1995-08-16',
@@ -56,7 +61,7 @@ const DEFAULT_PERSON_A: BirthInput = {
 };
 
 const DEFAULT_PERSON_B: BirthInput = {
-  name: '陈先生',
+  name: '',
   gender: 'male',
   calendar: 'solar',
   date: '1993-11-22',
@@ -121,31 +126,50 @@ const FALLBACK_BIO_PAGE: BioPageConfig = {
   ],
 };
 
-function parseRouteFromUrl(vanitySlug = 'tokineko'): { tab: ActiveTab; slug: string | null } {
-  const p = window.location.pathname.replace(/\/+$/, '') || '/';
+function parseRouteFromUrl(vanitySlug = 'tokineko'): {
+  tab: ActiveTab;
+  slug: string | null;
+  urlLang: Lang | null;
+} {
+  const raw = window.location.pathname.replace(/\/+$/, '') || '/';
+  let urlLang: Lang | null = null;
+  let p = raw;
+  const langMatch = raw.match(/^\/(zh-CN|zh-TW|ja)(\/.*)?$/i);
+  if (langMatch) {
+    const code = langMatch[1].toLowerCase();
+    urlLang = code === 'zh-tw' ? 'zh-TW' : code === 'ja' ? 'ja-JP' : 'zh-CN';
+    p = (langMatch[2] || '/').replace(/\/+$/, '') || '/';
+  }
+
   if (p === '/admin') {
-    return { tab: 'admin', slug: null };
+    return { tab: 'admin', slug: null, urlLang };
+  }
+  if (p === '/ziwei') {
+    return { tab: 'ziwei', slug: null, urlLang };
+  }
+  if (p === '/palm') {
+    return { tab: 'palm', slug: null, urlLang };
   }
   if (p === '/compatibility') {
-    return { tab: 'compatibility', slug: null };
+    return { tab: 'compatibility', slug: null, urlLang };
   }
   if (p === '/daily') {
-    return { tab: 'daily', slug: null };
+    return { tab: 'daily', slug: null, urlLang };
   }
   if (p === '/articles') {
-    return { tab: 'articles', slug: null };
+    return { tab: 'articles', slug: null, urlLang };
   }
   if (p === '/about') {
-    return { tab: 'about', slug: null };
+    return { tab: 'about', slug: null, urlLang };
   }
   if (p === '/links' || p === '/tokineko' || p === `/${vanitySlug}`) {
-    return { tab: 'links', slug: null };
+    return { tab: 'links', slug: null, urlLang };
   }
   const m = p.match(/^\/article\/([^/?#]+)/);
   if (m) {
-    return { tab: 'articles', slug: decodeURIComponent(m[1]) };
+    return { tab: 'articles', slug: decodeURIComponent(m[1]), urlLang };
   }
-  return { tab: 'single', slug: null };
+  return { tab: 'single', slug: null, urlLang };
 }
 
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
@@ -166,13 +190,19 @@ export default function App() {
   const initialRoute = useMemo(() => parseRouteFromUrl(), []);
   const initialSavedLang = useMemo(() => readSavedLang(), []);
 
-  const [lang, setLang] = useState<Lang>(initialSavedLang ?? 'zh-CN');
-  const manualLangRef = useRef<boolean>(initialSavedLang !== null);
+  const [lang, setLang] = useState<Lang>(initialRoute.urlLang ?? initialSavedLang ?? 'zh-CN');
+  const manualLangRef = useRef<boolean>(initialRoute.urlLang !== null || initialSavedLang !== null);
   const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [bioPage, setBioPage] = useState<BioPageConfig>(FALLBACK_BIO_PAGE);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.lang =
+      lang === 'ja-JP' ? 'ja' : lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
+  }, [lang]);
 
   const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
   const [singleDraft, setSingleDraft] = useState<BirthInput>(DEFAULT_PERSON_A);
@@ -189,6 +219,8 @@ export default function App() {
   const [shareSpiritId, setShareSpiritId] = useState<SpiritId | undefined>(undefined);
   const [bookingModalOpen, setBookingModalOpen] = useState<boolean>(false);
   const [bookingService, setBookingService] = useState<BookingServiceType>('master_report');
+  const [bookingPresetQuestion, setBookingPresetQuestion] = useState<string | undefined>(undefined);
+  const [masterUnlocked, setMasterUnlocked] = useState<boolean>(false);
 
   const handleSelectLang = (nextLang: Lang) => {
     manualLangRef.current = true;
@@ -205,8 +237,12 @@ export default function App() {
     setShareModalOpen(true);
   };
 
-  const handleOpenBooking = (serviceType: BookingServiceType = 'master_report') => {
+  const handleOpenBooking = (
+    serviceType: BookingServiceType = 'master_report',
+    initialQuestion?: string
+  ) => {
     setBookingService(serviceType);
+    setBookingPresetQuestion(initialQuestion);
     setBookingModalOpen(true);
   };
 
@@ -322,7 +358,7 @@ export default function App() {
     }
   };
 
-  const navigateTab = (tab: ActiveTab) => {
+  const navigateTab = (tab: ActiveTab, opts?: { resetChart?: boolean }) => {
     if (tab === 'master') {
       // Master detailed report is only revealed as a paywall beside the user's generated chart
       setActiveTab('single');
@@ -335,7 +371,7 @@ export default function App() {
       }, 60);
       return;
     }
-    if (tab === 'single') {
+    if (tab === 'single' && opts?.resetChart) {
       setHasGeneratedChart(false);
       setSingleFormOpen(false);
     }
@@ -344,6 +380,14 @@ export default function App() {
       setArticleSlug(null);
       syncUrlPath('/admin');
       document.title = '站长控制台｜时猫观象 TOKINEKO';
+    } else if (tab === 'ziwei') {
+      setArticleSlug(null);
+      syncUrlPath('/ziwei');
+      document.title = '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象';
+    } else if (tab === 'palm') {
+      setArticleSlug(null);
+      syncUrlPath('/palm');
+      document.title = '宋式宣纸手相初诊报告 · 掌纹五行气色解析与一对一预约｜时猫观象';
     } else if (tab === 'compatibility') {
       setArticleSlug(null);
       syncUrlPath('/compatibility');
@@ -367,7 +411,7 @@ export default function App() {
     } else {
       setArticleSlug(null);
       syncUrlPath('/');
-      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘';
+      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 120 神煞与稀有命格';
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -385,6 +429,9 @@ export default function App() {
   };
 
   const singleChart = useMemo(() => computeDualChart(singleInput, lang), [singleInput, lang]);
+  useEffect(() => {
+    setMasterUnlocked(false);
+  }, [singleChart.solarDateText, singleChart.input.name, singleChart.input.gender]);
   const compatResult = useMemo(
     () => computeCompatibility(compatA, compatB, relationType, lang),
     [compatA, compatB, relationType, lang]
@@ -440,17 +487,49 @@ export default function App() {
     );
   }
 
-  // Public Top Bar Contract: 5 pure public links (Daily Fortune on its own page; Master Report behind chart paywall)
-  const navItems: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'single', label: t.nav.single, icon: Compass },
-    { id: 'compatibility', label: t.nav.compatibility, icon: HeartHandshake },
+  // Public Top Bar Contract: 6 crisp public tools (BaZi, Ziwei, Paid Palm Reading, Compatibility, Daily, Articles)
+  const navItems: {
+    id: ActiveTab;
+    label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    {
+      id: 'single',
+      label: lang === 'ja-JP' ? '八字排盤' : lang === 'zh-CN' ? '八字排盘' : '八字排盤',
+      mobileLabel: '八字',
+      icon: Compass,
+    },
+    {
+      id: 'ziwei',
+      label: lang === 'ja-JP' ? '紫微命盤' : lang === 'zh-CN' ? '紫微命盘' : '紫微命盤',
+      mobileLabel: '紫微',
+      icon: LayoutGrid,
+    },
+    {
+      id: 'palm',
+      label: lang === 'ja-JP' ? '手相初診' : lang === 'zh-CN' ? '手相初诊' : '手相初診',
+      mobileLabel: '手相',
+      icon: Hand,
+    },
+    {
+      id: 'compatibility',
+      label: t.nav.compatibility,
+      mobileLabel: lang === 'ja-JP' ? '相性' : lang === 'zh-CN' ? '合盘' : '合盤',
+      icon: HeartHandshake,
+    },
     {
       id: 'daily',
       label: lang === 'ja-JP' ? '毎日おみくじ' : lang === 'zh-CN' ? '每日抽签' : '每日抽籤',
+      mobileLabel: lang === 'ja-JP' ? 'おみくじ' : lang === 'zh-CN' ? '抽签' : '抽籤',
       icon: Sparkles,
     },
-    { id: 'articles', label: t.nav.articles, icon: FileText },
-    { id: 'about', label: t.nav.about, icon: Info },
+    {
+      id: 'articles',
+      label: t.nav.articles,
+      mobileLabel: lang === 'ja-JP' ? 'コラム' : lang === 'zh-CN' ? '专栏' : '專欄',
+      icon: FileText,
+    },
   ];
 
   const brandLabel = siteSettings?.brandName && lang !== 'ja-JP' ? siteSettings.brandName : t.brandName;
@@ -461,20 +540,20 @@ export default function App() {
       {/* Top Bar Contract: Single Row, 3 Zones */}
       <header className="sticky top-0 z-30 h-14 bg-[#F6F3EC]/92 backdrop-blur-md border-b border-[#DFD9CE] no-print">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          {/* Zone 1: Single-line Brand Wordmark + Cinnabar Cat Seal */}
+          {/* Zone 1: Single-line Brand Wordmark + Circular Mystical Cat Medallion */}
           <button
             type="button"
-            onClick={() => navigateTab('single')}
-            className="inline-flex items-center gap-2.5 text-[#1E1D1B] whitespace-nowrap shrink-0 focus-visible:outline-none"
+            onClick={() => navigateTab('single', { resetChart: true })}
+            className="inline-flex items-center gap-2.5 text-[#1E1D1B] whitespace-nowrap shrink-0 focus-visible:outline-none cursor-pointer"
           >
-            <CatSealSquare className="w-6 h-6 shrink-0" />
+            <CatSealSquare className="w-8 h-8 shrink-0" />
             <span className="font-serif text-lg font-semibold tracking-[0.12em]">
               {brandLabel}
             </span>
           </button>
 
-          {/* Zone 2: Clean Single-Line Text Nav Links (Desktop, 5 items) */}
-          <nav className="hidden md:flex items-center gap-7 text-sm">
+          {/* Zone 2: Clean Single-Line Text Nav Links (Desktop, 6 items) */}
+          <nav className="hidden md:flex items-center gap-4 lg:gap-7 text-sm">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -580,22 +659,45 @@ export default function App() {
                   idPrefix="home-intake"
                 />
 
-                <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={handleOpenSampleChart}
-                    className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left"
-                  >
-                    {t.singleHero.samplePreview} →
-                  </button>
+                <div className="pt-3 border-t border-[#EDE8DF] space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={handleOpenSampleChart}
+                      className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left cursor-pointer"
+                    >
+                      {t.singleHero.samplePreview} →
+                    </button>
 
-                  <button
-                    type="submit"
-                    className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                  >
-                    <span>{t.form.submitSingle}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="submit"
+                      className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                    >
+                      <span>{t.form.submitSingle}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Subtle Local-Only Privacy Trust Cue */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8C847A]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+                      <span>
+                        {lang === 'ja-JP'
+                          ? 'ブラウザ内で即時演算し、生年月日データは一切保存しません · 伝統文化参考'
+                          : lang === 'zh-TW'
+                            ? '純本地即時演算，不儲存您的個人生辰資料 · 僅供傳統文化參考'
+                            : '纯本地实时演算，不储存您的个人生辰资料 · 仅供参考与自我探索'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPrivacyModalOpen(true)}
+                      className="underline underline-offset-2 hover:text-[#1E1D1B] transition-colors cursor-pointer"
+                    >
+                      {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私與理性聲明' : '隐私与理性声明'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Compact ShenSha Spirit Preview Strip merged quietly inside the bottom of the charting card */}
@@ -724,10 +826,60 @@ export default function App() {
               </form>
             )}
 
-            {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Spacious Ziwei 4x4 Palace Grid */}
+            {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Cross-Link to Standalone Ziwei Page + Rare Pattern Ranking */}
             <div className="space-y-6">
               <BaziChartSection chart={singleChart} t={t} lang={lang} />
-              <ZiweiGridSection chart={singleChart} t={t} lang={lang} />
+
+              {/* Clean Cross-Link Bridge to Dedicated Ziwei Dou Shu Page (/ziwei) */}
+              <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 no-print">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-serif font-semibold text-[#1E1D1B]">
+                      {lang === 'ja-JP'
+                        ? '紫微斗数・十二宮命盤（専用ページ）'
+                        : lang === 'zh-CN'
+                          ? '紫微斗数 · 十二宫互动命盘（独立专页）'
+                          : '紫微斗數 · 十二宮互動命盤（獨立專頁）'}
+                    </span>
+                    <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums text-[11px] text-[#8C7A62]">
+                      {singleChart.ziwei.fiveElementsClass} · {t.ziwei.soulMaster} {singleChart.ziwei.soul}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#6A655D]">
+                    {lang === 'ja-JP'
+                      ? '現在の生年月日がそのまま同期されています。三方四正ラインや本命・大限・流年の切替は紫微専頁でじっくり閲覧できます。'
+                      : lang === 'zh-CN'
+                        ? '已同步当前生辰信息，点击即可切换至独立紫微专页查看四乘四十二宫方盘、三方四正飞线与生年四化。'
+                        : '已同步當前生辰資訊，點擊即可切換至獨立紫微專頁查看四乘四十二宮方盤、三方四正飛線與生年四化。'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigateTab('ziwei')}
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'ja-JP'
+                      ? '紫微十二宮を開く'
+                      : lang === 'zh-CN'
+                        ? '前往紫微命盘专页'
+                        : '前往紫微命盤專頁'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <RarePatternMasterCard
+                chart={singleChart}
+                lang={lang}
+                unlocked={masterUnlocked}
+                onUnlockedChange={setMasterUnlocked}
+                onOpenBooking={handleOpenBooking}
+                onOpenConcierge={handleOpenConcierge}
+              />
             </div>
 
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock */}
@@ -848,6 +1000,8 @@ export default function App() {
                   lang={lang}
                   t={t}
                   settings={siteSettings}
+                  unlocked={masterUnlocked}
+                  onUnlockedChange={setMasterUnlocked}
                   onOpenConcierge={handleOpenConcierge}
                   onOpenBooking={handleOpenBooking}
                 />
@@ -889,6 +1043,31 @@ export default function App() {
               initialSpiritId={shareSpiritId}
             />
           </div>
+        )}
+
+        {activeTab === 'ziwei' && (
+          <ZiweiPageView
+            chart={singleChart}
+            draft={singleDraft}
+            onDraftChange={(next) => {
+              formTouchedRef.current = true;
+              setSingleDraft(next);
+            }}
+            hasGeneratedChart={hasGeneratedChart}
+            onSubmitBirth={handleSingleSubmit}
+            onResetToForm={() => {
+              setHasGeneratedChart(false);
+              setSingleFormOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLoadSample={handleOpenSampleChart}
+            onGoBazi={() => navigateTab('single')}
+            onGoCompat={() => navigateTab('compatibility')}
+            onOpenBooking={handleOpenBooking}
+            onOpenPrivacy={() => setPrivacyModalOpen(true)}
+            lang={lang}
+            t={t}
+          />
         )}
 
         {activeTab === 'compatibility' && (
@@ -970,6 +1149,16 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'palm' && (
+          <PalmReadingPageView
+            lang={lang}
+            settings={siteSettings}
+            onOpenBooking={(palmNote) => handleOpenBooking('annual_consult', palmNote)}
+            onGoBazi={() => navigateTab('single')}
+            onGoZiwei={() => navigateTab('ziwei')}
+          />
+        )}
+
         {activeTab === 'articles' && (
           <ArticlesView
             lang={lang}
@@ -989,25 +1178,49 @@ export default function App() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3 text-xs text-[#6A655D]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <CatSealSquare className="w-5 h-5" />
+              <CatSealSquare className="w-6 h-6" />
               <span className="font-serif text-[#1E1D1B]">{brandLabel}</span>
               <span aria-hidden="true">·</span>
               <span>{brandSubLabel}</span>
               <span aria-hidden="true">·</span>
               <button
                 type="button"
-                onClick={() => navigateTab('links')}
-                className="text-[#B25749] hover:underline transition-colors"
+                onClick={() => navigateTab('about')}
+                className="text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-2 transition-colors cursor-pointer"
               >
-                社群傳送門 (/{bioPage.slug || 'tokineko'})
+                {t.nav.about}
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(true)}
+                className="text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-2 transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP'
+                  ? 'プライバシーポリシー・免責事項'
+                  : lang === 'zh-TW'
+                    ? '隱私政策與理性聲明'
+                    : '隐私政策与理性声明'}
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => navigateTab('links')}
+                className="text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP'
+                  ? `公式リンク集 (/${bioPage.slug || 'tokineko'})`
+                  : lang === 'zh-TW'
+                    ? `社群傳送門 (/${bioPage.slug || 'tokineko'})`
+                    : `社媒传送门 (/${bioPage.slug || 'tokineko'})`}
               </button>
               <span aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() => navigateTab('admin')}
-                className="text-[#9A9389] hover:text-[#1E1D1B] transition-colors"
+                className="text-[#9A9389] hover:text-[#1E1D1B] transition-colors cursor-pointer"
               >
-                站長入口
+                {lang === 'ja-JP' ? '管理画面' : lang === 'zh-TW' ? '站長入口' : '站长入口'}
               </button>
             </div>
 
@@ -1078,16 +1291,20 @@ export default function App() {
           </div>
 
           <div className="pt-2 border-t border-[#E8E2D7] text-[11px] text-[#8C847A] leading-relaxed">
-            {siteSettings?.disclaimerText?.trim() ||
-              '本網站內容屬傳統民俗文化科普與自我探索參考，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
+            {lang === 'ja-JP'
+              ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザ内で即時演算し保存しません。医療・心理・法律・投資の助言を構成するものではありません。'
+              : lang === 'zh-CN'
+                ? '本网站内容属东方传统历法文化科普与自我探索参考，所有免费排盘均为纯本地实时演算、不储存个人生辰资料，请理性看待，不构成医疗、心理咨询、法律或投资建议。'
+                : siteSettings?.disclaimerText?.trim() ||
+                  '本網站內容屬東方傳統曆法文化科普與自我探索參考，所有免費排盤均為純本地即時演算、不儲存個人生辰資料，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
           </div>
         </div>
       </footer>
 
-      {/* Mobile Thumb-Zone Bottom Tab Bar (5 pure public tabs) */}
+      {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FCFBF8]/95 backdrop-blur-md border-t border-[#DFD9CE] grid grid-cols-5 no-print"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FCFBF8]/95 backdrop-blur-md border-t border-[#DFD9CE] grid grid-cols-6 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1102,7 +1319,7 @@ export default function App() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span className="text-[10px] leading-none whitespace-nowrap">{item.label}</span>
+              <span className="text-[10px] leading-none whitespace-nowrap">{item.mobileLabel}</span>
             </button>
           );
         })}
@@ -1114,6 +1331,7 @@ export default function App() {
         onClose={() => setBookingModalOpen(false)}
         chart={hasGeneratedChart ? singleChart : null}
         defaultService={bookingService}
+        initialQuestion={bookingPresetQuestion}
         lang={lang}
         settings={siteSettings}
       />
@@ -1129,6 +1347,106 @@ export default function App() {
         lang={lang}
         t={t}
       />
+
+      {/* Privacy Policy & Rational Cultural Reference Modal */}
+      {privacyModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1E1D1B]/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPrivacyModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === 'ja-JP' ? 'プライバシーポリシー・免責事項' : lang === 'zh-TW' ? '隱私政策與理性聲明' : '隐私政策与理性声明'}
+        >
+          <div
+            className="w-full max-w-lg bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 space-y-4 shadow-xl max-h-[85vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EDE8DF] pb-3">
+              <div className="inline-flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#6B8874]" />
+                <h3 className="text-base font-serif font-semibold text-[#1E1D1B]">
+                  {lang === 'ja-JP'
+                    ? 'プライバシーポリシーとご利用上の注意'
+                    : lang === 'zh-TW'
+                      ? '隱私保護政策與理性參考聲明'
+                      : '隐私保护政策与理性参考声明'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(false)}
+                className="p-1.5 rounded-lg text-[#6A655D] hover:text-[#1E1D1B] hover:bg-[#F6F3EC] transition-colors cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs text-[#4A463F] leading-[1.85]">
+              <div className="space-y-1">
+                <div className="font-serif font-semibold text-[#1E1D1B]">
+                  {lang === 'ja-JP'
+                    ? '1. 個人生辰データはサーバーに保存しません'
+                    : lang === 'zh-TW'
+                      ? '一、排盤純本地即時演算，不儲存生辰資料'
+                      : '一、排盘纯本地实时演算，不储存个人生辰资料'}
+                </div>
+                <p>
+                  {lang === 'ja-JP'
+                    ? '個人命盤・相性合盤・毎日のおみくじはすべてお使いのブラウザ内でリアルタイムに計算されます。入力した生年月日・時刻・出生地が外部サーバーへ記録・収集されることはありません。'
+                    : lang === 'zh-TW'
+                      ? '本站在個人排盤、雙人合盤與每日靈籤中所輸入的出生日期、時辰與城市，皆完全於您的瀏覽器本地端即時演算，不會上傳或儲存至伺服器資料庫。'
+                      : '本站在个人排盘、双人合盘与每日灵签中所输入的出生日期、时辰与城市，均完全在您的浏览器本地实时演算，不会自动上传或留存于服务器数据库。'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="font-serif font-semibold text-[#1E1D1B]">
+                  {lang === 'ja-JP'
+                    ? '2. 個別鑑定のご予約情報について'
+                    : lang === 'zh-TW'
+                      ? '二、主動預約詳批之聯絡資訊用途'
+                      : '二、主动预约详批之联络信息用途'}
+                </div>
+                <p>
+                  {lang === 'ja-JP'
+                    ? 'ご自身で「個別鑑定を予約」フォームを送信された場合のみ、鑑定の返信連絡を目的としてご連絡先と命盤要約を安全に保管し、第三者への提供は一切行いません。'
+                    : lang === 'zh-TW'
+                      ? '僅在您主動填寫並送出「預約一對一詳批」表單時，系統才會保存您留下的聯絡方式與排盤摘要，且僅用於預約確認與回覆，絕不對第三方揭露或作其他用途。'
+                      : '仅在您主动填写并提交「带盘预约详批」表单时，系统才会保存您留下的联络方式与命盘摘要，且仅用于预约联系与人工详批，绝不向第三方出售或披露。'}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="font-serif font-semibold text-[#1E1D1B]">
+                  {lang === 'ja-JP'
+                    ? '3. 伝統文化の参考として理性的にご活用ください'
+                    : lang === 'zh-TW'
+                      ? '三、傳統文化參考與理性免責聲明'
+                      : '三、传统文化参考与理性免责声明'}
+                </div>
+                <p>
+                  {lang === 'ja-JP'
+                    ? '本サイトの内容は東洋の暦法・伝統文化に基づく自己理解のヒントであり、医療・心理相談・法律・投資判断の代替にはなりません。大切な決断はご自身の現実的状況を踏まえてご判断ください。'
+                    : lang === 'zh-TW'
+                      ? '本站所呈現之八字四柱、紫微斗數、雙人合盤與每日靈籤均屬東方傳統曆法文化科普與自我探索參考，不構成醫療診斷、心理諮商、法律意見或投資建議。請理性看待，切勿迷信。'
+                      : '本站所呈现之八字四柱、紫微斗数、双人合盘与每日灵签均属东方传统历法文化科普与自我探索参考，不构成医疗诊断、心理咨询、法律意见或投资建议。请保持理性思考。'}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(false)}
+                className="h-9 px-5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP' ? '理解しました' : lang === 'zh-TW' ? '我知道了' : '我知道了'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

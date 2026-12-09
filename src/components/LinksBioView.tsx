@@ -23,6 +23,9 @@ import {
   type DailyDrawRecord,
 } from '../lib/fortuneSticks';
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './BrandMarks';
+import { CelestialBioBackdrop } from './CelestialBioBackdrop';
+
+const BIO_CREATOR_AVATAR_URL = '/assets/aistudio/image_87706088.png';
 
 interface LinksBioViewProps {
   lang: Lang;
@@ -246,6 +249,7 @@ export function LinksBioView({
   const [qrChannel, setQrChannel] = useState<'line' | 'wechat'>('line');
   const [copiedId, setCopiedId] = useState(false);
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   // Record 1 genuine page view per visit
   useEffect(() => {
@@ -331,13 +335,16 @@ export function LinksBioView({
   };
 
   return (
-    <div className="min-h-screen paper-canvas text-[#1E1D1B] flex flex-col">
+    <div className="relative min-h-screen paper-canvas text-[#1E1D1B] flex flex-col overflow-x-hidden">
+      {/* Pure-Code Rotating Celestial Astrolabe, Bagua & Traditional Motifs Backdrop */}
+      <CelestialBioBackdrop />
+
       {/* Minimal Bio-Page Top Utility Bar */}
-      <header className="w-full max-w-[480px] mx-auto px-4 pt-4 pb-2 flex items-center justify-between text-xs">
+      <header className="relative z-10 w-full max-w-[480px] mx-auto px-4 pt-4 pb-2 flex items-center justify-between text-xs">
         <button
           type="button"
           onClick={() => onEnterMainSite('single')}
-          className="text-[#6A655D] hover:text-[#1E1D1B] transition-colors inline-flex items-center gap-1"
+          className="text-[#5C574F] hover:text-[#1E1D1B] transition-colors inline-flex items-center gap-1 cursor-pointer"
         >
           <span>← {ui.backMain}</span>
         </button>
@@ -356,8 +363,8 @@ export function LinksBioView({
                 <button
                   type="button"
                   onClick={() => onChangeLang(opt.code)}
-                  className={`px-1 py-0.5 transition-colors ${
-                    lang === opt.code ? 'text-[#B25749] font-semibold' : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  className={`px-1 py-0.5 transition-colors cursor-pointer ${
+                    lang === opt.code ? 'text-[#B25749] font-semibold' : 'text-[#5C574F] hover:text-[#1E1D1B]'
                   }`}
                 >
                   {opt.label}
@@ -369,7 +376,7 @@ export function LinksBioView({
           <button
             type="button"
             onClick={handleCopyBioUrl}
-            className="h-7 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#1E1D1B]/40 text-[11px] text-[#4A463F] inline-flex items-center gap-1 transition-colors"
+            className="h-7 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8]/88 backdrop-blur-xs hover:border-[#1E1D1B]/40 text-[11px] text-[#4A463F] inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             {copiedUrl ? <Check className="w-3 h-3 text-[#6B8874]" /> : <Share2 className="w-3 h-3" />}
             <span>{copiedUrl ? ui.copiedBioUrl : ui.copyBioUrl}</span>
@@ -378,18 +385,65 @@ export function LinksBioView({
       </header>
 
       {/* Centered Mobile-First Linksgood / Linktree Column */}
-      <main className="flex-1 w-full max-w-[460px] mx-auto px-4 pt-4 pb-12 space-y-5">
-        {/* Creator Identity Header */}
+      <main className="relative z-10 flex-1 w-full max-w-[460px] mx-auto px-4 pt-3 pb-12 space-y-5">
+        {/* Creator Identity Header with Orbiting Celestial Halo + Portrait Avatar */}
         <section className="text-center space-y-3">
-          <div className="w-20 h-20 mx-auto rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-2.5 flex items-center justify-center shadow-xs">
-            <CatSealSquare className="w-full h-full" />
+          <div className="relative w-36 h-36 sm:w-40 sm:h-40 mx-auto flex items-center justify-center">
+            {/* Orbiting Pure-SVG Celestial Halo around Avatar */}
+            <svg
+              viewBox="-76 -76 152 152"
+              fill="none"
+              className="absolute inset-0 w-full h-full celestial-spin-halo pointer-events-none"
+              aria-hidden="true"
+            >
+              <circle cx="0" cy="0" r="71" stroke="#B6955E" strokeWidth="0.9" strokeDasharray="3 5" strokeOpacity="0.72" />
+              <circle cx="0" cy="0" r="65" stroke="#8F7E66" strokeWidth="0.75" strokeOpacity="0.45" />
+              {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+                <line
+                  key={`halo-tick-${deg}`}
+                  x1="0"
+                  y1="-65"
+                  x2="0"
+                  y2={deg % 90 === 0 ? '-74' : '-70'}
+                  stroke={deg % 90 === 0 ? '#B25749' : '#9B8A72'}
+                  strokeWidth={deg % 90 === 0 ? 1.15 : 0.8}
+                  strokeOpacity={deg % 90 === 0 ? 0.8 : 0.6}
+                  transform={`rotate(${deg})`}
+                />
+              ))}
+              {/* Orbiting Four-Pointed Star & Cinnabar Moon Node */}
+              <path
+                d="M0 -75 L1.8 -71.8 L5 -70 L1.8 -68.2 L0 -65 L-1.8 -68.2 L-5 -70 L-1.8 -71.8 Z"
+                fill="#B25749"
+                fillOpacity="0.88"
+              />
+              <circle cx="0" cy="71" r="2.2" fill="#B6955E" fillOpacity="0.9" />
+            </svg>
+
+            {/* Circular Scholar Portrait Avatar */}
+            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-[#FCFBF8] border-2 border-[#DDD4C4] ring-4 ring-[#F6F3EC]/85 shadow-sm flex items-center justify-center">
+              {!avatarFailed ? (
+                <img
+                  src={BIO_CREATOR_AVATAR_URL}
+                  alt={bioPage.displayName}
+                  referrerPolicy="no-referrer"
+                  loading="eager"
+                  decoding="async"
+                  draggable={false}
+                  onError={() => setAvatarFailed(true)}
+                  className="w-full h-full object-cover object-top scale-[1.09]"
+                />
+              ) : (
+                <CatSealSquare className="w-full h-full" />
+              )}
+            </div>
           </div>
 
           <div className="space-y-1">
             <h1 className="text-2xl font-serif font-semibold tracking-[0.12em] text-[#1E1D1B]">
               {bioPage.displayName}
             </h1>
-            <div className="text-xs font-mono text-[#9A9389]">{bioPage.handle}</div>
+            <div className="text-xs font-mono text-[#8A8277]">{bioPage.handle}</div>
           </div>
 
           <p className="text-xs sm:text-sm text-[#4A463F] leading-relaxed max-w-sm mx-auto">
@@ -397,14 +451,14 @@ export function LinksBioView({
           </p>
 
           {/* Subtle Live Daily GanZhi Line */}
-          <div className="pt-1 text-[11px] font-mono text-[#6A655D]">
+          <div className="pt-0.5 text-[11px] font-mono tabular-nums text-[#6A655D]">
             {almanac.ganZhiLine} · {almanac.lunarLabel}
           </div>
         </section>
 
         {/* Mini Daily Fortune Draw Hook (High-Retention Bio Teaser) */}
         {bioPage.showDailyFortune && (
-          <section className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-4">
+          <section className="rounded-2xl bg-[#FCFBF8]/88 backdrop-blur-[6px] border border-[#DFD9CE] p-4 shadow-[0_2px_14px_rgba(30,29,27,0.03)]">
             {!activeStick || !activeCopy ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
@@ -474,10 +528,10 @@ export function LinksBioView({
             const isFeatured = Boolean(item.featured);
             const isExternal = item.target === 'external' && isSafeExternalUrl(item.url);
 
-            const cardClass = `w-full text-left rounded-2xl border px-4 py-4 flex items-center gap-3.5 transition-all duration-150 group ${
+            const cardClass = `w-full text-left rounded-2xl border px-4 py-4 flex items-center gap-3.5 transition-all duration-150 group cursor-pointer ${
               isFeatured
-                ? 'bg-[#1E1D1B] border-[#1E1D1B] text-[#FCFBF8] hover:bg-[#2F2D29]'
-                : 'bg-[#FCFBF8] border-[#DFD9CE] text-[#1E1D1B] hover:border-[#1E1D1B]/45 hover:-translate-y-[1px]'
+                ? 'bg-[#1E1D1B]/95 backdrop-blur-[6px] border-[#1E1D1B] text-[#FCFBF8] hover:bg-[#2F2D29] shadow-[0_6px_20px_rgba(30,29,27,0.12)]'
+                : 'bg-[#FCFBF8]/88 backdrop-blur-[6px] border-[#DFD9CE] text-[#1E1D1B] hover:border-[#1E1D1B]/45 hover:bg-[#FCFBF8]/96 hover:-translate-y-[1px] shadow-[0_2px_12px_rgba(30,29,27,0.03)]'
             }`;
 
             const innerContent = (
@@ -554,7 +608,7 @@ export function LinksBioView({
 
         {/* Inline LINE / WeChat QR Drawer Card (when user taps QR link) */}
         {qrOpen && bioPage.showQrCard && (
-          <section className="rounded-2xl bg-[#FCFBF8] border border-[#B25749]/60 p-5 space-y-4">
+          <section className="rounded-2xl bg-[#FCFBF8]/94 backdrop-blur-sm border border-[#B25749]/60 p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">
                 <h2 className="text-base font-serif font-semibold text-[#1E1D1B]">
@@ -639,7 +693,7 @@ export function LinksBioView({
               rel="noopener noreferrer"
               aria-label="Threads"
               onClick={() => sendTrackEvent({ event: 'social_click', social: 'threads' })}
-              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+              className="w-10 h-10 rounded-full bg-[#FCFBF8]/88 backdrop-blur-xs border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
             >
               <ThreadsIcon className="w-4 h-4" />
             </a>
@@ -651,7 +705,7 @@ export function LinksBioView({
               rel="noopener noreferrer"
               aria-label="Instagram"
               onClick={() => sendTrackEvent({ event: 'social_click', social: 'instagram' })}
-              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+              className="w-10 h-10 rounded-full bg-[#FCFBF8]/88 backdrop-blur-xs border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
             >
               <InstagramIcon className="w-4 h-4" />
             </a>
@@ -663,7 +717,7 @@ export function LinksBioView({
               rel="noopener noreferrer"
               aria-label="X"
               onClick={() => sendTrackEvent({ event: 'social_click', social: 'x' })}
-              className="w-10 h-10 rounded-full bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
+              className="w-10 h-10 rounded-full bg-[#FCFBF8]/88 backdrop-blur-xs border border-[#DFD9CE] hover:border-[#1E1D1B]/50 flex items-center justify-center text-[#4A463F] hover:text-[#1E1D1B] transition-colors"
             >
               <XSocialIcon className="w-3.5 h-3.5" />
             </a>

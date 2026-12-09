@@ -137,7 +137,15 @@ export function ShareChartModal({
   const [toastMsg, setToastMsg] = useState<string>('');
 
   const siteUrl = useMemo(() => {
-    if (typeof window === 'undefined') return 'tokineko';
+    if (typeof window === 'undefined') return 'https://shimaolab.com';
+    const host = window.location.hostname || '';
+    if (
+      !host ||
+      /localhost|127\.0\.0\.1|0\.0\.0\.0|\.run\.app$|\.web\.app$|\.firebaseapp\.com$/i.test(host) ||
+      /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+    ) {
+      return 'https://shimaolab.com';
+    }
     return window.location.origin;
   }, []);
 
