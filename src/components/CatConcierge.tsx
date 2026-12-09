@@ -111,7 +111,7 @@ export function CatConcierge({
     lang === 'zh-TW' && settings?.conciergeWelcome?.trim()
       ? settings.conciergeWelcome.trim()
       : lang === 'zh-CN'
-        ? `你好，欢迎来到時猫观象。站内排盘均可免费使用；目前偏向一对一私人接单，若想细看命盘、反推时辰，或想了解「华盖、太极贵人、七杀」等星曜，欢迎直接加微信（${wechatHandle}）或 LINE（${lineHandle}）留言。`
+        ? `你好，欢迎来到时猫观象。站内排盘均可免费使用；目前偏向一对一私人接单，若想细看命盘、反推时辰，或想了解「华盖、太极贵人、七杀」等星曜，欢迎直接加微信（${wechatHandle}）或 LINE（${lineHandle}）留言。`
         : lang === 'ja-JP'
           ? `こんにちは。時猫観象の受付窓口です。無料排盤のほか、1対1の個別鑑定や出生時刻のご相談は、下の LINE（${lineHandle}）または WeChat（${wechatHandle}）よりお気軽にご連絡ください。`
           : t.concierge.welcome;
@@ -150,6 +150,15 @@ export function CatConcierge({
   };
 
   useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onToggle(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onToggle]);
+
+  useEffect(() => {
     if (open && initialPrompt) {
       sendText(initialPrompt);
       onClearInitialPrompt();
@@ -177,7 +186,7 @@ export function CatConcierge({
   const quickPrompts = getQuickPrompts(lang);
   const badgeLabel = lang === 'ja-JP' ? '受付' : lang === 'zh-CN' ? '约盘' : '約盤';
   const drawerTitle =
-    lang === 'ja-JP' ? '時猫 · 個別相談受付' : lang === 'zh-CN' ? '時猫小助手 · 私聊转达' : '時猫小助手 · 私聊轉達';
+    lang === 'ja-JP' ? '時猫 · 個別相談受付' : lang === 'zh-CN' ? '时猫小助手 · 私聊转达' : '時猫小助手 · 私聊轉達';
   const drawerSubtitle =
     lang === 'ja-JP' ? 'LINE / WeChat へご案内します' : lang === 'zh-CN' ? '私人接单 · 微信 / LINE 一键对接' : '私人接單 · LINE / 微信一鍵對接';
 
@@ -275,14 +284,32 @@ export function CatConcierge({
                 className="inline-flex items-center gap-1 text-[11px] text-[#B25749] hover:underline"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>{showQr ? (lang === 'ja-JP' ? 'QRを閉じる' : '收起二維碼') : (lang === 'ja-JP' ? 'QR表示' : '展開掃碼')}</span>
+                <span>
+                  {showQr
+                    ? lang === 'ja-JP'
+                      ? 'QRを閉じる'
+                      : lang === 'zh-CN'
+                        ? '收起二维码'
+                        : '收起二維碼'
+                    : lang === 'ja-JP'
+                      ? 'QR表示'
+                      : lang === 'zh-CN'
+                        ? '展开扫码'
+                        : '展開掃碼'}
+                </span>
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-2 bg-[#FCFBF8] border border-[#E5DFD5] rounded-lg px-2.5 py-2">
               <div className="min-w-0">
                 <div className="text-[10px] text-[#8C847A]">
-                  {contactTab === 'line' ? 'LINE ID' : lang === 'ja-JP' ? 'WeChat ID' : '微信號'}
+                  {contactTab === 'line'
+                    ? 'LINE ID'
+                    : lang === 'ja-JP'
+                      ? 'WeChat ID'
+                      : lang === 'zh-CN'
+                        ? '微信号'
+                        : '微信號'}
                 </div>
                 <div className="text-xs font-mono font-medium text-[#1E1D1B] truncate">
                   {activeHandle}

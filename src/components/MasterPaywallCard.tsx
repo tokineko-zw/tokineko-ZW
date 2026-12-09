@@ -38,7 +38,11 @@ export function MasterPaywallCard({
     setInternalUnlocked(next);
     onUnlockedChange?.(next);
   };
-  const [activeYear, setActiveYear] = useState<number>(2026);
+  const y0 = chart.forecasts[0]?.year ?? new Date().getFullYear();
+  const y1 = chart.forecasts[1]?.year ?? y0 + 1;
+  const y2 = chart.forecasts[2]?.year ?? y0 + 2;
+  const yearRange = `${y0}–${y2}`;
+  const [activeYear, setActiveYear] = useState<number>(y0);
   const [showCodeBox, setShowCodeBox] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const [codeError, setCodeError] = useState('');
@@ -50,7 +54,8 @@ export function MasterPaywallCard({
     setShowCodeBox(false);
     setCodeInput('');
     setCodeError('');
-  }, [chart.solarDateText, chart.input.name]);
+    setActiveYear(y0);
+  }, [chart.solarDateText, chart.input.name, y0]);
 
   const forecast = chart.forecasts.find((f) => f.year === activeYear) || chart.forecasts[0];
   const priceLabel =
@@ -64,16 +69,15 @@ export function MasterPaywallCard({
     lang === 'ja-JP'
       ? {
           kicker: '有料・本格鑑定書',
-          title: '大師詳批 · 2026–2028 三年流年',
+          title: `大師詳批 · ${yearRange} 三年流年`,
           subtitle: '四化飛星・仕事財運・恋愛の転機・毎年の整え方',
           lockedBadge: '未解放',
           unlockedBadge: '解放済み',
           relock: 'ロックへ戻す',
           lockTitle: 'この命盤専用の「三年大師詳批」を解放',
-          lockDesc:
-            '2026〜2028年の流年干支・紫微四化・仕事と財運の節目・人間関係の追い風を、おひとり分ずつ詳解します。',
+          lockDesc: `${y0}〜${y2}年の流年干支・紫微四化・仕事と財運の節目・人間関係の追い風を、おひとり分ずつ詳解します。`,
           highlights: [
-            '2026・2027・2028 三年間の流年リズム',
+            `${y0}・${y1}・${y2} 三年間の流年リズム`,
             '四化（祿・權・科・忌）ごとの実務アドバイス',
             'PDF保存対応 ＋ 専属窓口での個別相談',
           ],
@@ -83,21 +87,20 @@ export function MasterPaywallCard({
           codeSubmit: '解放',
           codeVerifying: '確認中…',
           codeErr: 'コードが無効、期限切れ、または上限に達しています。',
-          conciergePrompt: `「${chart.input.name || '命主'}（${chart.solarDateText}）」の2026–2028大師詳批の解放について相談したいです`,
+          conciergePrompt: `「${chart.input.name || '命主'}（${chart.solarDateText}）」の${yearRange}大師詳批の解放について相談したいです`,
         }
       : lang === 'zh-CN'
         ? {
             kicker: '深度付费详批',
-            title: '大师详批 · 2026–2028 三年流年',
+            title: `大师详批 · ${yearRange} 三年流年`,
             subtitle: '四化飞星 · 事业财富节点 · 感情走势 · 避坑建议',
             lockedBadge: '待解锁',
             unlockedBadge: '已解锁',
             relock: '重新锁定',
             lockTitle: '解锁本命盘专属《三年大师详批》',
-            lockDesc:
-              '已按您的真实八字与紫微命盘生成 2026–2028 三年流年深读，付费预约后即可完整展开并保存 PDF。',
+            lockDesc: `已按您的真实八字与紫微命盘生成 ${yearRange} 三年流年深读，付费预约后即可完整展开并保存 PDF。`,
             highlights: [
-              '2026 / 2027 / 2028 三年逐年流年总势',
+              `${y0} / ${y1} / ${y2} 三年逐年流年总势`,
               '流年四化（禄·权·科·忌）与事业财富窗口',
               '可导出 PDF 留存 ＋ 私聊 1 对 1 答疑',
             ],
@@ -107,20 +110,19 @@ export function MasterPaywallCard({
             codeSubmit: '验证开启',
             codeVerifying: '验证中…',
             codeErr: '解锁码无效、已过期或次数已用完，请联系小助手确认。',
-            conciergePrompt: `想预约解锁「${chart.input.name || '命主'}（${chart.solarDateText}）」的 2026–2028 三年大师详批报告`,
+            conciergePrompt: `想预约解锁「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 三年大师详批报告`,
           }
         : {
             kicker: '深度付費詳批',
-            title: '大師詳批 · 2026–2028 三年流年',
+            title: `大師詳批 · ${yearRange} 三年流年`,
             subtitle: '四化飛星 · 事業財富節點 · 感情走勢 · 避坑建議',
             lockedBadge: '待解鎖',
             unlockedBadge: '已解鎖',
             relock: '重新鎖定',
             lockTitle: '解鎖本命盤專屬《三年大師詳批》',
-            lockDesc:
-              '已依您的真實八字與紫微命盤算好 2026–2028 三年流年深讀，付費預約後即可完整展開並保存 PDF。',
+            lockDesc: `已依您的真實八字與紫微命盤算好 ${yearRange} 三年流年深讀，付費預約後即可完整展開並保存 PDF。`,
             highlights: [
-              '2026 / 2027 / 2028 三年逐年流年總勢',
+              `${y0} / ${y1} / ${y2} 三年逐年流年總勢`,
               '流年四化（祿·權·科·忌）與事業財富窗口',
               '可存 PDF 留存 ＋ 私聊 1 對 1 答疑',
             ],
@@ -130,7 +132,7 @@ export function MasterPaywallCard({
             codeSubmit: '驗證開啟',
             codeVerifying: '驗證中…',
             codeErr: '解鎖碼無效、已過期或次數已用完，請聯繫小助手確認。',
-            conciergePrompt: `想預約解鎖「${chart.input.name || '命主'}（${chart.solarDateText}）」的 2026–2028 三年大師詳批報告`,
+            conciergePrompt: `想預約解鎖「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 三年大師詳批報告`,
           };
 
   const handleCodeSubmit = async (e: React.FormEvent) => {

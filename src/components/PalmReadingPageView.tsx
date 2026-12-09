@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import type {
   PalmAuxiliaryLine,
-  PalmFocusArea,
   PalmHandSide,
   PalmMountReading,
   PalmRareMark,
@@ -70,7 +69,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌色白潤微透粉紅，氣血勻和；明堂（掌心）微凹聚氣，指縫密合少漏隙，屬思慮細膩且能守成之質。',
         overallSummary:
           '掌型偏修長、指節勻稱且掌上細紋清雅，屬典型「木形清秀掌」兼帶罕見「金星環半月弧」。你天生對審美、情緒張力與文字策略具高度感知力，不喜粗放硬衝，更擅長用作品氣質與專業深度建立護城河。唯一需留心的是共情力過強、偶爾因追求完美而延遲出手。',
-        scores: { vitality: 81, wisdom: 93, love: 87, wealth: 86 },
+        scores: { vitality: 62, wisdom: 94, love: 88, wealth: 74 },
         lines: {
           lifeLine: {
             trait: '弧度修長圓潤、28–33 歲段見雙條向上努力支紋',
@@ -139,37 +138,37 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           {
             key: 'jupiter',
             name: '木星丘',
-            level: 88,
+            level: 86,
             note: '食指下微隆有光，主自律理想高、適合掌舵個人品牌。',
           },
           {
             key: 'saturn',
             name: '土星丘',
-            level: 78,
-            note: '平穩不陷，能沉心研究冷門深學，思維克制不浮躁。',
+            level: 64,
+            note: '平緩偏斂，能沉心研究深學，偶爾容易思慮過度而放慢節奏。',
           },
           {
             key: 'apollo',
             name: '太陽丘',
-            level: 91,
+            level: 92,
             note: '無名指下飽滿光潤，審美表現力與貴人賞識度出眾。',
           },
           {
             key: 'mercury',
             name: '水星丘',
-            level: 83,
+            level: 75,
             note: '語言表達精準，善於把抽象靈感轉化為清晰方案。',
           },
           {
             key: 'venus',
             name: '金星丘',
-            level: 84,
-            note: '溫潤有彈性，待人真誠重情義，生命底氣持續回升。',
+            level: 58,
+            note: '偏清瘦柔和，待人真誠重情義，唯體能續航較吃作息與情緒。',
           },
           {
             key: 'luna',
             name: '太陰月丘',
-            level: 92,
+            level: 94,
             note: '飽滿柔潤見靈感紋，直覺、文藝與遠方異地緣分俱旺。',
           },
         ],
@@ -240,7 +239,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌色白润微透粉红，气血匀和；明堂（掌心）微凹聚气，指缝密合少漏隙，属思虑细腻且能守成之质。',
         overallSummary:
           '掌型偏修长、指节匀称且掌上细纹清雅，属典型「木形清秀掌」兼带罕见「金星环半月弧」。你天生对审美、情绪张力与策略极具感知力，不喜粗放硬冲，更擅长用作品气质与专业深度建立护城河。唯一需留心的是共情力过强、偶尔因追求完美而延迟出手。',
-        scores: { vitality: 81, wisdom: 93, love: 87, wealth: 86 },
+        scores: { vitality: 62, wisdom: 94, love: 88, wealth: 74 },
         lines: {
           lifeLine: {
             trait: '弧度修长圆润、28–33 岁段见双条向上努力支纹',
@@ -309,37 +308,37 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           {
             key: 'jupiter',
             name: '木星丘',
-            level: 88,
+            level: 86,
             note: '食指下微隆有光，主自律理想高、适合掌舵个人品牌。',
           },
           {
             key: 'saturn',
             name: '土星丘',
-            level: 78,
-            note: '平稳不陷，能沉心研究冷门深学，思维克制不浮躁。',
+            level: 64,
+            note: '平缓偏敛，能沉心研究深学，偶尔容易思虑过度而放慢节奏。',
           },
           {
             key: 'apollo',
             name: '太阳丘',
-            level: 91,
+            level: 92,
             note: '无名指下饱满光润，审美表现力与贵人赏识度出众。',
           },
           {
             key: 'mercury',
             name: '水星丘',
-            level: 83,
+            level: 75,
             note: '语言表达精准，善于把抽象灵感转化为清晰方案。',
           },
           {
             key: 'venus',
             name: '金星丘',
-            level: 84,
-            note: '温润有弹性，待人真诚重情义，生命底气持续回升。',
+            level: 58,
+            note: '偏清瘦柔和，待人真诚重情义，唯体能续航较吃作息与情绪。',
           },
           {
             key: 'luna',
             name: '太阴月丘',
-            level: 92,
+            level: 94,
             note: '饱满柔润见灵感纹，直觉、文艺与远方异地缘分俱旺。',
           },
         ],
@@ -410,7 +409,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌の色艶は淡い桜色で血色良好。明堂（掌の中央）に穏やかなくぼみがあり、指の隙間も締まり財と品格を保つ質です。',
         overallSummary:
           'すらりとした木型掌に加え、美意識と繊細な魅力を象徴する「金星帯（ヴィーナスリング）」が刻まれています。力押しではなく独自の審美眼と企画力で信頼を築くタイプ。共感力が高いゆえに考えすぎやすい点だけ整えると飛躍が早まります。',
-        scores: { vitality: 81, wisdom: 93, love: 87, wealth: 86 },
+        scores: { vitality: 62, wisdom: 94, love: 88, wealth: 74 },
         lines: {
           lifeLine: {
             trait: '穏やかな弧を描き、28〜33歳頃に上向きの開運支線',
@@ -476,12 +475,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 88, note: '向上心と品格があり、自身の世界観を確立する力。' },
-          { key: 'saturn', name: '土星丘', level: 78, note: '思慮深く落ち着いた研究気質。' },
-          { key: 'apollo', name: '太陽丘', level: 91, note: '美的表現力と人気・紹介運がひときわ豊か。' },
-          { key: 'mercury', name: '水星丘', level: 83, note: '言語化能力が高く、的確な提案が得意。' },
-          { key: 'venus', name: '金星丘', level: 84, note: '温かな愛情と粘り強い回復力の源。' },
-          { key: 'luna', name: '月丘', level: 92, note: '直感・創造性・遠方や発信を通じたご縁が旺盛。' },
+          { key: 'jupiter', name: '木星丘', level: 86, note: '向上心と品格があり、自身の世界観を確立する力。' },
+          { key: 'saturn', name: '土星丘', level: 64, note: '思慮深く落ち着いた気質。考えすぎによる消耗に注意。' },
+          { key: 'apollo', name: '太陽丘', level: 92, note: '美的表現力と人気・紹介運がひときわ豊か。' },
+          { key: 'mercury', name: '水星丘', level: 75, note: '言語化能力が高く、的確な提案が得意。' },
+          { key: 'venus', name: '金星丘', level: 58, note: '繊細で穏やか。十分な睡眠と休息が回復力の鍵。' },
+          { key: 'luna', name: '月丘', level: 94, note: '直感・創造性・遠方や発信を通じたご縁が旺盛。' },
         ],
         rareMarks: [
           {
@@ -538,7 +537,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌肉厚實紅潤富有彈性，四丘均勻隆起；掌心形成封閉清晰的梯形「元寶紋」，屬於典型守財聚庫、承載力強的實幹掌質。',
         overallSummary:
           '掌肉厚實、金星丘與水星丘皆飽滿有力，屬兼具執行魄力與穩健財庫的「火土厚實掌」。你抗壓能力出眾，關鍵時刻敢扛責任，靠實績而非花言巧語服人。早年容易替人操心背鍋，中年後一旦守住合作邊界，資產累積相當扎實。',
-        scores: { vitality: 92, wisdom: 84, love: 78, wealth: 93 },
+        scores: { vitality: 93, wisdom: 78, love: 59, wealth: 95 },
         lines: {
           lifeLine: {
             trait: '弧度寬廣包覆金星丘、線條深厚且內側伴生貴人紋',
@@ -604,12 +603,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 86, note: '領袖擔當感強，具統籌調度與帶團隊氣場。' },
-          { key: 'saturn', name: '土星丘', level: 84, note: '紀律感與耐力扎實，扛得住長週期壓力。' },
-          { key: 'apollo', name: '太陽丘', level: 79, note: '低調務實，靠作品與實績贏得行業信任。' },
-          { key: 'mercury', name: '水星丘', level: 92, note: '商業談判與財務風控嗅覺極為出色。' },
-          { key: 'venus', name: '金星丘', level: 94, note: '厚實紅潤，生命元氣與人脈福澤豐沛。' },
-          { key: 'luna', name: '太陰月丘', level: 76, note: '不空想盲動，偏向以數據和驗證做判斷。' },
+          { key: 'jupiter', name: '木星丘', level: 85, note: '領袖擔當感強，具統籌調度與帶團隊氣場。' },
+          { key: 'saturn', name: '土星丘', level: 74, note: '紀律感與耐力扎實，扛得住長週期壓力。' },
+          { key: 'apollo', name: '太陽丘', level: 61, note: '較偏平低調，不愛張揚，靠實績而非包裝服人。' },
+          { key: 'mercury', name: '水星丘', level: 93, note: '商業談判與財務風控嗅覺極為出色。' },
+          { key: 'venus', name: '金星丘', level: 95, note: '厚實紅潤，生命元氣與人脈福澤豐沛。' },
+          { key: 'luna', name: '太陰月丘', level: 52, note: '較扁平務實，不空想盲動，唯感性表達與柔軟度較弱。' },
         ],
         rareMarks: [
           {
@@ -659,7 +658,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌肉厚实红润富有弹性，四丘均匀隆起；掌心形成封闭清晰的梯形「元宝纹」，属于典型守财聚库、承载力强的实干掌质。',
         overallSummary:
           '掌肉厚实、金星丘与水星丘皆饱满有力，属兼具执行魄力与稳健财库的「火土厚实掌」。你抗压能力出众，关键时刻敢扛责任，靠实绩而非花言巧语服人。早年容易替人操心背锅，中年后一旦守住合作边界，资产累积相当扎实。',
-        scores: { vitality: 92, wisdom: 84, love: 78, wealth: 93 },
+        scores: { vitality: 93, wisdom: 78, love: 59, wealth: 95 },
         lines: {
           lifeLine: {
             trait: '弧度宽广包覆金星丘、线条深厚且内侧伴生贵人纹',
@@ -725,12 +724,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 86, note: '领袖担当感强，具统筹调度与带团队气场。' },
-          { key: 'saturn', name: '土星丘', level: 84, note: '纪律感与耐力扎实，扛得住长周期压力。' },
-          { key: 'apollo', name: '太阳丘', level: 79, note: '低调务实，靠作品与实绩赢得行业信任。' },
-          { key: 'mercury', name: '水星丘', level: 92, note: '商业谈判与财务风控嗅觉极为出色。' },
-          { key: 'venus', name: '金星丘', level: 94, note: '厚实红润，生命元气与人脉福泽丰沛。' },
-          { key: 'luna', name: '太阴月丘', level: 76, note: '不空想盲动，偏向以数据和验证做判断。' },
+          { key: 'jupiter', name: '木星丘', level: 85, note: '领袖担当感强，具统筹调度与带团队气场。' },
+          { key: 'saturn', name: '土星丘', level: 74, note: '纪律感与耐力扎实，扛得住长周期压力。' },
+          { key: 'apollo', name: '太阳丘', level: 61, note: '较偏平低调，不爱张扬，靠实绩而非包装服人。' },
+          { key: 'mercury', name: '水星丘', level: 93, note: '商业谈判与财务风控嗅觉极为出色。' },
+          { key: 'venus', name: '金星丘', level: 95, note: '厚实红润，生命元气与人脉福泽丰沛。' },
+          { key: 'luna', name: '太阴月丘', level: 52, note: '较扁平务实，不空想盲动，唯感性表达与柔软度较弱。' },
         ],
         rareMarks: [
           {
@@ -774,7 +773,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '手のひらに弾力と赤みがあり、中央の明堂に閉じた台形の「元宝紋（財庫）」がくっきり現れる堅実な実業相。',
         overallSummary:
           '金星丘と水星丘がひときわ充実した「火土厚実掌」。プレッシャーに強く、言葉より実績で信頼を勝ち取るリーダー気質です。役割の線引きを明確にするほど中年期以降の財運が安定します。',
-        scores: { vitality: 92, wisdom: 84, love: 78, wealth: 93 },
+        scores: { vitality: 93, wisdom: 78, love: 59, wealth: 95 },
         lines: {
           lifeLine: {
             trait: '金星丘を大きく包む太い弧と内側の二重生命線',
@@ -836,12 +835,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 86, note: '統率力と責任感があり周囲を牽引。' },
-          { key: 'saturn', name: '土星丘', level: 84, note: '粘り強い継続力と規律感。' },
-          { key: 'apollo', name: '太陽丘', level: 79, note: '堅実な実績が静かに評価を呼ぶ。' },
-          { key: 'mercury', name: '水星丘', level: 92, note: '商才・交渉・財務センスが突出。' },
-          { key: 'venus', name: '金星丘', level: 94, note: '充実したバイタリティと温かい人望。' },
-          { key: 'luna', name: '月丘', level: 76, note: '空論より検証を重んじる現実主義。' },
+          { key: 'jupiter', name: '木星丘', level: 85, note: '統率力と責任感があり周囲を牽引。' },
+          { key: 'saturn', name: '土星丘', level: 74, note: '粘り強い継続力と規律感。' },
+          { key: 'apollo', name: '太陽丘', level: 61, note: '控えめで実直。華やかさより実務評価型。' },
+          { key: 'mercury', name: '水星丘', level: 93, note: '商才・交渉・財務センスが突出。' },
+          { key: 'venus', name: '金星丘', level: 95, note: '充実したバイタリティと温かい人望。' },
+          { key: 'luna', name: '月丘', level: 52, note: '極めて現実派。情緒的な寄り添いを少し意識すると吉。' },
         ],
         rareMarks: [
           {
@@ -898,7 +897,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌型方圓勻淨、掌色白皙透澤，土星與太陰月丘俱潤；感情線與智慧線之間正見清晰端正的「神秘十字紋」，主靈性悟性高、遇事冷靜通透。',
         overallSummary:
           '結合了金形掌的果斷條理與水形掌的溫潤彈性，屬於少見的「金水交融掌」。你外表看似從容好相處，實則內心有極清晰的是非尺與直覺雷達，對人性真假一眼看穿。情感上既渴望靈魂同頻，又不願委屈自己失去獨立空間，31 歲後迎來跨城或跨領域的新局。',
-        scores: { vitality: 84, wisdom: 94, love: 88, wealth: 85 },
+        scores: { vitality: 61, wisdom: 95, love: 71, wealth: 86 },
         lines: {
           lifeLine: {
             trait: '弧度流暢勻稱、尾端分出一條清晰斜向月丘的旅行支線',
@@ -964,12 +963,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 85, note: '自尊獨立、重視個人成長與體面生活。' },
-          { key: 'saturn', name: '土星丘', level: 89, note: '沉靜有定力，對深層哲思與規律極具悟性。' },
-          { key: 'apollo', name: '太陽丘', level: 87, note: '氣質溫雅耐看，善於以真誠口碑聚集同頻客群。' },
-          { key: 'mercury', name: '水星丘', level: 90, note: '談吐條理清晰，分析與變現思維俱佳。' },
-          { key: 'venus', name: '金星丘', level: 82, note: '情感溫潤有度，重精神契合勝過表面熱鬧。' },
-          { key: 'luna', name: '太陰月丘', level: 91, note: '直覺敏銳且異地遠方緣旺，利跨城與線上發展。' },
+          { key: 'jupiter', name: '木星丘', level: 76, note: '自尊獨立、重視個人成長與體面生活。' },
+          { key: 'saturn', name: '土星丘', level: 91, note: '沉靜有定力，對深層哲思與規律極具悟性。' },
+          { key: 'apollo', name: '太陽丘', level: 83, note: '氣質溫雅耐看，善於以真誠口碑聚集同頻客群。' },
+          { key: 'mercury', name: '水星丘', level: 89, note: '談吐條理清晰，分析與變現思維俱佳。' },
+          { key: 'venus', name: '金星丘', level: 59, note: '情感克制有邊界，慢熱且容易消耗在獨自思考裡。' },
+          { key: 'luna', name: '太陰月丘', level: 94, note: '直覺敏銳且異地遠方緣旺，利跨城與線上發展。' },
         ],
         rareMarks: [
           {
@@ -1020,7 +1019,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '掌型方圆匀净、掌色白皙透泽，土星与太阴月丘俱润；感情线与智慧线之间正见清晰端正的「神秘十字纹」，主灵性悟性高、遇事冷静通透。',
         overallSummary:
           '结合了金形掌的果断条理与水形掌的温润弹性，属于少见的「金水交融掌」。你外表看似从容好相处，实则内心有极清晰的是非尺与直觉雷达，对人性真假一眼看穿。情感上既渴望灵魂同频，又不愿委屈自己失去独立空间，31 岁后迎来跨城或跨领域的新局。',
-        scores: { vitality: 84, wisdom: 94, love: 88, wealth: 85 },
+        scores: { vitality: 61, wisdom: 95, love: 71, wealth: 86 },
         lines: {
           lifeLine: {
             trait: '弧度流畅匀称、尾端分出一条清晰斜向月丘的旅行支线',
@@ -1086,12 +1085,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 85, note: '自尊独立、重视个人成长与体面生活。' },
-          { key: 'saturn', name: '土星丘', level: 89, note: '沉静有定力，对深层哲思与规律极具悟性。' },
-          { key: 'apollo', name: '太阳丘', level: 87, note: '气质温雅耐看，善于以真诚口碑聚集同频客群。' },
-          { key: 'mercury', name: '水星丘', level: 90, note: '谈吐条理清晰，分析与变现思维俱佳。' },
-          { key: 'venus', name: '金星丘', level: 82, note: '情感温润有度，重精神契合胜过表面热闹。' },
-          { key: 'luna', name: '太阴月丘', level: 91, note: '直觉敏锐且异地远方缘旺，利跨城与线上发展。' },
+          { key: 'jupiter', name: '木星丘', level: 76, note: '自尊独立、重视个人成长与体面生活。' },
+          { key: 'saturn', name: '土星丘', level: 91, note: '沉静有定力，对深层哲思与规律极具悟性。' },
+          { key: 'apollo', name: '太阳丘', level: 83, note: '气质温雅耐看，善于以真诚口碑聚集同频客群。' },
+          { key: 'mercury', name: '水星丘', level: 89, note: '谈吐条理清晰，分析与变现思维俱佳。' },
+          { key: 'venus', name: '金星丘', level: 59, note: '情感克制有边界，慢热且容易消耗在独自思考里。' },
+          { key: 'luna', name: '太阴月丘', level: 94, note: '直觉敏锐且异地远方缘旺，利跨城与线上发展。' },
         ],
         rareMarks: [
           {
@@ -1142,7 +1141,7 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           '端正な掌型に透明感のある肌艶。感情線と知能線のちょうど中央に均整の取れた「神秘十字線」が刻まれる稀有な洞察相です。',
         overallSummary:
           '金型の論理性としなやかな水型の感性を兼ね備えた「金水交融掌」。穏やかな物腰の内側に鋭い観察眼を秘め、人や物事の本質を見抜く力に優れます。31歳前後から拠点や働き方を広げ、遠方やオンラインのご縁で運気が大きく開けます。',
-        scores: { vitality: 84, wisdom: 94, love: 88, wealth: 85 },
+        scores: { vitality: 61, wisdom: 95, love: 71, wealth: 86 },
         lines: {
           lifeLine: {
             trait: '滑らかな弧の下部から月丘へ伸びる明瞭な旅行線',
@@ -1203,12 +1202,12 @@ const SAMPLE_CASES: SamplePalmCase[] = [
           },
         ],
         mounts: [
-          { key: 'jupiter', name: '木星丘', level: 85, note: '自立心と品位があり、納得いく生き方を選ぶ力。' },
-          { key: 'saturn', name: '土星丘', level: 89, note: '深い思索力と揺るがない精神的支柱。' },
-          { key: 'apollo', name: '太陽丘', level: 87, note: '落ち着いた華やぎで共感者を惹きつける。' },
-          { key: 'mercury', name: '水星丘', level: 90, note: '言語化・分析・収益設計のバランスが秀逸。' },
-          { key: 'venus', name: '金星丘', level: 82, note: '静かで深い思いやりと誠実な愛情。' },
-          { key: 'luna', name: '月丘', level: 91, note: '直感と遠方運が豊かで、旅や発信が開運の鍵。' },
+          { key: 'jupiter', name: '木星丘', level: 76, note: '自立心と品位があり、納得いく生き方を選ぶ力。' },
+          { key: 'saturn', name: '土星丘', level: 91, note: '深い思索力と揺るがない精神的支柱。' },
+          { key: 'apollo', name: '太陽丘', level: 83, note: '落ち着いた華やぎで共感者を惹きつける。' },
+          { key: 'mercury', name: '水星丘', level: 89, note: '言語化・分析・収益設計のバランスが秀逸。' },
+          { key: 'venus', name: '金星丘', level: 59, note: '慎重で境界線が明確。心身を温める習慣が吉。' },
+          { key: 'luna', name: '月丘', level: 94, note: '直感と遠方運が豊かで、旅や発信が開運の鍵。' },
         ],
         rareMarks: [
           {
@@ -1246,19 +1245,104 @@ function isSafeHttpUrl(url: string | undefined): url is string {
   return Boolean(url && /^https?:\/\//i.test(url.trim()));
 }
 
+interface PalmErrorNotice {
+  title: string;
+  detail: string;
+  canReselect?: boolean;
+  stamp: number;
+}
+
+const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_ORIGINAL_FILE_BYTES = 20 * 1024 * 1024; // 20 MB before client resize
+const MIN_IMAGE_DIM = 320;
+
 /**
- * Downscales any selected image client-side to <= 1280px JPEG so mobile photos
- * upload fast while preserving fine creases like Girdle of Venus and Sun Line.
+ * Validates format, size, and minimum resolution, then downscales client-side
+ * to <= 1080px JPEG so mobile photos upload fast while preserving fine creases.
  */
-function compressPalmImageFile(file: File): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
+function compressPalmImageFile(
+  file: File,
+  lang: Lang
+): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
+  const errCopy = (titleTw: string, titleCn: string, titleJa: string, detailTw: string, detailCn: string, detailJa: string) => ({
+    title: lang === 'ja-JP' ? titleJa : lang === 'zh-CN' ? titleCn : titleTw,
+    detail: lang === 'ja-JP' ? detailJa : lang === 'zh-CN' ? detailCn : detailTw,
+  });
+
   return new Promise((resolve, reject) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const isSupportedType =
+      (file.type && SUPPORTED_IMAGE_TYPES.has(file.type.toLowerCase())) ||
+      (!file.type && ['jpg', 'jpeg', 'png', 'webp'].includes(ext));
+
+    if (!isSupportedType) {
+      reject(
+        errCopy(
+          '圖片格式不支援',
+          '图片格式不支持',
+          '画像形式が非対応です',
+          '僅支援 JPG、PNG 或 WebP 照片。若使用 iPhone HEIC 原圖，請先截圖或轉存為 JPG 後再上傳。',
+          '仅支持 JPG、PNG 或 WebP 照片。若使用 iPhone HEIC 原图，请先截图或转存为 JPG 后再上传。',
+          'JPG・PNG・WebP形式のみ対応しています。HEIC形式の場合はスクリーンショットまたはJPG変換後にアップロードしてください。'
+        )
+      );
+      return;
+    }
+
+    if (file.size > MAX_ORIGINAL_FILE_BYTES) {
+      reject(
+        errCopy(
+          '照片檔案過大',
+          '照片文件过大',
+          'ファイルサイズが大きすぎます',
+          '單張照片請小於 20MB，建議重新用手機相機拍攝或截圖後再上傳。',
+          '单张照片请小于 20MB，建议重新用手机相机拍摄或截图后再上传。',
+          '1枚あたり20MB以下の画像を選択してください。'
+        )
+      );
+      return;
+    }
+
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('無法讀取圖片檔案'));
+    reader.onerror = () =>
+      reject(
+        errCopy(
+          '照片讀取失敗',
+          '照片读取失败',
+          '画像の読み込みに失敗しました',
+          '瀏覽器無法讀取此圖片檔案，請確認相簿權限或重新選擇一張照片。',
+          '浏览器无法读取此图片文件，请确认相册权限或重新选择一张照片。',
+          'ブラウザで画像を読み込めませんでした。別の写真を選び直してください。'
+        )
+      );
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('圖片格式不支援，請選擇 JPG / PNG / WebP'));
+      img.onerror = () =>
+        reject(
+          errCopy(
+            '圖片已損毀或格式不相容',
+            '图片已损坏或格式不兼容',
+            '画像をデコードできません',
+            '無法解析此照片，請重新拍攝清晰的 JPG / PNG 展開手掌照片後上傳。',
+            '无法解析此照片，请重新拍摄清晰的 JPG / PNG 展开手掌照片后上传。',
+            'この写真は開けませんでした。鮮明なJPG/PNG形式の手のひら写真を選び直してください。'
+          )
+        );
       img.onload = () => {
-        const maxDim = 1280;
+        if (img.width < MIN_IMAGE_DIM || img.height < MIN_IMAGE_DIM) {
+          reject(
+            errCopy(
+              '照片解析度過低',
+              '照片分辨率过低',
+              '解像度が低すぎます',
+              `目前圖片僅 ${img.width}×${img.height}px，過於模糊無法辨識金星環與細紋，請上傳原圖（建議寬高大於 600px）。`,
+              `当前图片仅 ${img.width}×${img.height}px，过于模糊无法识别金星环与细纹，请上传原图（建议宽高大于 600px）。`,
+              `現在の画像は ${img.width}×${img.height}px と小さいため細紋を読み取れません。より鮮明な原寸写真をアップロードしてください。`
+            )
+          );
+          return;
+        }
+        const maxDim = 1080;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           const ratio = Math.min(maxDim / width, maxDim / height);
@@ -1270,14 +1354,36 @@ function compressPalmImageFile(file: File): Promise<{ base64: string; mimeType: 
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('瀏覽器畫布不可用'));
+          reject(
+            errCopy(
+              '瀏覽器圖片處理失敗',
+              '浏览器图片处理失败',
+              '画像の変換に失敗しました',
+              '目前瀏覽器畫布不可用，請重新整理頁面或更換瀏覽器再試。',
+              '当前浏览器画布不可用，请刷新页面或更换浏览器重试。',
+              'ブラウザの画像処理機能が利用できません。ページを再読み込みしてお試しください。'
+            )
+          );
           return;
         }
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
         const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+        if (base64.length < 200) {
+          reject(
+            errCopy(
+              '圖片壓縮異常',
+              '图片压缩异常',
+              '画像の処理に失敗しました',
+              '生成的圖片資料為空，請重新選擇或拍攝照片後上傳。',
+              '生成的图片数据为空，请重新选择或拍摄照片后上传。',
+              '画像データを生成できませんでした。写真を選び直してください。'
+            )
+          );
+          return;
+        }
         resolve({ base64, mimeType: 'image/jpeg', previewUrl: dataUrl });
       };
       img.src = String(reader.result || '');
@@ -1302,8 +1408,10 @@ function SongPalmDiagramSvg({
   const marriageState = auxPresence('marriageLine');
   const braceletState = auxPresence('braceletLine');
 
-  const isRight = handSide === 'right';
-  const mountLabels = isRight
+  // Base SVG path has thumb on the LEFT (anatomically a RIGHT palm facing viewer).
+  // Mirror horizontally only when rendering the LEFT palm (thumb on the RIGHT).
+  const isLeft = handSide === 'left';
+  const mountLabels = isLeft
     ? [
         { x: 112, y: 100, ch: '木' },
         { x: 96, y: 97, ch: '土' },
@@ -1333,7 +1441,7 @@ function SongPalmDiagramSvg({
       <circle cx="90" cy="116" r="68" stroke="#EAE2D5" strokeWidth="0.75" />
 
       {/* Mirrored hand geometry group so right/left palm stay anatomically true while Kanji labels stay upright */}
-      <g transform={isRight ? 'translate(180 0) scale(-1 1)' : undefined}>
+      <g transform={isLeft ? 'translate(180 0) scale(-1 1)' : undefined}>
         {/* Minimalist Song ink-line open palm silhouette */}
         <path
           d="M56 190 C52 170 46 155 44 134 C41 114 31 102 25 90 C21 82 28 76 35 83 C42 90 48 100 54 108 L54 54 C54 44 65 44 66 54 L68 96 L73 38 C74 28 86 28 86 38 L87 93 L95 34 C96 24 108 24 108 35 L106 94 L117 48 C119 39 130 42 128 52 L119 106 C125 128 123 158 114 190 Z"
@@ -1347,8 +1455,8 @@ function SongPalmDiagramSvg({
         <path
           d="M71 97 C80 107 96 107 109 98"
           stroke="#8C4A5E"
-          strokeWidth={venusState === 'clear' ? '1.8' : '1.15'}
-          strokeOpacity={venusState === 'clear' ? 0.92 : venusState === 'faint' ? 0.48 : 0.16}
+          strokeWidth={venusState === 'clear' ? '1.9' : '1.3'}
+          strokeOpacity={venusState === 'clear' ? 0.94 : venusState === 'faint' ? 0.62 : 0.22}
           strokeDasharray={venusState === 'clear' ? undefined : '2.5 2.5'}
           strokeLinecap="round"
         />
@@ -1365,8 +1473,8 @@ function SongPalmDiagramSvg({
         <path
           d="M121 107 L113 108 M120 111 L114 111.5"
           stroke="#B25749"
-          strokeWidth="1.2"
-          strokeOpacity={marriageState === 'absent' ? 0.2 : 0.72}
+          strokeWidth="1.3"
+          strokeOpacity={marriageState === 'absent' ? 0.24 : marriageState === 'faint' ? 0.58 : 0.85}
           strokeLinecap="round"
         />
 
@@ -1399,8 +1507,8 @@ function SongPalmDiagramSvg({
         <path
           d="M101 142 C101 128 102 114 102 102"
           stroke="#B88433"
-          strokeWidth={sunState === 'clear' ? '1.65' : '1.15'}
-          strokeOpacity={sunState === 'clear' ? 0.92 : sunState === 'faint' ? 0.52 : 0.18}
+          strokeWidth={sunState === 'clear' ? '1.75' : '1.25'}
+          strokeOpacity={sunState === 'clear' ? 0.94 : sunState === 'faint' ? 0.62 : 0.22}
           strokeLinecap="round"
         />
 
@@ -1408,8 +1516,8 @@ function SongPalmDiagramSvg({
         <path
           d="M93 162 C100 148 108 132 114 114"
           stroke="#3B6E6C"
-          strokeWidth={mercuryState === 'clear' ? '1.55' : '1.1'}
-          strokeOpacity={mercuryState === 'clear' ? 0.9 : mercuryState === 'faint' ? 0.5 : 0.18}
+          strokeWidth={mercuryState === 'clear' ? '1.65' : '1.2'}
+          strokeOpacity={mercuryState === 'clear' ? 0.92 : mercuryState === 'faint' ? 0.62 : 0.22}
           strokeDasharray={mercuryState === 'clear' ? undefined : '2 2.5'}
           strokeLinecap="round"
         />
@@ -1418,8 +1526,8 @@ function SongPalmDiagramSvg({
         <path
           d="M60 194 C78 197 96 197 112 194 M62 200 C78 203 96 203 110 200"
           stroke="#8B7E6D"
-          strokeWidth="1.2"
-          strokeOpacity={braceletState === 'absent' ? 0.25 : 0.72}
+          strokeWidth="1.25"
+          strokeOpacity={braceletState === 'absent' ? 0.28 : braceletState === 'faint' ? 0.58 : 0.8}
           strokeLinecap="round"
         />
       </g>
@@ -1451,6 +1559,7 @@ export function PalmReadingPageView({
   onGoZiwei,
 }: PalmReadingPageViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const reportFolioRef = useRef<HTMLDivElement | null>(null);
 
   const [codeInput, setCodeInput] = useState('');
   const [verifyingCode, setVerifyingCode] = useState(false);
@@ -1464,19 +1573,29 @@ export function PalmReadingPageView({
   // Upload & analysis state
   const [handSide, setHandSide] = useState<PalmHandSide>('right');
   const [gender, setGender] = useState<'female' | 'male'>('female');
-  const [focusArea, setFocusArea] = useState<PalmFocusArea>('overall');
   const [imagePayload, setImagePayload] = useState<{
     base64: string;
     mimeType: string;
     previewUrl: string;
   } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
-  const [analyzeError, setAnalyzeError] = useState('');
+  const [analyzeError, setAnalyzeError] = useState<PalmErrorNotice | null>(null);
 
   // Report viewer: either user's generated report or one of the 3 authentic samples
   const [userReport, setUserReport] = useState<PalmReadingReport | null>(null);
   const [selectedView, setSelectedView] = useState<'sample-0' | 'sample-1' | 'sample-2' | 'mine'>('sample-0');
   const [copiedReport, setCopiedReport] = useState(false);
+  const [completionBanner, setCompletionBanner] = useState<{
+    elementType: string;
+    stamp: number;
+  } | null>(null);
+  const [justGeneratedKey, setJustGeneratedKey] = useState<number>(0);
+
+  useEffect(() => {
+    if (!completionBanner) return;
+    const timer = window.setTimeout(() => setCompletionBanner(null), 4800);
+    return () => window.clearTimeout(timer);
+  }, [completionBanner]);
 
   useEffect(() => {
     if (!guideLightboxOpen) return;
@@ -1537,6 +1656,13 @@ export function PalmReadingPageView({
           '美肌フィルターや加工はオフ（細紋が消えないように）',
         ],
         guideDonts: '逆光・強い影・手の丸めすぎ・美肌加工は細紋を識別できない原因になります。',
+        guideSampleCaption: '見本：右手のひら（親指が左）',
+        handGuideTitle: '左手と右手、どちらを撮る？',
+        handGuideRight: '右手（利き手・後天現況）：現在の仕事・財運・恋愛傾向と今後の流れ（初めての方は右手がおすすめ・見本も右手）。',
+        handGuideLeft: '左手（非利き手・先天素質）：生まれ持った気質・内面の感性・本来のポテンシャル（左利きの方は左右逆）。',
+        handGuideTip: '上の「撮影する手」の選択と実際に撮った手を一致させ、自撮り鏡像反転はオフにしてください。',
+        handActiveHintRight: '右手を選択中：現在の仕事・財運・恋愛の流れを重視（親指が左）',
+        handActiveHintLeft: '左手を選択中：先天的な素質・内面の気質を重視（親指が右）',
         uploadPrompt: '見本を参考に手のひら写真を選択（JPG / PNG）',
         uploadHint: '自然光・無加工・手首線まで収めた写真が最も高精度です。',
         reselectPhoto: '写真を選び直す',
@@ -1623,6 +1749,13 @@ export function PalmReadingPageView({
           '务必关闭美颜/磨皮滤镜，保留金星环、太阳线等微细纹理',
         ],
         guideDonts: '请避免：逆光阴影、美颜磨皮、单手倾斜反光或仅拍局部掌心（系统识别不清晰时将提示重拍，不扣除次数）。',
+        guideSampleCaption: '示范：右手掌心（大拇指朝左）',
+        handGuideTitle: '拍左手还是右手？左右手选择说明',
+        handGuideRight: '右手（惯用手 · 后天现况）：看当下事业财运、现阶段感情与 30 岁后走向（首次测算推荐优先拍右手；上图范例即为右手）。',
+        handGuideLeft: '左手（非惯用手 · 先天底色）：看天生潜质、原局性格与内在情感底色（左撇子左右手互换；亦可搭配“男左女右”对照）。',
+        handGuideTip: '请确保上方「拍摄手别」与所拍手掌一致，并使用后置镜头拍摄（避免前置自拍镜像翻转）。',
+        handActiveHintRight: '已选右手：侧重当下事业财运与现实走向（掌心朝镜头时大拇指朝左）',
+        handActiveHintLeft: '已选左手：侧重先天潜质与内在情感底色（掌心朝镜头时大拇指朝右）',
         uploadPrompt: '对照示例，点击选择或拍摄展开手掌照片',
         uploadHint: '支持 JPG / PNG / WebP，建议使用手机原相机自然光平拍。',
         reselectPhoto: '重新选择照片',
@@ -1708,6 +1841,13 @@ export function PalmReadingPageView({
         '務必關閉美顏／磨皮濾鏡，保留金星環、太陽線等微細紋理',
       ],
       guideDonts: '請避免：逆光陰影、美顏磨皮、單手傾斜反光或僅拍局部掌心（系統識別不清晰時將提示重拍，不扣除次數）。',
+      guideSampleCaption: '示範：右手掌心（大拇指朝左）',
+      handGuideTitle: '拍左手還是右手？左右手選擇說明',
+      handGuideRight: '右手（慣用手 · 後天現況）：看當下事業財運、現階段感情與 30 歲後走向（首次測算推薦優先拍右手；上圖範例即為右手）。',
+      handGuideLeft: '左手（非慣用手 · 先天底色）：看天生潛質、原局性格與內在情感底色（左撇子左右手互換；亦可搭配「男左女右」對照）。',
+      handGuideTip: '請確保上方「拍攝手別」與所拍手掌一致，並使用後置鏡頭拍攝（避免前置自拍鏡像翻轉）。',
+      handActiveHintRight: '已選右手：側重當下事業財運與現實走向（掌心朝鏡頭時大拇指朝左）',
+      handActiveHintLeft: '已選左手：側重先天潛質與內在情感底色（掌心朝鏡頭時大拇指朝右）',
       uploadPrompt: '對照示例，點擊選擇或拍攝展開手掌照片',
       uploadHint: '支援 JPG / PNG / WebP，建議使用手機原相機自然光平拍。',
       reselectPhoto: '重新選擇照片',
@@ -1802,7 +1942,7 @@ export function PalmReadingPageView({
       }
       setVerifiedCode(data.code || trimmed.toUpperCase());
       setRemainingUses(data.remainingUses ?? 1);
-      setAnalyzeError('');
+      setAnalyzeError(null);
     } catch {
       setCodeError('網路連線異常，請稍後重試');
     } finally {
@@ -1812,55 +1952,183 @@ export function PalmReadingPageView({
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input value so re-selecting the same photo after an error triggers onChange again
+    e.target.value = '';
     if (!file) return;
-    setAnalyzeError('');
+    setAnalyzeError(null);
     try {
-      const compressed = await compressPalmImageFile(file);
+      const compressed = await compressPalmImageFile(file, lang);
       setImagePayload(compressed);
     } catch (err) {
-      setAnalyzeError(err instanceof Error ? err.message : '無法讀取圖片，請換一張清晰的 JPG/PNG 照片');
+      const structured =
+        err && typeof err === 'object' && 'title' in err && 'detail' in err
+          ? (err as { title: string; detail: string })
+          : {
+              title: lang === 'ja-JP' ? 'アップロードに失敗しました' : lang === 'zh-CN' ? '照片上传失败' : '照片上傳失敗',
+              detail:
+                err instanceof Error
+                  ? err.message
+                  : lang === 'ja-JP'
+                    ? '鮮明な JPG / PNG 写真を選び直してください。'
+                    : lang === 'zh-CN'
+                      ? '无法读取图片，请换一张清晰的 JPG / PNG 手掌照片重试。'
+                      : '無法讀取圖片，請換一張清晰的 JPG / PNG 手掌照片重試。',
+            };
+      setAnalyzeError({
+        title: structured.title,
+        detail: structured.detail,
+        canReselect: true,
+        stamp: Date.now(),
+      });
     }
   };
 
   const handleAnalyzePalm = async () => {
     if (!verifiedCode || !imagePayload || analyzing) return;
     setAnalyzing(true);
-    setAnalyzeError('');
+    setAnalyzeError(null);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 65000);
     try {
       const res = await fetch('/api/palm/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           code: verifiedCode,
           imageBase64: imagePayload.base64,
           mimeType: imagePayload.mimeType,
           handSide,
           gender,
-          focusArea,
+          focusArea: 'overall',
           lang,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         ok?: boolean;
         report?: PalmReadingReport;
         remainingUses?: number;
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        // Non-JSON response (e.g. proxy 504 timeout or 413 payload limit)
+      }
       if (!res.ok || !data.ok || !data.report) {
-        setAnalyzeError(data.error || '掌紋分析未完成，請對照標準拍攝示例重拍清晰照片後再試');
+        let title =
+          lang === 'ja-JP' ? '解析を完了できませんでした' : lang === 'zh-CN' ? '掌纹解析未完成' : '掌紋解析未完成';
+        let detail =
+          data.error ||
+          (lang === 'ja-JP'
+            ? '標準見本を参考に、明るい場所で撮り直してお試しください（回数は消費されません）。'
+            : lang === 'zh-CN'
+              ? '请对照标准拍摄示例重拍清晰掌心照片后再试（本次不扣除解锁次数）。'
+              : '請對照標準拍攝示例重拍清晰掌心照片後再試（本次不扣除解鎖次數）。');
+        let canReselect = false;
+
+        if (res.status === 422) {
+          title =
+            lang === 'ja-JP'
+              ? '手のひら写真が鮮明に認識できませんでした（回数未消費）'
+              : lang === 'zh-CN'
+                ? '手掌照片未通过清晰度核验（未扣除次数）'
+                : '手掌照片未通過清晰度核驗（未扣除次數）';
+          canReselect = true;
+        } else if (res.status === 413 || res.status === 400) {
+          title =
+            lang === 'ja-JP'
+              ? '画像のアップロードに失敗しました（回数未消費）'
+              : lang === 'zh-CN'
+                ? '照片上传失败（未扣除次数）'
+                : '照片上傳失敗（未扣除次數）';
+          if (res.status === 413 && !data.error) {
+            detail =
+              lang === 'ja-JP'
+                ? '画像データが大きすぎます。別の写真を選ぶかスクリーンショットでお試しください。'
+                : lang === 'zh-CN'
+                  ? '照片体积过大，请重新选择或截图后再上传（本次不会扣除解锁次数）。'
+                  : '照片體積過大，請重新選擇或截圖後再上傳（本次不會扣除解鎖次數）。';
+          }
+          canReselect = true;
+        } else if (res.status === 403 || res.status === 404) {
+          title =
+            lang === 'ja-JP'
+              ? 'アンロックコードが利用できません'
+              : lang === 'zh-CN'
+                ? '解锁码暂不可用'
+                : '解鎖碼暫不可用';
+        } else if (res.status === 429) {
+          title =
+            lang === 'ja-JP'
+              ? 'リクエストが集中しています（回数未消費）'
+              : lang === 'zh-CN'
+                ? '请求过于频繁（未扣除次数）'
+                : '請求過於頻繁（未扣除次數）';
+        } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+          title =
+            lang === 'ja-JP'
+              ? 'AI解析が一時的に混み合っています（回数未消費）'
+              : lang === 'zh-CN'
+                ? 'AI 辨识服务暂时高峰忙碌（未扣除次数）'
+                : 'AI 辨識服務暫時高峰忙碌（未扣除次數）';
+          if (!data.error) {
+            detail =
+              lang === 'ja-JP'
+                ? '数秒待ってからもう一度解析ボタンを押してください。'
+                : lang === 'zh-CN'
+                  ? '请稍候数秒后重新点击分析，本次不会扣除解锁次数。'
+                  : '請稍候數秒後重新點擊分析，本次不會扣除解鎖次數。';
+          }
+        }
+
+        setAnalyzeError({ title, detail, canReselect, stamp: Date.now() });
         if (typeof data.remainingUses === 'number') {
           setRemainingUses(data.remainingUses);
         }
         return;
       }
+
+      const nowStamp = Date.now();
       setUserReport(data.report);
       setSelectedView('mine');
+      setJustGeneratedKey(nowStamp);
+      setCompletionBanner({
+        elementType: data.report.handElementType,
+        stamp: nowStamp,
+      });
       if (typeof data.remainingUses === 'number') {
         setRemainingUses(data.remainingUses);
       }
-    } catch {
-      setAnalyzeError('連線逾時或網路異常，請重新點擊分析（本次不會扣除解鎖次數）');
+      // Smoothly scroll the newly generated Song Xuan-paper folio into view
+      window.setTimeout(() => {
+        reportFolioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 160);
+    } catch (err) {
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
+      setAnalyzeError({
+        title: isAbort
+          ? lang === 'ja-JP'
+            ? '解析がタイムアウトしました（回数未消費）'
+            : lang === 'zh-CN'
+              ? '分析请求超时（未扣除次数）'
+              : '分析請求逾時（未扣除次數）'
+          : lang === 'ja-JP'
+            ? 'ネットワーク接続エラー（回数未消費）'
+            : lang === 'zh-CN'
+              ? '上传或网络连接异常（未扣除次数）'
+              : '上傳或網路連線異常（未扣除次數）',
+        detail:
+          lang === 'ja-JP'
+            ? '通信状態を確認のうえ、もう一度解析ボタンを押してください（回数は消費されません）。'
+            : lang === 'zh-CN'
+              ? '请检查当前网络是否稳定，稍候片刻重新点击分析即可（本次不会扣除解锁次数）。'
+              : '請檢查目前網路是否穩定，稍候片刻重新點擊分析即可（本次不會扣除解鎖次數）。',
+        stamp: Date.now(),
+      });
     } finally {
+      window.clearTimeout(timeoutId);
       setAnalyzing(false);
     }
   };
@@ -1995,8 +2263,8 @@ export function PalmReadingPageView({
           <span className="pointer-events-none absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#FCFBF8]/85" />
           <span className="pointer-events-none absolute bottom-2 left-2 w-3.5 h-3.5 border-b-2 border-l-2 border-[#FCFBF8]/85" />
           <span className="pointer-events-none absolute bottom-2 right-2 w-3.5 h-3.5 border-b-2 border-r-2 border-[#FCFBF8]/85" />
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1D1B]/65 via-[#1E1D1B]/20 to-transparent px-2 py-1.5 text-[10px] font-medium text-[#FCFBF8] text-center">
-            {lang === 'ja-JP' ? '標準撮影見本（クリック拡大）' : lang === 'zh-CN' ? '标准拍手范例（点击放大）' : '標準拍手範例（點擊放大）'}
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1D1B]/72 via-[#1E1D1B]/28 to-transparent px-2 py-1.5 text-[10px] font-medium text-[#FCFBF8] text-center leading-tight">
+            {ui.guideSampleCaption}
           </span>
         </button>
 
@@ -2015,11 +2283,95 @@ export function PalmReadingPageView({
           </p>
         </div>
       </div>
+
+      {/* Left vs Right Hand Shooting Explanation */}
+      <div className="rounded-xl bg-[#F4EFE6]/85 border border-[#E5DDD0] px-3.5 py-3 space-y-1.5 text-[11px] text-[#4A463F] leading-relaxed">
+        <div className="font-serif font-semibold text-[#1E1D1B] text-[11.5px]">
+          {ui.handGuideTitle}
+        </div>
+        <p>
+          <span className="font-medium text-[#2E5E44]">• </span>
+          {ui.handGuideRight}
+        </p>
+        <p>
+          <span className="font-medium text-[#8C6432]">• </span>
+          {ui.handGuideLeft}
+        </p>
+        <p className="pt-1 border-t border-[#E6DFD2] text-[10.5px] text-[#7A7367]">
+          {ui.handGuideTip}
+        </p>
+      </div>
     </section>
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 relative">
+      {/* Floating Song-Style Seal Completion Banner Toast */}
+      {completionBanner && (
+        <div
+          key={completionBanner.stamp}
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md animate-completion-toast no-print"
+        >
+          <div className="rounded-2xl bg-[#FCFBF8]/96 backdrop-blur-md border border-[#C99B92] shadow-[0_14px_40px_rgba(30,29,27,0.14)] px-4 py-3.5 flex items-center gap-3.5">
+            {/* Animated Cinnabar Seal Stamp */}
+            <div className="relative w-10 h-10 shrink-0 flex items-center justify-center">
+              <span
+                className="absolute inset-0 rounded-full border border-dashed border-[#B25749]/45 celestial-spin-halo"
+                aria-hidden="true"
+              />
+              <div className="w-8 h-8 rounded-md bg-[#B25749] text-[#FCFBF8] font-serif text-xs font-semibold flex items-center justify-center animate-seal-stamp shadow-xs">
+                {lang === 'ja-JP' ? '成' : '成'}
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <div className="text-xs sm:text-[13px] font-serif font-semibold text-[#1E1D1B] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+                <span>
+                  {lang === 'ja-JP'
+                    ? '《手相精批初診書》が落印完成しました'
+                    : lang === 'zh-CN'
+                      ? '《手相精批初诊书》已落印生成！'
+                      : '《手相精批初診書》已落印生成！'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#6A655D] truncate mt-0.5">
+                {completionBanner.elementType} ·{' '}
+                {lang === 'ja-JP'
+                  ? '全五巻の鑑定結果をご確認ください'
+                  : lang === 'zh-CN'
+                    ? '全五卷掌纹精析已为您展开'
+                    : '全五卷掌紋精析已為您展開'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedView('mine');
+                  reportFolioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  setCompletionBanner(null);
+                }}
+                className="h-7 px-2.5 rounded-lg bg-[#B25749] hover:bg-[#9C493C] text-[#FCFBF8] text-[11px] font-medium cursor-pointer transition-colors"
+              >
+                {lang === 'ja-JP' ? '見る' : lang === 'zh-CN' ? '查看' : '查看'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompletionBanner(null)}
+                className="p-1 rounded-lg text-[#8A8277] hover:text-[#1E1D1B] cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top 2-Column Editorial Split: Left Unlock/Upload + Photo Guide | Right Luxury Song Xuan-Paper Folio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
         {/* LEFT COLUMN: Value Proposition + Paid Unlock Gate / Upload Studio + Standard Photo Compliance Guide */}
@@ -2224,27 +2576,9 @@ export function PalmReadingPageView({
                   </div>
                 </div>
               </div>
-
-              {/* Focus Area Selector */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] text-[#6A655D] block">{ui.focusLabel}</span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(['overall', 'love', 'career', 'turning'] as PalmFocusArea[]).map((area) => (
-                    <button
-                      key={area}
-                      type="button"
-                      onClick={() => setFocusArea(area)}
-                      className={`h-8 px-2.5 rounded-lg text-[11px] transition-colors cursor-pointer ${
-                        focusArea === area
-                          ? 'bg-[#1E1D1B] text-[#FCFBF8] font-medium'
-                          : 'bg-[#F3EFE7] text-[#5C574F] hover:text-[#1E1D1B]'
-                      }`}
-                    >
-                      {ui.focusOpts[area]}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <p className="text-[11px] text-[#7A7367] -mt-1.5 leading-relaxed">
+                {handSide === 'right' ? ui.handActiveHintRight : ui.handActiveHintLeft}
+              </p>
 
               {/* Palm Photo Upload Zone */}
               <input
@@ -2273,7 +2607,8 @@ export function PalmReadingPageView({
                   />
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <div className="text-xs font-medium text-[#1E1D1B]">
-                      {handSide === 'left' ? ui.leftHand : ui.rightHand} · 已就緒
+                      {handSide === 'left' ? ui.leftHand : ui.rightHand} ·{' '}
+                      {lang === 'ja-JP' ? '準備完了' : lang === 'zh-CN' ? '已就绪' : '已就緒'}
                     </div>
                     <p className="text-[11px] text-[#6A655D]">
                       {lang === 'ja-JP'
@@ -2295,9 +2630,56 @@ export function PalmReadingPageView({
               )}
 
               {analyzeError && (
-                <div className="rounded-xl bg-[#FDEEEB] border border-[#E7C0B8] px-3 py-2.5 text-xs text-[#9C3D31] flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{analyzeError}</span>
+                <div
+                  key={analyzeError.stamp}
+                  role="alert"
+                  className="animate-error-shake rounded-xl bg-[#FDEEEB] border border-[#E2B5AC] px-3.5 py-3 text-xs text-[#8E352A] flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B25749]" />
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="font-semibold text-[#7A2B21]">{analyzeError.title}</div>
+                    <p className="text-[11.5px] leading-relaxed text-[#8E352A]/95">{analyzeError.detail}</p>
+                    {analyzeError.canReselect && (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="pt-0.5 text-[11px] font-medium text-[#B25749] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Upload className="w-3 h-3" />
+                        <span>{ui.reselectPhoto}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {justGeneratedKey > 0 && userReport && !analyzing && !analyzeError && (
+                <div
+                  key={`done-${justGeneratedKey}`}
+                  className="animate-xuan-reveal rounded-xl bg-[#EFF6F1] border border-[#C6DEC9] px-3.5 py-2.5 text-xs text-[#28593E] flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-[#2E7D5B] text-[#FCFBF8] inline-flex items-center justify-center shrink-0 animate-seal-stamp">
+                      <Check className="w-3 h-3" />
+                    </span>
+                    <span className="truncate font-medium">
+                      {lang === 'ja-JP'
+                        ? '生成完了・宋式レポートを表示中です'
+                        : lang === 'zh-CN'
+                          ? '报告已生成完毕，右侧已为您展开全五卷'
+                          : '報告已生成完畢，右側已為您展開全五卷'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedView('mine');
+                      reportFolioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="shrink-0 text-[11px] font-medium text-[#2E7D5B] hover:underline cursor-pointer"
+                  >
+                    {lang === 'ja-JP' ? '報告へ ↓' : lang === 'zh-CN' ? '定位报告 ↓' : '定位報告 ↓'}
+                  </button>
                 </div>
               )}
 
@@ -2352,7 +2734,7 @@ export function PalmReadingPageView({
         </div>
 
         {/* RIGHT COLUMN: Luxury Multi-Chapter Song Xuan-Paper 《手相精批初診書》 Folio */}
-        <div className="lg:col-span-7 space-y-3.5">
+        <div ref={reportFolioRef} className="lg:col-span-7 space-y-3.5 scroll-mt-24">
           {/* Interactive Sample / My Report Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2 no-print">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -2395,7 +2777,12 @@ export function PalmReadingPageView({
           </div>
 
           {/* SONG XUAN-PAPER MASTER REPORT FOLIO */}
-          <article className="print-card relative bg-[#FCFBF8] border border-[#DDD4C5] rounded-2xl p-3 sm:p-4 shadow-[0_6px_28px_rgba(30,29,27,0.04)]">
+          <article
+            key={selectedView === 'mine' && justGeneratedKey ? `mine-${justGeneratedKey}` : selectedView}
+            className={`print-card relative bg-[#FCFBF8] border border-[#DDD4C5] rounded-2xl p-3 sm:p-4 shadow-[0_6px_28px_rgba(30,29,27,0.04)] ${
+              selectedView === 'mine' && justGeneratedKey ? 'animate-xuan-reveal animate-report-glow' : ''
+            }`}
+          >
             {/* Inner Architectural Hairline Frame */}
             <div className="rounded-xl border border-[#EAE3D7] p-5 sm:p-7 space-y-6 bg-gradient-to-b from-[#FCFBF8] via-[#FAF7F0] to-[#F7F3EA]">
               {/* Folio Masthead */}
@@ -2417,7 +2804,9 @@ export function PalmReadingPageView({
 
                 {/* Cinnabar Vertical Seal Stamp */}
                 <div
-                  className="w-9 py-1.5 rounded-md bg-[#B25749] text-[#FCFBF8] font-serif text-xs font-semibold leading-tight flex flex-col items-center justify-center shrink-0 select-none"
+                  className={`w-9 py-1.5 rounded-md bg-[#B25749] text-[#FCFBF8] font-serif text-xs font-semibold leading-tight flex flex-col items-center justify-center shrink-0 select-none ${
+                    selectedView === 'mine' && justGeneratedKey ? 'animate-seal-stamp' : ''
+                  }`}
                   aria-hidden="true"
                 >
                   <span>{ui.sealTop}</span>
@@ -2737,12 +3126,26 @@ export function PalmReadingPageView({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-[#DDD4C5] bg-[#F4EFE6]">
+            <div className="relative rounded-xl overflow-hidden border border-[#DDD4C5] bg-[#F4EFE6]">
               <img
                 src={palmExampleGuideImg}
                 alt="Standard compliant palm photo example"
                 className="w-full h-auto object-cover"
               />
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1D1B]/72 via-[#1E1D1B]/25 to-transparent px-3 py-2 text-xs font-medium text-[#FCFBF8] text-center">
+                {ui.guideSampleCaption}
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-[#F4EFE6]/90 border border-[#E5DDD0] px-3.5 py-3 space-y-1.5 text-xs text-[#4A463F] leading-relaxed">
+              <div className="font-serif font-semibold text-[#1E1D1B]">
+                {ui.handGuideTitle}
+              </div>
+              <p>• {ui.handGuideRight}</p>
+              <p>• {ui.handGuideLeft}</p>
+              <p className="pt-1 border-t border-[#E6DFD2] text-[11px] text-[#7A7367]">
+                {ui.handGuideTip}
+              </p>
             </div>
 
             <ul className="space-y-1.5 text-xs text-[#3F3C36] leading-relaxed">

@@ -134,6 +134,7 @@ export interface SolarTermsInfo {
 
 export interface ZiweiStar {
   name: string;
+  type?: string;
   brightness?: string;
   mutagen?: string;
 }
@@ -144,12 +145,19 @@ export interface ZiweiPalaceData {
   earthlyBranch: string;
   heavenlyStem: string;
   isBodyPalace: boolean;
+  isOriginalPalace?: boolean;
   decadalRange: string;
   majorStars: ZiweiStar[];
   minorStars: ZiweiStar[];
   keyAdjStars: string[];
+  allAdjStars?: string[];
+  changsheng12?: string;
+  boshi12?: string;
+  ages?: number[];
   decadalName?: string;
   yearlyName?: string;
+  decadalStars?: string[];
+  yearlyStars?: string[];
 }
 
 export interface YearlyForecast {
@@ -192,6 +200,9 @@ export interface FullChartResult {
     body: string;
     palaces: ZiweiPalaceData[];
     lifePalaceIndex: number;
+    decadalIndex?: number;
+    yearlyIndex?: number;
+    curYear?: number;
     decadalStemBranch: string;
     decadalMutagens: string[];
     yearlyStemBranch: string;
@@ -280,7 +291,7 @@ function hourToTimeIndex(hour: number): number {
   return Math.floor((hour + 1) / 2);
 }
 
-const KEY_ADJ_REGEX = /(红鸾|紅鸞|天喜|天姚|咸池|孤辰|寡宿|天刑|华盖|華蓋|紅艶|红艳|天哭|天虚|天虛)/;
+const KEY_ADJ_REGEX = /(红鸾|紅鸞|天喜|天姚|咸池|孤辰|寡宿|天刑|华盖|華蓋|紅艶|紅艷|红艳|天哭|天虚|天虛|龙池|龍池|凤阁|鳳閣|解神|恩光|天贵|天貴|三台|八座|阴煞|陰煞|天空|旬空|截空|天官|天福|天巫)/;
 
 function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string[] {
   const res: string[] = [];
@@ -760,7 +771,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       dayDivide: lateZiRule,
     },
   });
-  const curHoroscope = astrolabe.horoscope('2026-06-15', timeIndex);
+  const curYear = new Date().getFullYear();
+  const curHoroscope = astrolabe.horoscope(`${curYear}-06-15`, timeIndex);
 
   const ruleMeta: ChartRuleMeta = {
     unknownTime,
@@ -818,20 +830,29 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     earthlyBranch: p.earthlyBranch,
     heavenlyStem: p.heavenlyStem,
     isBodyPalace: Boolean(p.isBodyPalace),
+    isOriginalPalace: Boolean(p.isOriginalPalace),
     decadalRange: p.decadal?.range ? `${p.decadal.range[0]}–${p.decadal.range[1]}` : '',
     majorStars: (p.majorStars || []).map((s) => ({
       name: s.name,
+      type: s.type || 'major',
       brightness: s.brightness || undefined,
       mutagen: s.mutagen || undefined,
     })),
     minorStars: (p.minorStars || []).map((s) => ({
       name: s.name,
+      type: s.type || undefined,
       brightness: s.brightness || undefined,
       mutagen: s.mutagen || undefined,
     })),
     keyAdjStars: (p.adjectiveStars || []).filter((s) => KEY_ADJ_REGEX.test(s.name)).map((s) => s.name),
+    allAdjStars: (p.adjectiveStars || []).map((s) => s.name),
+    changsheng12: p.changsheng12 || undefined,
+    boshi12: p.boshi12 || undefined,
+    ages: Array.isArray(p.ages) ? p.ages.slice(0, 6) : undefined,
     decadalName: curHoroscope.decadal?.palaceNames?.[idx],
     yearlyName: curHoroscope.yearly?.palaceNames?.[idx],
+    decadalStars: (curHoroscope.decadal?.stars?.[idx] || []).map((s) => s.name),
+    yearlyStars: (curHoroscope.yearly?.stars?.[idx] || []).map((s) => s.name),
   }));
 
   const lifePalaceIndex = Math.max(
@@ -864,7 +885,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const dayNaYin = pillars[2].naYin;
   const monthTenGod = pillars[1].tenGod;
   const dayZhi = pillars[2].zhi;
-  const currentDaYun = daYun.find((d) => 2026 >= d.startYear && 2026 <= d.endYear) || daYun[2] || daYun[0];
+  const currentDaYun = daYun.find((d) => curYear >= d.startYear && curYear <= d.endYear) || daYun[2] || daYun[0];
   const daYunText = currentDaYun
     ? `${currentDaYun.ganZhi}（${currentDaYun.startYear}–${currentDaYun.endYear}）`
     : '—';
@@ -988,7 +1009,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
           careerWealth: `仕事観を映す官禄宮は「${careerStarsText}」、財の流れを映す財帛宮は「${wealthStarsText}」。原局で最も力強い「${domName}」の性質を活かし、単発の勝負より専門性や信頼の積み上げで収入の柱を太くする進め方が合っています。`,
           loveRelations: `夫妻宮「${spouseStarsText}」と日支「${dayZhi}」から見ると、表面的な盛り上がりよりも「安心して本音を置ける空気感」を重んじるタイプです。親しい相手ほど言葉数を省きすぎず、小さな感謝や境界線を穏やかに伝えることで良縁が育ちます。`,
           elementAndStars: `五行は「${domName}」が際立ち「${lackName}」が控えめな配分です（${traitInfo.balance}）。${glossSentence}`,
-          timingRhythm: `現在の十年大運は「${daYunText}」、2026年の流年は官禄・夫妻の軸と四化（${curMutagensText}）に光が当たります。春から夏にかけて優先順位を絞り、秋以降に手応えのある一手を打つと運気と歩幅が合いやすくなります。`,
+          timingRhythm: `現在の十年大運は「${daYunText}」、${curYear}年の流年は官禄・夫妻の軸と四化（${curMutagensText}）に光が当たります。春から夏にかけて優先順位を絞り、秋以降に手応えのある一手を打つと運気と歩幅が合いやすくなります。`,
           bottleneck: `この命盤の最大の落とし穴は「頭の中で考えすぎて動き出しが遅れること」または「自分で抱え込みすぎること」。完璧を待たず7割で試す余白を持つと、本来の強みが一気に伸びます。`,
           yearlyHint: `今歳は官禄宮「${careerStarsText}」と夫妻宮「${spouseStarsText}」に静かな転機の気配。焦らず土台を整えるほど秋以降が軽やかになります。`,
           synergyNote,
@@ -1007,7 +1028,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             careerWealth: `紫微官禄宫见「${careerStarsText}」，财帛宫见「${wealthStarsText}」，配合八字原局最旺的「${domName}」气场来看：你不适合一味拼消耗的粗放路线，更适合把专业感、个人风格或稳定口碑做深，靠长期复利与精准合作放大财脉。`,
             loveRelations: `紫微夫妻宫见「${spouseStarsText}」，对照八字日支「${dayZhi}」，你在感情与亲密关系里非常看重「精神同频」与相处的松弛感。容易在心里替对方设想很多，却未必全部说出口；挑伴侣时优先看对方是否情绪稳定、懂得接住你的节奏。`,
             elementAndStars: `原局五行以「${domName}」气偏旺、「${lackName}」气较弱，${traitInfo.balance}。${glossSentence}`,
-            timingRhythm: `当前所行十年大运为「${daYunText}」，2026 流年四化牵动「${curMutagensText}」并映照官禄与夫妻两宫。今年主基调是「做减法、守主线」：上半年适合梳理方向与蓄力，下半年再顺势推进重要决定，比盲目铺摊子更稳妥。`,
+            timingRhythm: `当前所行十年大运为「${daYunText}」，${curYear} 流年四化牵动「${curMutagensText}」并映照官禄与夫妻两宫。今年主基调是「做减法、守主线」：上半年适合梳理方向与蓄力，下半年再顺势推进重要决定，比盲目铺摊子更稳妥。`,
             bottleneck: `这张盘最需要留意的盲点，是遇到重要抉择时容易思虑过深、或在心里默默给自己上发条。与其等百分百确定才出发，不如先迈出可控的小步子，并在生活里留足独处与放空的余白。`,
             yearlyHint: `今年流年牵动官禄「${careerStarsText}」与夫妻「${spouseStarsText}」两宫，重在收束多余消耗、守住心里最在意的主线。`,
             synergyNote,
@@ -1025,14 +1046,14 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             careerWealth: `紫微官祿宮見「${careerStarsText}」，財帛宮見「${wealthStarsText}」，配合八字原局最旺的「${domName}」氣場來看：你不適合一味拚消耗的粗放路線，更適合把專業感、個人風格或穩定口碑做深，靠長期複利與精準合作放大財脈。`,
             loveRelations: `紫微夫妻宮見「${spouseStarsText}」，對照八字日支「${dayZhi}」，你在感情與親密關係裡非常看重「精神同頻」與相處的鬆弛感。容易在心裡替對方設想很多，卻未必全部說出口；挑伴侶時優先看對方是否情緒穩定、懂得接住你的節奏。`,
             elementAndStars: `原局五行以「${domName}」氣偏旺、「${lackName}」氣較弱，${traitInfo.balance}。${glossSentence}`,
-            timingRhythm: `當前所行十年大運為「${daYunText}」，2026 流年四化牽動「${curMutagensText}」並映照官祿與夫妻兩宮。今年主基調是「做減法、守主線」：上半年適合梳理方向與蓄力，下半年再順勢推進重要決定，比盲目鋪攤子更穩妥。`,
+            timingRhythm: `當前所行十年大運為「${daYunText}」，${curYear} 流年四化牽動「${curMutagensText}」並映照官祿與夫妻兩宮。今年主基調是「做減法、守主線」：上半年適合梳理方向與蓄力，下半年再順勢推進重要決定，比盲目鋪攤子更穩妥。`,
             bottleneck: `這張盤最需要留意的盲點，是遇到重要抉擇時容易思慮過深、或在心裡默默給自己上發條。與其等百分百確定才出發，不如先邁出可控的小步子，並在生活裡留足獨處與放空的餘白。`,
             yearlyHint: `今年流年牽動官祿「${careerStarsText}」與夫妻「${spouseStarsText}」兩宮，重在收束多餘消耗、守住心裡最在意的主線。`,
             synergyNote,
           };
 
-  // 3-year horoscope (2026, 2027, 2028)
-  const years = [2026, 2027, 2028];
+  // 3-year horoscope starting from current year
+  const years = [curYear, curYear + 1, curYear + 2];
   const siHuaOrder: ('祿' | '權' | '科' | '忌')[] = ['祿', '權', '科', '忌'];
 
   const forecasts: YearlyForecast[] = years.map((yr, idx) => {
@@ -1146,6 +1167,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       body: astrolabe.body,
       palaces,
       lifePalaceIndex,
+      decadalIndex: typeof curHoroscope.decadal?.index === 'number' ? curHoroscope.decadal.index : undefined,
+      yearlyIndex: typeof curHoroscope.yearly?.index === 'number' ? curHoroscope.yearly.index : undefined,
+      curYear,
       decadalStemBranch: `${curHoroscope.decadal?.heavenlyStem || ''}${curHoroscope.decadal?.earthlyBranch || ''}`,
       decadalMutagens: curHoroscope.decadal?.mutagen || [],
       yearlyStemBranch: `${curHoroscope.yearly?.heavenlyStem || ''}${curHoroscope.yearly?.earthlyBranch || ''}`,
@@ -1342,6 +1366,11 @@ export function computeCompatibility(
   const isCN = lang === 'zh-CN';
   const isJP = lang === 'ja-JP';
 
+  const cy0 = new Date().getFullYear();
+  const cy1 = cy0 + 1;
+  const cy2 = cy0 + 2;
+  const cyRange = `${cy0}–${cy2}`;
+
   let freeSummary = '';
   let fullChapters: { title: string; content: string }[] = [];
 
@@ -1356,18 +1385,18 @@ export function computeCompatibility(
       ? [
           { title: '一、恋愛の引力と夫妻宮の共鳴', content: `${nameA}様の夫妻宮「${spouseA}」と${nameB}様の夫妻宮「${spouseB}」は、日常のさりげない気遣いから信頼が深まる配置です。` },
           { title: '二、すれ違いやすい感情スイッチ', content: `一方はすぐ言葉で確かめたく、もう一方は少し間を置いて気持ちを整理する傾向があります。夜遅くの議論を避け、落ち着いた時間に本音を共有すると摩擦が大きく減ります。` },
-          { title: '三、2026–2028 恋愛関係の深まり時期', content: `2026年後半は二人の距離がさらに近づく好機。2027年は共通の楽しみや旅行が絆を深め、2028年に次のステージへ自然に進みやすくなります。` },
+          { title: `三、${cyRange} 恋愛関係の深まり時期`, content: `${cy0}年後半は二人の距離がさらに近づく好機。${cy1}年は共通の楽しみや旅行が絆を深め、${cy2}年に次のステージへ自然に進みやすくなります。` },
         ]
       : isCN
         ? [
             { title: '一、恋爱磁场与夫妻宫互动', content: `${nameA}夫妻宫见「${spouseA}」，${nameB}夫妻宫见「${spouseB}」，彼此在相处中既有陪伴的温度，也能补足对方内在最需要被看见的安全感。` },
             { title: '二、吵架触发点与温和解药', content: `分歧往往不是原则问题，而是「一个想马上聊清、一个想先静一静」。约定好 15 分钟冷静缓冲，再用具体需求替代猜测，能化解八成内耗。` },
-            { title: '三、2026–2028 感情升温节点', content: `2026 年秋后适合增加共同生活体验；2027 年在磨合中建立更深的信任边界；2028 年流年气场和合，利于谈及更长远的未来。` },
+            { title: `三、${cyRange} 感情升温节点`, content: `${cy0} 年秋后适合增加共同生活体验；${cy1} 年在磨合中建立更深的信任边界；${cy2} 年流年气场和合，利于谈及更长远的未来。` },
           ]
         : [
             { title: '一、戀愛磁場與夫妻宮互動', content: `${nameA}夫妻宮見「${spouseA}」，${nameB}夫妻宮見「${spouseB}」，彼此在相處中既有陪伴的溫度，也能補足對方內在最需要被看見的安全感。` },
             { title: '二、吵架觸發點與溫和解藥', content: `分歧往往不是原則問題，而是「一個想馬上聊清、一個想先靜一靜」。約定好 15 分鐘冷靜緩衝，再用具體需求替代猜測，能化解八成內耗。` },
-            { title: '三、2026–2028 感情升溫節點', content: `2026 年秋後適合增加共同生活體驗；2027 年在磨合中建立更深的信任邊界；2028 年流年氣場和合，利於談及更長遠的未來。` },
+            { title: `三、${cyRange} 感情升溫節點`, content: `${cy0} 年秋後適合增加共同生活體驗；${cy1} 年在磨合中建立更深的信任邊界；${cy2} 年流年氣場和合，利於談及更長遠的未來。` },
           ];
   } else if (relationType === 'situationship') {
     freeSummary = isJP
@@ -1404,18 +1433,18 @@ export function computeCompatibility(
       ? [
           { title: '一、家庭生活の相性（日支 × 時支）', content: `日支「${dayZhiA}×${dayZhiB}」と時支「${hourZhiA}×${hourZhiB}」は、暮らしの役割分担が整うほど安心感が増す構造。お互いの「ひとりの時間」を尊重することが長続きの秘訣です。` },
           { title: '二、家計・価値観・親族との距離感', content: `大きな出費や住まいの方針は、感情的でない休日の午前に相談するのが吉。双方が納得できる「共通口座＋自由枠」の形が合います。` },
-          { title: '三、2026–2028 家庭運と暮らしの節目', content: `2026年は生活設計の見直し期、2027年は住まいや資産基盤を整える好機、2028年にかけて家族の呼吸がいっそう穏やかに調和します。` },
+          { title: `三、${cyRange} 家庭運と暮らしの節目`, content: `${cy0}年は生活設計の見直し期、${cy1}年は住まいや資産基盤を整える好機、${cy2}年にかけて家族の呼吸がいっそう穏やかに調和します。` },
         ]
       : isCN
         ? [
             { title: '一、居家磨合与长期稳固度（日支 × 时支）', content: `日支「${dayZhiA}×${dayZhiB}」看日常相处，时支「${hourZhiA}×${hourZhiB}」看长远居家与晚景步调。两人适合「各有独立空间、大事共同拍板」的松弛婚姻模式。` },
             { title: '二、财务观、家务分工与边界提醒', content: `建议把固定开支、储蓄比例与休息日安排提前摊开讲清，避免把委屈积在心里；懂得感谢彼此习以为常的付出，家庭气场会格外温润。` },
-            { title: '三、2026–2028 婚姻与家庭建设节奏', content: `2026 年适合重新校准家庭分工与生活仪式感；2027 年利于居住环境升级或中长期理财规划；2028 年整体家运趋稳，默契度再上一阶。` },
+            { title: `三、${cyRange} 婚姻与家庭建设节奏`, content: `${cy0} 年适合重新校准家庭分工与生活仪式感；${cy1} 年利于居住环境升级或中长期理财规划；${cy2} 年整体家运趋稳，默契度再上一阶。` },
           ]
         : [
             { title: '一、居家磨合與長期穩固度（日支 × 時支）', content: `日支「${dayZhiA}×${dayZhiB}」看日常相處，時支「${hourZhiA}×${hourZhiB}」看長遠居家與晚景步調。兩人適合「各有獨立空間、大事共同拍板」的鬆弛婚姻模式。` },
             { title: '二、財務觀、家務分工與邊界提醒', content: `建議把固定開支、儲蓄比例與休息日安排提前攤開講清，避免把委屈積在心裡；懂得感謝彼此習以為常的付出，家庭氣場會格外溫潤。` },
-            { title: '三、2026–2028 婚姻與家庭建設節奏', content: `2026 年適合重新校準家庭分工與生活儀式感；2027 年利於居住環境升級或中長期理財規劃；2028 年整體家運趨穩，默契度再上一階。` },
+            { title: `三、${cyRange} 婚姻與家庭建設節奏`, content: `${cy0} 年適合重新校準家庭分工與生活儀式感；${cy1} 年利於居住環境升級或中長期理財規劃；${cy2} 年整體家運趨穩，默契度再上一階。` },
           ];
   } else {
     freeSummary = isJP
@@ -1428,18 +1457,18 @@ export function computeCompatibility(
       ? [
           { title: '一、役割分担と官禄宮シナジー', content: `${nameA}様の官禄宮「${careerA}」と${nameB}様の官禄宮「${careerB}」は、企画・対外発信と運用・品質管理を分担することで強みが倍増する組み合わせです。` },
           { title: '二、パートナーシップで避けたい落とし穴', content: `口約束や「お互い様」に頼ると、繁忙期に負担感のズレが生じやすくなります。担当領域・決裁ライン・収益配分はスタート前にシンプルに明文化するのが吉。` },
-          { title: '三、2026–2028 共同プロジェクトの追い風期', content: `2026年は小さく試して反応を測る立ち上げ期、2027年は主力サービスを磨き収益化する成長期、2028年はブランド信頼と紹介が広がる収穫期に入りやすい流れです。` },
+          { title: `三、${cyRange} 共同プロジェクトの追い風期`, content: `${cy0}年は小さく試して反応を測る立ち上げ期、${cy1}年は主力サービスを磨き収益化する成長期、${cy2}年はブランド信頼と紹介が広がる収穫期に入りやすい流れです。` },
         ]
       : isCN
         ? [
             { title: '一、官禄宫协同与最佳分工', content: `${nameA}官禄宫见「${careerA}」，${nameB}官禄宫见「${careerB}」。建议将「前端内容／客户拓展」与「后端交付／账务风控」明确切分，各自在擅长领域握有主导权。` },
             { title: '二、合伙避坑与权责界线', content: `最怕因为关系好而不好意思谈钱或谈底线。合作初期务必白纸黑字写清出资比例、分红周期与退出机制，先小人后君子，反而最护交情。` },
-            { title: '三、2026–2028 事业共创节奏', content: `2026 年适合轻资产试跑、验证口碑；2027 年进入产品化与放大客单价的关键爬坡期；2028 年资源沉淀到位，适合稳步扩展长期复购。` },
+            { title: `三、${cyRange} 事业共创节奏`, content: `${cy0} 年适合轻资产试跑、验证口碑；${cy1} 年进入产品化与放大客单价的关键爬坡期；${cy2} 年资源沉淀到位，适合稳步扩展长期复购。` },
           ]
         : [
             { title: '一、官祿宮協同與最佳分工', content: `${nameA}官祿宮見「${careerA}」，${nameB}官祿宮見「${careerB}」。建議將「前端內容／客戶拓展」與「後端交付／帳務風控」明確切分，各自在擅長領域握有主導權。` },
             { title: '二、合夥避坑與權責界線', content: `最怕因為關係好而不好意思談錢或談底線。合作初期務必白紙黑字寫清出資比例、分紅週期與退出機制，先小人後君子，反而最護交情。` },
-            { title: '三、2026–2028 事業共創節奏', content: `2026 年適合輕資產試跑、驗證口碑；2027 年進入產品化與放大客單價的關鍵爬坡期；2028 年資源沉澱到位，適合穩步擴展長期復購。` },
+            { title: `三、${cyRange} 事業共創節奏`, content: `${cy0} 年適合輕資產試跑、驗證口碑；${cy1} 年進入產品化與放大客單價的關鍵爬坡期；${cy2} 年資源沉澱到位，適合穩步擴展長期復購。` },
           ];
   }
 

@@ -124,7 +124,7 @@ const BIO_UI: Record<
     wechatTab: '微信 WeChat',
     copyId: '复制 ID',
     copied: '已复制',
-    enterFullSite: '进入時猫观象完整排盘网站',
+    enterFullSite: '进入时猫观象完整排盘网站',
   },
   'ja-JP': {
     backMain: '公式サイトへ',
@@ -298,7 +298,12 @@ export function LinksBioView({
 
   const handleCopyStick = async () => {
     if (!activeStick || !activeCopy) return;
-    const text = `【時猫觀象｜今日靈籤】${activeStick.code} ${activeCopy.rankLabel}《${activeCopy.title}》\n「${activeCopy.poem.join('，')}」\n開運色：${activeCopy.luckyColorName}｜吉方：${activeCopy.luckyDirection}\n#時猫觀象`;
+    const text =
+      lang === 'ja-JP'
+        ? `【時猫観象｜今日のおみくじ】${activeStick.code} ${activeCopy.rankLabel}《${activeCopy.title}》\n「${activeCopy.poem.join('、')}」\n開運カラー：${activeCopy.luckyColorName}｜吉方位：${activeCopy.luckyDirection}\n#時猫観象`
+        : lang === 'zh-CN'
+          ? `【时猫观象｜今日灵签】${activeStick.code} ${activeCopy.rankLabel}《${activeCopy.title}》\n「${activeCopy.poem.join('，')}」\n开运色：${activeCopy.luckyColorName}｜吉方：${activeCopy.luckyDirection}\n#时猫观象`
+          : `【時猫觀象｜今日靈籤】${activeStick.code} ${activeCopy.rankLabel}《${activeCopy.title}》\n「${activeCopy.poem.join('，')}」\n開運色：${activeCopy.luckyColorName}｜吉方：${activeCopy.luckyDirection}\n#時猫觀象`;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -734,7 +739,7 @@ export function LinksBioView({
             {ui.enterFullSite}
           </button>
           <div className="text-[11px] text-[#9A9389] font-serif">
-            時猫觀象 TOKINEKO · {t.brandSub}
+            {t.brandName} TOKINEKO · {t.brandSub}
           </div>
         </footer>
       </main>

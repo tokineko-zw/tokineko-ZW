@@ -101,6 +101,12 @@ const RESERVED_SLUGS = new Set([
   'api',
   'article',
   'articles',
+  'ziwei',
+  'palm',
+  'compatibility',
+  'daily',
+  'about',
+  'links',
   'assets',
   'src',
   'dist',
@@ -1009,6 +1015,8 @@ function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: str
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
+  // Allow larger base64 palm photo payloads on /api/palm/analyze before the global 1MB parser runs
+  app.use('/api/palm/analyze', express.json({ limit: '6mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   // Prevent CDNs and browsers from caching dynamic API responses
@@ -2065,7 +2073,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/palm/analyze', express.json({ limit: '5mb' }), async (req, res) => {
+  app.post('/api/palm/analyze', async (req, res) => {
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
       .split(',')[0]
       .trim();
@@ -2150,6 +2158,12 @@ async function startServer() {
       if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
         res.status(429).json({
           error: '目前分析請求較多，請稍候片刻再試（本次未扣除解鎖次數）。',
+        });
+        return;
+      }
+      if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+        res.status(503).json({
+          error: 'AI 視覺辨識高峰忙碌中，請等待 5 秒後重新點擊分析（本次未扣除解鎖次數）。',
         });
         return;
       }
@@ -3119,6 +3133,8 @@ async function startServer() {
             desc: '時猫観象（TOKINEKO）は、日本・台湾・海外主要都市の経度から真太陽時を補正し、四柱推命と紫微斗数十二宮の精密命盤・相性診断・毎日のおみくじを無料で提供します。',
             h1: '時猫観象 TOKINEKO — 無料・真太陽時 四柱推命 × 紫微斗数',
             lead: '生年月日と出生地から真太陽時を自動補正し、ブラウザ内で即時演算（個人生辰データは保存しません）。',
+            navZiwei: '紫微斗数十二宮 精密排盤・三方四正インタラクティブ',
+            navPalm: 'AI 宋式手相鑑定・掌紋精析',
             navCompat: '無料・二人の相性合盤（四柱推命 × 紫微斗数）',
             navDaily: '今日の干支おみくじ · 毎日の観象霊籤',
             navArticles: '観象コラム · 四柱推命・紫微斗数ガイド',
@@ -3133,6 +3149,8 @@ async function startServer() {
               desc: '時猫觀象（TOKINEKO）提供免費線上真太陽時八字排盤與紫微斗數十二宮合參，支援台灣、港澳、大陸與日本經度校準，內建五行喜忌、神煞百科、雙人合盤契合度與每日干支靈籤。',
               h1: '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參',
               lead: '輸入出生日期、時間與出生城市，純本地即時演算（不儲存個人生辰資料），精準呈現真太陽時八字四柱與紫微斗數十二宮互動命盤。',
+              navZiwei: '免費紫微斗數十二宮命盤 · 三方四正與古籍出處詳解',
+              navPalm: '宋式 AI 手相詳批 · 左右手掌紋精析',
               navCompat: '免費雙人合盤 · 八字合婚與情侶契合度測算',
               navDaily: '每日觀象靈籤 · 今日干支運勢與宜忌',
               navArticles: '觀象專欄 · 八字神煞與紫微斗數科普',
@@ -3146,6 +3164,8 @@ async function startServer() {
               desc: '时猫观象（TOKINEKO）提供免费在线真太阳时八字排盘与紫微斗数十二宫合参，支持中国大陆、台湾、香港与日本经度校准，内置五行喜忌、神煞百科、双人合盘契合度与每日干支灵签。',
               h1: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参',
               lead: '输入出生日期、时间与出生城市，纯本地实时演算（不储存您的个人生辰资料），自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。',
+              navZiwei: '免费紫微斗数十二宫命盘 · 三方四正与古籍出处详解',
+              navPalm: '宋式 AI 手相详批 · 左右手掌纹精析',
               navCompat: '免费双人合盘 · 八字合婚与情侣契合度测算',
               navDaily: '每日观象灵签 · 今日干支运势与宜忌',
               navArticles: '观象专栏 · 八字神煞与紫微斗数科普',
@@ -3153,7 +3173,7 @@ async function startServer() {
             };
 
     const articlesHref = `${escapeHtml(baseUrl)}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/compatibility">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${escapeHtml(baseUrl)}/daily">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${articlesHref}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/ziwei">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${escapeHtml(baseUrl)}/palm">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${escapeHtml(baseUrl)}/compatibility">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${escapeHtml(baseUrl)}/daily">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${articlesHref}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
 
     return {
       status: 200,

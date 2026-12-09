@@ -111,14 +111,16 @@ export function BaziChartSection({
   const [viewMode, setViewMode] = useState<'pro' | 'compact'>('pro');
   const [showSanHuan, setShowSanHuan] = useState(false);
 
-  // Default to the DaYun & LiuNian containing 2026 so the fine chart starts live right away
+  const currentYear = useMemo(() => new Date().getFullYear(), []);
+
+  // Default to the DaYun & LiuNian containing the current year so the fine chart starts live right away
   const defaultDaYunIdx = useMemo(() => {
-    const found = bazi.daYun.findIndex((dy) => 2026 >= dy.startYear && 2026 <= dy.endYear);
+    const found = bazi.daYun.findIndex((dy) => currentYear >= dy.startYear && currentYear <= dy.endYear);
     return found >= 0 ? found : 0;
-  }, [bazi.daYun]);
+  }, [bazi.daYun, currentYear]);
 
   const [selectedDaYunIdx, setSelectedDaYunIdx] = useState<number>(defaultDaYunIdx);
-  const [selectedLiuNianYear, setSelectedLiuNianYear] = useState<number | null>(2026);
+  const [selectedLiuNianYear, setSelectedLiuNianYear] = useState<number | null>(currentYear);
   const [selectedLiuYueIdx, setSelectedLiuYueIdx] = useState<number | null>(null);
   const [activeTerm, setActiveTerm] = useState<TermExplanation | null>(null);
   const [showStrengthScope, setShowStrengthScope] = useState<boolean>(false);
@@ -148,11 +150,11 @@ export function BaziChartSection({
   useEffect(() => {
     setSelectedDaYunIdx(defaultDaYunIdx);
     const dy = bazi.daYun[defaultDaYunIdx];
-    const has2026 = dy?.liuNian?.some((ln) => ln.year === 2026);
-    setSelectedLiuNianYear(has2026 ? 2026 : dy?.liuNian?.[0]?.year ?? null);
+    const hasCurrentYear = dy?.liuNian?.some((ln) => ln.year === currentYear);
+    setSelectedLiuNianYear(hasCurrentYear ? currentYear : dy?.liuNian?.[0]?.year ?? null);
     setSelectedLiuYueIdx(null);
     setExpandedShenShaCols({});
-  }, [chart.solarDateText, chart.input.gender, defaultDaYunIdx, bazi.daYun]);
+  }, [chart.solarDateText, chart.input.gender, defaultDaYunIdx, bazi.daYun, currentYear]);
 
   const shenShaFull = bazi.shenShaFull || [];
   const shenShaCatalogTotal = bazi.shenShaCatalogTotal || SHENSHA_CATALOG.length;

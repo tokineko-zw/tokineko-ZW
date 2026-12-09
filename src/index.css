@@ -140,13 +140,108 @@
   will-change: opacity, transform;
 }
 
+@keyframes seal-stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-10deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes xuan-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes report-glow-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(178, 87, 73, 0.34), 0 8px 28px rgba(30, 29, 27, 0.06);
+    border-color: #B25749;
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgba(178, 87, 73, 0), 0 10px 34px rgba(178, 87, 73, 0.12);
+    border-color: #C7897E;
+  }
+  100% {
+    box-shadow: 0 6px 28px rgba(30, 29, 27, 0.04);
+    border-color: #DDD4C5;
+  }
+}
+
+@keyframes completion-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes error-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-seal-stamp {
+  animation: seal-stamp-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-xuan-reveal {
+  animation: xuan-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-report-glow {
+  animation: report-glow-pulse 1.9s ease-out both;
+}
+
+.animate-completion-toast {
+  animation: completion-toast-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-error-shake {
+  animation: error-shake 0.36s ease-in-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bamboo-shake,
   .celestial-spin-slow,
   .celestial-spin-reverse,
   .celestial-spin-inner,
   .celestial-spin-halo,
-  .celestial-twinkle {
+  .celestial-twinkle,
+  .animate-seal-stamp,
+  .animate-xuan-reveal,
+  .animate-report-glow,
+  .animate-completion-toast,
+  .animate-error-shake {
     animation: none;
   }
 }

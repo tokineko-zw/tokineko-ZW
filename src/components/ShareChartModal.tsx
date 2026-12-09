@@ -69,7 +69,11 @@ function buildPlatformCaption(
   const dm = chart.bazi.dayMaster;
   const level = chart.bazi.strength.levelLabel;
   const ming = chart.ziwei.palaces[chart.ziwei.lifePalaceIndex] || chart.ziwei.palaces[0];
-  const mingStars = ming?.majorStars.length ? ming.majorStars.map((st) => st.name).join('·') : '命无正曜';
+  const mingStars = ming?.majorStars.length
+    ? ming.majorStars.map((st) => st.name).join('·')
+    : lang === 'zh-CN'
+      ? '命无正曜'
+      : '命無正曜';
   const spiritList = unlockedNames.slice(0, 4).join(' · ');
 
   if (lang === 'ja-JP') {
@@ -523,7 +527,13 @@ export function ShareChartModal({
                   {/* Xiaohongshu */}
                   <button
                     type="button"
-                    onClick={() => handlePlatformQuickAction('xiaohongshu', '小红书', '3:4')}
+                    onClick={() =>
+                      handlePlatformQuickAction(
+                        'xiaohongshu',
+                        lang === 'zh-CN' ? '小红书' : '小紅書',
+                        '3:4'
+                      )
+                    }
                     className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       selectedPlatform === 'xiaohongshu'
                         ? 'border-[#C83E32] bg-[#FDECE9]/55 text-[#1E1D1B]'
@@ -534,8 +544,12 @@ export function ShareChartModal({
                       <XiaohongshuMark className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">小红书</div>
-                      <div className="text-[10px] text-[#7C756A]">3:4 笔记图</div>
+                      <div className="text-xs font-semibold truncate">
+                        {lang === 'zh-CN' ? '小红书' : '小紅書'}
+                      </div>
+                      <div className="text-[10px] text-[#7C756A]">
+                        {lang === 'ja-JP' ? '3:4 投稿画像' : lang === 'zh-TW' ? '3:4 筆記圖' : '3:4 笔记图'}
+                      </div>
                     </div>
                   </button>
 
@@ -573,7 +587,9 @@ export function ShareChartModal({
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">Threads</div>
-                      <div className="text-[10px] text-[#7C756A]">1:1 方图</div>
+                      <div className="text-[10px] text-[#7C756A]">
+                        {lang === 'ja-JP' ? '1:1 スクエア' : lang === 'zh-TW' ? '1:1 方圖' : '1:1 方图'}
+                      </div>
                     </div>
                   </button>
 
@@ -592,7 +608,9 @@ export function ShareChartModal({
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">X (Twitter)</div>
-                      <div className="text-[10px] text-[#7C756A]">1:1 方图</div>
+                      <div className="text-[10px] text-[#7C756A]">
+                        {lang === 'ja-JP' ? '1:1 スクエア' : lang === 'zh-TW' ? '1:1 方圖' : '1:1 方图'}
+                      </div>
                     </div>
                   </button>
 
@@ -610,8 +628,20 @@ export function ShareChartModal({
                       <DouyinMark className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">抖音图文 / 短视频封面</div>
-                      <div className="text-[10px] text-[#7C756A]">9:16 竖屏高清海报 + 热门标签</div>
+                      <div className="text-xs font-semibold truncate">
+                        {lang === 'ja-JP'
+                          ? 'TikTok / 抖音 縦型カバー'
+                          : lang === 'zh-TW'
+                            ? '抖音圖文 / 短影音封面'
+                            : '抖音图文 / 短视频封面'}
+                      </div>
+                      <div className="text-[10px] text-[#7C756A]">
+                        {lang === 'ja-JP'
+                          ? '9:16 縦型高画質ポスター＋タグ'
+                          : lang === 'zh-TW'
+                            ? '9:16 豎屏高畫質海報 + 熱門標籤'
+                            : '9:16 竖屏高清海报 + 热门标签'}
+                      </div>
                     </div>
                   </button>
                 </div>

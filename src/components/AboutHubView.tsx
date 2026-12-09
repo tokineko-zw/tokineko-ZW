@@ -5,7 +5,7 @@ import { CatCircleEmblem, InstagramIcon, ThreadsIcon, XSocialIcon } from './Bran
 
 interface AboutHubViewProps {
   t: UIStrings;
-  onNavigate: (tab: 'single' | 'compatibility' | 'master') => void;
+  onNavigate: (tab: 'single' | 'compatibility' | 'master' | 'links') => void;
 }
 
 export function AboutHubView({ t, onNavigate }: AboutHubViewProps) {
@@ -46,9 +46,13 @@ export function AboutHubView({ t, onNavigate }: AboutHubViewProps) {
               key={idx}
               type="button"
               onClick={() => {
-                if (item.action !== 'social') onNavigate(item.action);
+                if (item.action === 'social') {
+                  onNavigate('links');
+                } else {
+                  onNavigate(item.action);
+                }
               }}
-              className="w-full text-left px-4 py-3.5 rounded-xl border border-[#DFD9CE] bg-[#F6F3EC]/60 hover:bg-[#EDE8DF]/80 hover:border-[#B25749]/50 transition-colors flex items-center justify-between gap-3"
+              className="w-full text-left px-4 py-3.5 rounded-xl border border-[#DFD9CE] bg-[#F6F3EC]/60 hover:bg-[#EDE8DF]/80 hover:border-[#B25749]/50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
             >
               <div className="min-w-0">
                 <div className="text-sm font-medium text-[#1E1D1B] truncate">{item.title}</div>

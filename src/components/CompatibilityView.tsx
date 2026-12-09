@@ -196,7 +196,6 @@ export function CompatibilityView({
   const [unlocked, setUnlocked] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'bazi' | 'ziwei'>('bazi');
   const [activeZiweiPerson, setActiveZiweiPerson] = useState<'A' | 'B'>('A');
-  const [spiritImgErr, setSpiritImgErr] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setDraftA(inputA);
@@ -762,7 +761,7 @@ export function CompatibilityView({
                   {result.chartA.trueSolar.cityLabel} · {result.chartA.solarDateText}
                 </span>
               </div>
-              <BaziChartSection chart={result.chartA} t={t} />
+              <BaziChartSection chart={result.chartA} t={t} lang={lang} />
             </div>
 
             <div className="space-y-2">
@@ -774,7 +773,7 @@ export function CompatibilityView({
                   {result.chartB.trueSolar.cityLabel} · {result.chartB.solarDateText}
                 </span>
               </div>
-              <BaziChartSection chart={result.chartB} t={t} />
+              <BaziChartSection chart={result.chartB} t={t} lang={lang} />
             </div>
           </div>
         ) : (
@@ -815,6 +814,7 @@ export function CompatibilityView({
               key={activeZiweiPerson}
               chart={activeZiweiPerson === 'A' ? result.chartA : result.chartB}
               t={t}
+              lang={lang}
             />
           </div>
         )}

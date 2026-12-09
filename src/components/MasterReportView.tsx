@@ -18,7 +18,9 @@ const SIHUA_DOT_COLORS: Record<string, string> = {
 };
 
 export function MasterReportView({ chart, onOpenConcierge, t }: MasterReportViewProps) {
-  const [activeYear, setActiveYear] = useState<number>(2026);
+  const [activeYear, setActiveYear] = useState<number>(
+    () => chart.forecasts[0]?.year ?? new Date().getFullYear()
+  );
   const forecast = chart.forecasts.find((f) => f.year === activeYear) || chart.forecasts[0];
 
   return (

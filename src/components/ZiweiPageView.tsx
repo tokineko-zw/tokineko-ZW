@@ -11,8 +11,9 @@ import {
 import type { BirthInput, FullChartResult, ZiweiPalaceData } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType } from '../lib/cmsTypes';
+import { lookupZiweiTerm, type ZiweiTermExplanation } from '../lib/ziweiGlossary';
 import { BirthInputFields } from './BirthInputForm';
-import { ZiweiGridSection } from './ZiweiGridSection';
+import { mutagenColor, ZiweiGridSection, ZiweiTermModal } from './ZiweiGridSection';
 
 interface ZiweiPageViewProps {
   chart: FullChartResult;
@@ -34,14 +35,6 @@ function findPalaceByPattern(palaces: ZiweiPalaceData[], pattern: RegExp): Ziwei
   return palaces.find((p) => pattern.test(p.name));
 }
 
-function formatStarsLine(palace: ZiweiPalaceData | undefined, emptyLabel: string): string {
-  if (!palace) return emptyLabel;
-  if (palace.majorStars.length === 0) return emptyLabel;
-  return palace.majorStars
-    .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? `·化${s.mutagen}` : ''}`)
-    .join(' · ');
-}
-
 export function ZiweiPageView({
   chart,
   draft,
@@ -58,6 +51,11 @@ export function ZiweiPageView({
   t,
 }: ZiweiPageViewProps) {
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [activeTerm, setActiveTerm] = useState<ZiweiTermExplanation | null>(null);
+
+  const openTerm = (rawTerm: string, contextNote?: string) => {
+    setActiveTerm(lookupZiweiTerm(rawTerm, lang, contextNote));
+  };
 
   const ui =
     lang === 'ja-JP'
@@ -72,19 +70,20 @@ export function ZiweiPageView({
           privacyLink: 'プライバシー・免責',
           backForm: '生年月日を再入力する',
           resultTitle: '紫微斗数・十二宮命盤',
-          resultSubtitle: '任意の宮位をクリックすると三方四正の飛星ラインと星曜詳細が表示されます',
+          resultSubtitle: '任意の宮位で三方四正を連動表示し、星曜・四化・宮名をクリックすると典拠と詳解が開きます',
           bookingBtn: '命盤付き個別予約',
           switchBazi: '同じ生辰で八字四柱を見る',
           fourPalacesKicker: '核心四宮 · 星曜速覧',
           fourPalacesTitle: '命宮・官禄・財帛・夫妻の四要宮まとめ',
           fourPalacesSub:
-            '紫微斗数では「命宮・官禄・財帛」の三方四正で一生の骨格と仕事・財の流れを観て、「夫妻宮」で感情とパートナー縁を読み解きます。',
+            '紫微斗数では「命宮・官禄・財帛」の三方四正で一生の骨格と仕事・財の流れを観て、「夫妻宮」で感情とパートナー縁を読み解きます。星名をクリックして典拠を確認できます。',
           auxLabel: '輔星・吉煞',
           sihuaLabel: '生年四化飛星',
           crossTitle: '同じ生辰の「八字四柱・120 神煞」も併せて確認しませんか？',
           crossSub: 'すでに生年月日が同期されているため、再入力なしで八字細盤・大運流年・稀世格局をそのまま閲覧できます。',
           goBaziBtn: '八字四柱細盤へ切替',
           goCompatBtn: '二人合盤へ',
+          originLabel: '来因宮',
         }
       : lang === 'zh-CN'
         ? {
@@ -98,19 +97,20 @@ export function ZiweiPageView({
             privacyLink: '隐私与理性声明',
             backForm: '重新输入生辰',
             resultTitle: '紫微斗数 · 十二宫互动命盘',
-            resultSubtitle: '点击任意宫位即可联动高亮三方四正（对宫与三合宫），并查看本命 / 大限 / 流年宫职切换',
+            resultSubtitle: '点击宫位联动高亮三方四正，点击任意星曜、四化或宫名即可查看古籍出处与白话详解',
             bookingBtn: '带盘预约详批',
             switchBazi: '切换查看八字四柱',
             fourPalacesKicker: '核心四宫 · 星曜速览',
             fourPalacesTitle: '命宫 · 官禄 · 财帛 · 夫妻四要宫提要',
             fourPalacesSub:
-              '紫微看盘先立「命、财、官」三方四正定一生主轴，再参「夫妻宫」观亲密关系与情绪共振。',
+              '紫微看盘先立「命、财、官」三方四正定一生主轴，再参「夫妻宫」观亲密关系与情绪共振。点击下方任意星曜或四化均可弹出典籍释义。',
             auxLabel: '同宫辅星',
             sihuaLabel: '生年四化落宫',
             crossTitle: '想同步查看同组生辰的「八字四柱与 120 神煞」？',
             crossSub: '系统已为您自动同步当前生辰，无需重复填写即可直达八字专业细盘、流年大运与稀有命格评估。',
             goBaziBtn: '前往八字排盘专页',
             goCompatBtn: '去测双人合盘',
+            originLabel: '来因宫',
           }
         : {
             kicker: 'ZIWEI DOU SHU · 紫微斗數專頁',
@@ -123,19 +123,20 @@ export function ZiweiPageView({
             privacyLink: '隱私與理性聲明',
             backForm: '重新輸入生辰',
             resultTitle: '紫微斗數 · 十二宮互動命盤',
-            resultSubtitle: '點擊任意宮位即可連動高亮三方四正（對宮與三合宮），並查看本命／大限／流年宮職切換',
+            resultSubtitle: '點擊宮位連動高亮三方四正，點擊任意星曜、四化或宮名即可查看古籍出處與白話詳解',
             bookingBtn: '帶盤預約詳批',
             switchBazi: '切換查看八字四柱',
             fourPalacesKicker: '核心四宮 · 星曜速覽',
             fourPalacesTitle: '命宮 · 官祿 · 財帛 · 夫妻四要宮提要',
             fourPalacesSub:
-              '紫微看盤先立「命、財、官」三方四正定一生主軸，再參「夫妻宮」觀親密關係與情緒共振。',
+              '紫微看盤先立「命、財、官」三方四正定一生主軸，再參「夫妻宮」觀親密關係與情緒共振。點擊下方任意星曜或四化均可彈出典籍釋義。',
             auxLabel: '同宮輔星',
             sihuaLabel: '生年四化落宮',
             crossTitle: '想同步查看同組生辰的「八字四柱與 120 神煞」？',
             crossSub: '系統已為您自動同步當前生辰，無需重複填寫即可直達八字專業細盤、流年大運與稀有命格評估。',
             goBaziBtn: '前往八字排盤專頁',
             goCompatBtn: '去測雙人合盤',
+            originLabel: '來因宮',
           };
 
   const coreFourPalaces = useMemo(() => {
@@ -147,21 +148,25 @@ export function ZiweiPageView({
     return [
       {
         num: '壹',
+        termKey: '命宮',
         role: lang === 'ja-JP' ? '命宮 · 気質と人生の主軸' : lang === 'zh-CN' ? '命宫 · 本我气质与人生主轴' : '命宮 · 本我氣質與人生主軸',
         palace: life,
       },
       {
         num: '貳',
+        termKey: '官祿',
         role: lang === 'ja-JP' ? '官禄宮 · 仕事運と社会的舞台' : lang === 'zh-CN' ? '官禄宫 · 事业轨道与成就方式' : '官祿宮 · 事業軌道與成就方式',
         palace: career,
       },
       {
         num: '參',
+        termKey: '財帛',
         role: lang === 'ja-JP' ? '財帛宮 · 財の巡りと稼ぎ方' : lang === 'zh-CN' ? '财帛宫 · 求财节奏与资源配置' : '財帛宮 · 求財節奏與資源配置',
         palace: wealth,
       },
       {
         num: '肆',
+        termKey: '夫妻',
         role: lang === 'ja-JP' ? '夫妻宮 · 恋愛観と良縁の傾向' : lang === 'zh-CN' ? '夫妻宫 · 感情模式与伴侣磁场' : '夫妻宮 · 感情模式與伴侶磁場',
         palace: spouse,
       },
@@ -294,7 +299,15 @@ export function ZiweiPageView({
 
         <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
           <div className="text-xs text-[#6A655D] font-mono tabular-nums">
-            {chart.input.name || '命主'} · {chart.ziwei.fiveElementsClass} · {chart.trueSolar.cityLabel}
+            {chart.input.name || '命主'} ·{' '}
+            <button
+              type="button"
+              onClick={() => openTerm(chart.ziwei.fiveElementsClass)}
+              className="hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+            >
+              {chart.ziwei.fiveElementsClass}
+            </button>{' '}
+            · {chart.trueSolar.cityLabel}
           </div>
 
           <button
@@ -354,7 +367,7 @@ export function ZiweiPageView({
       )}
 
       {/* Primary Interactive 4x4 Ziwei Twelve-Palace Chart */}
-      <ZiweiGridSection chart={chart} t={t} lang={lang} />
+      <ZiweiGridSection chart={chart} t={t} lang={lang} onInspectTerm={setActiveTerm} />
 
       {/* Dedicated Ziwei Core Four Palaces & Natal SiHua Digest */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">
@@ -369,12 +382,40 @@ export function ZiweiPageView({
             <p className="text-xs text-[#6A655D] leading-relaxed">{ui.fourPalacesSub}</p>
           </div>
 
-          <div className="text-[11px] font-mono tabular-nums text-[#7C756A] whitespace-nowrap">
-            {t.ziwei.soulMaster} {chart.ziwei.soul} · {t.ziwei.bodyMaster} {chart.ziwei.body}
+          <div className="text-[11px] font-mono tabular-nums text-[#7C756A] whitespace-nowrap flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openTerm('命主', `本盤命主星：${chart.ziwei.soul}`)}
+              className="hover:text-[#B25749] cursor-pointer"
+            >
+              {t.ziwei.soulMaster}
+            </button>
+            <button
+              type="button"
+              onClick={() => openTerm(chart.ziwei.soul, '本盤命主星')}
+              className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+            >
+              {chart.ziwei.soul}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => openTerm('身主', `本盤身主星：${chart.ziwei.body}`)}
+              className="hover:text-[#B25749] cursor-pointer"
+            >
+              {t.ziwei.bodyMaster}
+            </button>
+            <button
+              type="button"
+              onClick={() => openTerm(chart.ziwei.body, '本盤身主星')}
+              className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+            >
+              {chart.ziwei.body}
+            </button>
           </div>
         </div>
 
-        {/* Natal SiHua Strip */}
+        {/* Interactive Natal SiHua Strip */}
         {siHuaEntries.length > 0 && (
           <div className="rounded-xl bg-[#F6F3EC]/75 border border-[#E6DFD3] px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
             <span className="font-serif font-semibold text-[#1E1D1B]">{ui.sihuaLabel}</span>
@@ -389,63 +430,192 @@ export function ZiweiPageView({
                       : 'text-[#B25749]';
               return (
                 <span key={`${item.star}-${idx}`} className="inline-flex items-center gap-1.5">
-                  <span className={`font-serif font-semibold ${color}`}>
+                  <button
+                    type="button"
+                    onClick={() => openTerm(`化${item.mutagen}`, `生年${item.star}化${item.mutagen} · 落${item.palaceName}（${item.branch}）`)}
+                    className={`font-serif font-semibold hover:underline decoration-dotted underline-offset-2 cursor-pointer ${color}`}
+                  >
                     化{item.mutagen}
-                  </span>
-                  <span className="text-[#1E1D1B] font-medium">{item.star}</span>
-                  <span className="text-[#8C847A] font-mono text-[11px]">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openTerm(item.star, `生年化${item.mutagen} · 落${item.palaceName}（${item.branch}）`)}
+                    className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+                  >
+                    {item.star}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openTerm(item.palaceName, `${item.palaceName}（${item.branch}）見${item.star}化${item.mutagen}`)}
+                    className="text-[#8C847A] hover:text-[#B25749] font-mono text-[11px] cursor-pointer"
+                  >
                     ({item.palaceName} · {item.branch})
-                  </span>
+                  </button>
                 </span>
               );
             })}
           </div>
         )}
 
-        {/* 4 Core Palaces Grid */}
+        {/* 4 Core Palaces Grid (Every Star & Palace Clickable) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {coreFourPalaces.map((item) => {
             const p = item.palace;
-            const starsText = formatStarsLine(p, t.ziwei.emptyPalace);
-            const auxText =
-              p && (p.minorStars.length > 0 || p.keyAdjStars.length > 0)
-                ? [
-                    ...p.minorStars.map((s) => `${s.name}${s.mutagen ? `·化${s.mutagen}` : ''}`),
-                    ...p.keyAdjStars.slice(0, 4),
-                  ].join(' · ')
-                : '—';
+            const oppPalace = p ? chart.ziwei.palaces[(p.index + 6) % 12] : undefined;
+            const auxStars = p
+              ? [
+                  ...p.minorStars.map((s) => ({
+                    name: s.name,
+                    mutagen: s.mutagen,
+                  })),
+                  ...p.keyAdjStars.slice(0, 5).map((name) => ({ name, mutagen: undefined })),
+                ]
+              : [];
 
             return (
               <article
                 key={item.num}
-                className="rounded-xl bg-[#F7F4ED]/65 border border-[#E8E2D7] p-4 space-y-2"
+                className="rounded-xl bg-[#F7F4ED]/65 border border-[#E8E2D7] p-4 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="font-serif text-sm font-semibold text-[#B25749]">
                       {item.num}
                     </span>
-                    <span className="w-3 h-px bg-[#CFC7BA]" aria-hidden="true" />
-                    <h3 className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B]">
+                    <span className="w-3 h-px bg-[#CFC7BA] shrink-0" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTerm(
+                          item.termKey,
+                          p ? `${p.name}（${p.heavenlyStem}${p.earthlyBranch}）` : undefined
+                        )
+                      }
+                      className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-4 truncate cursor-pointer text-left"
+                    >
                       {item.role}
-                    </h3>
+                    </button>
                   </div>
                   {p && (
-                    <span className="text-[11px] font-mono tabular-nums text-[#8C7A62]">
-                      {p.heavenlyStem}
-                      {p.earthlyBranch}
-                      {p.isBodyPalace ? ` · ${t.ziwei.bodyPalace}` : ''}
-                    </span>
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#8C7A62] shrink-0">
+                      <span>
+                        {p.heavenlyStem}
+                        {p.earthlyBranch}
+                      </span>
+                      {p.isBodyPalace && (
+                        <button
+                          type="button"
+                          onClick={() => openTerm('身宮', `本盤身宮落於${p.name}`)}
+                          className="text-[#B25749] hover:underline cursor-pointer"
+                        >
+                          · {t.ziwei.bodyPalace}
+                        </button>
+                      )}
+                      {p.isOriginalPalace && (
+                        <button
+                          type="button"
+                          onClick={() => openTerm('來因宮', `本盤生年來因宮落於${p.name}`)}
+                          className="text-[#7A6244] hover:underline cursor-pointer"
+                        >
+                          · {ui.originLabel}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
-                <div className="text-xs font-medium text-[#1E1D1B] leading-relaxed">
-                  {starsText}
+                {/* Clickable Major Stars */}
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {p && p.majorStars.length > 0 ? (
+                    p.majorStars.map((s, si) => (
+                      <span
+                        key={si}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-[#DFD9CE]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openTerm(
+                              s.name,
+                              [
+                                `${p.name}（${p.heavenlyStem}${p.earthlyBranch}）`,
+                                s.brightness || '',
+                                s.mutagen ? `化${s.mutagen}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            )
+                          }
+                          className="font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] cursor-pointer"
+                        >
+                          {s.name}
+                        </button>
+                        {s.brightness && (
+                          <button
+                            type="button"
+                            onClick={() => openTerm(s.brightness!, `${s.name}落${p.name} · ${s.brightness}`)}
+                            className="text-[10px] text-[#8C847A] hover:text-[#B25749] cursor-pointer"
+                          >
+                            ({s.brightness})
+                          </button>
+                        )}
+                        {s.mutagen && (
+                          <button
+                            type="button"
+                            onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${p.name}`)}
+                            className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
+                          >
+                            化{s.mutagen}
+                          </button>
+                        )}
+                      </span>
+                    ))
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openTerm('空宮借星', p && oppPalace ? `${p.name}借對宮${oppPalace.name}主星` : undefined)}
+                        className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-dashed border-[#CFC7BA] text-[#7A6A55] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                      >
+                        {t.ziwei.emptyPalace}
+                      </button>
+                      {oppPalace?.majorStars.map((s, si) => (
+                        <button
+                          key={si}
+                          type="button"
+                          onClick={() => openTerm(s.name, `對宮${oppPalace.name}借入${p?.name || ''}合參`)}
+                          className="px-2 py-0.5 rounded-md bg-[#FCFBF8]/70 border border-[#E5DFD5] text-[#5C564E] hover:text-[#B25749] cursor-pointer"
+                        >
+                          {s.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                <div className="text-[11px] text-[#6A655D] leading-relaxed">
-                  <span className="text-[#8C7A62] mr-1.5">{ui.auxLabel}：</span>
-                  <span>{auxText}</span>
+                {/* Clickable Aux & Adj Stars */}
+                <div className="text-[11px] text-[#6A655D] leading-relaxed flex flex-wrap items-center gap-1.5">
+                  <span className="text-[#8C7A62]">{ui.auxLabel}：</span>
+                  {auxStars.length > 0 ? (
+                    auxStars.map((s, ai) => (
+                      <button
+                        key={`${s.name}-${ai}`}
+                        type="button"
+                        onClick={() =>
+                          openTerm(
+                            s.name,
+                            `${p?.name || ''}${s.mutagen ? ` · 化${s.mutagen}` : ''}`
+                          )
+                        }
+                        className="text-[#4A463F] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+                      >
+                        {s.name}
+                        {s.mutagen ? `·化${s.mutagen}` : ''}
+                      </button>
+                    ))
+                  ) : (
+                    <span>—</span>
+                  )}
                 </div>
               </article>
             );
@@ -476,6 +646,13 @@ export function ZiweiPageView({
           </button>
         </div>
       </div>
+
+      {/* Shared Song-Aesthetic Classical Citation Modal */}
+      <ZiweiTermModal
+        term={activeTerm}
+        lang={lang}
+        onClose={() => setActiveTerm(null)}
+      />
     </div>
   );
 }

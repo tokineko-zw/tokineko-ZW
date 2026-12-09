@@ -85,6 +85,9 @@ export function BookingConsultModal({
         ? settings?.priceCompatCn?.trim() || '¥48'
         : settings?.priceCompatTw?.trim() || 'NT$ 199';
 
+  const curYear = new Date().getFullYear();
+  const curYearRange = `${curYear}–${curYear + 2}`;
+
   const ui =
     lang === 'ja-JP'
       ? {
@@ -95,7 +98,7 @@ export function BookingConsultModal({
           noChartHint: '現在表示中の命盤がないため、ご予約後に生辰を確認いたします。',
           serviceLabel: 'ご希望の鑑定メニュー',
           services: [
-            { id: 'master_report' as const, title: '2026–2028 三年大師詳批', sub: `流年四化・仕事財運（${masterPrice}）` },
+            { id: 'master_report' as const, title: `${curYearRange} 三年大師詳批`, sub: `流年四化・仕事財運（${masterPrice}）` },
             { id: 'rectify_hour' as const, title: '出生時刻の反推定盤', sub: '時刻が曖昧な方の過去照合定盤' },
             { id: 'annual_consult' as const, title: '一対一 仕事・恋愛相談', sub: '転職・起業・ご縁の節目相談' },
             { id: 'compat_deep' as const, title: '双人合盤 深度鑑定', sub: `相性・五行補完・距離感（${compatPrice}）` },
@@ -143,7 +146,7 @@ export function BookingConsultModal({
             noChartHint: '目前尚未產生單人命盤，提交後可於私訊補充您的出生時辰。',
             serviceLabel: '選擇諮詢項目',
             services: [
-              { id: 'master_report' as const, title: '三年大師詳批報告', sub: `2026–2028 流年與專屬解鎖碼（${masterPrice}）` },
+              { id: 'master_report' as const, title: '三年大師詳批報告', sub: `${curYearRange} 流年與專屬解鎖碼（${masterPrice}）` },
               { id: 'rectify_hour' as const, title: '不確定時辰 · 反推定盤', sub: '透過過往經歷核對真實出生時辰' },
               { id: 'annual_consult' as const, title: '1 對 1 事業感情諮詢', sub: '轉職、創業、感情節點深度對談' },
               { id: 'compat_deep' as const, title: '雙人合盤深度解析', sub: `伴侶 / 曖昧 / 合夥互補（${compatPrice}）` },
@@ -190,7 +193,7 @@ export function BookingConsultModal({
             noChartHint: '当前尚未生成单人命盘，提交后可在私聊中补充出生日期。',
             serviceLabel: '选择咨询项目',
             services: [
-              { id: 'master_report' as const, title: '三年大师详批报告', sub: `2026–2028 流年与专属解锁码（${masterPrice}）` },
+              { id: 'master_report' as const, title: '三年大师详批报告', sub: `${curYearRange} 流年与专属解锁码（${masterPrice}）` },
               { id: 'rectify_hour' as const, title: '不确定时辰 · 反推定盘', sub: '结合过往经历核对真实出生时辰' },
               { id: 'annual_consult' as const, title: '1 对 1 事业感情咨询', sub: '换工作、副业、感情节点深度对谈' },
               { id: 'compat_deep' as const, title: '双人合盘深度解析', sub: `伴侣 / 暧昧 / 合伙互补（${compatPrice}）` },

@@ -248,11 +248,6 @@ export default function App() {
 
   const t = I18N[lang];
 
-  useEffect(() => {
-    document.documentElement.lang =
-      lang === 'zh-CN' ? 'zh-Hans' : lang === 'ja-JP' ? 'ja' : 'zh-Hant';
-  }, [lang]);
-
   // Auto-detect default language from visitor IP on first visit (unless user manually picked a language)
   useEffect(() => {
     if (manualLangRef.current) return;
@@ -339,6 +334,9 @@ export default function App() {
       const next = parseRouteFromUrl(bioPage.slug);
       setActiveTab(next.tab);
       setArticleSlug(next.slug);
+      if (next.urlLang) {
+        setLang(next.urlLang);
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -1232,7 +1230,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="hover:text-[#1E1D1B] transition-colors"
                 >
-                  小紅書
+                  {lang === 'zh-CN' ? '小红书' : '小紅書'}
                 </a>
               )}
               {siteSettings?.douyinUrl && (

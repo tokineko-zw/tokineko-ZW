@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import type { FullChartResult, ZiweiPalaceData } from '../lib/astroEngine';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, Sparkles, X } from 'lucide-react';
+import type { FullChartResult, ZiweiPalaceData, ZiweiStar } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
+import { lookupZiweiTerm, type ZiweiTermExplanation } from '../lib/ziweiGlossary';
 
 // Standard Ziwei Dou Shu 4x4 grid placement by Earthly Branch
 const BRANCH_GRID_POS: Record<
@@ -21,20 +23,164 @@ const BRANCH_GRID_POS: Record<
   亥: { col: 4, row: 4, anchorX: 100, anchorY: 100 },
 };
 
-function mutagenColor(m?: string): string {
+export function mutagenColor(m?: string): string {
   if (!m) return '';
-  if (m.includes('祿') || m.includes('禄')) return 'bg-[#6B8874] text-[#FCFBF8]';
-  if (m.includes('權') || m.includes('权')) return 'bg-[#A17D57] text-[#FCFBF8]';
-  if (m.includes('科')) return 'bg-[#4E6174] text-[#FCFBF8]';
+  if (m.includes('祿') || m.includes('禄')) return 'bg-[#5E7E69] text-[#FCFBF8]';
+  if (m.includes('權') || m.includes('权')) return 'bg-[#9E784F] text-[#FCFBF8]';
+  if (m.includes('科')) return 'bg-[#4E6478] text-[#FCFBF8]';
   if (m.includes('忌')) return 'bg-[#B25749] text-[#FCFBF8]';
   return 'bg-[#6A655D] text-[#FCFBF8]';
 }
 
-export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t: UIStrings; lang?: Lang }) {
+function minorStarColor(star: ZiweiStar): string {
+  if (star.type === 'tough') return 'text-[#9B4B3E] hover:text-[#B25749]';
+  if (star.type === 'soft' || star.type === 'lucun' || star.type === 'tianma') {
+    return 'text-[#3F6552] hover:text-[#274B39]';
+  }
+  return 'text-[#526478] hover:text-[#1E1D1B]';
+}
+
+export function ZiweiTermModal({
+  term,
+  lang,
+  onClose,
+}: {
+  term: ZiweiTermExplanation | null;
+  lang: Lang;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!term) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [term, onClose]);
+
+  if (!term) return null;
+
+  const labels =
+    lang === 'ja-JP'
+      ? {
+          close: '閉じる',
+          source: '典拠・出典',
+          rule: '看盤の要訣',
+        }
+      : lang === 'zh-CN'
+        ? {
+            close: '关闭解释弹窗',
+            source: '典籍出处',
+            rule: '论盘要诀',
+          }
+        : {
+            close: '關閉解釋彈窗',
+            source: '典籍出處',
+            rule: '論盤要訣',
+          };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ziwei-term-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E1D1B]/42 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.35)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-6 pt-5 pb-4 border-b border-[#EDE8DF] flex items-start justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-[11px] font-medium tracking-[0.14em] text-[#B25749]">
+              {term.category}
+            </div>
+            <h3
+              id="ziwei-term-modal-title"
+              className="text-xl sm:text-2xl font-serif font-semibold text-[#1E1D1B] leading-snug"
+            >
+              {term.title}
+            </h3>
+            {term.elementBadge && (
+              <div className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F4EFE6] border border-[#E6DFD3] text-[11px] text-[#6E5F4B]">
+                {term.elementBadge}
+              </div>
+            )}
+            {term.contextNote && (
+              <div className="text-xs text-[#7C756A] pt-0.5 leading-relaxed">{term.contextNote}</div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={labels.close}
+            className="p-1.5 rounded-lg text-[#7C756A] hover:text-[#1E1D1B] hover:bg-[#F2ECE2] transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="px-6 py-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          <p className="text-sm leading-relaxed text-[#383530]">{term.summary}</p>
+
+          {/* Classical Source Citation */}
+          <div className="rounded-xl bg-[#F6F3EC]/90 border border-[#E6DFD3] p-4 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#8C7A62]">
+              <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+              <span>{labels.source}</span>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span className="text-[#4A463F] font-serif">{term.classicalSource}</span>
+            </div>
+            {term.classicalQuote && (
+              <blockquote className="text-[13px] font-serif italic text-[#3F3B35] leading-relaxed pt-0.5">
+                {term.classicalQuote}
+              </blockquote>
+            )}
+          </div>
+
+          {/* Practical Reading Rule */}
+          {term.readingRule && (
+            <div className="text-xs leading-relaxed text-[#5C564E] border-t border-[#EDE8DF] pt-3">
+              <span className="font-medium text-[#1E1D1B] mr-1.5">{labels.rule}：</span>
+              <span>{term.readingRule}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ZiweiGridSection({
+  chart,
+  t,
+  lang,
+  onInspectTerm,
+}: {
+  chart: FullChartResult;
+  t: UIStrings;
+  lang?: Lang;
+  onInspectTerm?: (term: ZiweiTermExplanation) => void;
+}) {
   const { ziwei, trueSolar, ruleMeta } = chart;
-  const resolvedLang: Lang = lang || (t.bazi.ageUnit === '歳' ? 'ja-JP' : t.bazi.sectionTitle.includes('盘') ? 'zh-CN' : 'zh-TW');
+  const resolvedLang: Lang =
+    lang || (t.bazi.ageUnit === '歳' ? 'ja-JP' : t.bazi.sectionTitle.includes('盘') ? 'zh-CN' : 'zh-TW');
   const [selectedIdx, setSelectedIdx] = useState<number>(ziwei.lifePalaceIndex);
   const [layer, setLayer] = useState<'natal' | 'decadal' | 'yearly'>('natal');
+  const [localTerm, setLocalTerm] = useState<ZiweiTermExplanation | null>(null);
+
+  const openTerm = (rawTerm: string, contextNote?: string) => {
+    const entry = lookupZiweiTerm(rawTerm, resolvedLang, contextNote);
+    if (onInspectTerm) {
+      onInspectTerm(entry);
+    } else {
+      setLocalTerm(entry);
+    }
+  };
 
   // Ensure selectedIdx stays valid if chart recalculates
   const safeIdx = selectedIdx >= 0 && selectedIdx < ziwei.palaces.length ? selectedIdx : ziwei.lifePalaceIndex;
@@ -42,6 +188,7 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
   const oppIdx = (safeIdx + 6) % 12;
   const tri1Idx = (safeIdx + 4) % 12;
   const tri2Idx = (safeIdx + 8) % 12;
+  const oppPalace = ziwei.palaces[oppIdx];
 
   const isSanFang = (idx: number) => idx === oppIdx || idx === tri1Idx || idx === tri2Idx;
 
@@ -55,9 +202,90 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
   const pTri1 = getAnchor(tri1Idx);
   const pTri2 = getAnchor(tri2Idx);
 
+  const siHuaLabels = resolvedLang === 'zh-CN' ? ['禄', '权', '科', '忌'] : ['祿', '權', '科', '忌'];
+  const activeLayerMutagens =
+    layer === 'decadal'
+      ? ziwei.decadalMutagens
+      : layer === 'yearly'
+        ? ziwei.yearlyMutagens
+        : [];
+
+  const ui =
+    resolvedLang === 'ja-JP'
+      ? {
+          clickHint: '盤内の任意の星曜・四化・亮度・宮名・五行局・長生十二神をクリックすると、典拠と詳しい解説が開きます',
+          originTag: '来因',
+          originFull: '来因宮',
+          bodyShort: '身',
+          emptyShort: '空宮',
+          borrowedPrefix: '空宮・対宮（',
+          borrowedSuffix: '）より借星',
+          changshengLabel: '長生十二神',
+          boshiLabel: '博士十二神',
+          agesLabel: '小限虚歳',
+          decadalRangeLabel: '大限',
+          flowStarsLabel: layer === 'decadal' ? '大限流曜' : '流年流曜',
+          layerMutagenTitle: layer === 'decadal' ? `大限四化（${ziwei.decadalStemBranch}）` : `${ziwei.curYear || new Date().getFullYear()} 流年四化（${ziwei.yearlyStemBranch}）`,
+          oppTag: '対宮',
+          triTag: '三合',
+          inspectPalaceBtn: '本宮の典籍解説を見る',
+          lunarLabel: '農暦',
+        }
+      : resolvedLang === 'zh-CN'
+        ? {
+            clickHint: '点击盘中任意星曜、四化、庙旺、宫名、五行局或长生十二神，即可弹窗查看典籍出处与白话详解',
+            originTag: '来因',
+            originFull: '来因宫',
+            bodyShort: '身',
+            emptyShort: '空宫',
+            borrowedPrefix: '空宫 · 借对宫（',
+            borrowedSuffix: '）主星',
+            changshengLabel: '长生十二神',
+            boshiLabel: '博士十二神',
+            agesLabel: '小限虚岁',
+            decadalRangeLabel: '大限',
+            flowStarsLabel: layer === 'decadal' ? '大限流曜' : '流年流曜',
+            layerMutagenTitle: layer === 'decadal' ? `大限四化（${ziwei.decadalStemBranch}）` : `${ziwei.curYear || new Date().getFullYear()} 流年四化（${ziwei.yearlyStemBranch}）`,
+            oppTag: '对宫',
+            triTag: '三合',
+            inspectPalaceBtn: '查看本宫典籍详解',
+            lunarLabel: '农历',
+          }
+        : {
+            clickHint: '點擊盤中任意星曜、四化、廟旺、宮名、五行局或長生十二神，即可彈窗查看典籍出處與白話詳解',
+            originTag: '來因',
+            originFull: '來因宮',
+            bodyShort: '身',
+            emptyShort: '空宮',
+            borrowedPrefix: '空宮 · 借對宮（',
+            borrowedSuffix: '）主星',
+            changshengLabel: '長生十二神',
+            boshiLabel: '博士十二神',
+            agesLabel: '小限虛歲',
+            decadalRangeLabel: '大限',
+            flowStarsLabel: layer === 'decadal' ? '大限流曜' : '流年流曜',
+            layerMutagenTitle: layer === 'decadal' ? `大限四化（${ziwei.decadalStemBranch}）` : `${ziwei.curYear || new Date().getFullYear()} 流年四化（${ziwei.yearlyStemBranch}）`,
+            oppTag: '對宮',
+            triTag: '三合',
+            inspectPalaceBtn: '查看本宮典籍詳解',
+            lunarLabel: '農曆',
+          };
+
+  const activeAdjStars =
+    activePalace.allAdjStars && activePalace.allAdjStars.length > 0
+      ? activePalace.allAdjStars
+      : activePalace.keyAdjStars;
+
+  const activeFlowStars =
+    layer === 'decadal'
+      ? activePalace.decadalStars || []
+      : layer === 'yearly'
+        ? activePalace.yearlyStars || []
+        : [];
+
   return (
     <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 sm:p-6 space-y-5 print-card">
-      {/* Header + Time Layer Segmented Toggle (inspired by ccziwei.com) */}
+      {/* Header + Time Layer Segmented Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
         <div className="space-y-1">
           <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
@@ -93,6 +321,12 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
         </div>
       </div>
 
+      {/* Subtle Interactive Hint Bar */}
+      <div className="flex items-center gap-2 text-[11px] text-[#7A6B57] bg-[#F7F4ED]/80 border border-[#EAE3D7] rounded-xl px-3.5 py-2">
+        <Sparkles className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+        <span>{ui.clickHint}</span>
+      </div>
+
       {ruleMeta?.unknownTime && (
         <div className="rounded-xl bg-[#FAF4EA] border border-[#E5D4BA] px-4 py-2.5 text-xs text-[#7A542A] leading-relaxed">
           {resolvedLang === 'ja-JP'
@@ -103,6 +337,34 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
         </div>
       )}
 
+      {/* Active Layer Four-Mutagens Ribbon (when viewing Decadal or Yearly layer) */}
+      {layer !== 'natal' && activeLayerMutagens.length > 0 && (
+        <div className="rounded-xl bg-[#F4F0E8] border border-[#E3DBCE] px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <span className="font-serif font-semibold text-[#1E1D1B]">{ui.layerMutagenTitle}</span>
+          {activeLayerMutagens.slice(0, 4).map((starName, idx) => {
+            const mChar = siHuaLabels[idx] || '';
+            return (
+              <span key={`${starName}-${idx}`} className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openTerm(starName, `${ui.layerMutagenTitle} · 化${mChar}`)}
+                  className="font-medium text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+                >
+                  {starName}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openTerm(`化${mChar}`, `${ui.layerMutagenTitle} · ${starName}化${mChar}`)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded-[3px] leading-none cursor-pointer hover:opacity-85 ${mutagenColor(mChar)}`}
+                >
+                  {mChar}
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {/* Classic 4x4 Ziwei Twelve-Palace Square Grid */}
       <div className="grid grid-cols-4 grid-rows-4 border border-[#CFC7BA] rounded-xl overflow-hidden bg-[#FCFBF8]">
         {ziwei.palaces.map((palace) => {
@@ -110,6 +372,9 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
           if (!pos) return null;
           const isActive = palace.index === safeIdx;
           const isRelated = isSanFang(palace.index);
+          const isCurrentLayerLife =
+            (layer === 'decadal' && ziwei.decadalIndex === palace.index) ||
+            (layer === 'yearly' && ziwei.yearlyIndex === palace.index);
 
           const layerOverlayName =
             layer === 'decadal'
@@ -118,72 +383,248 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
                 ? palace.yearlyName
                 : undefined;
 
+          const cellFlowStars =
+            layer === 'decadal'
+              ? palace.decadalStars || []
+              : layer === 'yearly'
+                ? palace.yearlyStars || []
+                : [];
+
+          const palaceContext = `${palace.name}（${palace.heavenlyStem}${palace.earthlyBranch}）`;
+
           return (
-            <button
+            <div
               key={palace.index}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => setSelectedIdx(palace.index)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedIdx(palace.index);
+                }
+              }}
               style={{ gridColumn: pos.col, gridRow: pos.row }}
-              className={`relative text-left p-1.5 sm:p-2.5 min-h-[104px] sm:min-h-[126px] border border-[#E5DFD5] flex flex-col justify-between transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#B25749] ${
+              className={`relative text-left p-1.5 sm:p-2.5 min-h-[116px] sm:min-h-[144px] border border-[#E5DFD5] flex flex-col justify-between transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#B25749] ${
                 isActive
-                  ? 'bg-[#B25749]/10 border-[#B25749]/70 z-10'
+                  ? 'bg-[#B25749]/9 border-[#B25749]/75 z-10'
                   : isRelated
                     ? 'bg-[#6B8874]/8'
-                    : 'bg-[#FCFBF8] hover:bg-[#F6F3EC]'
+                    : isCurrentLayerLife
+                      ? 'bg-[#4E6174]/7'
+                      : 'bg-[#FCFBF8] hover:bg-[#F6F3EC]/80'
               }`}
             >
               {/* Stars Top Section */}
-              <div className="space-y-0.5 overflow-hidden">
+              <div className="space-y-1 overflow-hidden">
                 {palace.majorStars.length > 0 ? (
-                  <div className="flex flex-wrap gap-x-1 gap-y-0.5 leading-tight">
+                  <div className="flex flex-wrap gap-x-1.5 gap-y-0.5 leading-tight">
                     {palace.majorStars.map((s, si) => (
-                      <span key={si} className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-serif font-semibold text-[#1E1D1B]">
-                        <span>{s.name}</span>
+                      <span key={si} className="inline-flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedIdx(palace.index);
+                            const parts = [
+                              palaceContext,
+                              s.brightness ? `${s.brightness}` : '',
+                              s.mutagen ? `化${s.mutagen}` : '',
+                            ].filter(Boolean);
+                            openTerm(s.name, parts.join(' · '));
+                          }}
+                          className="text-[11px] sm:text-xs font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] hover:underline decoration-dotted underline-offset-2 cursor-pointer"
+                        >
+                          {s.name}
+                        </button>
                         {s.brightness && (
-                          <span className="text-[9px] font-sans font-normal text-[#9A9389]">{s.brightness}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedIdx(palace.index);
+                              openTerm(s.brightness!, `${s.name}落${palaceContext} · ${s.brightness}`);
+                            }}
+                            className="text-[9px] font-sans font-normal text-[#8E867B] hover:text-[#B25749] cursor-pointer"
+                          >
+                            {s.brightness}
+                          </button>
                         )}
                         {s.mutagen && (
-                          <span className={`text-[9px] font-sans px-1 rounded-[3px] leading-tight ${mutagenColor(s.mutagen)}`}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedIdx(palace.index);
+                              openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${palaceContext}`);
+                            }}
+                            className={`text-[9px] font-sans px-1 rounded-[3px] leading-tight cursor-pointer hover:opacity-85 ${mutagenColor(s.mutagen)}`}
+                          >
                             {s.mutagen}
-                          </span>
+                          </button>
                         )}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-[10px] text-[#9A9389] italic">—</div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedIdx(palace.index);
+                        openTerm('空宮借星', `${palaceContext}無主星，借對宮星曜合參`);
+                      }}
+                      className="text-[10px] text-[#9A9389] hover:text-[#B25749] italic cursor-pointer"
+                    >
+                      {ui.emptyShort}
+                    </button>
+                  </div>
                 )}
 
-                {/* Minor Stars (compact) */}
+                {/* Minor Stars (Six Lucky / Six Sha / Lucun / Tianma) */}
                 {palace.minorStars.length > 0 && (
-                  <div className="flex flex-wrap gap-x-1 leading-tight pt-0.5">
-                    {palace.minorStars.slice(0, 4).map((s, si) => (
-                      <span key={si} className="text-[9px] sm:text-[10px] text-[#526478]">
-                        {s.name}
-                        {s.mutagen ? `(${s.mutagen})` : ''}
+                  <div className="flex flex-wrap gap-x-1 gap-y-0.5 leading-tight">
+                    {palace.minorStars.slice(0, 5).map((s, si) => (
+                      <span key={si} className="inline-flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedIdx(palace.index);
+                            const parts = [
+                              palaceContext,
+                              s.brightness ? `${s.brightness}` : '',
+                              s.mutagen ? `化${s.mutagen}` : '',
+                            ].filter(Boolean);
+                            openTerm(s.name, parts.join(' · '));
+                          }}
+                          className={`text-[9px] sm:text-[10px] hover:underline decoration-dotted underline-offset-2 cursor-pointer ${minorStarColor(s)}`}
+                        >
+                          {s.name}
+                        </button>
+                        {s.mutagen && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedIdx(palace.index);
+                              openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${palaceContext}`);
+                            }}
+                            className={`text-[8px] px-0.5 rounded-[2px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
+                          >
+                            {s.mutagen}
+                          </button>
+                        )}
                       </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Key Adjective Stars (compact on desktop) */}
+                {palace.keyAdjStars.length > 0 && (
+                  <div className="hidden sm:flex flex-wrap gap-x-1 gap-y-0.5 leading-tight">
+                    {palace.keyAdjStars.slice(0, 3).map((starName, ai) => (
+                      <button
+                        key={ai}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIdx(palace.index);
+                          openTerm(starName, `${palaceContext} · 雜曜`);
+                        }}
+                        className="text-[9px] text-[#8E867B] hover:text-[#B25749] cursor-pointer"
+                      >
+                        {starName}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Flowing Decadal/Yearly Stars when in Decadal/Yearly layer */}
+                {cellFlowStars.length > 0 && (
+                  <div className="flex flex-wrap gap-x-1 leading-tight">
+                    {cellFlowStars.slice(0, 3).map((fStar, fi) => (
+                      <button
+                        key={fi}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIdx(palace.index);
+                          openTerm(fStar, `${palaceContext} · ${ui.flowStarsLabel}`);
+                        }}
+                        className="text-[9px] font-medium text-[#4E6174] hover:text-[#B25749] cursor-pointer"
+                      >
+                        {fStar}
+                      </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Bottom Palace Footer: Decadal Range + Palace Name + StemBranch */}
+              {/* Bottom Palace Footer: Palace Name + Origin/Body + ChangSheng + Decadal Range + StemBranch */}
               <div className="pt-1.5 mt-1 border-t border-[#EDE8DF]/80 flex items-end justify-between gap-1">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className={`text-[11px] sm:text-xs font-medium truncate ${isActive ? 'text-[#B25749]' : 'text-[#1E1D1B]'}`}>
+                  <div className="flex items-center flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedIdx(palace.index);
+                        openTerm(palace.name, `${palaceContext} · ${ui.decadalRangeLabel} ${palace.decadalRange}`);
+                      }}
+                      className={`text-[11px] sm:text-xs font-medium truncate hover:underline decoration-dotted underline-offset-2 cursor-pointer ${
+                        isActive ? 'text-[#B25749]' : 'text-[#1E1D1B] hover:text-[#B25749]'
+                      }`}
+                    >
                       {palace.name}
-                    </span>
+                    </button>
                     {palace.isBodyPalace && (
-                      <span className="text-[9px] text-[#B25749] font-serif">身</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIdx(palace.index);
+                          openTerm('身宮', `${palaceContext}為後天身宮`);
+                        }}
+                        className="text-[9px] px-1 py-0.2 rounded-[3px] bg-[#B25749]/12 text-[#B25749] font-serif leading-tight hover:bg-[#B25749]/20 cursor-pointer"
+                      >
+                        {ui.bodyShort}
+                      </button>
+                    )}
+                    {palace.isOriginalPalace && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIdx(palace.index);
+                          openTerm('來因宮', `${palaceContext}為生年來因宮`);
+                        }}
+                        className="text-[9px] px-1 py-0.2 rounded-[3px] bg-[#8C7A62]/14 text-[#7A6244] font-serif leading-tight hover:bg-[#8C7A62]/25 cursor-pointer"
+                      >
+                        {ui.originTag}
+                      </button>
                     )}
                   </div>
-                  {layerOverlayName && (
+
+                  {layerOverlayName ? (
                     <div className="text-[9px] text-[#4E6174] font-medium truncate">
                       {layer === 'decadal' ? '限·' : '年·'}
                       {layerOverlayName}
                     </div>
-                  )}
+                  ) : palace.changsheng12 ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedIdx(palace.index);
+                        openTerm(palace.changsheng12!, `${palaceContext} · ${ui.changshengLabel}`);
+                      }}
+                      className="hidden sm:inline-block text-[9px] text-[#9A9389] hover:text-[#B25749] cursor-pointer"
+                    >
+                      {palace.changsheng12}
+                    </button>
+                  ) : null}
                 </div>
 
                 <div className="text-right shrink-0">
@@ -196,14 +637,14 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
                   </div>
                 </div>
               </div>
-            </button>
+            </div>
           );
         })}
 
-        {/* Center 2x2 Courtyard: Dynamic San Fang Si Zheng SVG + Core Chart Summary */}
+        {/* Center 2x2 Courtyard: Dynamic San Fang Si Zheng SVG + Interactive Core Chart Summary */}
         <div
           style={{ gridColumn: '2 / span 2', gridRow: '2 / span 2' }}
-          className="relative border border-[#D8D0C4] bg-[#F6F3EC]/75 flex flex-col items-center justify-center p-3 sm:p-5 text-center overflow-hidden"
+          className="relative border border-[#D8D0C4] bg-[#F6F3EC]/75 flex flex-col items-center justify-center p-2.5 sm:p-5 text-center overflow-hidden"
         >
           {/* SVG San Fang Si Zheng Lines */}
           <svg
@@ -219,8 +660,8 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
               x2={pOpp.anchorX}
               y2={pOpp.anchorY}
               stroke="#B25749"
-              strokeWidth="0.85"
-              strokeOpacity="0.45"
+              strokeWidth="0.9"
+              strokeOpacity="0.48"
             />
             {/* Trine triangle lines (dashed) */}
             <line
@@ -229,9 +670,9 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
               x2={pTri1.anchorX}
               y2={pTri1.anchorY}
               stroke="#B25749"
-              strokeWidth="0.7"
+              strokeWidth="0.72"
               strokeDasharray="2.5 2"
-              strokeOpacity="0.4"
+              strokeOpacity="0.42"
             />
             <line
               x1={pSelf.anchorX}
@@ -239,9 +680,9 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
               x2={pTri2.anchorX}
               y2={pTri2.anchorY}
               stroke="#B25749"
-              strokeWidth="0.7"
+              strokeWidth="0.72"
               strokeDasharray="2.5 2"
-              strokeOpacity="0.4"
+              strokeOpacity="0.42"
             />
             <line
               x1={pTri1.anchorX}
@@ -251,64 +692,370 @@ export function ZiweiGridSection({ chart, t, lang }: { chart: FullChartResult; t
               stroke="#6B8874"
               strokeWidth="0.65"
               strokeDasharray="2 2"
-              strokeOpacity="0.35"
+              strokeOpacity="0.38"
             />
           </svg>
 
           {/* Center Editorial Plaque */}
-          <div className="relative z-10 bg-[#FCFBF8]/92 border border-[#DFD9CE] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3.5 max-w-[92%] space-y-1.5">
-            <div className="text-[11px] sm:text-xs font-serif font-semibold text-[#1E1D1B]">
+          <div className="relative z-10 bg-[#FCFBF8]/94 border border-[#DFD9CE] rounded-xl px-3 py-2.5 sm:px-5 sm:py-4 max-w-[94%] space-y-1.5 shadow-[0_8px_24px_-16px_rgba(30,29,27,0.18)]">
+            <button
+              type="button"
+              onClick={() => openTerm(ziwei.fiveElementsClass, `${chart.input.name || '命主'} · ${ziwei.fiveElementsClass}`)}
+              className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-4 cursor-pointer"
+            >
               {ziwei.fiveElementsClass}
+            </button>
+
+            <div className="text-[10px] sm:text-xs text-[#6A655D] flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
+              <span>
+                <button
+                  type="button"
+                  onClick={() => openTerm('命主', `本盤命主星為「${ziwei.soul}」`)}
+                  className="hover:text-[#B25749] cursor-pointer"
+                >
+                  {t.ziwei.soulMaster}
+                </button>{' '}
+                <button
+                  type="button"
+                  onClick={() => openTerm(ziwei.soul, `本盤命主星 · 依命宮地支起星`)}
+                  className="font-medium text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+                >
+                  {ziwei.soul}
+                </button>
+              </span>
+              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span>
+                <button
+                  type="button"
+                  onClick={() => openTerm('身主', `本盤身主星為「${ziwei.body}」`)}
+                  className="hover:text-[#B25749] cursor-pointer"
+                >
+                  {t.ziwei.bodyMaster}
+                </button>{' '}
+                <button
+                  type="button"
+                  onClick={() => openTerm(ziwei.body, `本盤身主星 · 依生年地支起星`)}
+                  className="font-medium text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+                >
+                  {ziwei.body}
+                </button>
+              </span>
             </div>
-            <div className="text-[10px] sm:text-xs text-[#6A655D]">
-              {t.ziwei.soulMaster} {ziwei.soul} · {t.ziwei.bodyMaster} {ziwei.body}
-            </div>
-            <div className="text-[10px] font-mono tabular-nums text-[#9A9389] hidden sm:block">
+
+            <div className="text-[10px] font-mono tabular-nums text-[#8E867B] hidden sm:block">
               {trueSolar.cityLabel} · {trueSolar.formatted}
             </div>
-            <div className="text-[10px] text-[#B25749] font-medium pt-0.5">
-              {t.ziwei.sanFangHint}：{activePalace.name}
+            <div className="text-[10px] text-[#8E867B] hidden sm:block truncate max-w-[230px] mx-auto">
+              {ui.lunarLabel}：{chart.lunarDateText}
+            </div>
+
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={() =>
+                  openTerm(
+                    '三方四正',
+                    `當前立極：${activePalace.name} · 對宮${oppPalace.name} · 三合${ziwei.palaces[tri1Idx].name}/${ziwei.palaces[tri2Idx].name}`
+                  )
+                }
+                className="text-[10px] sm:text-[11px] text-[#B25749] hover:text-[#8E3F33] font-medium underline decoration-dotted underline-offset-2 cursor-pointer"
+              >
+                {t.ziwei.sanFangHint}：{activePalace.name}
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Selected Palace Detail Strip (thumb-friendly mobile inspection) */}
-      <div className="rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2 text-xs">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="font-serif text-sm font-semibold text-[#1E1D1B]">
-            {activePalace.name}（{activePalace.heavenlyStem}
-            {activePalace.earthlyBranch}）
-            {activePalace.isBodyPalace ? ` · ${t.ziwei.bodyPalace}` : ''}
+      {/* Selected Palace Full Interactive Inspection Panel */}
+      <div className="rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] p-4 sm:p-5 space-y-3.5 text-xs">
+        {/* Top Row: Active Palace + San Fang Quick Jump */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E7E0D4] pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openTerm(
+                  activePalace.name,
+                  `${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）· ${ui.decadalRangeLabel} ${activePalace.decadalRange}`
+                )
+              }
+              className="font-serif text-base font-semibold text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-4 cursor-pointer"
+            >
+              {activePalace.name}（{activePalace.heavenlyStem}
+              {activePalace.earthlyBranch}）
+            </button>
+
+            {activePalace.isBodyPalace && (
+              <button
+                type="button"
+                onClick={() => openTerm('身宮', `本盤身宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`)}
+                className="px-2 py-0.5 rounded-md bg-[#B25749]/12 border border-[#B25749]/30 text-[#B25749] text-[11px] font-medium hover:bg-[#B25749]/20 cursor-pointer"
+              >
+                {t.ziwei.bodyPalace}
+              </button>
+            )}
+
+            {activePalace.isOriginalPalace && (
+              <button
+                type="button"
+                onClick={() => openTerm('來因宮', `本盤生年來因宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`)}
+                className="px-2 py-0.5 rounded-md bg-[#8C7A62]/14 border border-[#8C7A62]/30 text-[#6F583D] text-[11px] font-medium hover:bg-[#8C7A62]/24 cursor-pointer"
+              >
+                {ui.originFull}
+              </button>
+            )}
+
+            <span className="text-[11px] font-mono tabular-nums text-[#7C756A]">
+              {ui.decadalRangeLabel} {activePalace.decadalRange}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                openTerm(
+                  activePalace.name,
+                  `${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`
+                )
+              }
+              className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] cursor-pointer"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>{ui.inspectPalaceBtn}</span>
+            </button>
           </div>
-          <div className="text-[#6A655D] font-mono tabular-nums">
-            {t.ziwei.sanFangHint}：{ziwei.palaces[oppIdx].name} · {ziwei.palaces[tri1Idx].name} · {ziwei.palaces[tri2Idx].name}
+
+          {/* Interactive San Fang Si Zheng Quick-Jump Buttons */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => openTerm('三方四正', `以${activePalace.name}立極之三方四正`)}
+              className="text-[#8C7A62] hover:text-[#B25749] cursor-pointer"
+            >
+              {t.ziwei.sanFangHint}：
+            </button>
+            {[
+              { idx: oppIdx, tag: ui.oppTag },
+              { idx: tri1Idx, tag: ui.triTag },
+              { idx: tri2Idx, tag: ui.triTag },
+            ].map(({ idx, tag }) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setSelectedIdx(idx)}
+                className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-[#DDD5C7] text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors cursor-pointer"
+              >
+                <span className="text-[10px] text-[#9A9389] mr-1">{tag}</span>
+                {ziwei.palaces[idx].name}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[#6A655D]">
-          <div>
-            <span className="text-[#9A9389] mr-1.5">{t.ziwei.majorStars}</span>
-            <span className="text-[#1E1D1B] font-medium">
-              {activePalace.majorStars.length > 0
-                ? activePalace.majorStars.map((s) => `${s.name}${s.brightness ? `[${s.brightness}]` : ''}${s.mutagen ? `化${s.mutagen}` : ''}`).join('、')
-                : t.ziwei.emptyPalace}
-            </span>
+        {/* Clickable Star Rows */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Major Stars (or Borrowed Opposite Major Stars if Empty Palace) */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-[#8C7A62] font-medium">{t.ziwei.majorStars}</div>
+            {activePalace.majorStars.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {activePalace.majorStars.map((s, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTerm(
+                          s.name,
+                          [
+                            `${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`,
+                            s.brightness || '',
+                            s.mutagen ? `化${s.mutagen}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        )
+                      }
+                      className="font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] cursor-pointer"
+                    >
+                      {s.name}
+                    </button>
+                    {s.brightness && (
+                      <button
+                        type="button"
+                        onClick={() => openTerm(s.brightness!, `${s.name}落${activePalace.name} · ${s.brightness}`)}
+                        className="text-[10px] text-[#8C847A] hover:text-[#B25749] cursor-pointer"
+                      >
+                        [{s.brightness}]
+                      </button>
+                    )}
+                    {s.mutagen && (
+                      <button
+                        type="button"
+                        onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${activePalace.name}`)}
+                        className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
+                      >
+                        化{s.mutagen}
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openTerm('空宮借星', `${activePalace.name}無主星，借對宮${oppPalace.name}主星合參`)}
+                  className="px-2 py-1 rounded-lg bg-[#FCFBF8] border border-dashed border-[#CFC7BA] text-[#7A6A55] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                >
+                  {ui.borrowedPrefix}
+                  {oppPalace.name}
+                  {ui.borrowedSuffix}
+                </button>
+                {oppPalace.majorStars.map((s, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => openTerm(s.name, `對宮${oppPalace.name}借入${activePalace.name}合參`)}
+                    className="px-2 py-1 rounded-lg bg-[#FCFBF8]/70 border border-[#E5DFD5] font-serif text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                  >
+                    {s.name}
+                    {s.brightness ? `[${s.brightness}]` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          <div>
-            <span className="text-[#9A9389] mr-1.5">{t.ziwei.minorStars}</span>
-            <span className="text-[#1E1D1B]">
-              {activePalace.minorStars.length > 0 ? activePalace.minorStars.map((s) => s.name).join('、') : '—'}
-            </span>
+
+          {/* Minor Stars (Six Lucky / Six Sha / Lucun / Tianma) */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-[#8C7A62] font-medium">{t.ziwei.minorStars}</div>
+            {activePalace.minorStars.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {activePalace.minorStars.map((s, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FCFBF8] border border-[#E5DFD5]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTerm(
+                          s.name,
+                          [
+                            `${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`,
+                            s.brightness || '',
+                            s.mutagen ? `化${s.mutagen}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        )
+                      }
+                      className={`font-medium cursor-pointer ${minorStarColor(s)}`}
+                    >
+                      {s.name}
+                    </button>
+                    {s.brightness && (
+                      <button
+                        type="button"
+                        onClick={() => openTerm(s.brightness!, `${s.name}落${activePalace.name} · ${s.brightness}`)}
+                        className="text-[10px] text-[#9A9389] hover:text-[#B25749] cursor-pointer"
+                      >
+                        [{s.brightness}]
+                      </button>
+                    )}
+                    {s.mutagen && (
+                      <button
+                        type="button"
+                        onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${activePalace.name}`)}
+                        className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
+                      >
+                        化{s.mutagen}
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[#9A9389]">—</div>
+            )}
           </div>
-          <div>
-            <span className="text-[#9A9389] mr-1.5">{t.ziwei.adjStars}</span>
-            <span className="text-[#1E1D1B]">
-              {activePalace.keyAdjStars.length > 0 ? activePalace.keyAdjStars.join('、') : '—'}
-            </span>
+
+          {/* All Adjective & Secondary Stars */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-[#8C7A62] font-medium">{t.ziwei.adjStars}</div>
+            {activeAdjStars.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {activeAdjStars.map((starName, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => openTerm(starName, `${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`)}
+                    className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-[#E6DFD3] text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors cursor-pointer"
+                  >
+                    {starName}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[#9A9389]">—</div>
+            )}
+          </div>
+
+          {/* ChangSheng 12 + Boshi 12 + Xiaoxian Ages + Active Layer Flowing Stars */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-[#8C7A62] font-medium">
+              {ui.changshengLabel} · {ui.boshiLabel}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activePalace.changsheng12 && (
+                <button
+                  type="button"
+                  onClick={() => openTerm(activePalace.changsheng12!, `${activePalace.name} · ${ui.changshengLabel}`)}
+                  className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-[#E6DFD3] text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                >
+                  {activePalace.changsheng12}
+                </button>
+              )}
+              {activePalace.boshi12 && (
+                <button
+                  type="button"
+                  onClick={() => openTerm(activePalace.boshi12!, `${activePalace.name} · ${ui.boshiLabel}`)}
+                  className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-[#E6DFD3] text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                >
+                  {activePalace.boshi12}
+                </button>
+              )}
+              {activeFlowStars.map((fStar, fi) => (
+                <button
+                  key={fi}
+                  type="button"
+                  onClick={() => openTerm(fStar, `${activePalace.name} · ${ui.flowStarsLabel}`)}
+                  className="px-2 py-0.5 rounded-md bg-[#4E6174]/10 border border-[#4E6174]/25 text-[#3B4E62] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
+                >
+                  {fStar}
+                </button>
+              ))}
+              {activePalace.ages && activePalace.ages.length > 0 && (
+                <span className="text-[11px] font-mono tabular-nums text-[#8C847A] pl-1">
+                  {ui.agesLabel}：{activePalace.ages.join('·')}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Standalone Modal when used outside ZiweiPageView */}
+      {!onInspectTerm && (
+        <ZiweiTermModal
+          term={localTerm}
+          lang={resolvedLang}
+          onClose={() => setLocalTerm(null)}
+        />
+      )}
     </section>
   );
 }

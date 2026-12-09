@@ -214,7 +214,7 @@ interface ParsedArticleOutput {
   toc: { id: string; text: string }[];
 }
 
-function renderSafeArticleBlocks(content: string): ParsedArticleOutput {
+function renderSafeArticleBlocks(content: string, lang: Lang): ParsedArticleOutput {
   const rawLines = content.replace(/\r\n/g, '\n').split('\n');
   const nodes: React.ReactNode[] = [];
   const toc: { id: string; text: string }[] = [];
@@ -243,11 +243,12 @@ function renderSafeArticleBlocks(content: string): ParsedArticleOutput {
     if (imgMatch && isSafeHref(imgMatch[2])) {
       const alt = imgMatch[1].trim();
       const src = imgMatch[2].trim();
+      const defaultAlt = lang === 'ja-JP' ? '記事の挿絵' : lang === 'zh-TW' ? '文章插圖' : '文章插图';
       nodes.push(
         <figure key={keyIdx++} className="my-4 space-y-2">
           <img
             src={src}
-            alt={alt || '文章插图'}
+            alt={alt || defaultAlt}
             loading="lazy"
             referrerPolicy="no-referrer"
             className="w-full rounded-xl border border-[#DFD9CE] object-cover max-h-[420px]"
@@ -361,14 +362,34 @@ function renderSafeArticleBlocks(content: string): ParsedArticleOutput {
       let calloutBadge: string | null = null;
       if (quoteLines[0] && /^\[!(TIP|NOTE|WARN|IMPORTANT)\]$/i.test(quoteLines[0].trim())) {
         const kind = quoteLines.shift()!.trim().toUpperCase();
-        calloutBadge =
-          kind === '[!TIP]'
-            ? '觀象貼士'
-            : kind === '[!WARN]'
-              ? '溫柔提醒'
-              : kind === '[!IMPORTANT]'
-                ? '核心要點'
-                : '註記';
+        if (lang === 'ja-JP') {
+          calloutBadge =
+            kind === '[!TIP]'
+              ? '観象ヒント'
+              : kind === '[!WARN]'
+                ? 'やさしい注意'
+                : kind === '[!IMPORTANT]'
+                  ? '重要ポイント'
+                  : 'メモ';
+        } else if (lang === 'zh-CN') {
+          calloutBadge =
+            kind === '[!TIP]'
+              ? '观象贴士'
+              : kind === '[!WARN]'
+                ? '温柔提醒'
+                : kind === '[!IMPORTANT]'
+                  ? '核心要点'
+                  : '注记';
+        } else {
+          calloutBadge =
+            kind === '[!TIP]'
+              ? '觀象貼士'
+              : kind === '[!WARN]'
+                ? '溫柔提醒'
+                : kind === '[!IMPORTANT]'
+                  ? '核心要點'
+                  : '註記';
+        }
       }
       const bqKey = keyIdx++;
       nodes.push(
@@ -514,11 +535,18 @@ export function ArticlesView({
 
   useEffect(() => {
     if (selectedArticle) {
-      document.title = selectedArticle.seoTitle || `${selectedArticle.title}｜時猫觀象`;
+      const brandSuffix =
+        lang === 'ja-JP' ? '時猫観象' : lang === 'zh-CN' ? '时猫观象' : '時猫觀象';
+      document.title = selectedArticle.seoTitle || `${selectedArticle.title}｜${brandSuffix}`;
     } else {
-      document.title = '時猫觀象 TOKINEKO｜八字 × 紫微斗數合參排盤';
+      document.title =
+        lang === 'ja-JP'
+          ? '観象コラム｜時猫観象 TOKINEKO'
+          : lang === 'zh-CN'
+            ? '观象专栏｜时猫观象 TOKINEKO'
+            : '觀象專欄｜時猫觀象 TOKINEKO';
     }
-  }, [selectedArticle]);
+  }, [selectedArticle, lang]);
 
   const openArticle = (slug: string) => {
     setActiveSlug(slug);
@@ -547,7 +575,7 @@ export function ArticlesView({
   }, [articles, lang, search]);
 
   if (selectedArticle) {
-    const parsedArticle = renderSafeArticleBlocks(selectedArticle.content);
+    const parsedArticle = renderSafeArticleBlocks(selectedArticle.content, lang);
 
     return (
       <article className="max-w-3xl mx-auto space-y-6">
