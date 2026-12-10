@@ -8,6 +8,16 @@ import { createServer as createViteServer } from 'vite';
 import { Solar } from 'lunar-javascript';
 import { computeDualChart } from './src/lib/astroEngine';
 import type { Lang } from './src/lib/i18n';
+import {
+  buildToolPageSeo,
+  buildHomeJsonLd,
+  renderHomeFaqHtml,
+  hreflangCluster,
+  localizedPath,
+  HOME_KEYWORDS,
+  TOOL_PATHS,
+  SEO_LANGS,
+} from './server/seoPages';
 import type {
   AutomationStatus,
   BioAnalyticsData,
@@ -819,6 +829,33 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
     html = html.replace('<div id="root"></div>', () => `<div id="root">${safeRoot}</div>`);
   }
 
+  // Optional zero-code analytics injection via environment variables
+  const analyticsSnippets: string[] = [];
+  const ga4Id = (process.env.GA_MEASUREMENT_ID || '').trim();
+  if (/^G-[A-Z0-9]+$/i.test(ga4Id)) {
+    const safeGa = escapeHtml(ga4Id);
+    analyticsSnippets.push(
+      `<script async src="https://www.googletagmanager.com/gtag/js?id=${safeGa}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${safeGa}');</script>`
+    );
+  }
+  const clarityId = (process.env.CLARITY_PROJECT_ID || '').trim();
+  if (/^[a-z0-9]{6,24}$/i.test(clarityId)) {
+    const safeClarity = escapeHtml(clarityId);
+    analyticsSnippets.push(
+      `<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${safeClarity}");</script>`
+    );
+  }
+  const baiduId = (process.env.BAIDU_TONGJI_ID || '').trim();
+  if (/^[a-f0-9]{32}$/i.test(baiduId)) {
+    const safeBaidu = escapeHtml(baiduId);
+    analyticsSnippets.push(
+      `<script>var _hmt=_hmt||[];(function(){var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?${safeBaidu}";var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>`
+    );
+  }
+  if (analyticsSnippets.length > 0 && opts.robots !== 'noindex, nofollow') {
+    html = html.replace('</head>', () => `    ${analyticsSnippets.join('\n    ')}\n  </head>`);
+  }
+
   return html;
 }
 
@@ -970,8 +1007,8 @@ function injectArticleSeoHtml(
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-            { '@type': 'ListItem', position: 2, name: '观象专栏', item: `${baseUrl}/articles` },
+            { '@type': 'ListItem', position: 1, name: homeLabel, item: `${baseUrl}${langPrefix || '/'}` },
+            { '@type': 'ListItem', position: 2, name: colLabel, item: `${baseUrl}${langPrefix}/articles` },
             { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
           ],
         },
@@ -1492,18 +1529,29 @@ async function startServer() {
     const today = new Date().toISOString().slice(0, 10);
     const latestArticleDate = published[0]?.updatedAt.slice(0, 10) || today;
 
+    const altLinks = (p: string) =>
+      hreflangCluster(baseUrl, p)
+        .map((h) => `<xhtml:link rel="alternate" hreflang="${escapeXml(h.lang)}" href="${escapeXml(h.href)}"/>`)
+        .join('');
+    const localizedEntries = (p: string, lastmod: string, changefreq: string, priorities: [string, string, string]) =>
+      SEO_LANGS.map(
+        (l, idx) =>
+          `<url><loc>${escapeXml(baseUrl)}${escapeXml(localizedPath(l, p))}</loc><lastmod>${lastmod}</lastmod><changefreq>${changefreq}</changefreq><priority>${priorities[idx]}</priority>${altLinks(p)}</url>`
+      );
+    const toolPriority: Record<string, [string, string, string]> = {
+      '/ziwei': ['0.95', '0.9', '0.9'],
+      '/palm': ['0.9', '0.85', '0.85'],
+      '/compatibility': ['0.9', '0.85', '0.85'],
+      '/daily': ['0.9', '0.85', '0.85'],
+      '/about': ['0.6', '0.5', '0.5'],
+    };
+
     const urls = [
-      `<url><loc>${escapeXml(baseUrl)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/zh-TW</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/ja</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.95</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/ziwei</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.95</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/palm</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.92</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/compatibility</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/daily</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/zh-TW/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/ja/articles</loc><lastmod>${latestArticleDate}</lastmod><changefreq>daily</changefreq><priority>0.85</priority></url>`,
-      `<url><loc>${escapeXml(baseUrl)}/about</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`,
+      ...localizedEntries('/', today, 'daily', ['1.0', '0.95', '0.95']),
+      ...TOOL_PATHS.flatMap((p) =>
+        localizedEntries(p, today, p === '/daily' ? 'daily' : p === '/about' ? 'monthly' : 'weekly', toolPriority[p])
+      ),
+      ...localizedEntries('/articles', latestArticleDate, 'daily', ['0.9', '0.85', '0.85']),
       `<url><loc>${escapeXml(baseUrl)}/${escapeXml(bioSlug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       ...published.map(
         (a) =>
@@ -1514,7 +1562,7 @@ async function startServer() {
       .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
       .type('application/xml')
       .send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>`
       );
   });
 
@@ -2857,150 +2905,6 @@ async function startServer() {
       };
     }
 
-    if (cleanPath === '/ziwei') {
-      const canonicalUrl = `${baseUrl}/ziwei`;
-      return {
-        status: 200,
-        html: applySeoToHtml(template, {
-          title: '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象',
-          description:
-            '输入出生日期与真太阳时城市，免费生成专业紫微斗数四乘四十二宫方盘，支持点击任意宫位联动三方四正飞线、生年四化（禄权科忌）及本命、大限、流年三层切换。',
-          keywords: '紫微斗数排盘,免费紫微命盘,紫微十二宫,三方四正,生年四化,大限流年,真太阳时紫微,时猫观象',
-          canonicalUrl,
-          jsonLd: {
-            '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'WebApplication',
-                name: '时猫观象免费紫微斗数排盘',
-                url: canonicalUrl,
-                applicationCategory: 'LifestyleApplication',
-                operatingSystem: 'All',
-                offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
-              },
-              {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-                  { '@type': 'ListItem', position: 2, name: '紫微命盘', item: canonicalUrl },
-                ],
-              },
-            ],
-          },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费紫微斗数排盘 · 十二宫三方四正与生年四化</h1><p>依真太阳时精准定盘，呈现传统四乘四十二宫方盘、三方四正飞线联动、生年四化落宫以及本命 / 大限 / 流年三层切换。纯本地实时演算，不储存个人生辰资料。</p><p><a href="${escapeHtml(baseUrl)}/">前往八字四柱排盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘测算</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
-        }),
-      };
-    }
-
-    if (cleanPath === '/palm') {
-      const canonicalUrl = `${baseUrl}/palm`;
-      return {
-        status: 200,
-        html: applySeoToHtml(template, {
-          title: 'AI 手相初诊 · 宋式宣纸《手相初诊报告》与掌纹解析｜时猫观象',
-          description:
-            '预览真实宋式宣纸《手相初诊报告》示例，支持凭解锁码自助上传左右手掌照片，即时辨识五行掌形、生命线、智慧线、感情线、事业线与特色吉纹，并享全额折抵升级一对一八字紫微详批。',
-          keywords: '手相分析,AI看手相,手相初诊报告,生命线感情线事业线,五行掌形,麻衣相法,时猫观象',
-          canonicalUrl,
-          jsonLd: {
-            '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'Service',
-                name: '时猫观象 · 宋式宣纸《手相初诊报告》',
-                url: canonicalUrl,
-                description: '自助上传手掌照片即时生成宋式宣纸手相初诊报告，解析五行掌形与四大主线。',
-                offers: { '@type': 'Offer', price: '19.9', priceCurrency: 'CNY' },
-              },
-              {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-                  { '@type': 'ListItem', position: 2, name: '手相初诊', item: canonicalUrl },
-                ],
-              },
-            ],
-          },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>AI 手相初诊 · 宋式宣纸《手相初诊报告》</h1><p>先浏览真实宋式宣纸手相初诊报告示例，下单取得解锁码后即可自助上传手掌照片，即时解析五行掌形、四大主线与掌丘吉纹；原始照片仅作当次辨识，不留存服务器。7天内预约老师一对一八字紫微详批可全额折抵。</p><p><a href="${escapeHtml(baseUrl)}/">免费八字排盘</a> · <a href="${escapeHtml(baseUrl)}/ziwei">紫微十二宫命盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘</a></p></main>`,
-        }),
-      };
-    }
-
-    if (cleanPath === '/compatibility') {
-      const canonicalUrl = `${baseUrl}/compatibility`;
-      return {
-        status: 200,
-        html: applySeoToHtml(template, {
-          title: '免费双人合盘 · 八字合婚与紫微斗数情侣契合度测算｜时猫观象',
-          description:
-            '输入双方出生日期与城市，免费测算真太阳时八字五行互补、日主生克与紫微斗数夫妻宫互动，支持情侣、暧昧、夫妻与商业合伙四维合盘解析。',
-          keywords: '双人合盘,八字合婚,紫微斗数合盘,情侣契合度,免费合盘测算,五行互补,时猫观象',
-          canonicalUrl,
-          jsonLd: {
-            '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'WebApplication',
-                name: '时猫观象免费双人合盘测算',
-                url: canonicalUrl,
-                applicationCategory: 'LifestyleApplication',
-                operatingSystem: 'All',
-                offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
-              },
-              {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-                  { '@type': 'ListItem', position: 2, name: '双人合盘', item: canonicalUrl },
-                ],
-              },
-            ],
-          },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>免费双人合盘 · 八字 × 紫微斗数契合度测算</h1><p>支持情侣恋爱、暧昧观察、婚姻伴侣与商业合伙关系，精准结合真太阳时五行互补、日主生克与紫微夫妻宫能量给出温柔解析。纯本地实时演算，不储存个人生辰资料。</p><p><a href="${escapeHtml(baseUrl)}/">返回免费个人排盘</a> · <a href="${escapeHtml(baseUrl)}/daily">今日干支灵签</a></p></main>`,
-        }),
-      };
-    }
-
-    if (cleanPath === '/daily') {
-      const canonicalUrl = `${baseUrl}/daily`;
-      const now = new Date();
-      const solar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
-      const lunar = solar.getLunar();
-      const todayGanZhi = `${lunar.getYearInGanZhi()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日`;
-      const todayLunar = `农历${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
-      const todayYi = (lunar.getDayYi() || []).slice(0, 5).join('、') || '静心修身';
-      const todayJi = (lunar.getDayJi() || []).slice(0, 5).join('、') || '急躁冲动';
-
-      return {
-        status: 200,
-        html: applySeoToHtml(template, {
-          title: '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象',
-          description: `今日${todayGanZhi}（${todayLunar}），宜${todayYi}。静心摇一支宋式观象灵签，查看今日真实天干地支、五行纳音与温柔行动指引。`,
-          keywords: '每日抽签,观象灵签,今日运势,今日干支,黄历宜忌,每日一签,八字日签,时猫观象',
-          canonicalUrl,
-          jsonLd: {
-            '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'WebPage',
-                name: '每日观象灵签与今日干支运势',
-                url: canonicalUrl,
-                description: `今日${todayGanZhi}（${todayLunar}），宜${todayYi}，忌${todayJi}。`,
-              },
-              {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: '首页', item: `${baseUrl}/` },
-                  { '@type': 'ListItem', position: 2, name: '每日抽签', item: canonicalUrl },
-                ],
-              },
-            ],
-          },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>每日观象灵签 · 今日干支运势</h1><p>今日干支：${escapeHtml(todayGanZhi)}（${escapeHtml(todayLunar)}）</p><p>今日宜：${escapeHtml(todayYi)}｜今日忌：${escapeHtml(todayJi)}</p><p><a href="${escapeHtml(baseUrl)}/">免费真太阳时八字排盘</a> · <a href="${escapeHtml(baseUrl)}/compatibility">双人合盘测算</a></p></main>`,
-        }),
-      };
-    }
-
     if (cleanPath === '/articles') {
       const canonicalUrl = `${baseUrl}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
       const itemsHtml = localizedPublished
@@ -3094,24 +2998,10 @@ async function startServer() {
       };
     }
 
-    if (cleanPath === '/about') {
-      const canonicalUrl = `${baseUrl}/about`;
-      return {
-        status: 200,
-        html: applySeoToHtml(template, {
-          title: '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO',
-          description:
-            '了解时猫观象（TOKINEKO）的真太阳时经度校准原理、八字 × 紫微双系统合参方法论、隐私保护与一对一定盘咨询服务。',
-          canonicalUrl,
-          jsonLd: {
-            '@context': 'https://schema.org',
-            '@type': 'AboutPage',
-            name: '关于时猫观象 TOKINEKO',
-            url: canonicalUrl,
-          },
-          rootHtml: `<main style="max-width:760px;margin:0 auto;padding:32px 20px"><h1>关于时猫观象 TOKINEKO</h1><p>融合子平八字与紫微斗数双系统合参，内置全球城市经度真太阳时校准。排盘纯本地实时演算，不储存个人生辰资料。</p></main>`,
-        }),
-      };
+    // Tool pages (/ziwei, /palm, /compatibility, /daily, /about) — localized per language prefix
+    const toolSeo = buildToolPageSeo(cleanPath, routeLang, baseUrl);
+    if (toolSeo) {
+      return { status: 200, html: applySeoToHtml(template, toolSeo) };
     }
 
     // Home page ('/', '/zh-CN', '/zh-TW', '/ja') — strictly isolated by language, core tools only in nav
@@ -3172,24 +3062,21 @@ async function startServer() {
               colHeading: '最新命理科普专栏',
             };
 
-    const articlesHref = `${escapeHtml(baseUrl)}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${escapeHtml(baseUrl)}/ziwei">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${escapeHtml(baseUrl)}/palm">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${escapeHtml(baseUrl)}/compatibility">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${escapeHtml(baseUrl)}/daily">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${articlesHref}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}</main>`;
+    const homeHref = (p: string) => escapeHtml(`${baseUrl}${localizedPath(routeLang, p)}`);
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/daily')}">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
 
     return {
       status: 200,
       html: applySeoToHtml(template, {
         title: homeCopy.title,
         description: homeCopy.desc,
+        keywords: HOME_KEYWORDS[routeLang],
         canonicalUrl: homeCopy.canonical,
         htmlLang: homeCopy.htmlLang,
         ogLocale: homeCopy.ogLocale,
-        hreflangs: [
-          { lang: 'zh-Hans', href: `${baseUrl}/` },
-          { lang: 'zh-Hant', href: `${baseUrl}/zh-TW` },
-          { lang: 'ja', href: `${baseUrl}/ja` },
-          { lang: 'x-default', href: `${baseUrl}/` },
-        ],
+        hreflangs: hreflangCluster(baseUrl, '/'),
         ogImage: `${baseUrl}/og-cover.png`,
+        jsonLd: buildHomeJsonLd(routeLang, baseUrl, homeCopy.h1, homeCopy.desc),
         rootHtml: homeRootHtml,
       }),
     };
