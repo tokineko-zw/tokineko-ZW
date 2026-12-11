@@ -27,6 +27,9 @@ import type {
 import type { Lang } from '../lib/i18n';
 import { CatSealSquare } from './BrandMarks';
 import palmExampleGuideImg from '../assets/images/palm_photo_example_guide_1796817603860.jpg';
+import type { MemberProfile } from '../lib/memberClient';
+import type { AuthPromptReason } from './MemberAuthModal';
+import { PalmReferralCard } from './PalmReferralCard';
 
 interface PalmReadingPageViewProps {
   lang: Lang;
@@ -34,6 +37,12 @@ interface PalmReadingPageViewProps {
   onOpenBooking: (palmNote?: string) => void;
   onGoBazi: () => void;
   onGoZiwei: () => void;
+  member?: MemberProfile | null;
+  referralThreshold?: number;
+  presetUnlockCode?: string | null;
+  onClearPresetCode?: () => void;
+  onOpenAuth?: (reason?: AuthPromptReason) => void;
+  onRefreshMember?: () => Promise<MemberProfile | null>;
 }
 
 interface SamplePalmCase {
@@ -1557,6 +1566,12 @@ export function PalmReadingPageView({
   onOpenBooking,
   onGoBazi,
   onGoZiwei,
+  member = null,
+  referralThreshold = 2,
+  presetUnlockCode = null,
+  onClearPresetCode,
+  onOpenAuth,
+  onRefreshMember,
 }: PalmReadingPageViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reportFolioRef = useRef<HTMLDivElement | null>(null);
@@ -1914,14 +1929,14 @@ export function PalmReadingPageView({
 
   const isViewingSample = !(selectedView === 'mine' && userReport);
 
-  const handleVerifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const verifyCodeString = async (rawCode: string) => {
     if (verifyingCode) return;
-    const trimmed = codeInput.trim();
+    const trimmed = rawCode.trim();
     if (!trimmed) {
       setCodeError('請先輸入已購解鎖碼');
       return;
     }
+    setCodeInput(trimmed.toUpperCase());
     setVerifyingCode(true);
     setCodeError('');
     try {
@@ -1948,6 +1963,19 @@ export function PalmReadingPageView({
     } finally {
       setVerifyingCode(false);
     }
+  };
+
+  useEffect(() => {
+    if (presetUnlockCode) {
+      void verifyCodeString(presetUnlockCode);
+      onClearPresetCode?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetUnlockCode]);
+
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await verifyCodeString(codeInput);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2396,6 +2424,18 @@ export function PalmReadingPageView({
               <span className="text-[#2E5E44] font-medium">{ui.deductNote}</span>
             </div>
           </div>
+
+          {/* Viral Referral Free-Unlock Channel (Invite 2 Friends -> 1 Free Palm Reading) */}
+          {!verifiedCode && onOpenAuth && (
+            <PalmReferralCard
+              lang={lang}
+              member={member}
+              threshold={referralThreshold}
+              onOpenAuth={onOpenAuth}
+              onRefreshMember={onRefreshMember}
+              onApplyRewardCode={(code) => void verifyCodeString(code)}
+            />
+          )}
 
           {/* Paid Unlock Gate OR Unlocked Upload Studio */}
           {!verifiedCode ? (

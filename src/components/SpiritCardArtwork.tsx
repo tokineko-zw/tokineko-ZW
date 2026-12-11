@@ -160,6 +160,44 @@ function MotifGlyph({ motif, color }: { motif: CelestialMotif; color: string }) 
           <rect x="92" y="105" width="16" height="16" rx="2" fill={color} fillOpacity="0.22" />
         </g>
       );
+    case 'tiger':
+      return (
+        <g stroke={color} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M72 86 L82 72 L92 84 L108 84 L118 72 L128 86 L124 128 L100 144 L76 128 Z" fill={color} fillOpacity="0.1" />
+          <path d="M90 94 L110 94 M94 102 L106 102 M100 90 L100 108" strokeWidth="1.8" />
+          <circle cx="88" cy="112" r="2.2" fill={color} />
+          <circle cx="112" cy="112" r="2.2" fill={color} />
+          <path d="M92 126 Q100 132 108 126" opacity="0.8" />
+        </g>
+      );
+    case 'net':
+      return (
+        <g stroke={color} fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="100" cy="110" r="32" fill={color} fillOpacity="0.08" />
+          <circle cx="100" cy="110" r="19" strokeDasharray="3 3" opacity="0.7" />
+          <path d="M68 110 L132 110 M100 78 L100 142 M77 87 L123 133 M123 87 L77 133" opacity="0.6" />
+          <circle cx="100" cy="110" r="4" fill={color} fillOpacity="0.32" />
+        </g>
+      );
+    case 'mirror':
+      return (
+        <g stroke={color} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="100" cy="106" r="30" fill={color} fillOpacity="0.09" />
+          <circle cx="100" cy="106" r="22" opacity="0.55" />
+          <path d="M90 96 L108 114 M94 92 L112 110" opacity="0.45" />
+          <path d="M88 136 L112 136 M94 136 L90 152 L110 152 L106 136" />
+        </g>
+      );
+    case 'bell':
+      return (
+        <g stroke={color} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="100" y1="68" x2="100" y2="80" />
+          <path d="M82 128 C82 96, 88 82, 100 82 C112 82, 118 96, 118 128 Z" fill={color} fillOpacity="0.1" />
+          <line x1="76" y1="128" x2="124" y2="128" strokeWidth="2" />
+          <circle cx="100" cy="136" r="3.5" fill={color} fillOpacity="0.35" />
+          <path d="M74 106 Q68 112 74 118 M126 106 Q132 112 126 118" opacity="0.55" />
+        </g>
+      );
     case 'jade':
     default:
       return (

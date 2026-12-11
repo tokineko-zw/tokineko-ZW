@@ -27,6 +27,7 @@ import {
   KeyRound,
   CalendarCheck2,
   Radar,
+  Users,
 } from 'lucide-react';
 import type {
   AdminAuthStatus,
@@ -53,6 +54,7 @@ import { AgentIntegrationPanel } from './AgentIntegrationPanel';
 import { UnlockCodesPanel } from './UnlockCodesPanel';
 import { BookingsAdminPanel } from './BookingsAdminPanel';
 import { TrendRadarPanel } from './TrendRadarPanel';
+import { MembersAdminPanel, type AdminMembersData } from './MembersAdminPanel';
 
 interface AdminPanelViewProps {
   onSettingsUpdated: (settings: SiteSettings) => void;
@@ -62,7 +64,7 @@ interface AdminPanelViewProps {
   onExitToSite: () => void;
 }
 
-type AdminSection = 'dashboard' | 'bookings' | 'articles' | 'trends' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
+type AdminSection = 'dashboard' | 'bookings' | 'members' | 'articles' | 'trends' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
 
 interface ArticleDraft {
   id?: string;
@@ -150,6 +152,40 @@ export function AdminPanelView({
 
   const [trendReports, setTrendReports] = useState<TrendReportRecord[]>([]);
   const [loadingTrends, setLoadingTrends] = useState(false);
+
+  const [membersData, setMembersData] = useState<AdminMembersData | null>(null);
+  const [loadingMembers, setLoadingMembers] = useState(false);
+
+  const loadMembers = async (activeToken: string) => {
+    setLoadingMembers(true);
+    try {
+      const res = await fetch('/api/admin/members', {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as AdminMembersData;
+        setMembersData(data);
+      }
+    } finally {
+      setLoadingMembers(false);
+    }
+  };
+
+  const handleUpdateRebateStatus = async (
+    id: string,
+    status: 'settled' | 'cancelled' | 'pending'
+  ) => {
+    if (!token) return;
+    await fetch(`/api/admin/rebates/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ status }),
+    });
+    await loadMembers(token);
+  };
 
   useEffect(() => {
     fetch('/api/admin/status')
@@ -489,7 +525,7 @@ export function AdminPanelView({
   };
 
   const loadAdminData = async (activeToken: string) => {
-    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes] = await Promise.all([
+    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes, membersRes] = await Promise.all([
       fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/links'),
       fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
@@ -497,6 +533,7 @@ export function AdminPanelView({
       fetch('/api/admin/unlock-codes', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/bookings', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/trends', { headers: { Authorization: `Bearer ${activeToken}` } }),
+      fetch('/api/admin/members', { headers: { Authorization: `Bearer ${activeToken}` } }),
     ]);
     if (artRes.status === 401 || statsRes.status === 401) {
       setToken(null);
@@ -525,6 +562,10 @@ export function AdminPanelView({
     if (Array.isArray(unlockData.codes)) setUnlockCodes(unlockData.codes);
     if (Array.isArray(bookingsData.bookings)) setBookings(bookingsData.bookings);
     if (Array.isArray(trendsData.reports)) setTrendReports(trendsData.reports);
+    if (membersRes.ok) {
+      const mData = (await membersRes.json()) as AdminMembersData;
+      setMembersData(mData);
+    }
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -795,6 +836,12 @@ export function AdminPanelView({
       icon: CalendarCheck2,
       badge: newBookingsCount > 0 ? `${newBookingsCount} 新` : String(bookings.length),
     },
+    {
+      id: 'members',
+      label: '會員與裂變邀請',
+      icon: Users,
+      badge: membersData ? String(membersData.totals.members) : undefined,
+    },
     { id: 'articles', label: '文章與星曜科普', icon: FileText, badge: String(articles.length) },
     {
       id: 'trends',
@@ -817,6 +864,7 @@ export function AdminPanelView({
     if (id === 'analytics' && token) void loadAnalytics(token);
     if (id === 'agent' && token) void loadAutomation(token);
     if (id === 'unlock' && token) void loadUnlockCodes(token);
+    if (id === 'members' && token) void loadMembers(token);
   };
 
   return (
@@ -2170,6 +2218,15 @@ export function AdminPanelView({
               onDeleteReport={handleDeleteTrendReport}
               onRefresh={() => token && loadTrendReports(token)}
               onOpenDraftArticle={handleOpenTrendDraftArticle}
+            />
+          )}
+          {/* 10. Member System, Palm Referral Rewards & Compatibility Invites */}
+          {subTab === 'members' && (
+            <MembersAdminPanel
+              data={membersData}
+              loading={loadingMembers}
+              onRefresh={() => token && loadMembers(token)}
+              onUpdateRebateStatus={handleUpdateRebateStatus}
             />
           )}
         </main>

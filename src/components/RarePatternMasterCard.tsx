@@ -3,6 +3,7 @@ import { Lock, Unlock, KeyRound, Crown, ArrowRight, Check } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import type { BookingServiceType } from '../lib/cmsTypes';
+import { getStoredRef } from '../lib/memberClient';
 import { evaluateChartRarity, getRarityTierMeta } from '../lib/rarePatterns';
 
 interface RarePatternMasterCardProps {
@@ -142,8 +143,9 @@ export function RarePatternMasterCard({
     try {
       const res = await fetch('/api/unlock/verify', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: cleaned }),
+        body: JSON.stringify({ code: cleaned, ref: getStoredRef() }),
       });
       if (res.ok) {
         onUnlockedChange(true);

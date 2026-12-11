@@ -7,6 +7,7 @@ import type {
   BookingServiceType,
   SiteSettings,
 } from '../lib/cmsTypes';
+import { getStoredRef } from '../lib/memberClient';
 
 interface BookingConsultModalProps {
   open: boolean;
@@ -261,6 +262,7 @@ export function BookingConsultModal({
     try {
       const res = await fetch('/api/bookings', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: name.trim() || chart?.input.name?.trim() || '访客',
@@ -270,6 +272,7 @@ export function BookingConsultModal({
           question: question.trim(),
           lang,
           birthInput: chart?.input || null,
+          ref: getStoredRef(),
         }),
       });
       const data = (await res.json()) as { ok?: boolean; referenceCode?: string; error?: string };

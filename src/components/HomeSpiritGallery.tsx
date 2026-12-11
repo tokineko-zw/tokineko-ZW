@@ -27,6 +27,10 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
 
   const catLabels = SPIRIT_CATEGORY_LABELS[lang];
   const totalCount = SPIRIT_PROFILES.length;
+  const paintedCount = useMemo(
+    () => SPIRIT_PROFILES.filter((s) => Boolean(s.image)).length,
+    []
+  );
   const rareCount = useMemo(
     () => SPIRIT_PROFILES.filter((s) => s.category === 'rare').length,
     []
@@ -78,7 +82,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
             openAtlas: `展开 ${totalCount} 星灵全图鉴`,
             atlasTitle: `時猫观象 · ${totalCount} 神煞星灵全图鉴`,
             atlasSub:
-              '收录 12 尊古仙工笔画神像与主流吉神、极稀有命格（重重华盖、三奇贵人、天赦大吉、拱禄等），依真太阳时四柱自动解锁。',
+              `收录 ${paintedCount} 尊古仙工笔画神像与瑞兽器物，覆盖全部 120 神煞与极稀有命格（重重华盖、三奇贵人、天赦大吉、拱禄等），依真太阳时四柱自动解锁。`,
             searchPlaceholder: '搜索星灵名称或特征（如：华盖、天乙、三奇、魁罡、天赦）',
             emptyText: '未找到匹配的星灵画卡',
             ctaChart: '立即起盘，测我命带哪几张',
@@ -89,14 +93,14 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
             openAtlas: `展開 ${totalCount} 星靈全圖鑑`,
             atlasTitle: `時猫觀象 · ${totalCount} 神煞星靈全圖鑑`,
             atlasSub:
-              '收錄 12 尊古仙工筆畫神像與主流吉神、極稀有命格（重重華蓋、三奇貴人、天赦大吉、拱祿等），依真太陽時四柱自動解鎖。',
+              `收錄 ${paintedCount} 尊古仙工筆畫神像與瑞獸器物，覆蓋全部 120 神煞與極稀有命格（重重華蓋、三奇貴人、天赦大吉、拱祿等），依真太陽時四柱自動解鎖。`,
             searchPlaceholder: '搜尋星靈名稱或特徵（如：華蓋、天乙、三奇、魁罡、天赦）',
             emptyText: '未找到匹配的星靈畫卡',
             ctaChart: '立即起盤，測我命帶哪幾張',
             closeLabel: '關閉',
           };
 
-  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'rare'];
+  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'trial', 'rare'];
 
   return (
     <>

@@ -14,6 +14,7 @@ import {
   Share2,
   CalendarCheck2,
   ShieldCheck,
+  User,
   X,
 } from 'lucide-react';
 import {
@@ -45,9 +46,26 @@ import { ShareChartModal } from './components/ShareChartModal';
 import { BookingConsultModal } from './components/BookingConsultModal';
 import { HomeFaqSection } from './components/HomeFaqSection';
 import { PalmReadingPageView } from './components/PalmReadingPageView';
-import type { SpiritId } from './lib/spiritPersonas';
+import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
+import { useMember, type SavedChartItem } from './lib/memberClient';
+import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
+import { MemberCenterView } from './components/MemberCenterView';
+import { CompatInviteModal } from './components/CompatInviteModal';
+import { CompatInviteLandingView } from './components/CompatInviteLandingView';
 
-type ActiveTab = 'single' | 'ziwei' | 'palm' | 'compatibility' | 'daily' | 'master' | 'articles' | 'admin' | 'about' | 'links';
+type ActiveTab =
+  | 'single'
+  | 'ziwei'
+  | 'palm'
+  | 'compatibility'
+  | 'daily'
+  | 'master'
+  | 'articles'
+  | 'admin'
+  | 'about'
+  | 'links'
+  | 'me'
+  | 'invite';
 
 const DEFAULT_PERSON_A: BirthInput = {
   name: '',
@@ -129,6 +147,7 @@ const FALLBACK_BIO_PAGE: BioPageConfig = {
 function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   tab: ActiveTab;
   slug: string | null;
+  inviteToken: string | null;
   urlLang: Lang | null;
 } {
   const raw = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -142,37 +161,61 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   }
 
   if (p === '/admin') {
-    return { tab: 'admin', slug: null, urlLang };
+    return { tab: 'admin', slug: null, inviteToken: null, urlLang };
+  }
+  if (p === '/me') {
+    return { tab: 'me', slug: null, inviteToken: null, urlLang };
+  }
+  const invMatch = p.match(/^\/c\/([^/?#]+)/);
+  if (invMatch) {
+    return { tab: 'invite', slug: null, inviteToken: decodeURIComponent(invMatch[1]), urlLang };
   }
   if (p === '/ziwei') {
-    return { tab: 'ziwei', slug: null, urlLang };
+    return { tab: 'ziwei', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/palm') {
-    return { tab: 'palm', slug: null, urlLang };
+    return { tab: 'palm', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/compatibility') {
-    return { tab: 'compatibility', slug: null, urlLang };
+    return { tab: 'compatibility', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/daily') {
-    return { tab: 'daily', slug: null, urlLang };
+    return { tab: 'daily', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/articles') {
-    return { tab: 'articles', slug: null, urlLang };
+    return { tab: 'articles', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/about') {
-    return { tab: 'about', slug: null, urlLang };
+    return { tab: 'about', slug: null, inviteToken: null, urlLang };
   }
   if (p === '/links' || p === '/tokineko' || p === `/${vanitySlug}`) {
-    return { tab: 'links', slug: null, urlLang };
+    return { tab: 'links', slug: null, inviteToken: null, urlLang };
   }
   const m = p.match(/^\/article\/([^/?#]+)/);
   if (m) {
-    return { tab: 'articles', slug: decodeURIComponent(m[1]), urlLang };
+    return { tab: 'articles', slug: decodeURIComponent(m[1]), inviteToken: null, urlLang };
   }
-  return { tab: 'single', slug: null, urlLang };
+  return { tab: 'single', slug: null, inviteToken: null, urlLang };
 }
 
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
+
+// Paths that have per-language URLs (/zh-TW/..., /ja/...) rendered server-side for SEO
+const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/daily', '/articles', '/about'];
+
+function stripLangPrefix(pathname: string): string {
+  const raw = pathname.replace(/\/+$/, '') || '/';
+  const m = raw.match(/^\/(zh-CN|zh-TW|ja)(\/.*)?$/i);
+  if (!m) return raw;
+  return (m[2] || '/').replace(/\/+$/, '') || '/';
+}
+
+function withLangPrefix(path: string, lang: Lang): string {
+  if (!LOCALIZABLE_PATHS.includes(path)) return path;
+  const prefix = lang === 'zh-TW' ? '/zh-TW' : lang === 'ja-JP' ? '/ja' : '';
+  if (path === '/') return prefix || '/';
+  return `${prefix}${path}`;
+}
 
 function readSavedLang(): Lang | null {
   try {
@@ -195,13 +238,37 @@ export default function App() {
   const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
+  const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [bioPage, setBioPage] = useState<BioPageConfig>(FALLBACK_BIO_PAGE);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
+  const member = useMember();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
+  const [authReason, setAuthReason] = useState<AuthPromptReason>('general');
+  const [pendingCompatAfterAuth, setPendingCompatAfterAuth] = useState(false);
+  const [compatInviteModalOpen, setCompatInviteModalOpen] = useState(false);
+  const [shareOverrideUrl, setShareOverrideUrl] = useState<string | undefined>(undefined);
+  const [presetPalmCode, setPresetPalmCode] = useState<string | null>(null);
+  const [autoCompatGenerated, setAutoCompatGenerated] = useState(false);
+  const [invitedByName, setInvitedByName] = useState<string | null>(null);
+
   useEffect(() => {
     document.documentElement.lang =
       lang === 'ja-JP' ? 'ja' : lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
+    // Keep the address bar on the language-specific URL so shared links open in the same language
+    const logicalPath = stripLangPrefix(window.location.pathname);
+    if (LOCALIZABLE_PATHS.includes(logicalPath)) {
+      const target = withLangPrefix(logicalPath, lang);
+      if (window.location.pathname !== target) {
+        window.history.replaceState(window.history.state, '', `${target}${window.location.search}${window.location.hash}`);
+        const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+        if (canonicalEl) canonicalEl.href = `${window.location.origin}${target}`;
+        const ogUrlEl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+        if (ogUrlEl) ogUrlEl.content = `${window.location.origin}${target}`;
+      }
+    }
   }, [lang]);
 
   const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
@@ -232,9 +299,28 @@ export default function App() {
     }
   };
 
-  const openSharePoster = (spiritId?: SpiritId) => {
+  const openSharePoster = (spiritId?: SpiritId, customUrl?: string) => {
     setShareSpiritId(spiritId);
+    setShareOverrideUrl(customUrl);
     setShareModalOpen(true);
+  };
+
+  const openAuthModal = (
+    reason: AuthPromptReason = 'general',
+    mode: 'login' | 'register' = 'register'
+  ) => {
+    setAuthReason(reason);
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  };
+
+  const openCompatInviteModal = () => {
+    if (!member.user) {
+      setPendingCompatAfterAuth(true);
+      openAuthModal('compat_invite', 'register');
+      return;
+    }
+    setCompatInviteModalOpen(true);
   };
 
   const handleOpenBooking = (
@@ -334,6 +420,7 @@ export default function App() {
       const next = parseRouteFromUrl(bioPage.slug);
       setActiveTab(next.tab);
       setArticleSlug(next.slug);
+      setInviteToken(next.inviteToken);
       if (next.urlLang) {
         setLang(next.urlLang);
       }
@@ -342,7 +429,8 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [bioPage.slug]);
 
-  const syncUrlPath = (nextPath: string) => {
+  const syncUrlPath = (rawNextPath: string) => {
+    const nextPath = withLangPrefix(rawNextPath, lang);
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -378,6 +466,10 @@ export default function App() {
       setArticleSlug(null);
       syncUrlPath('/admin');
       document.title = '站长控制台｜时猫观象 TOKINEKO';
+    } else if (tab === 'me') {
+      setArticleSlug(null);
+      syncUrlPath('/me');
+      document.title = '会员中心｜时猫观象 TOKINEKO';
     } else if (tab === 'ziwei') {
       setArticleSlug(null);
       syncUrlPath('/ziwei');
@@ -440,12 +532,68 @@ export default function App() {
     setConciergeOpen(true);
   };
 
+  const persistSingleChartToHistory = (targetInput: BirthInput) => {
+    try {
+      const ch = computeDualChart(targetInput, lang);
+      const persona = resolveChartPersona(ch, lang);
+      const ownerLabel =
+        targetInput.name?.trim() ||
+        (lang === 'ja-JP' ? 'ご本人' : '命主');
+      void member.saveChartHistory({
+        kind: 'single',
+        title: `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`,
+        subtitle: `${ch.solarDateText} · ${ch.trueSolar.cityLabel}`,
+        inputA: targetInput,
+      });
+    } catch {
+      void member.reportChartDone();
+    }
+  };
+
+  const persistCompatChartToHistory = (a: BirthInput, b: BirthInput, rel: RelationType) => {
+    try {
+      const res = computeCompatibility(a, b, rel, lang);
+      const labelA = a.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方');
+      const labelB = b.name?.trim() || (lang === 'ja-JP' ? 'お相手(B)' : '乙方');
+      void member.saveChartHistory({
+        kind: 'compat',
+        title: `${labelA} × ${labelB}`,
+        subtitle: `${t.form.relations[rel]} · ${res.chartA.bazi.dayMaster}×${res.chartB.bazi.dayMaster}`,
+        relationType: rel,
+        score: res.score,
+        inputA: a,
+        inputB: b,
+      });
+    } catch {
+      void member.reportChartDone();
+    }
+  };
+
+  const handleRestoreSavedChart = (item: SavedChartItem) => {
+    if (item.kind === 'compat' && item.inputB) {
+      setCompatA(item.inputA);
+      setCompatB(item.inputB);
+      setRelationType(item.relationType || 'friendship');
+      setAutoCompatGenerated(true);
+      navigateTab('compatibility');
+      return;
+    }
+    setSingleInput(item.inputA);
+    setSingleDraft(item.inputA);
+    setCompatA(item.inputA);
+    setHasGeneratedChart(true);
+    setSingleFormOpen(false);
+    navigateTab('single');
+  };
+
   const handleSingleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
+    setShareOverrideUrl(undefined);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
+    persistSingleChartToHistory(singleDraft);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -455,6 +603,7 @@ export default function App() {
     setCompatA(DEFAULT_PERSON_A);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
+    persistSingleChartToHistory(DEFAULT_PERSON_A);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -574,30 +723,70 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Language Switcher (简 / 繁 / 日) */}
-          <div className="flex items-center gap-1.5 text-xs shrink-0">
-            {(
-              [
-                { code: 'zh-CN', label: '简' },
-                { code: 'zh-TW', label: '繁' },
-                { code: 'ja-JP', label: '日' },
-              ] as const
-            ).map((opt, idx) => (
-              <React.Fragment key={opt.code}>
-                {idx > 0 && <span className="text-[#CFC7BA] select-none">/</span>}
+          {/* Zone 3: Language Switcher (简 / 繁 / 日) + Member Login / Center */}
+          <div className="flex items-center gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { code: 'zh-CN', label: '简' },
+                  { code: 'zh-TW', label: '繁' },
+                  { code: 'ja-JP', label: '日' },
+                ] as const
+              ).map((opt, idx) => (
+                <React.Fragment key={opt.code}>
+                  {idx > 0 && <span className="text-[#CFC7BA] select-none">/</span>}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectLang(opt.code)}
+                    className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap ${
+                      lang === opt.code
+                        ? 'text-[#B25749] font-semibold'
+                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+
+            <span className="text-[#DFD9CE] select-none">|</span>
+
+            {member.user ? (
+              <button
+                type="button"
+                onClick={() => navigateTab('me')}
+                className={`relative h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  activeTab === 'me'
+                    ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
+                    : 'bg-[#FCFBF8] text-[#1E1D1B] border-[#DFD9CE] hover:border-[#B25749]'
+                }`}
+              >
+                <User className="w-3.5 h-3.5 text-[#B25749]" />
+                <span className="max-w-[84px] truncate">{member.user.displayName}</span>
+                {(member.user.referral.rewards.length > 0 || member.user.rebates.pendingCount > 0) && (
+                  <span className="w-2 h-2 rounded-full bg-[#2E7D5B]" title="Member rewards available" />
+                )}
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => handleSelectLang(opt.code)}
-                  className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap ${
-                    lang === opt.code
-                      ? 'text-[#B25749] font-semibold'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
-                  }`}
+                  onClick={() => openAuthModal('general', 'login')}
+                  className="h-8 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#1E1D1B] text-[#1E1D1B] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  {opt.label}
+                  <span>{lang === 'ja-JP' ? 'ログイン' : lang === 'zh-TW' ? '登入' : '登录'}</span>
                 </button>
-              </React.Fragment>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('general', 'register')}
+                    className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <User className="w-3.5 h-3.5 hidden sm:inline" />
+                    <span>{lang === 'ja-JP' ? '会員登録' : lang === 'zh-TW' ? '免費註冊' : '免费注册'}</span>
+                  </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -783,6 +972,20 @@ export default function App() {
                       : lang === 'zh-TW'
                         ? '生成分享海報'
                         : '生成分享海报'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openCompatInviteModal}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1E1D1B] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium hover:bg-[#1E1D1B] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <HeartHandshake className="w-3.5 h-3.5 text-[#B25749]" />
+                  <span>
+                    {lang === 'ja-JP'
+                      ? '友だちを相性合盤に招待'
+                      : lang === 'zh-TW'
+                        ? '分享邀好友合盤'
+                        : '分享邀好友合盘'}
                   </span>
                 </button>
                 <button
@@ -981,13 +1184,29 @@ export default function App() {
                         : '對盤裡的華蓋、七殺或某段大運有疑問？一鍵帶盤預約諮詢 →'}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => navigateTab('compatibility')}
-                    className="h-10 px-5 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:bg-[#F6F3EC] transition-colors whitespace-nowrap shrink-0"
-                  >
-                    {t.junior.ctaCompat}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={openCompatInviteModal}
+                      className="h-10 px-4 rounded-xl bg-[#B25749] hover:bg-[#9B483B] text-xs font-medium text-[#FCFBF8] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <HeartHandshake className="w-3.5 h-3.5" />
+                      <span>
+                        {lang === 'ja-JP'
+                          ? 'SNSで相手を合盤に招待'
+                          : lang === 'zh-TW'
+                            ? '分享連結邀 TA 合盤'
+                            : '分享链接邀 TA 合盘'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTab('compatibility')}
+                      className="h-10 px-4 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:bg-[#F6F3EC] transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      {t.junior.ctaCompat}
+                    </button>
+                  </div>
                 </div>
               </section>
 
@@ -1039,6 +1258,8 @@ export default function App() {
               chart={singleChart}
               lang={lang}
               initialSpiritId={shareSpiritId}
+              overrideShareUrl={shareOverrideUrl}
+              onOpenCompatInvite={openCompatInviteModal}
             />
           </div>
         )}
@@ -1062,6 +1283,7 @@ export default function App() {
             onGoBazi={() => navigateTab('single')}
             onGoCompat={() => navigateTab('compatibility')}
             onOpenBooking={handleOpenBooking}
+            onOpenCompatInvite={openCompatInviteModal}
             onOpenPrivacy={() => setPrivacyModalOpen(true)}
             lang={lang}
             t={t}
@@ -1078,10 +1300,60 @@ export default function App() {
               setCompatA(a);
               setCompatB(b);
               setRelationType(rel);
+              persistCompatChartToHistory(a, b, rel);
             }}
             onOpenConcierge={handleOpenConcierge}
             lang={lang}
             t={t}
+            autoGenerated={autoCompatGenerated}
+            onClearAutoGenerated={() => setAutoCompatGenerated(false)}
+            invitedByName={invitedByName}
+            isLoggedIn={Boolean(member.user)}
+            onOpenAuth={() => openAuthModal('palm_referral', 'register')}
+            onOpenCompatInvite={openCompatInviteModal}
+            memberRefCode={member.user?.referral.code || null}
+          />
+        )}
+
+        {activeTab === 'me' && (
+          <MemberCenterView
+            lang={lang}
+            user={member.user}
+            providers={member.providers}
+            settings={siteSettings}
+            onOpenAuth={openAuthModal}
+            onLogout={member.logout}
+            onRefresh={member.refresh}
+            onUsePalmCode={(code) => {
+              setPresetPalmCode(code);
+              navigateTab('palm');
+            }}
+            onGoPalm={() => navigateTab('palm')}
+            onGoSingle={() => navigateTab('single')}
+            onGoCompat={() => navigateTab('compatibility')}
+            onOpenCompatInvite={openCompatInviteModal}
+            onRestoreChart={handleRestoreSavedChart}
+            onDeleteChart={member.deleteChartHistory}
+            onSavePayout={member.savePayout}
+          />
+        )}
+
+        {activeTab === 'invite' && inviteToken && (
+          <CompatInviteLandingView
+            token={inviteToken}
+            lang={lang}
+            t={t}
+            defaultGuestInput={DEFAULT_PERSON_B}
+            onComplete={(inviterInput, guestInput, rel, inviterLabel) => {
+              setCompatA(inviterInput);
+              setCompatB(guestInput);
+              setRelationType(rel);
+              setInvitedByName(inviterLabel);
+              setAutoCompatGenerated(true);
+              persistCompatChartToHistory(inviterInput, guestInput, rel);
+              navigateTab('compatibility');
+            }}
+            onGoHome={() => navigateTab('single')}
           />
         )}
 
@@ -1154,6 +1426,12 @@ export default function App() {
             onOpenBooking={(palmNote) => handleOpenBooking('annual_consult', palmNote)}
             onGoBazi={() => navigateTab('single')}
             onGoZiwei={() => navigateTab('ziwei')}
+            member={member.user}
+            referralThreshold={member.providers.threshold}
+            presetUnlockCode={presetPalmCode}
+            onClearPresetCode={() => setPresetPalmCode(null)}
+            onOpenAuth={openAuthModal}
+            onRefreshMember={member.refresh}
           />
         )}
 
@@ -1323,6 +1601,45 @@ export default function App() {
         })}
       </nav>
 
+      {/* Member Registration / Login Modal */}
+      <MemberAuthModal
+        open={authModalOpen}
+        initialMode={authMode}
+        reason={authReason}
+        lang={lang}
+        providers={member.providers}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setPendingCompatAfterAuth(false);
+        }}
+        onLogin={member.login}
+        onRegister={member.register}
+        onAuthenticated={() => {
+          if (hasGeneratedChart) {
+            persistSingleChartToHistory(singleInput);
+          }
+          if (pendingCompatAfterAuth) {
+            setPendingCompatAfterAuth(false);
+            setCompatInviteModalOpen(true);
+          }
+        }}
+      />
+
+      {/* Post-Chart Compatibility Friend Invite Modal */}
+      <CompatInviteModal
+        open={compatInviteModalOpen}
+        onClose={() => setCompatInviteModalOpen(false)}
+        chart={singleChart}
+        lang={lang}
+        member={member.user}
+        onRequireAuth={() => {
+          setCompatInviteModalOpen(false);
+          setPendingCompatAfterAuth(true);
+          openAuthModal('compat_invite');
+        }}
+        onOpenPosterWithInviteUrl={(url) => openSharePoster(undefined, url)}
+      />
+
       {/* Chart-Attached Consultation Booking Modal */}
       <BookingConsultModal
         open={bookingModalOpen}
@@ -1391,10 +1708,10 @@ export default function App() {
                 </div>
                 <p>
                   {lang === 'ja-JP'
-                    ? '個人命盤・相性合盤・毎日のおみくじはすべてお使いのブラウザ内でリアルタイムに計算されます。入力した生年月日・時刻・出生地が外部サーバーへ記録・収集されることはありません。'
+                    ? '未ログイン時の個人命盤・相性合盤・毎日のおみくじはブラウザ内で即時演算し保存しません。任意で会員登録された場合のみ、再閲覧のために直近7日間の排盤履歴を会員専用エリアに一時保存し、7日経過後に自動削除します（手動削除もいつでも可能）。'
                     : lang === 'zh-TW'
-                      ? '本站在個人排盤、雙人合盤與每日靈籤中所輸入的出生日期、時辰與城市，皆完全於您的瀏覽器本地端即時演算，不會上傳或儲存至伺服器資料庫。'
-                      : '本站在个人排盘、双人合盘与每日灵签中所输入的出生日期、时辰与城市，均完全在您的浏览器本地实时演算，不会自动上传或留存于服务器数据库。'}
+                      ? '未登入狀態下，本站在個人排盤、雙人合盤與每日靈籤中所輸入的出生資料皆於瀏覽器本地端即時演算；若您主動註冊並登入會員，系統僅於您的專屬會員中心保留最近 7 天排盤紀錄以便回看，滿 7 天自動清除，亦可隨時手動刪除。'
+                      : '未登录状态下，本站在个人排盘、双人合盘与每日灵签中所输入的出生资料均在浏览器本地实时演算；若您主动注册并登录会员，系统仅于您的专属会员中心保留最近 7 天排盘记录以便回看，满 7 天自动清除，亦可随时手动删除。'}
                 </p>
               </div>
 

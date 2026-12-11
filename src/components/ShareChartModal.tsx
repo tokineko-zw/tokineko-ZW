@@ -29,6 +29,8 @@ interface ShareChartModalProps {
   chart: FullChartResult;
   lang: Lang;
   initialSpiritId?: SpiritId;
+  overrideShareUrl?: string;
+  onOpenCompatInvite?: () => void;
 }
 
 function XiaohongshuMark({ className = 'w-4 h-4' }: { className?: string }) {
@@ -126,6 +128,8 @@ export function ShareChartModal({
   chart,
   lang,
   initialSpiritId,
+  overrideShareUrl,
+  onOpenCompatInvite,
 }: ShareChartModalProps) {
   const persona = useMemo(() => resolveChartPersona(chart, lang), [chart, lang]);
   const [selectedSpiritId, setSelectedSpiritId] = useState<SpiritId>(
@@ -180,12 +184,14 @@ export function ShareChartModal({
     [persona.unlockedSpirits, lang]
   );
 
+  const shareTargetUrl = overrideShareUrl || siteUrl;
+
   // Sync curated caption when platform, spirit, or lang changes
   useEffect(() => {
     setCustomCaption(
-      buildPlatformCaption(selectedPlatform, chart, activeSpirit, unlockedNames, lang, siteUrl)
+      buildPlatformCaption(selectedPlatform, chart, activeSpirit, unlockedNames, lang, shareTargetUrl)
     );
-  }, [selectedPlatform, chart, activeSpirit, unlockedNames, lang, siteUrl]);
+  }, [selectedPlatform, chart, activeSpirit, unlockedNames, lang, shareTargetUrl]);
 
   // Render HD Song-Editorial Poster whenever inputs change
   useEffect(() => {
@@ -326,7 +332,7 @@ export function ShareChartModal({
     recommendedRatio: PosterRatio
   ) => {
     setSelectedPlatform(platform);
-    const caption = buildPlatformCaption(platform, chart, activeSpirit, unlockedNames, lang, siteUrl);
+    const caption = buildPlatformCaption(platform, chart, activeSpirit, unlockedNames, lang, shareTargetUrl);
     setCustomCaption(caption);
     await copyTextSafe(caption);
 
@@ -368,7 +374,7 @@ export function ShareChartModal({
         await navigator.share({
           title: `TOKINEKO · ${activeSpirit.copy[lang].name}`,
           text: customCaption,
-          url: siteUrl,
+          url: shareTargetUrl,
         });
       }
     } catch {
@@ -669,6 +675,35 @@ export function ShareChartModal({
                 <div className="rounded-xl bg-[#E3F3EB] border border-[#2E7D5B]/40 px-3.5 py-2.5 text-xs text-[#1F6547] flex items-center gap-2">
                   <Check className="w-4 h-4 shrink-0" />
                   <span>{toastMsg}</span>
+                </div>
+              )}
+
+              {/* Compatibility Invite Bridge inside Share Studio */}
+              {onOpenCompatInvite && (
+                <div className="rounded-xl bg-[#FAF2EE] border border-[#E5CFC9] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#6E342B]">
+                    {overrideShareUrl
+                      ? lang === 'ja-JP'
+                        ? '相性合盤の専用招待URLがキャプションに反映されています'
+                        : lang === 'zh-TW'
+                          ? '配文已附帶您的雙人合盤專屬邀請連結'
+                          : '配文已附带您的双人合盘专属邀请链接'
+                      : lang === 'ja-JP'
+                        ? '友だち・恋人を二人の相性合盤に招待しませんか？'
+                        : lang === 'zh-TW'
+                          ? '想邀請好友一起測雙人合盤契合度？'
+                          : '想邀请好友一起测双人合盘契合度？'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenCompatInvite();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {lang === 'ja-JP' ? '合盤招待リンク →' : lang === 'zh-TW' ? '產生合盤連結 →' : '生成合盘链接 →'}
+                  </button>
                 </div>
               )}
 

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
+  HeartHandshake,
   ShieldCheck,
 } from 'lucide-react';
 import type { BirthInput, FullChartResult, ZiweiPalaceData } from '../lib/astroEngine';
@@ -26,6 +27,7 @@ interface ZiweiPageViewProps {
   onGoBazi: () => void;
   onGoCompat: () => void;
   onOpenBooking: (serviceType?: BookingServiceType) => void;
+  onOpenCompatInvite?: () => void;
   onOpenPrivacy: () => void;
   lang: Lang;
   t: UIStrings;
@@ -46,6 +48,7 @@ export function ZiweiPageView({
   onGoBazi,
   onGoCompat,
   onOpenBooking,
+  onOpenCompatInvite,
   onOpenPrivacy,
   lang,
   t,
@@ -318,6 +321,19 @@ export function ZiweiPageView({
             <Compass className="w-3.5 h-3.5 text-[#B25749]" />
             <span>{ui.switchBazi}</span>
           </button>
+
+          {onOpenCompatInvite && (
+            <button
+              type="button"
+              onClick={onOpenCompatInvite}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B25749] bg-[#FDECE9]/55 text-[#9A3327] text-xs font-medium hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <HeartHandshake className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ja-JP' ? '友だちと相性合盤' : lang === 'zh-TW' ? '邀好友合盤' : '邀好友合盘'}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

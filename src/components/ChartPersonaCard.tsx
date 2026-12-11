@@ -103,7 +103,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             shareHint: '支援直接截圖留存或分享給朋友',
           };
 
-  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'rare'];
+  const categories: ('all' | SpiritCategory)[] = ['all', 'noble', 'talent', 'career', 'charm', 'trial', 'rare'];
 
   return (
     <section

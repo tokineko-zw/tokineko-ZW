@@ -3,6 +3,7 @@ import { Lock, Unlock, Printer, MessageCircle, KeyRound, Check } from 'lucide-re
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
+import { getStoredRef } from '../lib/memberClient';
 
 interface MasterPaywallCardProps {
   chart: FullChartResult;
@@ -144,8 +145,9 @@ export function MasterPaywallCard({
     try {
       const res = await fetch('/api/unlock/verify', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: cleaned }),
+        body: JSON.stringify({ code: cleaned, ref: getStoredRef() }),
       });
       if (res.ok) {
         setUnlocked(true);

@@ -46,6 +46,7 @@ import {
   analyzePalmImage,
   validatePalmImagePayload,
 } from './server/palmReadingService';
+import { registerMemberRoutes } from './server/memberService';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -121,6 +122,8 @@ const RESERVED_SLUGS = new Set([
   'src',
   'dist',
   'admin',
+  'me',
+  'c',
   'sitemap.xml',
   'robots.txt',
   'favicon.ico',
@@ -1067,6 +1070,45 @@ async function startServer() {
   ensureStore();
 
   // ========================
+  // Member Accounts + Palm Referral Rewards + Compatibility Invites + 7d History + Master Rebates
+  // ========================
+  const memberHooks = registerMemberRoutes(app, {
+    sessionSecret: SESSION_SECRET,
+    getBaseUrl,
+    requireAdmin,
+    getMasterPriceSummary: () => {
+      const s = ensureStore().settings;
+      return `${s.priceMasterTw} / ${s.priceMasterCn} / ${s.priceMasterJp}`;
+    },
+    issuePalmRewardCode: (note, validDays) => {
+      const store = ensureStore();
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const seg = () => {
+        const bytes = crypto.randomBytes(4);
+        let out = '';
+        for (let i = 0; i < 4; i += 1) out += alphabet[bytes[i] % alphabet.length];
+        return out;
+      };
+      let code = `PALM-${seg()}-${seg()}`;
+      while (store.unlockCodes.some((c) => c.code === code)) code = `PALM-${seg()}-${seg()}`;
+      const now = new Date();
+      store.unlockCodes.unshift({
+        id: `uc-${crypto.randomBytes(4).toString('hex')}`,
+        code,
+        note: note.slice(0, 80),
+        maxUses: 1,
+        usedCount: 0,
+        enabled: true,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + validDays * 86_400_000).toISOString(),
+        lastUsedAt: null,
+      });
+      writeStore(store);
+      return code;
+    },
+  });
+
+  // ========================
   // Public Read APIs
   // ========================
   app.get('/api/settings', (_req, res) => {
@@ -1112,6 +1154,18 @@ async function startServer() {
     matched.usedCount += 1;
     matched.lastUsedAt = new Date().toISOString();
     writeStore(store);
+
+    // Credit Master Reading referral rebate if the redeemer arrived via a member's invite link
+    try {
+      memberHooks.recordMasterUnlockRebate({
+        req,
+        unlockCodeId: matched.id,
+        unlockCode: matched.code,
+        refCodeFromBody: req.body?.ref,
+      });
+    } catch {
+      // non-blocking
+    }
 
     res.json({
       ok: true,
@@ -2377,6 +2431,16 @@ async function startServer() {
     }
 
     const store = ensureStore();
+    const referredByCode = memberHooks.recordMasterBookingRebate({
+      req,
+      bookingRef: booking.referenceCode,
+      customerName: name,
+      serviceType,
+      refCodeFromBody: body.ref,
+    });
+    if (referredByCode) {
+      booking.adminNote = `[好友推廣邀請碼: ${referredByCode}] ${booking.adminNote || ''}`.trim();
+    }
     store.bookings.unshift(booking);
     if (store.bookings.length > 500) {
       store.bookings = store.bookings.slice(0, 500);
@@ -2864,6 +2928,24 @@ async function startServer() {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const localizedPublished = published.filter((a) => a.lang === routeLang);
 
+    if (cleanPath === '/me' || cleanPath.startsWith('/c/')) {
+      const isInvite = cleanPath.startsWith('/c/');
+      return {
+        status: 200,
+        html: applySeoToHtml(template, {
+          title: isInvite
+            ? '好友邀请你来测双人合盘｜时猫观象 TOKINEKO'
+            : '会员中心｜时猫观象 TOKINEKO',
+          description: isInvite
+            ? '你的好友在时猫观象排好了命盘，邀请你输入生辰一起看八字 × 紫微双人合盘契合度。'
+            : '时猫观象会员中心：邀请好友免费解锁手相、管理合盘邀请。',
+          canonicalUrl: `${baseUrl}${isInvite ? '/compatibility' : '/me'}`,
+          robots: 'noindex, nofollow',
+          ogImage: `${baseUrl}/og-cover.png`,
+        }),
+      };
+    }
+
     if (cleanPath === '/admin') {
       return {
         status: 200,
@@ -3127,7 +3209,8 @@ async function startServer() {
       let template = fs.readFileSync(path.resolve(distDir, 'index.html'), 'utf8');
       const result = applyDynamicSeo(template, req.originalUrl, req);
       const cleanPath = (req.path || '/').replace(/\/+$/, '') || '/';
-      const isPrivateRoute = cleanPath === '/admin' || cleanPath.startsWith('/admin/');
+      const isPrivateRoute =
+        cleanPath === '/admin' || cleanPath.startsWith('/admin/') || cleanPath === '/me' || cleanPath.startsWith('/c/');
       const cacheControl = isPrivateRoute
         ? 'no-store, no-cache, must-revalidate, private'
         : result.status >= 400

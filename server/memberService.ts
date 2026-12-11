@@ -1,0 +1,1240 @@
+/**
+ * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
+ * + 7-day chart history + Master Reading affiliate rebate (大師詳批邀請返利).
+ */
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import type { Express, Request, Response, NextFunction } from 'express';
+
+// ========================
+// Config
+// ========================
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const MEMBER_STORE_PATH = path.resolve(DATA_DIR, 'members-store.json');
+const SESSION_COOKIE = 'tk_session';
+const OAUTH_COOKIE = 'tk_oauth';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
+export const CHART_HISTORY_DAYS = 7;
+const CHART_HISTORY_TTL_MS = CHART_HISTORY_DAYS * 86_400_000;
+
+const intEnv = (key: string, fallback: number, min: number, max: number) => {
+  const n = Number(process.env[key]);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+};
+export const REFERRAL_THRESHOLD = intEnv('REFERRAL_THRESHOLD', 2, 1, 20);
+export const REFERRAL_MAX_REWARDS = intEnv('REFERRAL_MAX_REWARDS', 3, 0, 100);
+const REWARD_VALID_DAYS = intEnv('REFERRAL_REWARD_VALID_DAYS', 90, 1, 365);
+export const MASTER_REBATE_RATE_PCT = intEnv('MASTER_REBATE_RATE_PCT', 20, 1, 80);
+
+// ========================
+// Types
+// ========================
+export type MemberProvider = 'email' | 'google' | 'line';
+export type CompatRelation =
+  | 'romantic'
+  | 'friendship'
+  | 'family'
+  | 'situationship'
+  | 'marriage'
+  | 'business';
+
+interface StoredHash {
+  salt: string;
+  hash: string;
+}
+
+export interface MemberUser {
+  id: string;
+  email: string | null;
+  passwordHash: StoredHash | null;
+  displayName: string;
+  avatarUrl: string | null;
+  provider: MemberProvider;
+  googleId: string | null;
+  lineId: string | null;
+  referralCode: string;
+  referredBy: string | null; // referrer user id
+  referralStatus: 'none' | 'pending' | 'qualified' | 'rejected';
+  referralRejectReason: string | null;
+  referralQualifiedAt: string | null;
+  chartDoneAt: string | null;
+  deviceId: string | null;
+  signupIpHash: string;
+  createdAt: string;
+  lastLoginAt: string;
+  rewards: { code: string; issuedAt: string }[];
+  payoutMethod?: string | null;
+  payoutAccount?: string | null;
+}
+
+export interface BirthInputLike {
+  name: string;
+  gender: 'female' | 'male';
+  calendar: 'solar' | 'lunar';
+  date: string;
+  hour: number;
+  minute: number;
+  regionId: string;
+  city: string;
+  unknownTime?: boolean;
+  lateZiRule?: 'current' | 'forward';
+  ziweiSchool?: string;
+  leapMonthRule?: string;
+  applyChinaDst?: boolean;
+}
+
+export interface CompatInvite {
+  token: string;
+  ownerId: string;
+  displayName: string;
+  relationType: CompatRelation;
+  input: BirthInputLike;
+  createdAt: string;
+  views: number;
+  completions: number;
+}
+
+export interface SavedChartRecord {
+  id: string;
+  ownerId: string;
+  kind: 'single' | 'compat';
+  title: string;
+  subtitle: string;
+  relationType?: CompatRelation;
+  score?: number;
+  inputA: BirthInputLike;
+  inputB?: BirthInputLike;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export type RebateStatus = 'pending' | 'withdraw_requested' | 'settled' | 'cancelled';
+
+export interface MasterRebateRecord {
+  id: string;
+  referrerId: string;
+  referrerCode: string;
+  source: 'unlock_code' | 'booking';
+  sourceRef: string;
+  maskedRef: string;
+  inviteeLabel: string;
+  ratePct: number;
+  rewardNote: string;
+  status: RebateStatus;
+  createdAt: string;
+  settledAt: string | null;
+}
+
+interface MemberStore {
+  version: 2;
+  users: MemberUser[];
+  invites: CompatInvite[];
+  charts: SavedChartRecord[];
+  rebates: MasterRebateRecord[];
+}
+
+export interface MemberServiceDeps {
+  sessionSecret: string;
+  getBaseUrl: (req: Request) => string;
+  requireAdmin: (req: Request, res: Response, next: NextFunction) => void;
+  /** Creates a single-use palm unlock code in the CMS store and returns the code string. */
+  issuePalmRewardCode: (note: string, validDays: number) => string;
+  /** Returns current Master Report price strings so rebate estimates match admin pricing. */
+  getMasterPriceSummary?: () => string;
+}
+
+export interface MemberRouteHooks {
+  recordMasterUnlockRebate: (args: {
+    req: Request;
+    unlockCodeId: string;
+    unlockCode: string;
+    refCodeFromBody?: unknown;
+  }) => void;
+  recordMasterBookingRebate: (args: {
+    req: Request;
+    bookingRef: string;
+    customerName: string;
+    serviceType: string;
+    refCodeFromBody?: unknown;
+  }) => string | null;
+}
+
+// ========================
+// Store
+// ========================
+function emptyStore(): MemberStore {
+  return { version: 2, users: [], invites: [], charts: [], rebates: [] };
+}
+
+function pruneExpiredCharts(charts: SavedChartRecord[]): { list: SavedChartRecord[]; changed: boolean } {
+  const now = Date.now();
+  const list = charts.filter((c) => {
+    const exp = Date.parse(c.expiresAt);
+    return Number.isFinite(exp) && exp > now;
+  });
+  return { list, changed: list.length !== charts.length };
+}
+
+function readStore(): MemberStore {
+  try {
+    if (!fs.existsSync(MEMBER_STORE_PATH)) return emptyStore();
+    const parsed = JSON.parse(fs.readFileSync(MEMBER_STORE_PATH, 'utf8')) as Partial<MemberStore>;
+    const rawCharts = Array.isArray(parsed.charts) ? parsed.charts : [];
+    const pruned = pruneExpiredCharts(rawCharts);
+    const store: MemberStore = {
+      version: 2,
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      invites: Array.isArray(parsed.invites) ? parsed.invites : [],
+      charts: pruned.list,
+      rebates: Array.isArray(parsed.rebates) ? parsed.rebates : [],
+    };
+    if (pruned.changed) writeStore(store);
+    return store;
+  } catch {
+    return emptyStore();
+  }
+}
+
+function writeStore(data: MemberStore): void {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = path.resolve(DATA_DIR, `members-store.${process.pid}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, MEMBER_STORE_PATH);
+}
+
+// ========================
+// Helpers
+// ========================
+const READABLE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function randomReadable(len: number): string {
+  const bytes = crypto.randomBytes(len);
+  let out = '';
+  for (let i = 0; i < len; i += 1) out += READABLE[bytes[i] % READABLE.length];
+  return out;
+}
+
+function hashPassword(password: string): StoredHash {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash };
+}
+
+function verifyPassword(password: string, stored: StoredHash): boolean {
+  const derived = crypto.scryptSync(password, stored.salt, 64);
+  const expected = Buffer.from(stored.hash, 'hex');
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+
+function clientIp(req: Request): string {
+  return String(
+    req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown'
+  )
+    .split(',')[0]
+    .trim();
+}
+
+function parseCookies(req: Request): Record<string, string> {
+  const out: Record<string, string> = {};
+  const raw = req.headers.cookie;
+  if (!raw) return out;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) {
+      try {
+        out[k] = decodeURIComponent(v);
+      } catch {
+        out[k] = v;
+      }
+    }
+  }
+  return out;
+}
+
+function isHttps(req: Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || '')
+    .split(',')[0]
+    .trim();
+  return proto === 'https';
+}
+
+function setCookie(req: Request, res: Response, name: string, value: string, maxAgeMs: number): void {
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${Math.floor(maxAgeMs / 1000)}`,
+  ];
+  if (isHttps(req)) parts.push('Secure');
+  const prev = res.getHeader('Set-Cookie');
+  const list = Array.isArray(prev) ? prev.map(String) : prev ? [String(prev)] : [];
+  res.setHeader('Set-Cookie', [...list, parts.join('; ')]);
+}
+
+function sanitizeEmail(input: unknown): string | null {
+  const email = String(input || '').trim().toLowerCase();
+  if (email.length < 5 || email.length > 120) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return null;
+  return email;
+}
+
+function sanitizeName(input: unknown, fallback: string, maxLen = 24): string {
+  const name = String(input || '')
+    .replace(/[<>\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, maxLen);
+  return name || fallback;
+}
+
+function sanitizeDeviceId(input: unknown): string | null {
+  const v = String(input || '').trim();
+  return /^[a-zA-Z0-9_-]{8,64}$/.test(v) ? v : null;
+}
+
+function sanitizeReturnPath(input: unknown): string {
+  const v = String(input || '/').trim();
+  if (!v.startsWith('/') || v.startsWith('//') || v.length > 200) return '/';
+  return v;
+}
+
+const RELATIONS = new Set<CompatRelation>([
+  'romantic',
+  'friendship',
+  'family',
+  'situationship',
+  'marriage',
+  'business',
+]);
+
+function normalizeRelation(raw: unknown, fallback: CompatRelation = 'friendship'): CompatRelation {
+  const s = String(raw || '').trim() as CompatRelation;
+  return RELATIONS.has(s) ? s : fallback;
+}
+
+export function sanitizeBirthInput(raw: unknown): BirthInputLike | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const date = String(r.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const hour = Number(r.hour);
+  const minute = Number(r.minute);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) return null;
+  const out: BirthInputLike = {
+    name: sanitizeName(r.name, ''),
+    gender: r.gender === 'male' ? 'male' : 'female',
+    calendar: r.calendar === 'lunar' ? 'lunar' : 'solar',
+    date,
+    hour,
+    minute,
+    regionId: String(r.regionId || 'cn').slice(0, 24),
+    city: String(r.city || '').slice(0, 60),
+  };
+  if (typeof r.unknownTime === 'boolean') out.unknownTime = r.unknownTime;
+  if (r.lateZiRule === 'current' || r.lateZiRule === 'forward') out.lateZiRule = r.lateZiRule;
+  if (typeof r.ziweiSchool === 'string') out.ziweiSchool = r.ziweiSchool.slice(0, 24);
+  if (typeof r.leapMonthRule === 'string') out.leapMonthRule = r.leapMonthRule.slice(0, 24);
+  if (typeof r.applyChinaDst === 'boolean') out.applyChinaDst = r.applyChinaDst;
+  return out;
+}
+
+function maskCode(code: string): string {
+  const clean = code.trim().toUpperCase();
+  if (clean.length <= 6) return `${clean.slice(0, 2)}****`;
+  return `${clean.slice(0, Math.min(7, clean.length - 3))}****`;
+}
+
+function makeLimiter(max: number, windowMs: number) {
+  const map = new Map<string, { count: number; resetAt: number }>();
+  return (key: string): boolean => {
+    const now = Date.now();
+    const cur = map.get(key);
+    if (!cur || cur.resetAt < now) {
+      map.set(key, { count: 1, resetAt: now + windowMs });
+      return true;
+    }
+    if (cur.count >= max) return false;
+    cur.count += 1;
+    return true;
+  };
+}
+
+// ========================
+// Service
+// ========================
+export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): MemberRouteHooks {
+  const { sessionSecret } = deps;
+  const authLimiter = makeLimiter(15, 60_000);
+  const inviteLimiter = makeLimiter(40, 60_000);
+
+  const hashIp = (ip: string) =>
+    crypto.createHmac('sha256', sessionSecret).update(`ip:${ip}`).digest('hex').slice(0, 32);
+
+  const sign = (payload: object): string => {
+    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig = crypto.createHmac('sha256', sessionSecret).update(body).digest('base64url');
+    return `${body}.${sig}`;
+  };
+
+  const verify = <T>(token: string | undefined): T | null => {
+    if (!token) return null;
+    const [body, sig] = token.split('.');
+    if (!body || !sig) return null;
+    const expected = crypto.createHmac('sha256', sessionSecret).update(body).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+      const decoded = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as T & { exp?: number };
+      if (typeof decoded.exp !== 'number' || decoded.exp < Date.now()) return null;
+      return decoded;
+    } catch {
+      return null;
+    }
+  };
+
+  const startSession = (req: Request, res: Response, userId: string) => {
+    setCookie(req, res, SESSION_COOKIE, sign({ uid: userId, exp: Date.now() + SESSION_TTL_MS }), SESSION_TTL_MS);
+  };
+
+  const currentUserId = (req: Request): string | null => {
+    const data = verify<{ uid: string }>(parseCookies(req)[SESSION_COOKIE]);
+    return data?.uid || null;
+  };
+
+  const uniqueReferralCode = (store: MemberStore): string => {
+    let code = randomReadable(6);
+    while (store.users.some((u) => u.referralCode === code)) code = randomReadable(6);
+    return code;
+  };
+
+  /** Decide whether a referral code may credit the new user (anti-abuse). */
+  const resolveReferral = (
+    store: MemberStore,
+    refCode: unknown,
+    deviceId: string | null,
+    ipHash: string
+  ): Pick<MemberUser, 'referredBy' | 'referralStatus' | 'referralRejectReason'> => {
+    const code = String(refCode || '').trim().toUpperCase();
+    if (!code) return { referredBy: null, referralStatus: 'none', referralRejectReason: null };
+    const referrer = store.users.find((u) => u.referralCode === code);
+    if (!referrer) return { referredBy: null, referralStatus: 'none', referralRejectReason: null };
+
+    let reason: string | null = null;
+    if (deviceId && store.users.some((u) => u.deviceId === deviceId)) reason = 'device_reused';
+    else if (referrer.signupIpHash === ipHash) reason = 'same_ip_as_referrer';
+    else {
+      const dayAgo = Date.now() - 86_400_000;
+      const sameIpRecent = store.users.some(
+        (u) => u.referredBy === referrer.id && u.signupIpHash === ipHash && Date.parse(u.createdAt) > dayAgo
+      );
+      if (sameIpRecent) reason = 'ip_repeat_24h';
+    }
+    return {
+      referredBy: referrer.id,
+      referralStatus: reason ? 'rejected' : 'pending',
+      referralRejectReason: reason,
+    };
+  };
+
+  /** Promote a pending referral to qualified once the invitee has completed a chart; issue rewards. */
+  const evaluateReferral = (store: MemberStore, invitee: MemberUser): void => {
+    if (invitee.referralStatus !== 'pending' || !invitee.chartDoneAt || !invitee.referredBy) return;
+    const referrer = store.users.find((u) => u.id === invitee.referredBy);
+    if (!referrer) return;
+    invitee.referralStatus = 'qualified';
+    invitee.referralQualifiedAt = new Date().toISOString();
+
+    const qualified = store.users.filter((u) => u.referredBy === referrer.id && u.referralStatus === 'qualified').length;
+    const due = Math.min(REFERRAL_MAX_REWARDS, Math.floor(qualified / REFERRAL_THRESHOLD));
+    while (referrer.rewards.length < due) {
+      const label = referrer.email || referrer.displayName;
+      const code = deps.issuePalmRewardCode(`邀請獎勵 · ${label} · 第 ${referrer.rewards.length + 1} 次`, REWARD_VALID_DAYS);
+      referrer.rewards.push({ code, issuedAt: new Date().toISOString() });
+    }
+  };
+
+  const publicUser = (store: MemberStore, user: MemberUser, req: Request) => {
+    const invitees = store.users.filter((u) => u.referredBy === user.id);
+    const qualified = invitees.filter((u) => u.referralStatus === 'qualified').length;
+    const pending = invitees.filter((u) => u.referralStatus === 'pending').length;
+    const myInvites = store.invites.filter((i) => i.ownerId === user.id);
+    const now = Date.now();
+    const myCharts = store.charts
+      .filter((c) => c.ownerId === user.id && Date.parse(c.expiresAt) > now)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const myRebates = store.rebates
+      .filter((r) => r.referrerId === user.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const baseUrl = deps.getBaseUrl(req);
+    return {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
+      provider: user.provider,
+      createdAt: user.createdAt,
+      chartDone: Boolean(user.chartDoneAt),
+      payoutMethod: user.payoutMethod || null,
+      payoutAccount: user.payoutAccount || null,
+      referral: {
+        code: user.referralCode,
+        link: `${baseUrl}/palm?ref=${user.referralCode}`,
+        masterShareLink: `${baseUrl}/?ref=${user.referralCode}`,
+        threshold: REFERRAL_THRESHOLD,
+        maxRewards: REFERRAL_MAX_REWARDS,
+        qualified,
+        pending,
+        progress:
+          REFERRAL_MAX_REWARDS > 0 && user.rewards.length >= REFERRAL_MAX_REWARDS
+            ? REFERRAL_THRESHOLD
+            : qualified % REFERRAL_THRESHOLD,
+        rewards: user.rewards,
+      },
+      rebates: {
+        ratePct: MASTER_REBATE_RATE_PCT,
+        totalCount: myRebates.filter((r) => r.status !== 'cancelled').length,
+        pendingCount: myRebates.filter((r) => r.status === 'pending' || r.status === 'withdraw_requested').length,
+        settledCount: myRebates.filter((r) => r.status === 'settled').length,
+        items: myRebates.slice(0, 30),
+      },
+      recentCharts: myCharts.slice(0, 30),
+      invites: {
+        total: myInvites.length,
+        completions: myInvites.reduce((s, i) => s + i.completions, 0),
+      },
+    };
+  };
+
+  const requireMember = (req: Request, res: Response): { store: MemberStore; user: MemberUser } | null => {
+    const uid = currentUserId(req);
+    if (!uid) {
+      res.status(401).json({ error: 'LOGIN_REQUIRED' });
+      return null;
+    }
+    const store = readStore();
+    const user = store.users.find((u) => u.id === uid);
+    if (!user) {
+      res.status(401).json({ error: 'LOGIN_REQUIRED' });
+      return null;
+    }
+    return { store, user };
+  };
+
+  const createUser = (
+    store: MemberStore,
+    req: Request,
+    fields: Partial<MemberUser> & { provider: MemberProvider; displayName: string },
+    ref: unknown,
+    deviceIdRaw: unknown,
+    chartDone: boolean
+  ): MemberUser => {
+    const deviceId = sanitizeDeviceId(deviceIdRaw);
+    const ipHash = hashIp(clientIp(req));
+    const referral = resolveReferral(store, ref, deviceId, ipHash);
+    const now = new Date().toISOString();
+    const user: MemberUser = {
+      id: `m-${crypto.randomBytes(8).toString('hex')}`,
+      email: null,
+      passwordHash: null,
+      avatarUrl: null,
+      googleId: null,
+      lineId: null,
+      referralCode: uniqueReferralCode(store),
+      referralQualifiedAt: null,
+      chartDoneAt: chartDone ? now : null,
+      deviceId,
+      signupIpHash: ipHash,
+      createdAt: now,
+      lastLoginAt: now,
+      rewards: [],
+      payoutMethod: null,
+      payoutAccount: null,
+      ...referral,
+      ...fields,
+    };
+    store.users.push(user);
+    evaluateReferral(store, user);
+    return user;
+  };
+
+  // ---------- Providers ----------
+  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const lineEnabled = Boolean(process.env.LINE_CHANNEL_ID && process.env.LINE_CHANNEL_SECRET);
+
+  app.get('/api/auth/providers', (_req, res) => {
+    res.json({
+      email: true,
+      google: googleEnabled,
+      line: lineEnabled,
+      threshold: REFERRAL_THRESHOLD,
+      maxRewards: REFERRAL_MAX_REWARDS,
+      rebateRatePct: MASTER_REBATE_RATE_PCT,
+      chartHistoryDays: CHART_HISTORY_DAYS,
+    });
+  });
+
+  // ---------- Email / password ----------
+  app.post('/api/auth/register', (req, res) => {
+    if (!authLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = sanitizeEmail(body.email);
+    const password = String(body.password || '');
+    if (!email) {
+      res.status(400).json({ error: 'INVALID_EMAIL' });
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'WEAK_PASSWORD' });
+      return;
+    }
+    const store = readStore();
+    if (store.users.some((u) => u.email === email)) {
+      res.status(409).json({ error: 'EMAIL_EXISTS' });
+      return;
+    }
+    const user = createUser(
+      store,
+      req,
+      {
+        provider: 'email',
+        email,
+        passwordHash: hashPassword(password),
+        displayName: sanitizeName(body.displayName, email.split('@')[0]),
+      },
+      body.ref,
+      body.deviceId,
+      body.chartDone === true
+    );
+    writeStore(store);
+    startSession(req, res, user.id);
+    res.status(201).json({ user: publicUser(store, user, req) });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    if (!authLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = sanitizeEmail(body.email);
+    const password = String(body.password || '');
+    const store = readStore();
+    const user = email ? store.users.find((u) => u.email === email) : undefined;
+    if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      res.status(401).json({ error: 'INVALID_CREDENTIALS' });
+      return;
+    }
+    user.lastLoginAt = new Date().toISOString();
+    if (body.chartDone === true && !user.chartDoneAt) {
+      user.chartDoneAt = user.lastLoginAt;
+      evaluateReferral(store, user);
+    }
+    writeStore(store);
+    startSession(req, res, user.id);
+    res.json({ user: publicUser(store, user, req) });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    setCookie(req, res, SESSION_COOKIE, '', 0);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/auth/me', (req, res) => {
+    const uid = currentUserId(req);
+    if (!uid) {
+      res.json({ user: null });
+      return;
+    }
+    const store = readStore();
+    const user = store.users.find((u) => u.id === uid);
+    res.json({ user: user ? publicUser(store, user, req) : null });
+  });
+
+  app.put('/api/member/profile', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    ctx.user.displayName = sanitizeName(req.body?.displayName, ctx.user.displayName);
+    writeStore(ctx.store);
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  /** Save payout account & optionally request withdrawal of pending Master rebates. */
+  app.put('/api/member/payout', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const allowedMethods = new Set(['line', 'wechat', 'alipay', 'paypay', 'bank']);
+    const method = String(body.payoutMethod || '').trim().toLowerCase();
+    const account = sanitizeName(body.payoutAccount, '', 80);
+    if (!account) {
+      res.status(400).json({ error: 'INVALID_PAYOUT' });
+      return;
+    }
+    ctx.user.payoutMethod = allowedMethods.has(method) ? method : 'line';
+    ctx.user.payoutAccount = account;
+    if (body.requestWithdraw === true) {
+      for (const r of ctx.store.rebates) {
+        if (r.referrerId === ctx.user.id && r.status === 'pending') {
+          r.status = 'withdraw_requested';
+        }
+      }
+    }
+    writeStore(ctx.store);
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  /** Called by the client after a single chart or compatibility chart is generated. */
+  app.post('/api/member/chart-complete', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    if (!ctx.user.chartDoneAt) {
+      ctx.user.chartDoneAt = new Date().toISOString();
+      evaluateReferral(ctx.store, ctx.user);
+      writeStore(ctx.store);
+    }
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  // ---------- 7-Day Chart History ----------
+  app.post('/api/member/charts', (req, res) => {
+    if (!inviteLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const kind: 'single' | 'compat' = body.kind === 'compat' ? 'compat' : 'single';
+    const inputA = sanitizeBirthInput(body.inputA);
+    const inputB = kind === 'compat' ? sanitizeBirthInput(body.inputB) : undefined;
+    if (!inputA || (kind === 'compat' && !inputB)) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
+    }
+    const relationType = kind === 'compat' ? normalizeRelation(body.relationType, 'romantic') : undefined;
+    const scoreRaw = Number(body.score);
+    const score = kind === 'compat' && Number.isFinite(scoreRaw) ? Math.max(0, Math.min(100, Math.round(scoreRaw))) : undefined;
+    const title = sanitizeName(body.title, kind === 'compat' ? '雙人合盤紀錄' : '個人命盤紀錄', 64);
+    const subtitle = sanitizeName(body.subtitle, inputA.date, 80);
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expIso = new Date(nowMs + CHART_HISTORY_TTL_MS).toISOString();
+
+    // Deduplicate identical chart for the same member by refreshing its 7-day window
+    const sigKey = JSON.stringify({ kind, relationType, inputA, inputB });
+    const dupIdx = ctx.store.charts.findIndex(
+      (c) =>
+        c.ownerId === ctx.user.id &&
+        JSON.stringify({ kind: c.kind, relationType: c.relationType, inputA: c.inputA, inputB: c.inputB }) === sigKey
+    );
+    if (dupIdx >= 0) {
+      const existing = ctx.store.charts[dupIdx];
+      existing.title = title;
+      existing.subtitle = subtitle;
+      existing.score = score;
+      existing.createdAt = nowIso;
+      existing.expiresAt = expIso;
+    } else {
+      ctx.store.charts.push({
+        id: `ch-${crypto.randomBytes(6).toString('hex')}`,
+        ownerId: ctx.user.id,
+        kind,
+        title,
+        subtitle,
+        relationType,
+        score,
+        inputA,
+        inputB: inputB || undefined,
+        createdAt: nowIso,
+        expiresAt: expIso,
+      });
+    }
+
+    // Keep at most 30 active charts per member
+    const mine = ctx.store.charts
+      .filter((c) => c.ownerId === ctx.user.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (mine.length > 30) {
+      const dropIds = new Set(mine.slice(30).map((c) => c.id));
+      ctx.store.charts = ctx.store.charts.filter((c) => !dropIds.has(c.id));
+    }
+
+    if (!ctx.user.chartDoneAt) {
+      ctx.user.chartDoneAt = nowIso;
+      evaluateReferral(ctx.store, ctx.user);
+    }
+    writeStore(ctx.store);
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  app.delete('/api/member/charts/:id', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const idx = ctx.store.charts.findIndex((c) => c.id === req.params.id && c.ownerId === ctx.user.id);
+    if (idx >= 0) {
+      ctx.store.charts.splice(idx, 1);
+      writeStore(ctx.store);
+    }
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  // ---------- OAuth (Google / LINE) ----------
+  type OAuthState = {
+    state: string;
+    ref: string;
+    device: string;
+    ret: string;
+    provider: MemberProvider;
+    chart: boolean;
+    exp: number;
+  };
+
+  const beginOAuth = (req: Request, res: Response, provider: 'google' | 'line') => {
+    const state = crypto.randomBytes(16).toString('hex');
+    const payload: OAuthState = {
+      state,
+      ref: String(req.query.ref || '').slice(0, 16),
+      device: sanitizeDeviceId(req.query.device) || '',
+      ret: sanitizeReturnPath(req.query.return),
+      provider,
+      chart: req.query.chart === '1',
+      exp: Date.now() + 10 * 60_000,
+    };
+    setCookie(req, res, OAUTH_COOKIE, sign(payload), 10 * 60_000);
+    const redirectUri = `${deps.getBaseUrl(req)}/api/auth/${provider}/callback`;
+    const url =
+      provider === 'google'
+        ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+            client_id: process.env.GOOGLE_CLIENT_ID || '',
+            redirect_uri: redirectUri,
+            response_type: 'code',
+            scope: 'openid email profile',
+            state,
+            prompt: 'select_account',
+          })}`
+        : `https://access.line.me/oauth2/v2.1/authorize?${new URLSearchParams({
+            response_type: 'code',
+            client_id: process.env.LINE_CHANNEL_ID || '',
+            redirect_uri: redirectUri,
+            state,
+            scope: 'profile openid email',
+          })}`;
+    res.redirect(url);
+  };
+
+  const finishOAuth = async (req: Request, res: Response, provider: 'google' | 'line') => {
+    const saved = verify<OAuthState>(parseCookies(req)[OAUTH_COOKIE]);
+    setCookie(req, res, OAUTH_COOKIE, '', 0);
+    const ret = saved?.ret || '/';
+    const fail = (reason: string) => res.redirect(`${ret}${ret.includes('?') ? '&' : '?'}auth_error=${reason}`);
+    if (!saved || saved.provider !== provider || saved.state !== String(req.query.state || '')) {
+      fail('state');
+      return;
+    }
+    const code = String(req.query.code || '');
+    if (!code) {
+      fail('denied');
+      return;
+    }
+    const redirectUri = `${deps.getBaseUrl(req)}/api/auth/${provider}/callback`;
+    try {
+      let externalId = '';
+      let email: string | null = null;
+      let name = '';
+      let avatar: string | null = null;
+
+      if (provider === 'google') {
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code,
+            client_id: process.env.GOOGLE_CLIENT_ID || '',
+            client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
+            redirect_uri: redirectUri,
+            grant_type: 'authorization_code',
+          }),
+        });
+        const tok = (await tokenRes.json()) as { access_token?: string };
+        if (!tok.access_token) throw new Error('google_token');
+        const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        const info = (await infoRes.json()) as {
+          sub?: string;
+          email?: string;
+          email_verified?: boolean;
+          name?: string;
+          picture?: string;
+        };
+        if (!info.sub) throw new Error('google_profile');
+        externalId = info.sub;
+        email = info.email && info.email_verified ? sanitizeEmail(info.email) : null;
+        name = info.name || '';
+        avatar = info.picture || null;
+      } else {
+        const tokenRes = await fetch('https://api.line.me/oauth2/v2.1/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            code,
+            redirect_uri: redirectUri,
+            client_id: process.env.LINE_CHANNEL_ID || '',
+            client_secret: process.env.LINE_CHANNEL_SECRET || '',
+          }),
+        });
+        const tok = (await tokenRes.json()) as { access_token?: string; id_token?: string };
+        if (!tok.access_token) throw new Error('line_token');
+        const profRes = await fetch('https://api.line.me/v2/profile', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        const prof = (await profRes.json()) as { userId?: string; displayName?: string; pictureUrl?: string };
+        if (!prof.userId) throw new Error('line_profile');
+        externalId = prof.userId;
+        name = prof.displayName || '';
+        avatar = prof.pictureUrl || null;
+        if (tok.id_token) {
+          const verifyRes = await fetch('https://api.line.me/oauth2/v2.1/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ id_token: tok.id_token, client_id: process.env.LINE_CHANNEL_ID || '' }),
+          });
+          const idInfo = (await verifyRes.json()) as { email?: string };
+          email = idInfo.email ? sanitizeEmail(idInfo.email) : null;
+        }
+      }
+
+      const store = readStore();
+      const idKey = provider === 'google' ? 'googleId' : 'lineId';
+      let user =
+        store.users.find((u) => u[idKey] === externalId) ||
+        (email ? store.users.find((u) => u.email === email) : undefined);
+      if (user) {
+        user[idKey] = externalId;
+        if (!user.avatarUrl && avatar) user.avatarUrl = avatar;
+        user.lastLoginAt = new Date().toISOString();
+        if (saved.chart && !user.chartDoneAt) {
+          user.chartDoneAt = user.lastLoginAt;
+          evaluateReferral(store, user);
+        }
+      } else {
+        user = createUser(
+          store,
+          req,
+          {
+            provider,
+            email,
+            googleId: provider === 'google' ? externalId : null,
+            lineId: provider === 'line' ? externalId : null,
+            avatarUrl: avatar,
+            displayName: sanitizeName(name, provider === 'line' ? 'LINE 用戶' : 'Google 用戶'),
+          },
+          saved.ref,
+          saved.device,
+          saved.chart
+        );
+      }
+      writeStore(store);
+      startSession(req, res, user.id);
+      res.redirect(`${ret}${ret.includes('?') ? '&' : '?'}auth=ok`);
+    } catch (err) {
+      console.error(`[member] ${provider} oauth failed`, err instanceof Error ? err.message : err);
+      fail('oauth');
+    }
+  };
+
+  app.get('/api/auth/google/start', (req, res) => {
+    if (!googleEnabled) {
+      res.status(404).send('Google login is not configured');
+      return;
+    }
+    beginOAuth(req, res, 'google');
+  });
+  app.get('/api/auth/google/callback', (req, res) => {
+    void finishOAuth(req, res, 'google');
+  });
+  app.get('/api/auth/line/start', (req, res) => {
+    if (!lineEnabled) {
+      res.status(404).send('LINE login is not configured');
+      return;
+    }
+    beginOAuth(req, res, 'line');
+  });
+  app.get('/api/auth/line/callback', (req, res) => {
+    void finishOAuth(req, res, 'line');
+  });
+
+  // ---------- Compatibility invites (合盤邀請) ----------
+  app.post('/api/invites', (req, res) => {
+    if (!inviteLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const input = sanitizeBirthInput(body.input);
+    if (!input) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
+    }
+    const relationType = normalizeRelation(body.relationType, 'friendship');
+    const displayName = sanitizeName(body.nickname, ctx.user.displayName);
+    input.name = body.keepName === true ? input.name : displayName;
+
+    const existing = ctx.store.invites.find(
+      (i) =>
+        i.ownerId === ctx.user.id &&
+        i.relationType === relationType &&
+        JSON.stringify(i.input) === JSON.stringify(input)
+    );
+    let invite = existing;
+    if (!invite) {
+      invite = {
+        token: crypto.randomBytes(9).toString('base64url'),
+        ownerId: ctx.user.id,
+        displayName,
+        relationType,
+        input,
+        createdAt: new Date().toISOString(),
+        views: 0,
+        completions: 0,
+      };
+      ctx.store.invites.push(invite);
+      const mine = ctx.store.invites.filter((i) => i.ownerId === ctx.user.id);
+      if (mine.length > 30) {
+        const drop = new Set(mine.slice(0, mine.length - 30).map((i) => i.token));
+        ctx.store.invites = ctx.store.invites.filter((i) => !drop.has(i.token));
+      }
+    }
+    if (!ctx.user.chartDoneAt) {
+      ctx.user.chartDoneAt = new Date().toISOString();
+      evaluateReferral(ctx.store, ctx.user);
+    }
+    writeStore(ctx.store);
+    const url = `${deps.getBaseUrl(req)}/c/${invite.token}?ref=${ctx.user.referralCode}`;
+    res.status(existing ? 200 : 201).json({ token: invite.token, url, referralCode: ctx.user.referralCode });
+  });
+
+  app.get('/api/invites/:token', (req, res) => {
+    if (!inviteLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+    const store = readStore();
+    const invite = store.invites.find((i) => i.token === req.params.token);
+    if (!invite) {
+      res.status(404).json({ error: 'INVITE_NOT_FOUND' });
+      return;
+    }
+    const owner = store.users.find((u) => u.id === invite.ownerId);
+    invite.views += 1;
+    writeStore(store);
+    res.json({
+      token: invite.token,
+      inviterName: invite.displayName,
+      relationType: invite.relationType,
+      input: invite.input,
+      referralCode: owner?.referralCode || null,
+      createdAt: invite.createdAt,
+    });
+  });
+
+  app.post('/api/invites/:token/complete', (req, res) => {
+    if (!inviteLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+    const store = readStore();
+    const invite = store.invites.find((i) => i.token === req.params.token);
+    if (!invite) {
+      res.status(404).json({ error: 'INVITE_NOT_FOUND' });
+      return;
+    }
+    invite.completions += 1;
+    const uid = currentUserId(req);
+    const user = uid ? store.users.find((u) => u.id === uid) : undefined;
+    if (user && !user.chartDoneAt) {
+      user.chartDoneAt = new Date().toISOString();
+      evaluateReferral(store, user);
+    }
+    writeStore(store);
+    res.json({ ok: true });
+  });
+
+  // ---------- Master Unlock Rebate Hooks ----------
+  const findReferrerForRequest = (
+    store: MemberStore,
+    req: Request,
+    refCodeFromBody: unknown
+  ): { referrer: MemberUser; inviteeLabel: string } | null => {
+    const uid = currentUserId(req);
+    const activeUser = uid ? store.users.find((u) => u.id === uid) : undefined;
+    if (activeUser?.referredBy) {
+      const referrer = store.users.find((u) => u.id === activeUser.referredBy);
+      if (referrer && referrer.id !== activeUser.id) {
+        return { referrer, inviteeLabel: activeUser.displayName };
+      }
+    }
+    const code = String(refCodeFromBody || '').trim().toUpperCase();
+    if (!code) return null;
+    const referrer = store.users.find((u) => u.referralCode === code);
+    if (!referrer) return null;
+    // Prevent self-referral by user id or same signup IP when anonymous
+    if (activeUser && activeUser.id === referrer.id) return null;
+    if (!activeUser && referrer.signupIpHash === hashIp(clientIp(req))) return null;
+    return { referrer, inviteeLabel: activeUser ? activeUser.displayName : '受邀好友' };
+  };
+
+  const recordMasterUnlockRebate: MemberRouteHooks['recordMasterUnlockRebate'] = ({
+    req,
+    unlockCodeId,
+    unlockCode,
+    refCodeFromBody,
+  }) => {
+    if (unlockCode.toUpperCase().startsWith('PALM-')) return;
+    const store = readStore();
+    const sourceRef = `code:${unlockCodeId}`;
+    if (store.rebates.some((r) => r.sourceRef === sourceRef)) return;
+    const hit = findReferrerForRequest(store, req, refCodeFromBody);
+    if (!hit) return;
+    const priceHint = deps.getMasterPriceSummary ? deps.getMasterPriceSummary() : '';
+    const status: RebateStatus = hit.referrer.payoutAccount ? 'withdraw_requested' : 'pending';
+    store.rebates.push({
+      id: `rb-${crypto.randomBytes(6).toString('hex')}`,
+      referrerId: hit.referrer.id,
+      referrerCode: hit.referrer.referralCode,
+      source: 'unlock_code',
+      sourceRef,
+      maskedRef: `解鎖碼 ${maskCode(unlockCode)}`,
+      inviteeLabel: hit.inviteeLabel,
+      ratePct: MASTER_REBATE_RATE_PCT,
+      rewardNote: `大師詳批 ${MASTER_REBATE_RATE_PCT}% 返利${priceHint ? `（${priceHint}）` : ''}`,
+      status,
+      createdAt: new Date().toISOString(),
+      settledAt: null,
+    });
+    writeStore(store);
+  };
+
+  const recordMasterBookingRebate: MemberRouteHooks['recordMasterBookingRebate'] = ({
+    req,
+    bookingRef,
+    customerName,
+    serviceType,
+    refCodeFromBody,
+  }) => {
+    const store = readStore();
+    const sourceRef = `booking:${bookingRef}`;
+    if (store.rebates.some((r) => r.sourceRef === sourceRef)) return null;
+    const hit = findReferrerForRequest(store, req, refCodeFromBody);
+    if (!hit) return null;
+    store.rebates.push({
+      id: `rb-${crypto.randomBytes(6).toString('hex')}`,
+      referrerId: hit.referrer.id,
+      referrerCode: hit.referrer.referralCode,
+      source: 'booking',
+      sourceRef,
+      maskedRef: `預約單 ${bookingRef}`,
+      inviteeLabel: customerName || hit.inviteeLabel,
+      ratePct: MASTER_REBATE_RATE_PCT,
+      rewardNote: `大師預約（${serviceType}）${MASTER_REBATE_RATE_PCT}% 返利 · 待付款核實`,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      settledAt: null,
+    });
+    writeStore(store);
+    return hit.referrer.referralCode;
+  };
+
+  // ---------- Admin overview & rebate settlement ----------
+  app.get('/api/admin/members', deps.requireAdmin, (_req, res) => {
+    const store = readStore();
+    const rows = store.users
+      .map((u) => {
+        const invitees = store.users.filter((x) => x.referredBy === u.id);
+        const userRebates = store.rebates.filter((r) => r.referrerId === u.id && r.status !== 'cancelled');
+        return {
+          id: u.id,
+          email: u.email,
+          displayName: u.displayName,
+          provider: u.provider,
+          createdAt: u.createdAt,
+          lastLoginAt: u.lastLoginAt,
+          referralCode: u.referralCode,
+          referralStatus: u.referralStatus,
+          referralRejectReason: u.referralRejectReason,
+          invited: invitees.length,
+          qualified: invitees.filter((x) => x.referralStatus === 'qualified').length,
+          rewards: u.rewards,
+          payoutMethod: u.payoutMethod || null,
+          payoutAccount: u.payoutAccount || null,
+          rebateCount: userRebates.length,
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    const rebates = store.rebates
+      .map((r) => {
+        const owner = store.users.find((u) => u.id === r.referrerId);
+        return {
+          ...r,
+          referrerName: owner?.displayName || r.referrerCode,
+          referrerEmail: owner?.email || null,
+          payoutMethod: owner?.payoutMethod || null,
+          payoutAccount: owner?.payoutAccount || null,
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    res.json({
+      totals: {
+        members: store.users.length,
+        qualifiedReferrals: store.users.filter((u) => u.referralStatus === 'qualified').length,
+        rejectedReferrals: store.users.filter((u) => u.referralStatus === 'rejected').length,
+        rewardsIssued: store.users.reduce((s, u) => s + u.rewards.length, 0),
+        invites: store.invites.length,
+        inviteCompletions: store.invites.reduce((s, i) => s + i.completions, 0),
+        savedCharts7d: store.charts.length,
+        rebatesTotal: store.rebates.filter((r) => r.status !== 'cancelled').length,
+        rebatesPending: store.rebates.filter((r) => r.status === 'pending' || r.status === 'withdraw_requested').length,
+        rebatesSettled: store.rebates.filter((r) => r.status === 'settled').length,
+      },
+      members: rows,
+      rebates,
+    });
+  });
+
+  app.put('/api/admin/rebates/:id', deps.requireAdmin, (req, res) => {
+    const store = readStore();
+    const item = store.rebates.find((r) => r.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Rebate not found' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const allowed = new Set<RebateStatus>(['pending', 'withdraw_requested', 'settled', 'cancelled']);
+    const nextStatus = String(body.status || '') as RebateStatus;
+    if (allowed.has(nextStatus)) {
+      item.status = nextStatus;
+      item.settledAt = nextStatus === 'settled' ? new Date().toISOString() : null;
+    }
+    if (typeof body.rewardNote === 'string' && body.rewardNote.trim()) {
+      item.rewardNote = sanitizeName(body.rewardNote, item.rewardNote, 80);
+    }
+    writeStore(store);
+    res.json({ ok: true, item });
+  });
+
+  return { recordMasterUnlockRebate, recordMasterBookingRebate };
+}

@@ -53,6 +53,8 @@ export interface UIStrings {
     relationType: string;
     relations: {
       romantic: string;
+      friendship: string;
+      family: string;
       situationship: string;
       marriage: string;
       business: string;
@@ -255,6 +257,8 @@ export const I18N: Record<Lang, UIStrings> = {
       relationType: '關係類型',
       relations: {
         romantic: '戀人伴侶',
+        friendship: '摯友默契',
+        family: '父母親屬',
         situationship: '曖昧推進',
         marriage: '婚姻長久',
         business: '事業合夥',
@@ -493,6 +497,8 @@ export const I18N: Record<Lang, UIStrings> = {
       relationType: '关系类型',
       relations: {
         romantic: '恋人伴侣',
+        friendship: '挚友默契',
+        family: '父母亲属',
         situationship: '暧昧推进',
         marriage: '婚姻长久',
         business: '事业合伙',
@@ -731,6 +737,8 @@ export const I18N: Record<Lang, UIStrings> = {
       relationType: '関係性',
       relations: {
         romantic: '恋人・パートナー',
+        friendship: '親友・友だち相性',
+        family: '親子・家族親族',
         situationship: '片想い・曖昧な関係',
         marriage: '結婚・長期相性',
         business: 'ビジネス共同経営',

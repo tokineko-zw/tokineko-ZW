@@ -14,6 +14,32 @@ import dizuoImg from '../assets/images/celestial_dizuo_1796810213569.jpg';
 import yimaImg from '../assets/images/celestial_yima_1796810214167.jpg';
 import hongluanImg from '../assets/images/celestial_hongluan_1796810215645.jpg';
 import lushenImg from '../assets/images/celestial_lushen_1796810218120.jpg';
+import { EXPANDED_ENGINE_ID_MAP, EXPANDED_SPIRIT_PROFILES } from './spiritPersonasExpanded';
+
+// Batch 3 & 4 — Optional-safe Vite glob so builds pass even before binary .jpg files are synced
+const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.jpg', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
+
+const extraImg = (filename: string): string | undefined =>
+  EXTRA_CELESTIAL_GLOB[`../assets/images/${filename}`];
+
+const tiandeImg = extraImg('celestial_tiande_1796966490638.jpg');
+const yuedeImg = extraImg('celestial_yuede_1796966573824.jpg');
+const tiansheImg = extraImg('celestial_tianshe_1796966510266.jpg');
+const doubleTianyiImg = extraImg('celestial_double_tianyi_1796972633943.jpg');
+const hongyanImg = extraImg('celestial_hongyan_1796972647123.jpg');
+const fenggeImg = extraImg('celestial_fengge_1796972651325.jpg');
+const wenquImg = extraImg('celestial_wenqu_1796972660155.jpg');
+const guoyinImg = extraImg('celestial_guoyin_1796972663769.jpg');
+const yutangImg = extraImg('celestial_yutang_1796972670745.jpg');
+const doubleHuagaiImg = extraImg('celestial_double_huagai_1796972677584.jpg');
+const yuedeTiandeImg = extraImg('celestial_yuede_tiande_1796972681197.jpg');
+const lumaTongxiangImg = extraImg('celestial_luma_tongxiang_1796972686043.jpg');
+const lumaJiaochiImg = extraImg('celestial_luma_jiaochi_1796972689083.jpg');
+const dexiuImg = extraImg('celestial_dexiu_1796972692821.jpg');
+const kuigangImg = extraImg('celestial_kuigang_1796972696544.jpg');
 
 export type CelestialMotif =
   | 'canopy'
@@ -29,76 +55,17 @@ export type CelestialMotif =
   | 'gourd'
   | 'crown'
   | 'vault'
-  | 'jade';
+  | 'jade'
+  | 'tiger'
+  | 'net'
+  | 'mirror'
+  | 'bell';
 
 export type SpiritRarityTier = 'core' | 'mainstream' | 'rare' | 'legendary';
 
-export type SpiritCategory = 'noble' | 'talent' | 'career' | 'charm' | 'rare';
+export type SpiritCategory = 'noble' | 'talent' | 'career' | 'charm' | 'trial' | 'rare';
 
-export type SpiritId =
-  // 貴人護佑 (13)
-  | 'tianyi'
-  | 'fuxing'
-  | 'tiande'
-  | 'yuede'
-  | 'taiji'
-  | 'tiandehe'
-  | 'yuedehe'
-  | 'tianyi_doc'
-  | 'tianchu'
-  | 'dexiu'
-  | 'tianfu'
-  | 'longde'
-  | 'tianluo_jie'
-  // 才華學堂 (11)
-  | 'huagai'
-  | 'wenchang'
-  | 'xuetang'
-  | 'guoyin'
-  | 'ciguan'
-  | 'wenqu'
-  | 'jinyu'
-  | 'fengge'
-  | 'mochi'
-  | 'longchi'
-  | 'shiling'
-  // 官祿帝座 (12)
-  | 'dizuo'
-  | 'tianguan'
-  | 'lushen'
-  | 'jiangxing'
-  | 'qisha'
-  | 'yangren'
-  | 'jinshen_ji'
-  | 'anlu'
-  | 'jiedu'
-  | 'santai'
-  | 'jin_feng'
-  | 'kuigang'
-  // 桃花機緣 (8)
-  | 'taohua'
-  | 'hongluan'
-  | 'yima'
-  | 'tianxi'
-  | 'hongyan'
-  | 'qiangwai_taohua'
-  | 'liuxia'
-  | 'liuxiu'
-  // 稀世罕格 (14)
-  | 'sanqi'
-  | 'double_huagai'
-  | 'double_tianyi'
-  | 'tianshe'
-  | 'jinshen'
-  | 'gonglu'
-  | 'jialu'
-  | 'luma_jiaochi'
-  | 'luma_tongxiang'
-  | 'yutang'
-  | 'yuede_tiande'
-  | 'rilu_guishi'
-  | 'bianye_taohua'
-  | 'jiang_yin';
+export type SpiritId = string;
 
 export interface SpiritLocaleCopy {
   name: string;
@@ -149,6 +116,7 @@ export const SPIRIT_CATEGORY_LABELS: Record<Lang, Record<'all' | SpiritCategory,
     talent: '才華學堂',
     career: '官祿帝座',
     charm: '桃花機緣',
+    trial: '歷練化煞',
     rare: '稀世罕格',
   },
   'zh-CN': {
@@ -157,6 +125,7 @@ export const SPIRIT_CATEGORY_LABELS: Record<Lang, Record<'all' | SpiritCategory,
     talent: '才华学堂',
     career: '官禄帝座',
     charm: '桃花机缘',
+    trial: '历练化煞',
     rare: '稀世罕格',
   },
   'ja-JP': {
@@ -165,6 +134,7 @@ export const SPIRIT_CATEGORY_LABELS: Record<Lang, Record<'all' | SpiritCategory,
     talent: '学堂・美意識',
     career: '官禄・帝座',
     charm: '縁・転機',
+    trial: '試練・転機',
     rare: '稀世レア格',
   },
 };
@@ -234,6 +204,7 @@ function toTraditional(str: string): string {
 interface CompactCardSeed {
   id: SpiritId;
   category: SpiritCategory;
+  image?: string;
   motif: CelestialMotif;
   rarityTier: SpiritRarityTier;
   rarityHint?: string;
@@ -261,6 +232,7 @@ function makeSpiritCard(s: CompactCardSeed): SpiritProfile {
   return {
     id: s.id,
     category: s.category,
+    ...(s.image ? { image: s.image } : {}),
     motif: s.motif,
     rarityTier: s.rarityTier,
     rarityHint: s.rarityHint,
@@ -428,6 +400,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   {
     id: 'tiande',
     category: 'noble',
+    image: tiandeImg,
     motif: 'lotus',
     rarityTier: 'core',
     code: 'TIAN-DE',
@@ -467,6 +440,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'yuede',
     category: 'noble',
+    image: yuedeImg,
     motif: 'jade',
     rarityTier: 'mainstream',
     code: 'YUE-DE',
@@ -577,6 +551,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'dexiu',
     category: 'noble',
+    image: dexiuImg,
     motif: 'lotus',
     rarityTier: 'mainstream',
     code: 'DE-XIU',
@@ -788,6 +763,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   {
     id: 'guoyin',
     category: 'talent',
+    image: guoyinImg,
     motif: 'seal',
     rarityTier: 'core',
     code: 'GUO-YIN',
@@ -849,6 +825,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'wenqu',
     category: 'talent',
+    image: wenquImg,
     motif: 'dipper',
     rarityTier: 'mainstream',
     code: 'WEN-QU',
@@ -893,6 +870,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'fengge',
     category: 'talent',
+    image: fenggeImg,
     motif: 'phoenix',
     rarityTier: 'mainstream',
     code: 'FENG-GE',
@@ -1206,6 +1184,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'kuigang',
     category: 'career',
+    image: kuigangImg,
     motif: 'crown',
     rarityTier: 'rare',
     rarityHint: '6.6%',
@@ -1485,6 +1464,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'hongyan',
     category: 'charm',
+    image: hongyanImg,
     motif: 'lotus',
     rarityTier: 'mainstream',
     code: 'HONG-YAN',
@@ -1618,6 +1598,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'double_huagai',
     category: 'rare',
+    image: doubleHuagaiImg,
     motif: 'canopy',
     rarityTier: 'legendary',
     rarityHint: '0.04%–2.8%',
@@ -1641,6 +1622,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'double_tianyi',
     category: 'rare',
+    image: doubleTianyiImg,
     motif: 'lantern',
     rarityTier: 'rare',
     rarityHint: '3.2%',
@@ -1664,6 +1646,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'tianshe',
     category: 'rare',
+    image: tiansheImg,
     motif: 'lotus',
     rarityTier: 'legendary',
     rarityHint: '1.6%',
@@ -1756,6 +1739,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'luma_jiaochi',
     category: 'rare',
+    image: lumaJiaochiImg,
     motif: 'cloudsteed',
     rarityTier: 'rare',
     rarityHint: '2.4%',
@@ -1779,6 +1763,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'luma_tongxiang',
     category: 'rare',
+    image: lumaTongxiangImg,
     motif: 'cloudsteed',
     rarityTier: 'legendary',
     rarityHint: '1.5%',
@@ -1802,6 +1787,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'yutang',
     category: 'rare',
+    image: yutangImg,
     motif: 'lantern',
     rarityTier: 'legendary',
     rarityHint: '1.9%',
@@ -1825,6 +1811,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'yuede_tiande',
     category: 'rare',
+    image: yuedeTiandeImg,
     motif: 'lotus',
     rarityTier: 'legendary',
     rarityHint: '0.8%',
@@ -1914,6 +1901,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
     traits: ['将星与国印齐聚的罕见权格', '兼具魄力统筹与专业背书', '越承担核心责任越显风采'],
     jaTraits: ['将星と国印が揃う希少名格', '推進力と確かな信頼性の両立', '要職や独立で真価を発揮'],
   }),
+  ...EXPANDED_SPIRIT_PROFILES,
 ];
 
 export const SPIRIT_MAP: Record<SpiritId, SpiritProfile> = SPIRIT_PROFILES.reduce(
@@ -1944,8 +1932,9 @@ function clampPct(val: number): number {
   return Math.max(22, Math.min(78, Math.round(val)));
 }
 
-// Direct 1-to-1 ShenSha engine ID -> SpiritCard ID mapping
+// Direct 1-to-1 ShenSha engine ID -> SpiritCard ID mapping (100% coverage of all 120 ShenSha)
 const ENGINE_ID_TO_SPIRIT: Partial<Record<string, SpiritId>> = {
+  ...EXPANDED_ENGINE_ID_MAP,
   sanqi_tian: 'sanqi',
   sanqi_di: 'sanqi',
   sanqi_ren: 'sanqi',

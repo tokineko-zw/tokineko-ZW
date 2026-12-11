@@ -1,0 +1,330 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Gift, HeartHandshake, Loader2, Lock, Mail, Sparkles, User, X } from 'lucide-react';
+import type { Lang } from '../lib/i18n';
+import {
+  authErrorMessage,
+  getStoredRef,
+  oauthStartUrl,
+  pick,
+  type AuthProviders,
+  type MemberProfile,
+} from '../lib/memberClient';
+
+export type AuthPromptReason = 'general' | 'palm_referral' | 'compat_invite';
+
+interface MemberAuthModalProps {
+  open: boolean;
+  initialMode?: 'login' | 'register';
+  reason?: AuthPromptReason;
+  lang: Lang;
+  providers: AuthProviders;
+  onClose: () => void;
+  onLogin: (email: string, password: string) => Promise<MemberProfile>;
+  onRegister: (email: string, password: string, displayName: string) => Promise<MemberProfile>;
+  onAuthenticated?: (user: MemberProfile) => void;
+}
+
+export function MemberAuthModal({
+  open,
+  initialMode = 'register',
+  reason = 'general',
+  lang,
+  providers,
+  onClose,
+  onLogin,
+  onRegister,
+  onAuthenticated,
+}: MemberAuthModalProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const storedRef = open ? getStoredRef() : '';
+
+  useEffect(() => {
+    if (!open) return;
+    setMode(initialMode);
+    setError('');
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, initialMode, onClose]);
+
+  if (!open) return null;
+
+  const reasonBanner =
+    reason === 'palm_referral'
+      ? pick(lang, {
+          cn: `注册 / 登录后即可领取专属裂变链接：每邀请 ${providers.threshold} 位好友注册并完成 1 次排盘，免费解锁 1 次《手相精批初诊书》。`,
+          tw: `註冊／登入後即可領取專屬裂變連結：每邀請 ${providers.threshold} 位好友註冊並完成 1 次排盤，免費解鎖 1 次《手相精批初診書》。`,
+          ja: `登録・ログインすると招待リンクを発行できます。友だち ${providers.threshold} 名が登録＆命盤作成すると《手相精批初診書》が 1 回無料になります。`,
+        })
+      : reason === 'compat_invite'
+        ? pick(lang, {
+            cn: '注册 / 登录后即可将当前命盘生成「专属合盘邀请函」，一键分享到社交平台邀请好友合盘（同时计入免费看手相邀请人数）。',
+            tw: '註冊／登入後即可將當前命盤產生「專屬合盤邀請函」，一鍵分享到社群平台邀請好友合盤（同時計入免費看手相邀請人數）。',
+            ja: '登録・ログインすると現在の命盤から「相性合盤の招待リンク」を作成し、SNSで友だちを招待できます（手相無料招待カウントにも加算）。',
+          })
+        : storedRef
+          ? pick(lang, {
+              cn: `已识别好友邀请码（${storedRef}）：注册并完成 1 次免费排盘即可为好友助力！`,
+              tw: `已識別好友邀請碼（${storedRef}）：註冊並完成 1 次免費排盤即可為好友助力！`,
+              ja: `招待コード（${storedRef}）を確認しました。登録して1回命盤を作成すると招待が成立します！`,
+            })
+          : null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const user =
+        mode === 'register'
+          ? await onRegister(email.trim(), password, displayName.trim())
+          : await onLogin(email.trim(), password);
+      onAuthenticated?.(user);
+      onClose();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'UNKNOWN';
+      setError(authErrorMessage(code, lang));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const returnPath =
+    typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E1D1B]/50 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_28px_70px_-20px_rgba(30,29,27,0.45)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-[#EDE8DF] flex items-start justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-[10px] font-mono tracking-[0.2em] text-[#B25749] uppercase">
+              TOKINEKO MEMBER
+            </div>
+            <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">
+              {mode === 'register'
+                ? pick(lang, { cn: '加入时猫观象会员', tw: '加入時猫觀象會員', ja: '時猫観象 会員登録' })
+                : pick(lang, { cn: '会员登录', tw: '會員登入', ja: '会員ログイン' })}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 rounded-lg text-[#6A655D] hover:text-[#1E1D1B] hover:bg-[#F2ECE2] transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          {/* Context Banner */}
+          {reasonBanner && (
+            <div className="rounded-xl bg-[#FAF2EE] border border-[#E5CFC9] px-3.5 py-2.5 text-xs text-[#6E342B] leading-relaxed flex items-start gap-2">
+              {reason === 'compat_invite' ? (
+                <HeartHandshake className="w-4 h-4 text-[#B25749] shrink-0 mt-0.5" />
+              ) : (
+                <Gift className="w-4 h-4 text-[#B25749] shrink-0 mt-0.5" />
+              )}
+              <span>{reasonBanner}</span>
+            </div>
+          )}
+
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#EFEAE0] border border-[#E2DACD] text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+              className={`h-8 rounded-lg transition-colors cursor-pointer ${
+                mode === 'register' ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs' : 'text-[#6A655D] hover:text-[#1E1D1B]'
+              }`}
+            >
+              {pick(lang, { cn: '免费注册', tw: '免費註冊', ja: '新規登録（無料）' })}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`h-8 rounded-lg transition-colors cursor-pointer ${
+                mode === 'login' ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs' : 'text-[#6A655D] hover:text-[#1E1D1B]'
+              }`}
+            >
+              {pick(lang, { cn: '已有账号登录', tw: '已有帳號登入', ja: 'ログイン' })}
+            </button>
+          </div>
+
+          {/* Optional Social OAuth Buttons (LINE & Google) */}
+          {(providers.line || providers.google) && (
+            <div className="space-y-2">
+              {providers.line && (
+                <a
+                  href={oauthStartUrl('line', returnPath)}
+                  className="w-full h-10 px-4 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span className="font-bold tracking-wide">LINE</span>
+                  <span>
+                    {pick(lang, { cn: '使用 LINE 一键继续', tw: '使用 LINE 一鍵繼續', ja: 'LINEアカウントで続行' })}
+                  </span>
+                </a>
+              )}
+              {providers.google && (
+                <a
+                  href={oauthStartUrl('google', returnPath)}
+                  className="w-full h-10 px-4 rounded-xl bg-[#FCFBF8] hover:bg-[#F6F3EC] border border-[#DFD9CE] text-[#1E1D1B] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span className="font-serif font-bold text-[#B25749]">G</span>
+                  <span>
+                    {pick(lang, { cn: '使用 Google 账号继续', tw: '使用 Google 帳號繼續', ja: 'Googleアカウントで続行' })}
+                  </span>
+                </a>
+              )}
+              <div className="flex items-center gap-2 text-[11px] text-[#9A9389] pt-1">
+                <span className="flex-1 h-px bg-[#E8E2D7]" />
+                <span>{pick(lang, { cn: '或使用邮箱', tw: '或使用電子郵件', ja: 'またはメールアドレス' })}</span>
+                <span className="flex-1 h-px bg-[#E8E2D7]" />
+              </div>
+            </div>
+          )}
+
+          {/* Email Form */}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === 'register' && (
+              <div className="space-y-1">
+                <label className="text-[11px] text-[#6A655D] block">
+                  {pick(lang, { cn: '您的称呼 / 昵称（合盘邀请时展示）', tw: '您的稱呼／暱稱（合盤邀請時展示）', ja: 'ニックネーム（相性招待時に表示）' })}
+                </label>
+                <div className="relative">
+                  <User className="w-3.5 h-3.5 text-[#8C7A62] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    maxLength={24}
+                    placeholder={pick(lang, { cn: '例如：小猫 / Luna', tw: '例如：小貓 / Luna', ja: '例：ルナ / ねこ' })}
+                    className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#6A655D] block">
+                {pick(lang, { cn: '电子邮箱', tw: '電子郵件', ja: 'メールアドレス' })}
+              </label>
+              <div className="relative">
+                <Mail className="w-3.5 h-3.5 text-[#8C7A62] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-[#6A655D] block">
+                {pick(lang, { cn: '密码（至少 8 位）', tw: '密碼（至少 8 位）', ja: 'パスワード（8文字以上）' })}
+              </label>
+              <div className="relative">
+                <Lock className="w-3.5 h-3.5 text-[#8C7A62] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-xl bg-[#FDECE9] border border-[#E5B8B0] px-3 py-2 text-xs text-[#9A3327]">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-11 rounded-xl bg-[#B25749] hover:bg-[#9B483B] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {mode === 'register'
+                  ? pick(lang, { cn: '立即注册并开启专属权益', tw: '立即註冊並開啟專屬權益', ja: '登録して特典を受け取る' })
+                  : pick(lang, { cn: '登录会员', tw: '登入會員', ja: 'ログインする' })}
+              </span>
+            </button>
+          </form>
+
+          {/* Member Perks Footer */}
+          <div className="pt-2 border-t border-[#EDE8DF] grid grid-cols-1 gap-1.5 text-[11px] text-[#6A655D]">
+            <div className="flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0" />
+              <span>
+                {pick(lang, {
+                  cn: `邀请 ${providers.threshold} 位好友注册并排盘，免费领 1 次 AI 手相精批`,
+                  tw: `邀請 ${providers.threshold} 位好友註冊並排盤，免費領 1 次 AI 手相精批`,
+                  ja: `友だち ${providers.threshold} 名の登録＆命盤作成で AI 手相鑑定 1 回無料`,
+                })}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0" />
+              <span>
+                {pick(lang, {
+                  cn: '自动保留近 7 天排盘结果，挚友/恋人/亲属合盘随时回看',
+                  tw: '自動保留近 7 天排盤結果，摯友／戀人／親屬合盤隨時回看',
+                  ja: '過去7日間の命盤・相性診断履歴を自動保存していつでも再閲覧',
+                })}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0" />
+              <span>
+                {pick(lang, {
+                  cn: `邀请好友解锁《三年大师详批》，享 ${providers.rebateRatePct}% 推广现金返利`,
+                  tw: `邀請好友解鎖《三年大師詳批》，享 ${providers.rebateRatePct}% 推廣現金返利`,
+                  ja: `招待した友だちが《三年大師詳批》を解禁すると ${providers.rebateRatePct}% 還元`,
+                })}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
