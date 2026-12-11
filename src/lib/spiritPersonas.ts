@@ -46,6 +46,13 @@ const riluGuishiImg = extraImg('celestial_rilu_guishi_1796983888883.webp');
 const bianyeTaohuaImg = extraImg('celestial_bianye_taohua_1796983888886.webp');
 const jiangYinImg = extraImg('celestial_jiang_yin_1796983888888.webp');
 const jialuImg = extraImg('celestial_jialu_1796983888890.webp');
+const tianyiDocImg = extraImg('celestial_tianyi_doc_1796984964416.webp');
+const tianxiImg = extraImg('celestial_tianxi_1796984964423.webp');
+const shilingImg = extraImg('celestial_shiling_1796984964425.webp');
+const tianchuImg = extraImg('celestial_tianchu_1796984964431.webp');
+const xuetangImg = extraImg('celestial_xuetang_1796984964432.webp');
+const tiandeheImg = extraImg('celestial_tiandehe_1796984964435.webp');
+const yuedeheImg = extraImg('celestial_yuedehe_1796984964437.webp');
 
 export type CelestialMotif =
   | 'canopy'
@@ -469,6 +476,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'tiandehe',
     category: 'noble',
+    image: tiandeheImg,
     motif: 'lotus',
     rarityTier: 'mainstream',
     code: 'TIAN-DE-HE',
@@ -491,6 +499,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'yuedehe',
     category: 'noble',
+    image: yuedeheImg,
     motif: 'jade',
     rarityTier: 'mainstream',
     code: 'YUE-DE-HE',
@@ -513,6 +522,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'tianyi_doc',
     category: 'noble',
+    image: tianyiDocImg,
     motif: 'gourd',
     rarityTier: 'mainstream',
     code: 'TIAN-YI-DOC',
@@ -535,6 +545,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'tianchu',
     category: 'noble',
+    image: tianchuImg,
     motif: 'gourd',
     rarityTier: 'mainstream',
     code: 'TIAN-CHU',
@@ -730,6 +741,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   {
     id: 'xuetang',
     category: 'talent',
+    image: xuetangImg,
     motif: 'scroll',
     rarityTier: 'core',
     code: 'XUE-TANG',
@@ -943,6 +955,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'shiling',
     category: 'talent',
+    image: shilingImg,
     motif: 'dipper',
     rarityTier: 'mainstream',
     rarityHint: '12%',
@@ -1448,6 +1461,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'tianxi',
     category: 'charm',
+    image: tianxiImg,
     motif: 'lantern',
     rarityTier: 'mainstream',
     code: 'TIAN-XI',

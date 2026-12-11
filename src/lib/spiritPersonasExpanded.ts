@@ -6,13 +6,19 @@
  */
 import { SHENSHA_BY_ID } from './shenShaEngine';
 
-const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.jpg', {
+const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.{jpg,webp}', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
 
 const qiangneiTaohuaImg =
   EXTRA_CELESTIAL_GLOB['../assets/images/celestial_qiangnei_taohua_1796972667328.jpg'];
+const baihuImg =
+  EXTRA_CELESTIAL_GLOB['../assets/images/celestial_baihu_1796985037649.jpg'];
+const tianluoImg =
+  EXTRA_CELESTIAL_GLOB['../assets/images/celestial_tianluo_1796985095866.jpg'];
+const xunkongImg =
+  EXTRA_CELESTIAL_GLOB['../assets/images/celestial_xunkong_1796985115415.jpg'];
 import type {
   CelestialMotif,
   SpiritCategory,
@@ -523,6 +529,7 @@ const EXPANDED_SEEDS: ExpandedSeed[] = [
   {
     id: 'tianluo',
     category: 'trial',
+    image: tianluoImg,
     motif: 'net',
     rarityTier: 'core',
     code: 'TIAN-LUO',
@@ -765,6 +772,7 @@ const EXPANDED_SEEDS: ExpandedSeed[] = [
   {
     id: 'baihu',
     category: 'trial',
+    image: baihuImg,
     motif: 'tiger',
     rarityTier: 'core',
     code: 'BAI-HU',
@@ -1057,6 +1065,7 @@ const EXPANDED_SEEDS: ExpandedSeed[] = [
   {
     id: 'xunkong',
     category: 'talent',
+    image: xunkongImg,
     motif: 'mirror',
     rarityTier: 'core',
     code: 'KONG-WANG',
