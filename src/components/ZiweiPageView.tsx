@@ -202,8 +202,8 @@ export function ZiweiPageView({
   if (!hasGeneratedChart) {
     return (
       <div className="space-y-8 pt-2 max-w-4xl mx-auto">
-        <header className="space-y-2 border-b border-[#DFD9CE] pb-5">
-          <div className="text-xs font-mono tracking-[0.18em] text-[#8C7A62]">{ui.kicker}</div>
+        <header className="space-y-2 border-b border-[#E0D9E5] pb-5">
+          <div className="text-xs font-mono tracking-[0.18em] text-[#6B5A78]">{ui.kicker}</div>
           <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
             {ui.intakeTitle}
           </h1>
@@ -214,7 +214,7 @@ export function ZiweiPageView({
 
         <form
           onSubmit={onSubmitBirth}
-          className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(30,29,27,0.1)]"
+          className="bg-[#FCFBF8] border border-[#DDD4E3] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(70,55,83,0.14)]"
         >
           <BirthInputFields
             value={draft}
@@ -224,26 +224,26 @@ export function ZiweiPageView({
             idPrefix="ziwei-intake"
           />
 
-          <div className="pt-3 border-t border-[#EDE8DF] space-y-2.5">
+          <div className="pt-3 border-t border-[#EAE3EF] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left cursor-pointer"
+                className="text-xs text-[#6B5A78] hover:text-[#463753] underline underline-offset-4 transition-colors text-left cursor-pointer"
               >
                 {ui.sampleBtn}
               </button>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#463753] text-[#FCFBF8] text-sm font-medium hover:bg-[#5E4C6C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <span>{ui.submitBtn}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8C847A]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#847A8C]">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
                 <span>{ui.privacyNote}</span>
@@ -260,8 +260,8 @@ export function ZiweiPageView({
         </form>
 
         {/* Quiet Link to BaZi Page */}
-        <div className="rounded-2xl bg-[#F6F3EC]/70 border border-[#E5DFD5] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <span className="text-[#5C564E]">
+        <div className="rounded-2xl bg-[#F3EFF6]/65 border border-[#DDD4E3] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <span className="text-[#544A5C]">
             {lang === 'ja-JP'
               ? '四柱推命（八字細盤・120 神煞・稀世格局ランキング）をご覧になりたい場合は八字専頁へ。'
               : lang === 'zh-CN'
@@ -271,9 +271,9 @@ export function ZiweiPageView({
           <button
             type="button"
             onClick={onGoBazi}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] hover:border-[#B25749] hover:text-[#B25749] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4CADB] bg-[#FCFBF8] text-[#1E1D1B] hover:border-[#5E4C6C] hover:text-[#5E4C6C] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5 text-[#B25749]" />
+            <Compass className="w-3.5 h-3.5 text-[#5E4C6C]" />
             <span>{ui.goBaziBtn}</span>
           </button>
         </div>

@@ -1184,6 +1184,19 @@ const GENERATES: Record<ElementKey, ElementKey> = {
   wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood',
 };
 
+const CONTROLS: Record<ElementKey, ElementKey> = {
+  wood: 'earth', earth: 'water', water: 'fire', fire: 'metal', metal: 'wood',
+};
+
+function getNaYinElement(naYin: string): ElementKey | null {
+  if (/木/.test(naYin)) return 'wood';
+  if (/火/.test(naYin)) return 'fire';
+  if (/土/.test(naYin)) return 'earth';
+  if (/金/.test(naYin)) return 'metal';
+  if (/水/.test(naYin)) return 'water';
+  return null;
+}
+
 export function computeCompatibility(
   inputA: BirthInput,
   inputB: BirthInput,
@@ -1208,211 +1221,357 @@ export function computeCompatibility(
   const hourZhiB = chartB.bazi.pillars[3].zhi;
 
   const ganHePairs = ['甲己', '己甲', '乙庚', '庚乙', '丙辛', '辛丙', '丁壬', '壬丁', '戊癸', '癸戊'];
+  const ganChongPairs = ['甲庚', '庚甲', '乙辛', '辛乙', '丙壬', '壬丙', '丁癸', '癸丁'];
   const liuHe = ['子丑', '丑子', '寅亥', '亥寅', '卯戌', '戌卯', '辰酉', '酉辰', '巳申', '申巳', '午未', '未午'];
+  const sanHe = [
+    '申子', '子申', '子辰', '辰子', '申辰', '辰申',
+    '寅午', '午寅', '午戌', '戌午', '寅戌', '戌寅',
+    '亥卯', '卯亥', '卯未', '未卯', '亥未', '未亥',
+    '巳酉', '酉巳', '酉丑', '丑酉', '巳丑', '丑巳',
+  ];
   const liuChong = ['子午', '午子', '丑未', '未丑', '寅申', '申寅', '卯酉', '酉卯', '辰戌', '戌辰', '巳亥', '亥巳'];
+  const liuHai = ['子未', '未子', '丑午', '午丑', '寅巳', '巳寅', '卯辰', '辰卯', '申亥', '亥申', '酉戌', '戌酉'];
+  const xingPairs = ['子卯', '卯子', '寅巳', '巳寅', '巳申', '申巳', '丑戌', '戌丑', '戌未', '未戌', '辰辰', '午午', '酉酉', '亥亥'];
 
   const isGanHe = ganHePairs.includes(`${dmA}${dmB}`);
+  const isGanChong = ganChongPairs.includes(`${dmA}${dmB}`);
   const isGenerates = GENERATES[elA] === elB || GENERATES[elB] === elA;
   const isSameEl = elA === elB;
-  const isYearHe = liuHe.includes(`${yearZhiA}${yearZhiB}`);
-  const isYearChong = liuChong.includes(`${yearZhiA}${yearZhiB}`);
-  const isDayHe = liuHe.includes(`${dayZhiA}${dayZhiB}`);
-  const isDayChong = liuChong.includes(`${dayZhiA}${dayZhiB}`);
-  const isMonthHe = liuHe.includes(`${monthZhiA}${monthZhiB}`);
-  const isMonthChong = liuChong.includes(`${monthZhiA}${monthZhiB}`);
-  const isHourHe = liuHe.includes(`${hourZhiA}${hourZhiB}`);
-  const isHourChong = liuChong.includes(`${hourZhiA}${hourZhiB}`);
+  const isControls = !isGanHe && (CONTROLS[elA] === elB || CONTROLS[elB] === elA);
 
-  // Element complementarity (shared visual bar)
+  const isYearHe = liuHe.includes(`${yearZhiA}${yearZhiB}`);
+  const isYearSanHe = sanHe.includes(`${yearZhiA}${yearZhiB}`);
+  const isYearChong = liuChong.includes(`${yearZhiA}${yearZhiB}`);
+  const isYearHai = liuHai.includes(`${yearZhiA}${yearZhiB}`);
+
+  const isMonthHe = liuHe.includes(`${monthZhiA}${monthZhiB}`);
+  const isMonthSanHe = sanHe.includes(`${monthZhiA}${monthZhiB}`);
+  const isMonthChong = liuChong.includes(`${monthZhiA}${monthZhiB}`);
+  const isMonthHai = liuHai.includes(`${monthZhiA}${monthZhiB}`);
+
+  const isDayHe = liuHe.includes(`${dayZhiA}${dayZhiB}`);
+  const isDaySanHe = sanHe.includes(`${dayZhiA}${dayZhiB}`);
+  const isDayChong = liuChong.includes(`${dayZhiA}${dayZhiB}`);
+  const isDayHai = liuHai.includes(`${dayZhiA}${dayZhiB}`);
+  const isDayXing = xingPairs.includes(`${dayZhiA}${dayZhiB}`);
+
+  const isHourHe = liuHe.includes(`${hourZhiA}${hourZhiB}`);
+  const isHourSanHe = sanHe.includes(`${hourZhiA}${hourZhiB}`);
+  const isHourChong = liuChong.includes(`${hourZhiA}${hourZhiB}`);
+  const isHourHai = liuHai.includes(`${hourZhiA}${hourZhiB}`);
+
+  // Element complementarity + favorable-element mutual nourishment (喜用互補 vs 偏枯疊加)
   const elementComplement: Record<ElementKey, number> = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
   let compBonus = 0;
+  let sharedLackingCount = 0;
   (Object.keys(elementComplement) as ElementKey[]).forEach((el) => {
-    const combined = chartA.bazi.elementCounts[el] + chartB.bazi.elementCounts[el];
+    const cA = chartA.bazi.elementCounts[el];
+    const cB = chartB.bazi.elementCounts[el];
+    const combined = cA + cB;
     elementComplement[el] = Math.min(100, Math.round((combined / 16) * 260));
-    if (
-      (chartA.bazi.elementCounts[el] === 0 && chartB.bazi.elementCounts[el] >= 2) ||
-      (chartB.bazi.elementCounts[el] === 0 && chartA.bazi.elementCounts[el] >= 2)
-    ) {
-      compBonus += 4;
+    if ((cA === 0 && cB >= 2) || (cB === 0 && cA >= 2)) {
+      compBonus += 6;
+    } else if (cA === 0 && cB === 0) {
+      sharedLackingCount += 1;
     }
   });
+  // Extra classical XiYong (喜用神) mutual nourishment bonus
+  const favA = new Set(chartA.bazi.strength.favorableElements || []);
+  const favB = new Set(chartB.bazi.strength.favorableElements || []);
+  if (favA.has(chartB.bazi.dominantElement)) compBonus += 5;
+  if (favB.has(chartA.bazi.dominantElement)) compBonus += 5;
+  if (favA.has(elB)) compBonus += 3;
+  if (favB.has(elA)) compBonus += 3;
+  const imbalancePenalty =
+    (sharedLackingCount >= 1 && chartA.bazi.dominantElement === chartB.bazi.dominantElement ? 5 : 0) +
+    (sharedLackingCount >= 2 ? 4 : 0);
 
-  // Scenario-specific classical scoring weights
+  // Day-Pillar NaYin element resonance (納音五行微調，讓分數分布細膩且具古典依據)
+  const nyElA = getNaYinElement(chartA.bazi.pillars[2].naYin);
+  const nyElB = getNaYinElement(chartB.bazi.pillars[2].naYin);
+  let naYinDelta = 0;
+  if (nyElA && nyElB) {
+    if (GENERATES[nyElA] === nyElB || GENERATES[nyElB] === nyElA) naYinDelta = 4;
+    else if (nyElA === nyElB) naYinDelta = 2;
+    else if (CONTROLS[nyElA] === nyElB || CONTROLS[nyElB] === nyElA) naYinDelta = -4;
+  }
+
+  // Ziwei Palace star resonance (主星同氣或機月同梁/紫府相呼應)
+  const ziweiLifeStarsA = new Set(chartA.ziwei.palaces[chartA.ziwei.lifePalaceIndex].majorStars.map((s) => s.name));
+  const ziweiLifeStarsB = new Set(chartB.ziwei.palaces[chartB.ziwei.lifePalaceIndex].majorStars.map((s) => s.name));
+  const ziweiSpouseStarsA = new Set(
+    (chartA.ziwei.palaces.find((p) => /夫妻/.test(p.name))?.majorStars || []).map((s) => s.name)
+  );
+  const ziweiSpouseStarsB = new Set(
+    (chartB.ziwei.palaces.find((p) => /夫妻/.test(p.name))?.majorStars || []).map((s) => s.name)
+  );
+  let ziweiBonus = 0;
+  for (const s of ziweiLifeStarsA) {
+    if (ziweiSpouseStarsB.has(s)) ziweiBonus += 4;
+    if (ziweiLifeStarsB.has(s)) ziweiBonus += 2;
+  }
+  for (const s of ziweiLifeStarsB) {
+    if (ziweiSpouseStarsA.has(s)) ziweiBonus += 4;
+  }
+  ziweiBonus = Math.min(8, ziweiBonus);
+
+  // Scenario-specific classical scoring weights (calibrated for full, expressive 50-100% range)
   const highlights: string[] = [];
-  let score = 72;
+  let score = 68;
 
   if (relationType === 'romantic') {
-    score = 74;
+    score = 67 + naYinDelta + ziweiBonus - imbalancePenalty;
     if (isGanHe) {
-      score += 14;
+      score += 17;
       highlights.push(lang === 'ja-JP' ? `日干干合（${dmA}×${dmB}）` : `日主天干五合（${dmA}${dmB}相合）`);
     } else if (isGenerates) {
-      score += 9;
+      score += 11;
       highlights.push(lang === 'ja-JP' ? '日干五行相生' : lang === 'zh-CN' ? '日主相生・情意流通' : '日主相生・情意流通');
     } else if (isSameEl) {
       score += 6;
       highlights.push(lang === 'ja-JP' ? '同気共鳴' : lang === 'zh-CN' ? '同气比和・默契自然' : '同氣比和・默契自然');
-    }
-    if (isDayHe) {
-      score += 10;
-      highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）`);
-    } else if (isDayChong) {
+    } else if (isGanChong) {
+      score -= 9;
+      highlights.push(lang === 'ja-JP' ? `日干相冲（${dmA}×${dmB}）・刺激と衝突が交錯` : lang === 'zh-CN' ? `日主天干相冲（${dmA}${dmB}）・脾性锋芒碰撞` : `日主天干相沖（${dmA}${dmB}）・脾性鋒芒碰撞`);
+    } else if (isControls) {
       score -= 6;
-      highlights.push(lang === 'ja-JP' ? `日支相冲（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `日支${dayZhiA}${dayZhiB}相冲・情感张力强` : `日支${dayZhiA}${dayZhiB}相沖・情感張力強`);
-    } else {
-      score += 3;
     }
+
+    if (isDayHe) {
+      score += 14;
+      highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）`);
+    } else if (isDaySanHe) {
+      score += 9;
+      highlights.push(lang === 'ja-JP' ? `日支三合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支三合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支三合（${dayZhiA}${dayZhiB}）`);
+    } else if (isDayChong) {
+      score -= 12;
+      highlights.push(lang === 'ja-JP' ? `日支相冲（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `日支${dayZhiA}${dayZhiB}相冲・情感张力强` : `日支${dayZhiA}${dayZhiB}相沖・情感張力強`);
+    } else if (isDayHai || isDayXing) {
+      score -= 7;
+    }
+
+    if (isMonthHe || isMonthSanHe) score += 6;
+    else if (isMonthChong) score -= 6;
+    else if (isMonthHai) score -= 3;
+
+    if (isYearHe || isYearSanHe) score += 4;
+    else if (isYearChong) score -= 4;
+
     if (compBonus > 0) {
-      score += Math.min(8, compBonus);
-      highlights.push(lang === 'ja-JP' ? '五行の自然な補完' : lang === 'zh-CN' ? '双方五行天然互补' : '雙方五行天然互補');
+      score += Math.min(13, compBonus);
+      highlights.push(lang === 'ja-JP' ? '五行の自然な補完' : lang === 'zh-CN' ? '双方五行喜用互补' : '雙方五行喜用互補');
     }
   } else if (relationType === 'situationship') {
-    // Situationship weighs spark/attraction (GanHe, Month branch social resonance, tension spark)
-    score = 69;
+    // Situationship weighs spark/attraction (GanHe, Month branch social resonance, push-pull tension)
+    score = 65 + naYinDelta + ziweiBonus - imbalancePenalty;
     if (isGanHe) {
-      score += 15;
+      score += 18;
       highlights.push(lang === 'ja-JP' ? `強い初見引力（${dmA}×${dmB}干合）` : lang === 'zh-CN' ? `日主五合（${dmA}${dmB}）・自带暧昧引力` : `日主五合（${dmA}${dmB}）・自帶曖昧引力`);
     } else if (isGenerates) {
-      score += 11;
+      score += 12;
       highlights.push(lang === 'ja-JP' ? '会話が弾む相生気流' : lang === 'zh-CN' ? '五行相生・聊天易升温' : '五行相生・聊天易升溫');
     } else if (isSameEl) {
       score += 7;
       highlights.push(lang === 'ja-JP' ? '友人から恋へ進みやすい同気' : lang === 'zh-CN' ? '同频共振・易从知己升温' : '同頻共振・易從知己升溫');
-    } else {
-      score += 4;
-      highlights.push(lang === 'ja-JP' ? '異質ゆえの好奇心と刺激' : lang === 'zh-CN' ? '性格反差・好奇心牵引' : '性格反差・好奇心牽引');
-    }
-    if (isMonthHe) {
-      score += 8;
-      highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・距離が縮まりやすい` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・破冰快` : `月支六合（${monthZhiA}${monthZhiB}）・破冰快`);
-    } else if (isMonthChong) {
+    } else if (isGanChong) {
+      score -= 8;
+      highlights.push(lang === 'ja-JP' ? '強い反発と好奇心が交錯' : lang === 'zh-CN' ? '性格锋芒反差・试探易起防备' : '性格鋒芒反差・試探易起防備');
+    } else if (isControls) {
       score -= 4;
+      highlights.push(lang === 'ja-JP' ? '異質ゆえの好奇心と距離感' : lang === 'zh-CN' ? '性格反差・好奇心与顾虑并存' : '性格反差・好奇心與顧慮並存');
+    }
+
+    if (isMonthHe) {
+      score += 12;
+      highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・距離が縮まりやすい` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・破冰快` : `月支六合（${monthZhiA}${monthZhiB}）・破冰快`);
+    } else if (isMonthSanHe) {
+      score += 8;
+    } else if (isMonthChong) {
+      score -= 10;
       highlights.push(lang === 'ja-JP' ? `月支相冲・歩調のズレに注意` : lang === 'zh-CN' ? `月支相冲・试探期易忽冷忽热` : `月支相沖・試探期易忽冷忽熱`);
+    } else if (isMonthHai) {
+      score -= 5;
     }
-    if (isDayChong) {
-      score += 3; // In situationship, day clash creates push-pull intrigue
-      highlights.push(lang === 'ja-JP' ? '引き合う張力あり' : lang === 'zh-CN' ? '日支带张力・推拉感明显' : '日支帶張力・推拉感明顯');
-    } else if (isDayHe) {
+
+    if (isDayHe) {
+      score += 9;
+    } else if (isDaySanHe) {
       score += 6;
+    } else if (isDayChong) {
+      score -= 2; // Push-pull spark with friction
+      highlights.push(lang === 'ja-JP' ? '引き合う張力あり' : lang === 'zh-CN' ? '日支带张力・推拉感明显' : '日支帶張力・推拉感明顯');
+    } else if (isDayHai) {
+      score -= 6;
     }
+
+    if (compBonus > 0) score += Math.min(11, compBonus);
   } else if (relationType === 'marriage') {
     // Marriage weighs long-term domestic stability: Day branch + Hour branch + Element balance
-    score = 70;
+    score = 66 + naYinDelta + Math.round(ziweiBonus * 0.8) - imbalancePenalty;
     if (isDayHe) {
-      score += 13;
+      score += 16;
       highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）・家庭基盤が安定` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）・久处安稳` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）・久處安穩`);
+    } else if (isDaySanHe) {
+      score += 10;
+      highlights.push(lang === 'ja-JP' ? `日支三合（${dayZhiA}×${dayZhiB}）・暮らしの呼吸が合う` : lang === 'zh-CN' ? `夫妻宫日支三合（${dayZhiA}${dayZhiB}）・居家同心` : `夫妻宮日支三合（${dayZhiA}${dayZhiB}）・居家同心`);
     } else if (isDayChong) {
-      score -= 9;
+      score -= 14;
       highlights.push(lang === 'ja-JP' ? `日支相冲・生活ルールの擦り合わせ必須` : lang === 'zh-CN' ? `夫妻宫${dayZhiA}${dayZhiB}相冲・婚后重分工` : `夫妻宮${dayZhiA}${dayZhiB}相沖・婚後重分工`);
-    } else {
-      score += 5;
+    } else if (isDayHai || isDayXing) {
+      score -= 8;
     }
+
     if (isHourHe) {
-      score += 7;
+      score += 10;
       highlights.push(lang === 'ja-JP' ? `時支六合・晩年まで歩幅が合う` : lang === 'zh-CN' ? `时支六合（${hourZhiA}${hourZhiB}）・居家步调一致` : `時支六合（${hourZhiA}${hourZhiB}）・居家步調一致`);
+    } else if (isHourSanHe) {
+      score += 6;
     } else if (isHourChong) {
-      score -= 4;
+      score -= 8;
       highlights.push(lang === 'ja-JP' ? '時支相冲・家事と休養ペースの調整が鍵' : lang === 'zh-CN' ? '时支相冲・作息与家务需留白' : '時支相沖・作息與家務需留白');
-    } else {
-      score += 3;
+    } else if (isHourHai) {
+      score -= 4;
     }
+
+    if (isGanHe) {
+      score += 11;
+      highlights.push(lang === 'ja-JP' ? '日干調和・穏やかな信頼関係' : lang === 'zh-CN' ? '日主五合・长远信任度高' : '日主五合・長遠信任度高');
+    } else if (isGenerates) {
+      score += 8;
+    } else if (isGanChong) {
+      score -= 7;
+    } else if (isControls) {
+      score -= 4;
+    }
+
+    if (isYearHe || isMonthHe) score += 5;
+    else if (isYearChong || isMonthChong) score -= 5;
+
     if (compBonus > 0) {
-      score += Math.min(12, compBonus + 2);
+      score += Math.min(14, compBonus);
       highlights.push(lang === 'ja-JP' ? '五行相互補完・長く支え合う配置' : lang === 'zh-CN' ? '五行深度互补・过日子互托底' : '五行深度互補・過日子互托底');
-    } else if (isGanHe || isGenerates) {
-      score += 7;
-      highlights.push(lang === 'ja-JP' ? '日干調和・穏やかな信頼関係' : lang === 'zh-CN' ? '日主相和・长远信任度高' : '日主相和・長遠信任度高');
     }
   } else if (relationType === 'friendship') {
     // Friendship weighs peer resonance, emotional value, Month/Year social harmony & Spirit complementarity
-    score = 75;
+    score = 69 + naYinDelta + Math.round(ziweiBonus * 0.7) - imbalancePenalty;
     if (isGanHe) {
-      score += 12;
+      score += 15;
       highlights.push(lang === 'ja-JP' ? `日干干合（${dmA}×${dmB}）・初対面から意気投合` : lang === 'zh-CN' ? `日主五合（${dmA}${dmB}）・一见如故投缘` : `日主五合（${dmA}${dmB}）・一見如故投緣`);
     } else if (isGenerates) {
-      score += 11;
+      score += 13;
       highlights.push(lang === 'ja-JP' ? '五行相生・情緒価値とインスピレーションの循環' : lang === 'zh-CN' ? '日主相生・互给情绪价值与灵感' : '日主相生・互給情緒價值與靈感');
     } else if (isSameEl) {
-      score += 10;
+      score += 11;
       highlights.push(lang === 'ja-JP' ? '同気比和・価値観と趣味の波長が一致' : lang === 'zh-CN' ? '比劫同气・三观与审美天然同频' : '比劫同氣・三觀與審美天然同頻');
-    } else {
-      score += 5;
+    } else if (isGanChong) {
+      score -= 8;
+      highlights.push(lang === 'ja-JP' ? '異なる視点・刺激し合うライバル縁' : lang === 'zh-CN' ? '性格锋芒不同・亦敌亦友互开视野' : '性格鋒芒不同・亦敵亦友互開視野');
+    } else if (isControls) {
+      score -= 4;
       highlights.push(lang === 'ja-JP' ? '異なる視点で世界を広げ合う友人縁' : lang === 'zh-CN' ? '性格反差萌・互开新视野的损友良伴' : '性格反差萌・互開新視野的損友良伴');
     }
+
     if (isMonthHe || isYearHe) {
-      score += 8;
+      score += 11;
       highlights.push(lang === 'ja-JP' ? '年月支の調和・遊ぶテンポと空気感が心地よい' : lang === 'zh-CN' ? '年月支相合・社交步调与笑点合拍' : '年月支相合・社交步調與笑點合拍');
-    } else if (isMonthChong) {
-      score -= 3;
+    } else if (isMonthSanHe || isYearSanHe) {
+      score += 7;
+    } else if (isMonthChong || isYearChong) {
+      score -= 9;
       highlights.push(lang === 'ja-JP' ? '社交と充電ペースに差・程よい距離感が吉' : lang === 'zh-CN' ? '充电节奏不同・君子之交更长久' : '充電節奏不同・君子之交更長久');
+    } else if (isMonthHai || isYearHai) {
+      score -= 4;
     }
+
+    if (isDayHe || isDaySanHe) score += 6;
+    else if (isDayChong) score -= 6;
+
     if (compBonus > 0) {
-      score += Math.min(8, compBonus + 2);
+      score += Math.min(11, compBonus);
       highlights.push(lang === 'ja-JP' ? '五行補完・困った時に頼れる相棒配置' : lang === 'zh-CN' ? '五行互补・关键时刻互相兜底' : '五行互補・關鍵時刻互相兜底');
     }
   } else if (relationType === 'family') {
-    // Family / Parents / Relatives weighs nurturing generation (印比相生), Year/Month ancestral & Hour/Day domestic harmony
-    score = 74;
+    // Family / Parents / Relatives weighs nurturing generation, Year/Month ancestral & Hour/Day domestic harmony
+    score = 68 + naYinDelta + Math.round(ziweiBonus * 0.7) - imbalancePenalty;
     if (isGenerates) {
-      score += 13;
+      score += 15;
       highlights.push(lang === 'ja-JP' ? `日干相生（${dmA}×${dmB}）・自然と支え合う家族縁` : lang === 'zh-CN' ? `日主五行相生（${dmA}${dmB}）・血脉生扶心疼彼此` : `日主五行相生（${dmA}${dmB}）・血脈生扶心疼彼此`);
     } else if (isGanHe) {
-      score += 11;
+      score += 13;
       highlights.push(lang === 'ja-JP' ? `日干干合（${dmA}×${dmB}）・親縁が深く心が通じやすい` : lang === 'zh-CN' ? `日主五合（${dmA}${dmB}）・亲缘深厚易共情` : `日主五合（${dmA}${dmB}）・親緣深厚易共情`);
     } else if (isSameEl) {
-      score += 8;
+      score += 9;
       highlights.push(lang === 'ja-JP' ? '同気連枝・気質が似て気持ちが分かる配置' : lang === 'zh-CN' ? '同气连枝・脾性与底线颇为相似' : '同氣連枝・脾性與底線頗為相似');
-    } else {
-      score += 4;
+    } else if (isGanChong) {
+      score -= 8;
       highlights.push(lang === 'ja-JP' ? '世代・個性の違いから学び合う家族配置' : lang === 'zh-CN' ? '个性视角不同・需多换位倾听' : '個性視角不同・需多換位傾聽');
-    }
-    if (isYearHe || isMonthHe) {
-      score += 7;
-      highlights.push(lang === 'ja-JP' ? '年月柱の六合・家庭の気風が穏やかに調和' : lang === 'zh-CN' ? '年月宫六合・家风气场温润和睦' : '年月宮六合・家風氣場溫潤和睦');
-    } else if (isYearChong || isMonthChong) {
+    } else if (isControls) {
       score -= 5;
-      highlights.push(lang === 'ja-JP' ? '世代観のギャップ・干渉しすぎない距離が鍵' : lang === 'zh-CN' ? '年月相冲・观念代沟宜少说教多尊重' : '年月相沖・觀念代溝宜少說教多尊重');
     }
-    if (isDayHe || isHourHe) {
+
+    if (isYearHe || isMonthHe) {
+      score += 10;
+      highlights.push(lang === 'ja-JP' ? '年月柱の六合・家庭の気風が穏やかに調和' : lang === 'zh-CN' ? '年月宫六合・家风气场温润和睦' : '年月宮六合・家風氣場溫潤和睦');
+    } else if (isYearSanHe || isMonthSanHe) {
       score += 6;
+    } else if (isYearChong || isMonthChong) {
+      score -= 10;
+      highlights.push(lang === 'ja-JP' ? '世代観のギャップ・干渉しすぎない距離が鍵' : lang === 'zh-CN' ? '年月相冲・观念代沟宜少说教多尊重' : '年月相沖・觀念代溝宜少說教多尊重');
+    } else if (isYearHai || isMonthHai) {
+      score -= 5;
+    }
+
+    if (isDayHe || isHourHe) {
+      score += 8;
       highlights.push(lang === 'ja-JP' ? '日時支の和合・日々の暮らしで安心感を与える' : lang === 'zh-CN' ? '日时支相合・日常起居相处安心' : '日時支相合・日常起居相處安心');
     } else if (isDayChong || isHourChong) {
-      score -= 3;
+      score -= 7;
       highlights.push(lang === 'ja-JP' ? '生活習慣の差・それぞれの空間と時間を尊重' : lang === 'zh-CN' ? '生活作息有差・留出各自空间更融洽' : '生活作息有差・留出各自空間更融洽');
     }
+
     if (compBonus > 0) {
-      score += Math.min(9, compBonus + 2);
+      score += Math.min(12, compBonus);
       highlights.push(lang === 'ja-JP' ? '五行補完・家族運を互いに底上げ' : lang === 'zh-CN' ? '五行通关互补・兴家护佑之象' : '五行通關互補・興家護佑之象');
     }
   } else {
-    // Business partnership weighs Month branch (career climate), Element complementarity, and rational contrast
-    score = 71;
+    // Business partnership weighs Month branch (career climate), Element complementarity, and strategic synergy
+    score = 66 + naYinDelta + Math.round(ziweiBonus * 0.7) - imbalancePenalty;
     if (isMonthHe) {
-      score += 12;
+      score += 15;
       highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・事業環境が同調` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・事业方向同频` : `月支六合（${monthZhiA}${monthZhiB}）・事業方向同頻`);
+    } else if (isMonthSanHe) {
+      score += 10;
+      highlights.push(lang === 'ja-JP' ? `月支三合（${monthZhiA}×${monthZhiB}）・推進力が噛み合う` : lang === 'zh-CN' ? `月支三合（${monthZhiA}${monthZhiB}）・项目推进合拍` : `月支三合（${monthZhiA}${monthZhiB}）・項目推進合拍`);
     } else if (isMonthChong) {
-      score -= 7;
+      score -= 12;
       highlights.push(lang === 'ja-JP' ? '月支相冲・役割分担の明文化が必須' : lang === 'zh-CN' ? '月支相冲・权责与分工须先写清' : '月支相沖・權責與分工須先寫清');
-    } else {
-      score += 4;
+    } else if (isMonthHai) {
+      score -= 6;
     }
+
     if (compBonus > 0) {
-      score += Math.min(13, compBonus + 3);
+      score += Math.min(16, compBonus + 2);
       highlights.push(lang === 'ja-JP' ? '五行補完・強みの役割分担が明確' : lang === 'zh-CN' ? '五行能力互补・一攻一守格局' : '五行能力互補・一攻一守格局');
     }
     if (isGenerates) {
-      score += 9;
+      score += 11;
       highlights.push(lang === 'ja-JP' ? `日干相生（${dmA}×${dmB}）・資源が循環` : lang === 'zh-CN' ? `日主相生（${dmA}${dmB}）・创意与落地互促` : `日主相生（${dmA}${dmB}）・創意與落地互促`);
     } else if (isGanHe) {
-      score += 8;
+      score += 10;
       highlights.push(lang === 'ja-JP' ? '日干干合・交渉と対外信用に強い' : lang === 'zh-CN' ? '日主五合・对外合作凝聚力强' : '日主五合・對外合作凝聚力強');
+    } else if (isGanChong) {
+      score -= 8;
+      highlights.push(lang === 'ja-JP' ? '決断スタイルの衝突・権限分離が鍵' : lang === 'zh-CN' ? '决策锋芒对冲・宜划清拍板权责' : '決策鋒芒對沖・宜劃清拍板權責');
     } else if (!isSameEl) {
-      score += 5;
+      score += 4;
       highlights.push(lang === 'ja-JP' ? '異能クロス・盲点を補い合う相性' : lang === 'zh-CN' ? '思维差异互补・少走决策盲区' : '思維差異互補・少走決策盲區');
     }
+
+    if (isDayHe || isHourHe) score += 6;
+    else if (isDayChong || isHourChong) score -= 7;
   }
 
-  score = Math.max(60, Math.min(97, score));
+  score = Math.max(50, Math.min(100, Math.round(score)));
 
   const nameA = inputA.name || 'A';
   const nameB = inputB.name || 'B';

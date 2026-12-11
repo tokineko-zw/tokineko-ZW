@@ -14,7 +14,7 @@
   --color-ink-subtle: #9A9389;
   --color-hairline: #DFD9CE;
 
-  /* Song Dynasty Muted Mineral Five Elements */
+  /* Song Dynasty Muted Mineral Five Elements + Guofeng Low-Saturation Purple (暮山紫 / 煙紫 / 藕荷) */
   --color-el-wood: #6B8874;
   --color-el-fire: #B26255;
   --color-el-earth: #A17D57;
@@ -22,6 +22,11 @@
   --color-el-water: #4E6174;
   --color-seal: #B25749;
   --color-gold: #B6955E;
+  --color-plum: #5E4C6C;
+  --color-plum-deep: #463753;
+  --color-plum-muted: #7A6A87;
+  --color-plum-soft: #F3EFF6;
+  --color-plum-border: #DCD3E3;
 }
 
 @layer base {
@@ -42,11 +47,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Delicate Song Xuan-paper surface grain */
+/* Delicate Song Xuan-paper surface grain with whisper-soft Guofeng lotus-purple atmospheric veil */
 .paper-canvas {
   background-color: #F6F3EC;
-  background-image: radial-gradient(rgba(30, 29, 27, 0.025) 0.75px, transparent 0.75px);
-  background-size: 20px 20px;
+  background-image:
+    radial-gradient(ellipse 88% 44% at 50% 0%, rgba(94, 76, 108, 0.075) 0%, rgba(122, 106, 135, 0.025) 48%, transparent 74%),
+    radial-gradient(ellipse 52% 36% at 94% 92%, rgba(94, 76, 108, 0.048) 0%, transparent 70%),
+    radial-gradient(rgba(70, 55, 83, 0.024) 0.75px, transparent 0.75px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
 }
 
 /* Custom subtle scrollbars */
@@ -58,8 +66,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D5CEC2;
+  background: #D0C7D6;
   border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8D7C9A;
 }
 
 @keyframes bamboo-shake {
@@ -230,6 +241,154 @@
   animation: error-shake 0.36s ease-in-out both;
 }
 
+/* Song-Dynasty Celestial SSR Summon Reveal Keyframes (Compositor-Only transform/opacity) */
+@keyframes ssr-ring-fast-cw {
+  from {
+    transform: rotate(0deg) scale(0.92);
+    opacity: 0.35;
+  }
+  65% {
+    opacity: 0.92;
+  }
+  to {
+    transform: rotate(210deg) scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes ssr-ring-fast-ccw {
+  from {
+    transform: rotate(0deg) scale(1.12);
+    opacity: 0.25;
+  }
+  to {
+    transform: rotate(-180deg) scale(0.98);
+    opacity: 0.95;
+  }
+}
+
+@keyframes ssr-core-charge {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.35;
+  }
+  65% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 1;
+  }
+}
+
+@keyframes ssr-gold-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  38% {
+    opacity: 0.98;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes ssr-shockwave {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes ssr-card-flip-in {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(-150deg) scale(0.72) translateY(24px);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(10deg) scale(1.03) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg) scale(1) translateY(0);
+  }
+}
+
+@keyframes ssr-foil-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  65% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ssr-ember-rise {
+  0% {
+    transform: translate3d(0, 32px, 0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(0, -140px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.animate-ssr-ring-cw {
+  animation: ssr-ring-fast-cw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ssr-ring-ccw {
+  animation: ssr-ring-fast-ccw 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ssr-core {
+  animation: ssr-core-charge 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ssr-burst {
+  animation: ssr-gold-burst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-ssr-shockwave {
+  animation: ssr-shockwave 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-ssr-card-in {
+  animation: ssr-card-flip-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-ssr-foil {
+  animation: ssr-foil-sweep 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-ssr-ember {
+  animation: ssr-ember-rise 3.6s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bamboo-shake,
   .celestial-spin-slow,
@@ -241,7 +400,15 @@
   .animate-xuan-reveal,
   .animate-report-glow,
   .animate-completion-toast,
-  .animate-error-shake {
+  .animate-error-shake,
+  .animate-ssr-ring-cw,
+  .animate-ssr-ring-ccw,
+  .animate-ssr-core,
+  .animate-ssr-burst,
+  .animate-ssr-shockwave,
+  .animate-ssr-card-in,
+  .animate-ssr-foil,
+  .animate-ssr-ember {
     animation: none;
   }
 }

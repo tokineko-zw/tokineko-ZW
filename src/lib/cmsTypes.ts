@@ -277,6 +277,28 @@ export interface PalmReadingReport {
   upsellHook: string;
 }
 
+export interface ReferralInviteeSummary {
+  nickname: string;
+  joinedAt: string;
+}
+
+export interface PublicUserProfile {
+  id: string;
+  email: string;
+  nickname: string;
+  referralCode: string;
+  qualifiedReferrals: number;
+  referralVisits: number;
+  referralsPerReward: number;
+  nextRewardRemaining: number;
+  referralCreditsEarned: number;
+  maxReferralCredits: number;
+  freePalmCredits: number;
+  palmFreeUsedCount: number;
+  invitees: ReferralInviteeSummary[];
+  createdAt: string;
+}
+
 
 
 

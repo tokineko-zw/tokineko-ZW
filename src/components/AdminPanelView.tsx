@@ -813,7 +813,7 @@ export function AdminPanelView({
               className="inline-flex items-center gap-1.5 text-xs text-[#6A655D] hover:text-[#1E1D1B] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>回到「時猫觀象」前台主頁</span>
+              <span>回到「時猫觀象」前台首頁</span>
             </button>
           </div>
         </div>

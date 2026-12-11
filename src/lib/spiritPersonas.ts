@@ -1,5 +1,6 @@
 import type { ElementKey, FullChartResult } from './astroEngine';
 import type { Lang } from './i18n';
+import { evaluateChartRarity } from './rarePatterns';
 
 // Batch 1 & Batch 2 — 12 Unified Song-Dynasty Gongbi Ancient Celestial Deity Paintings
 import huagaiImg from '../assets/images/celestial_huagai_1796808191289.jpg';
@@ -16,11 +17,19 @@ import hongluanImg from '../assets/images/celestial_hongluan_1796810215645.jpg';
 import lushenImg from '../assets/images/celestial_lushen_1796810218120.jpg';
 import { EXPANDED_ENGINE_ID_MAP, EXPANDED_SPIRIT_PROFILES } from './spiritPersonasExpanded';
 
-// Batch 3, 4 & 5 — Optional-safe Vite glob so builds pass even before binary files are synced
-const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.{jpg,webp}', {
+// Batch 3+ — Optional-safe Vite glob auto-resolving any celestial_<id>[_<ts>].{jpg,jpeg,png,webp}
+const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.{jpg,jpeg,png,webp}', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
+
+const CELESTIAL_IMAGE_BY_ID: Record<string, string> = {};
+for (const [assetPath, url] of Object.entries(EXTRA_CELESTIAL_GLOB)) {
+  const match = assetPath.match(/\/celestial_([a-z0-9_]+?)(?:_\d{10,})?\.(?:jpg|jpeg|png|webp)$/i);
+  if (match && !CELESTIAL_IMAGE_BY_ID[match[1]]) {
+    CELESTIAL_IMAGE_BY_ID[match[1]] = url;
+  }
+}
 
 const extraImg = (filename: string): string | undefined =>
   EXTRA_CELESTIAL_GLOB[`../assets/images/${filename}`];
@@ -286,7 +295,7 @@ function makeSpiritCard(s: CompactCardSeed): SpiritProfile {
   };
 }
 
-export const SPIRIT_PROFILES: SpiritProfile[] = [
+const RAW_SPIRIT_PROFILES: SpiritProfile[] = [
   // =========================================================================
   // 一、貴人護佑 (13 張)
   // =========================================================================
@@ -1927,8 +1936,209 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
     traits: ['将星与国印齐聚的罕见权格', '兼具魄力统筹与专业背书', '越承担核心责任越显风采'],
     jaTraits: ['将星と国印が揃う希少名格', '推進力と確かな信頼性の両立', '要職や独立で真価を発揮'],
   }),
+  // =========================================================================
+  // 稀世古格典藏新增 8 張 (SSR 傳奇孤本)
+  // =========================================================================
+  makeSpiritCard({
+    id: 'hudie_shuangfei',
+    category: 'rare',
+    motif: 'phoenix',
+    rarityTier: 'legendary',
+    rarityHint: '0.03%',
+    code: 'HU-DIE-FEI',
+    sealChar: '蝶',
+    accentColor: '#7C5D8A',
+    haloTint: 'rgba(124, 93, 138, 0.2)',
+    cnName: '蝴蝶双飞格',
+    twName: '蝴蝶雙飛格',
+    jaName: '胡蝶双飛格',
+    archetype: '镜像比翼者 · 双轨共振',
+    jaArchetype: '双翼の鏡映 · 稀代の対称格',
+    tagline: '四柱干支两两成双对映，如双蝶并翼穿云，万中难寻的镜像孤本奇格',
+    jaTagline: '四柱が対称に響き合う万に三つの孤本格。二軸の才能が翼のように飛翔する',
+    shortTrait: '万中难寻 · 镜像双翼',
+    jaShortTrait: '極稀孤本 · 双軸共鳴',
+    plainNote: '「蝴蝶双飞格」须四柱两两相同成对（如年日同柱、月时同柱），出现率仅约0.03%。主天生自带双轨共振磁场，极易在跨界双主业、合拍伴侣或灵魂搭档共创中爆发成倍势能。',
+    jaPlainNote: '「胡蝶双飛格」は四柱が対を成す出現率0.03%の極稀な古格。二つの領域や良き相棒と響き合い大きく飛躍します。',
+    traits: ['约0.03%极罕见的对称孤本', '擅长跨界双轨与默契共创', '顺运乘双翼齐飞势能惊人'],
+    jaTraits: ['出現率0.03%の極めて稀な孤本', '二つの才覚が響き合う構造', '好機に一気に跳ねる飛躍力'],
+  }),
+  makeSpiritCard({
+    id: 'tiandi_dehe',
+    category: 'rare',
+    motif: 'jade',
+    rarityTier: 'legendary',
+    rarityHint: '0.12%',
+    code: 'TIAN-DI-HE',
+    sealChar: '鴛',
+    accentColor: '#A8584F',
+    haloTint: 'rgba(168, 88, 79, 0.2)',
+    cnName: '天地德合',
+    twName: '天地德合',
+    jaName: '天地徳合・双鴛鴦',
+    archetype: '鸳鸯双合者 · 贵气和鸣',
+    jaArchetype: '天地の和合 · 良縁と貴気',
+    tagline: '相邻两柱同时构成天干五合与地支六合，天地同心，天生自带和鸣贵气',
+    jaTagline: '天干五合と地支六合が同時に重なる希少格。表裏なき誠実さが良縁を呼ぶ',
+    shortTrait: '干支双合 · 天作和鸣',
+    jaShortTrait: '干支同時合 · 至高の調和',
+    plainNote: '「天地德合」又称「鸳鸯双合」，须相邻两柱天干五合且地支六合同时成立，全网约0.12%。象征表里如一、贵人同频，既利高阶合作共赢，也主深厚默契的缘分磁场。',
+    jaPlainNote: '「天地徳合」は干支が二重に結び合う千に一つの貴格。人望と良縁に恵まれ、協力関係で大きな実りを築きます。',
+    traits: ['天干五合兼地支六合奇格', '人际合作自带天然默契场', '善化分歧为玉帛左右逢源'],
+    jaTraits: ['干合・支合が重なる名格', '信頼と調和を招く人徳', '良き伴侶・協力者に恵まれる'],
+  }),
+  makeSpiritCard({
+    id: 'lianzhu_lianru',
+    category: 'rare',
+    motif: 'dipper',
+    rarityTier: 'legendary',
+    rarityHint: '0.08%',
+    code: 'LIAN-ZHU',
+    sealChar: '珠',
+    accentColor: '#485E7D',
+    haloTint: 'rgba(72, 94, 125, 0.2)',
+    cnName: '天干连珠',
+    twName: '天干連珠',
+    jaName: '天干連珠・地支連茹',
+    archetype: '星河贯珠者 · 气贯长虹',
+    jaArchetype: '連なる星河 · 一気貫通の才',
+    tagline: '四柱干支严密顺逆相接如北斗连珠，气脉无断层，主长线复利与非凡传承',
+    jaTagline: '四柱の干支が途切れなく連なる希少格。積み上げがそのまま大きな潮流となる',
+    shortTrait: '星河贯珠 · 气脉不断',
+    jaShortTrait: '連続配列 · 長期複利運',
+    plainNote: '「天干连珠／地支连茹」指四柱天干或地支依次连续排列（如甲乙丙丁或寅卯辰巳），出现率不足0.1%。古誉气贯长虹，主人生节奏连贯、极擅借势迭代并做大长期复利。',
+    jaPlainNote: '「天干連珠・地支連茹」は干支が連続して並ぶ0.1%未満の稀格。一貫した流れと揺るぎない継続力で大成します。',
+    traits: ['不足0.1%的连续干支古格', '能量递进顺畅极擅长期复利', '站上行业周期便层层跃升'],
+    jaTraits: ['0.1%未満の希少な連続格', '段階的に勢いを増す成長線', '時代の流れに乗る一貫性'],
+  }),
+  makeSpiritCard({
+    id: 'zhuanwang_wuge',
+    category: 'rare',
+    motif: 'crown',
+    rarityTier: 'legendary',
+    rarityHint: '0.15%',
+    code: 'ZHUAN-WANG',
+    sealChar: '專',
+    accentColor: '#9E4638',
+    haloTint: 'rgba(158, 70, 56, 0.2)',
+    cnName: '专旺五格',
+    twName: '專旺五格',
+    jaName: '専旺五格（曲直・炎上）',
+    archetype: '一气独尊者 · 宗师气象',
+    jaArchetype: '一気専旺 · 揺るがぬ覇道',
+    tagline: '曲直、炎上、稼穑、从革、润下五格之一纯正成势，以极致纯粹开宗立派',
+    jaTagline: '単一の五行が純粋に極まる古典の五大専旺格。圧倒的な専門性で時代を拓く',
+    shortTrait: '五行粹聚 · 开宗立派',
+    jaShortTrait: '純粋極旺 · 頂点の専門格',
+    plainNote: '「专旺五格」乃《滴天髓》五大顶级异格（木曲直、火炎上、土稼穑、金从革、水润下），出现率约0.15%。不走平庸均衡之路，顺其纯粹气势深耕核心王牌便能自成标杆。',
+    jaPlainNote: '「専旺五格」は一つの五行が純度高く結実する名格。一点突破の徹底力が他にはない権威と成果を生みます。',
+    traits: ['滴天髓五大顶级专旺古格', '意志纯粹专注力远超常人', '顺势泄秀极易自成一派标杆'],
+    jaTraits: ['古典に名高い五大専旺格', '迷いのない純粋な推進力', '専門分野の第一人者となる器'],
+  }),
+  makeSpiritCard({
+    id: 'wuqi_chaoyuan',
+    category: 'rare',
+    motif: 'lotus',
+    rarityTier: 'legendary',
+    rarityHint: '0.22%',
+    code: 'WU-QI-YUAN',
+    sealChar: '元',
+    accentColor: '#4F7A6A',
+    haloTint: 'rgba(79, 122, 106, 0.2)',
+    cnName: '五气朝元',
+    twName: '五氣朝元',
+    jaName: '五気朝元・連環相生',
+    archetype: '周流化生者 · 生生不息',
+    jaArchetype: '五気循環 · 尽きぬ調和力',
+    tagline: '四柱五行首尾相衔一路顺生无阻，如玉环周流不息，主通达圆融与长久后劲',
+    jaTagline: '五行が途切れず相生し続ける希少格。あらゆる経験が次の実りへ滑らかに繋がる',
+    shortTrait: '连环相生 · 通达无碍',
+    jaShortTrait: '循環相生 · 尽きない再生力',
+    plainNote: '「五气朝元・连环相生」指四柱五行按木火土金水依次顺生贯通，出现率约0.22%。主能量循环无战克内耗，每次人生转场都能把旧积累丝滑转化为新高度。',
+    jaPlainNote: '「五気朝元」は五行が相生の連鎖を描く流通の名格。変化にしなやかに適応し、経験すべてを糧にできます。',
+    traits: ['四柱顺生无阻的流通奇格', '极少内耗转型衔接丝滑', '越往后走复利与气韵越厚'],
+    jaTraits: ['滞りのない相生循環格', '内面の消耗が少なく穏やか', '転機ごとに力を増す構成'],
+  }),
+  makeSpiritCard({
+    id: 'feitian_luma',
+    category: 'rare',
+    motif: 'cloudsteed',
+    rarityTier: 'legendary',
+    rarityHint: '0.25%',
+    code: 'FEI-TIAN',
+    sealChar: '飛',
+    accentColor: '#8B683B',
+    haloTint: 'rgba(139, 104, 59, 0.2)',
+    cnName: '飞天禄马',
+    twName: '飛天祿馬',
+    jaName: '飛天禄馬・暗沖奇格',
+    archetype: '暗冲破局者 · 无中生有',
+    jaArchetype: '飛天の奇才 · 未知を拓く翼',
+    tagline: '涵盖飞天禄马、六阴朝阳与六乙鼠贵，不走寻常明路而能暗借天地官禄奇机',
+    jaTagline: '目に見えぬ対宮の官禄を呼び込む古典の奇格。常識外のブルーオーシャンで輝く',
+    shortTrait: '暗冲暗借 · 蓝海奇才',
+    jaShortTrait: '暗沖の奇格 · 独創の突破力',
+    plainNote: '「飞天禄马／六阴朝阳／六乙鼠贵」皆为《三命通会》著名的外格奇局，全网约0.25%。象征极强的逆向洞察与破常规魄力，擅长在旁人未曾察觉的新赛道无中生有。',
+    jaPlainNote: '「飛天禄馬」などの暗沖外格は、既成概念にとらわれない発想で思いがけない栄誉と財を掴む希少格です。',
+    traits: ['三命通会经典暗借奇格', '擅长辟蓝海以巧思破僵局', '低调深耕后往往一鸣惊人'],
+    jaTraits: ['古典に伝わる稀少な外格', '常識を超える発想と突破力', '静かな準備から一気に開花'],
+  }),
+  makeSpiritCard({
+    id: 'ziwei_sanqi',
+    category: 'rare',
+    motif: 'crown',
+    rarityTier: 'legendary',
+    rarityHint: '0.35%',
+    code: 'ZW-SAN-QI',
+    sealChar: '嘉',
+    accentColor: '#664B7A',
+    haloTint: 'rgba(102, 75, 122, 0.22)',
+    cnName: '紫微三奇嘉会',
+    twName: '紫微三奇嘉會',
+    jaName: '紫微・三奇嘉会格',
+    archetype: '禄权科齐鸣 · 至尊富贵',
+    jaArchetype: '禄権科の共振 · 紫微の極格',
+    tagline: '紫微命宫三方四正罕见齐聚化禄、化权、化科三奇，财源、实权与声望三线共振',
+    jaTagline: '化禄・化権・化科の三奇が命宮に集う紫微斗数の最高峰格。財・権・名が響き合う',
+    shortTrait: '禄权科全 · 紫微奇格',
+    jaShortTrait: '三奇嘉会 · 財権名の調和',
+    plainNote: '「紫微三奇嘉会格」须生年化禄、化权、化科三奇同时会照命宫三方四正，出现率仅约0.35%。禄聚财、权立威、科扬名，乃紫微斗数中最负盛名的顶级富贵大格。',
+    jaPlainNote: '「三奇嘉会格」は化禄・化権・化科の三吉化が命宮の三方四正に揃う稀格。豊かさ・主導力・名声を兼ね備えます。',
+    traits: ['化禄化权化科三奇齐会命宫', '兼具商业变现、魄力与口碑', '人生重要周期皆易遇高光'],
+    jaTraits: ['三吉化が命宮に集う最高峰格', '財運・実行力・評価の三拍子', '大舞台で真価を発揮する星'],
+  }),
+  makeSpiritCard({
+    id: 'junchen_qinghui',
+    category: 'rare',
+    motif: 'seal',
+    rarityTier: 'legendary',
+    rarityHint: '0.40%',
+    code: 'JUN-CHEN',
+    sealChar: '慶',
+    accentColor: '#7D4E42',
+    haloTint: 'rgba(125, 78, 66, 0.2)',
+    cnName: '极向离明·君臣庆会',
+    twName: '極向離明·君臣慶會',
+    jaName: '極向離明・君臣慶会',
+    archetype: '百官朝拱者 · 群贤毕至',
+    jaArchetype: '帝星と百官 · 衆望を集める器',
+    tagline: '北斗帝星紫微居午宫离明无煞，或得辅弼昌曲魁钺齐拱，自带凝聚群贤的领袖气度',
+    jaTagline: '紫微帝星が午宮に輝く、あるいは吉星群に囲まれる大格。良き仲間と大業を成す',
+    shortTrait: '帝星会吉 · 群贤朝拱',
+    jaShortTrait: '紫微大格 · 衆望と統率力',
+    plainNote: '「极向离明／君臣庆会格」乃紫微帝星最尊贵的成格状态，全网约0.40%。象征坦荡公信与极强团队凝聚力，身边易聚良师益友与干将，宜统领大局成就长远事业。',
+    jaPlainNote: '「極向離明・君臣慶会」は紫微星が最大限に輝く稀格。優れた仲間や支援者を集め、大きな志を形にできます。',
+    traits: ['紫微居午或百官朝拱大格', '自带凝聚高手与盟友的磁场', '格局坦荡最宜领军筑基业'],
+    jaTraits: ['紫微帝星が最も輝く名格', '優秀な協力者を引き寄せる器', '堂々たる統率力と信望'],
+  }),
   ...EXPANDED_SPIRIT_PROFILES,
 ];
+
+export const SPIRIT_PROFILES: SpiritProfile[] = RAW_SPIRIT_PROFILES.map((item) => {
+  if (item.image) return item;
+  const resolved = CELESTIAL_IMAGE_BY_ID[item.id];
+  return resolved ? { ...item, image: resolved } : item;
+});
 
 export const SPIRIT_MAP: Record<SpiritId, SpiritProfile> = SPIRIT_PROFILES.reduce(
   (acc, item) => {
@@ -2058,12 +2268,20 @@ export function resolveChartPersona(chart: FullChartResult, lang: Lang): Resolve
     if (mapped) pushUnique(mapped);
   });
 
-  // 3. Cross-check Ziwei & BaZi life stages / Ten Gods
+  // 3. Cross-check Ziwei & BaZi life stages / Ten Gods + Rare Classical Formations
   if (/帝旺/.test(lifeStagesJoined) || hasZiweiEmperor) pushUnique('dizuo');
   if (/紅鸞|红鸾/.test(ziweiAdjJoined)) pushUnique('hongluan');
   if (/天喜/.test(ziweiAdjJoined)) pushUnique('tianxi');
   if (/咸池|天姚/.test(ziweiAdjJoined)) pushUnique('taohua');
   if (/七殺|七杀|偏官/.test(tenGodsJoined)) pushUnique('qisha');
+
+  // Auto-unlock any ultra-rare classical formations matched by the rarity engine
+  const rareReport = evaluateChartRarity(chart, shenShaFull, lang);
+  for (const rp of rareReport.patterns) {
+    if (rp.spiritId && (rp.tier === 'legendary' || rp.tier === 'rare')) {
+      pushUnique(rp.spiritId);
+    }
+  }
 
   // Legacy fallback regex checks if shenShaFull was empty
   if (shenShaFull.length === 0) {

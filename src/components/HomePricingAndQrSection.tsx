@@ -128,11 +128,11 @@ export function HomePricingAndQrSection({
     <div className="space-y-8 pt-4">
       {/* 1. Pricing Explanation Section */}
       <section className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#DFD9CE] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0D9E5] pb-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-3 text-xs text-[#8C7A62]">
+            <div className="flex items-center gap-3 text-xs text-[#6B5A78]">
               <span className="font-mono tracking-widest">03</span>
-              <span className="w-8 h-px bg-[#C7B79E]" aria-hidden="true" />
+              <span className="w-8 h-px bg-[#C3B5CE]" aria-hidden="true" />
               <span>{t.pricing.eyebrow.replace(/^03\s*·\s*/, '')}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B]">
@@ -150,8 +150,8 @@ export function HomePricingAndQrSection({
               key={tier.id}
               className={`rounded-2xl border p-5 sm:p-6 flex flex-col justify-between space-y-6 transition-colors ${
                 tier.featured
-                  ? 'bg-[#FCFBF8] border-[#B25749]/75'
-                  : 'bg-[#FCFBF8] border-[#DFD9CE]'
+                  ? 'bg-gradient-to-b from-[#FCFBF8] to-[#F5F1F8]/65 border-[#7A6A87]/70'
+                  : 'bg-[#FCFBF8] border-[#DFD9E3]'
               }`}
             >
               <div className="space-y-4">

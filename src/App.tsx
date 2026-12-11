@@ -31,7 +31,9 @@ import { BaziChartSection } from './components/BaziChartSection';
 import { ZiweiPageView } from './components/ZiweiPageView';
 import { CompatibilityView } from './components/CompatibilityView';
 import { MasterPaywallCard } from './components/MasterPaywallCard';
-import { RarePatternMasterCard } from './components/RarePatternMasterCard';
+import { RarePatternMasterCard, type SsrRevealPayload } from './components/RarePatternMasterCard';
+import { RarePatternSsrReveal } from './components/RarePatternSsrReveal';
+import { evaluateChartRarity } from './lib/rarePatterns';
 import { AboutHubView } from './components/AboutHubView';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
@@ -288,6 +290,13 @@ export default function App() {
   const [bookingService, setBookingService] = useState<BookingServiceType>('master_report');
   const [bookingPresetQuestion, setBookingPresetQuestion] = useState<string | undefined>(undefined);
   const [masterUnlocked, setMasterUnlocked] = useState<boolean>(false);
+  const [ssrReveal, setSsrReveal] = useState<(SsrRevealPayload & { open: boolean })>({
+    open: false,
+    patterns: [],
+    overallPercentileTop: 1,
+    oneInN: 100,
+    isPreview: false,
+  });
 
   const handleSelectLang = (nextLang: Lang) => {
     manualLangRef.current = true;
@@ -569,6 +578,25 @@ export default function App() {
     }
   };
 
+  const maybeTriggerSsrReveal = (input: BirthInput) => {
+    try {
+      const calculated = computeDualChart(input, lang);
+      const rarity = evaluateChartRarity(calculated, calculated.bazi.shenShaFull || [], lang);
+      const ssrHits = rarity.patterns.filter((p) => p.tier === 'legendary' || p.tier === 'rare');
+      if (ssrHits.length > 0) {
+        setSsrReveal({
+          open: true,
+          patterns: ssrHits,
+          overallPercentileTop: rarity.overallPercentileTop,
+          oneInN: rarity.oneInN,
+          isPreview: false,
+        });
+      }
+    } catch {
+      // Never block chart rendering on reveal check
+    }
+  };
+
   const handleRestoreSavedChart = (item: SavedChartItem) => {
     if (item.kind === 'compat' && item.inputB) {
       setCompatA(item.inputA);
@@ -584,6 +612,7 @@ export default function App() {
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     navigateTab('single');
+    maybeTriggerSsrReveal(item.inputA);
   };
 
   const handleSingleSubmit = (e: React.FormEvent) => {
@@ -594,6 +623,7 @@ export default function App() {
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     persistSingleChartToHistory(singleDraft);
+    maybeTriggerSsrReveal(singleDraft);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -604,6 +634,7 @@ export default function App() {
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     persistSingleChartToHistory(DEFAULT_PERSON_A);
+    maybeTriggerSsrReveal(DEFAULT_PERSON_A);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1080,6 +1111,7 @@ export default function App() {
                 onUnlockedChange={setMasterUnlocked}
                 onOpenBooking={handleOpenBooking}
                 onOpenConcierge={handleOpenConcierge}
+                onTriggerSsrReveal={(payload) => setSsrReveal({ ...payload, open: true })}
               />
             </div>
 
@@ -1661,6 +1693,21 @@ export default function App() {
         settings={siteSettings}
         lang={lang}
         t={t}
+      />
+
+      {/* Song-Dynasty Celestial SSR Reveal Animation Overlay for Ultra-Rare Ancient Formations */}
+      <RarePatternSsrReveal
+        open={ssrReveal.open}
+        patterns={ssrReveal.patterns}
+        overallPercentileTop={ssrReveal.overallPercentileTop}
+        oneInN={ssrReveal.oneInN}
+        lang={lang}
+        isPreview={ssrReveal.isPreview}
+        onClose={() => setSsrReveal((prev) => ({ ...prev, open: false }))}
+        onViewDetails={() => {
+          const el = document.getElementById('rare-pattern-ranking');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
       />
 
       {/* Privacy Policy & Rational Cultural Reference Modal */}

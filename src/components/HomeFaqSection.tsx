@@ -89,11 +89,11 @@ export function HomeFaqSection({ lang }: HomeFaqSectionProps) {
 
   return (
     <section aria-labelledby="home-faq-heading" className="space-y-5 pt-4">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#DFD9CE] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0D9E5] pb-4">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-3 text-xs text-[#8C7A62]">
+          <div className="flex items-center gap-3 text-xs text-[#6B5A78]">
             <span className="font-mono tracking-widest">04</span>
-            <span className="w-8 h-px bg-[#C7B79E]" aria-hidden="true" />
+            <span className="w-8 h-px bg-[#C3B5CE]" aria-hidden="true" />
             <span>{data.eyebrow.replace(/^04\s*·\s*/, '')}</span>
           </div>
           <h2 id="home-faq-heading" className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B]">
@@ -105,23 +105,23 @@ export function HomeFaqSection({ lang }: HomeFaqSectionProps) {
         </p>
       </div>
 
-      <div className="divide-y divide-[#E5DFD5] bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden">
+      <div className="divide-y divide-[#EAE4EE] bg-[#FCFBF8] border border-[#DDD4E3] rounded-2xl overflow-hidden">
         {data.items.map((item, idx) => {
           const isOpen = openIdx === idx;
           return (
-            <div key={idx} className="px-5 sm:px-6 py-4">
+            <div key={idx} className={`px-5 sm:px-6 py-4 transition-colors ${isOpen ? 'bg-[#F3EFF6]/45' : ''}`}>
               <button
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
-                className="w-full flex items-center justify-between gap-4 text-left"
+                className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
               >
                 <h3 className="text-sm sm:text-base font-serif font-semibold text-[#1E1D1B]">
                   {item.q}
                 </h3>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#8C7A62] shrink-0 transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-[#B25749]' : ''
+                  className={`w-4 h-4 text-[#7A6A87] shrink-0 transition-transform duration-200 ${
+                    isOpen ? 'rotate-180 text-[#5E4C6C]' : ''
                   }`}
                 />
               </button>

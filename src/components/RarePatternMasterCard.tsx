@@ -1,10 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Lock, Unlock, KeyRound, Crown, ArrowRight, Check } from 'lucide-react';
+import { Lock, Unlock, KeyRound, Crown, ArrowRight, Check, Sparkles } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import type { BookingServiceType } from '../lib/cmsTypes';
 import { getStoredRef } from '../lib/memberClient';
-import { evaluateChartRarity, getRarityTierMeta } from '../lib/rarePatterns';
+import {
+  evaluateChartRarity,
+  getRarityTierMeta,
+  getShowcaseSsrPatterns,
+  type RarePatternItem,
+} from '../lib/rarePatterns';
+
+export interface SsrRevealPayload {
+  patterns: RarePatternItem[];
+  overallPercentileTop: number;
+  oneInN: number;
+  isPreview?: boolean;
+}
 
 interface RarePatternMasterCardProps {
   chart: FullChartResult;
@@ -13,6 +25,7 @@ interface RarePatternMasterCardProps {
   onUnlockedChange: (next: boolean) => void;
   onOpenBooking?: (serviceType?: BookingServiceType) => void;
   onOpenConcierge: (prompt?: string) => void;
+  onTriggerSsrReveal?: (payload: SsrRevealPayload) => void;
 }
 
 export function RarePatternMasterCard({
@@ -22,6 +35,7 @@ export function RarePatternMasterCard({
   onUnlockedChange,
   onOpenBooking,
   onOpenConcierge,
+  onTriggerSsrReveal,
 }: RarePatternMasterCardProps) {
   const [activeSubTab, setActiveSubTab] = useState<'mine' | 'ranking'>('mine');
   const [showCodeBox, setShowCodeBox] = useState(false);
@@ -32,6 +46,11 @@ export function RarePatternMasterCard({
   const report = useMemo(
     () => evaluateChartRarity(chart, chart.bazi.shenShaFull || [], lang),
     [chart, lang]
+  );
+
+  const ssrPatterns = useMemo(
+    () => report.patterns.filter((p) => p.tier === 'legendary' || p.tier === 'rare'),
+    [report.patterns]
   );
 
   const tierMeta = getRarityTierMeta(report.tier, lang);
@@ -69,9 +88,11 @@ export function RarePatternMasterCard({
           codeErr: 'コードが無効、期限切れ、または上限に達しています。',
           scaleLeft: '常規命盤',
           scaleMid: '前 5% 異格',
-          scaleRight: '前 0.04% 孤本',
+          scaleRight: '前 0.03% 孤本',
           maskedHint: '大師解放で格局名と深層解説を表示',
           matchedTag: '本盤該当',
+          replaySsrBtn: 'SSR 降瑞演出を再生',
+          previewSsrBtn: 'SSR 降瑞演出を試聴',
           conciergePrompt: `「${chart.input.name || '命主'}（${chart.solarDateText}）」の希少命格（上位${report.overallPercentileTop}%・${report.patterns.length}件検出）の大師詳批解放を相談したいです`,
         }
       : lang === 'zh-TW'
@@ -90,7 +111,7 @@ export function RarePatternMasterCard({
             unlockedState: '大師詳批已解鎖',
             lockHeadline: `您的命盤已偵測到 ${report.patterns.length} 項稀有命格（全網前 ${report.overallPercentileTop}%）`,
             lockDesc:
-              '包含雙重／四重華蓋、多重天乙、三奇古格、四庫俱全等完整命格名稱、觸發柱位與大師級駕馭心法，解鎖大師詳批後即刻完整揭曉。',
+              '包含蝴蝶雙飛、天地德合、專旺五格、紫微三奇嘉會、多重華蓋等完整命格名稱、觸發柱位與大師級駕馭心法，解鎖大師詳批後即刻完整揭曉。',
             unlockBtn: '預約解鎖大師詳批，揭曉稀有命格全貌',
             codeBtn: '已有大師解鎖碼',
             codePlaceholder: '輸入 TK-XXXX-XXXX',
@@ -99,9 +120,11 @@ export function RarePatternMasterCard({
             codeErr: '解鎖碼無效、已過期或次數已用完，請聯繫小助手確認。',
             scaleLeft: '常規格局',
             scaleMid: '前 5% 清雅異格',
-            scaleRight: '前 0.04% 稀世孤本',
+            scaleRight: '前 0.03% 稀世孤本',
             maskedHint: '大師解鎖後查看完整格局名與深解',
             matchedTag: '本盤命中',
+            replaySsrBtn: '重播 SSR 降瑞動畫',
+            previewSsrBtn: '試看稀世古格 SSR 動畫',
             conciergePrompt: `想解鎖「${chart.input.name || '命主'}（${chart.solarDateText}）」的大師詳批與稀有命格報告（系統偵測稀有度前 ${report.overallPercentileTop}%，共 ${report.patterns.length} 項稀有命格）`,
           }
         : {
@@ -119,7 +142,7 @@ export function RarePatternMasterCard({
             unlockedState: '大师详批已解锁',
             lockHeadline: `您的命盘已侦测到 ${report.patterns.length} 项稀有命格（全网前 ${report.overallPercentileTop}%）`,
             lockDesc:
-              '包含双重／四重华盖、多重天乙、三奇古格、四库俱全等完整命格名称、触发柱位与大师级驾驭心法，解锁大师详批后即刻完整揭晓。',
+              '包含蝴蝶双飞、天地德合、专旺五格、紫微三奇嘉会、多重华盖等完整命格名称、触发柱位与大师级驾驭心法，解锁大师详批后即刻完整揭晓。',
             unlockBtn: '预约解锁大师详批，揭晓稀有命格全貌',
             codeBtn: '已有大师解锁码',
             codePlaceholder: '输入 TK-XXXX-XXXX',
@@ -128,9 +151,11 @@ export function RarePatternMasterCard({
             codeErr: '解锁码无效、已过期或次数已用完，请联系小助手确认。',
             scaleLeft: '常规格局',
             scaleMid: '前 5% 清雅异格',
-            scaleRight: '前 0.04% 稀世孤本',
+            scaleRight: '前 0.03% 稀世孤本',
             maskedHint: '大师解锁后查看完整格局名与深解',
             matchedTag: '本盘命中',
+            replaySsrBtn: '重播 SSR 降瑞动画',
+            previewSsrBtn: '试看稀世古格 SSR 动画',
             conciergePrompt: `想解锁「${chart.input.name || '命主'}（${chart.solarDateText}）」的大师详批与稀有命格报告（系统侦测稀有度前 ${report.overallPercentileTop}%，共 ${report.patterns.length} 项稀有命格）`,
           };
 
@@ -206,25 +231,59 @@ export function RarePatternMasterCard({
           </p>
         </div>
 
-        {/* High-Trust Quantitative Rarity Callout (Unboxed Archival Typography) */}
-        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 lg:text-right">
-          <div>
-            <div className="text-[11px] text-[#8C847A]">{report.tierTitle}</div>
-            <div
-              className="text-2xl sm:text-3xl font-serif font-semibold tabular-nums tracking-tight"
-              style={{ color: tierMeta.accent }}
+        {/* High-Trust Quantitative Rarity Callout + SSR Replay/Preview Trigger */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 lg:justify-end">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 lg:text-right">
+            <div>
+              <div className="text-[11px] text-[#8C847A]">{report.tierTitle}</div>
+              <div
+                className="text-2xl sm:text-3xl font-serif font-semibold tabular-nums tracking-tight"
+                style={{ color: tierMeta.accent }}
+              >
+                {ui.topLabel(report.overallPercentileTop)}
+              </div>
+            </div>
+            <div className="border-l border-[#E5DFD5] pl-4 space-y-0.5 text-left">
+              <div className="text-xs font-medium text-[#1E1D1B] tabular-nums">
+                {ui.beatLabel(report.beatPercent)}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-[#7C756A]">
+                {ui.ratioLabel(report.oneInN)}
+              </div>
+            </div>
+          </div>
+
+          {onTriggerSsrReveal && (
+            <button
+              type="button"
+              onClick={() => {
+                if (ssrPatterns.length > 0) {
+                  onTriggerSsrReveal({
+                    patterns: ssrPatterns,
+                    overallPercentileTop: report.overallPercentileTop,
+                    oneInN: report.oneInN,
+                    isPreview: false,
+                  });
+                } else {
+                  const demo = getShowcaseSsrPatterns(lang);
+                  onTriggerSsrReveal({
+                    patterns: demo,
+                    overallPercentileTop: demo[0].occurrencePct,
+                    oneInN: demo[0].oneInN,
+                    isPreview: true,
+                  });
+                }
+              }}
+              className={`h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                ssrPatterns.length > 0
+                  ? 'bg-[#9E3B2E] text-[#FCFBF8] hover:bg-[#863024]'
+                  : 'border border-[#C9A66B] bg-[#FAF4E8] text-[#7D5726] hover:bg-[#F3E7CF]'
+              }`}
             >
-              {ui.topLabel(report.overallPercentileTop)}
-            </div>
-          </div>
-          <div className="border-l border-[#E5DFD5] pl-5 space-y-0.5 text-left">
-            <div className="text-xs font-medium text-[#1E1D1B] tabular-nums">
-              {ui.beatLabel(report.beatPercent)}
-            </div>
-            <div className="text-[11px] font-mono tabular-nums text-[#7C756A]">
-              {ui.ratioLabel(report.oneInN)}
-            </div>
-          </div>
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>{ssrPatterns.length > 0 ? ui.replaySsrBtn : ui.previewSsrBtn}</span>
+            </button>
+          )}
         </div>
       </div>
 

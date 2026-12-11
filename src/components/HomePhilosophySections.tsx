@@ -195,8 +195,8 @@ export function HomeHeroPhilosophy({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
         {/* Left 7 Cols: Original Literary Editorial Typography + Calm Actions */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="flex items-center gap-3 text-xs text-[#8C7A62]">
-            <span className="w-8 h-px bg-[#C7B79E]" aria-hidden="true" />
+          <div className="flex items-center gap-3 text-xs text-[#6B5A78]">
+            <span className="w-8 h-px bg-[#B7A7C2]" aria-hidden="true" />
             <span className="tracking-wider">{c.eyebrow}</span>
           </div>
 
@@ -206,7 +206,7 @@ export function HomeHeroPhilosophy({
               <div className="font-serif text-base font-semibold tracking-[0.14em] text-[#1E1D1B]">
                 {brandName}
               </div>
-              <div className="text-[10px] font-display tracking-[0.26em] text-[#9A9389]">
+              <div className="text-[10px] font-display tracking-[0.26em] text-[#83748F]">
                 {c.brandEn}
               </div>
             </div>
@@ -214,7 +214,7 @@ export function HomeHeroPhilosophy({
 
           <h1 className="font-serif text-3xl sm:text-5xl font-semibold leading-[1.26] tracking-wide text-[#1E1D1B]">
             <span className="block">{headlineLine1}</span>
-            <span className="block mt-1.5 text-[#7A5D3A]">{headlineLine2}</span>
+            <span className="block mt-1.5 text-[#5E4C6C]">{headlineLine2}</span>
           </h1>
 
           <p className="text-sm sm:text-base text-[#4A463F] leading-[1.95] max-w-xl">
@@ -226,25 +226,25 @@ export function HomeHeroPhilosophy({
               <button
                 type="button"
                 onClick={onStartReading}
-                className="w-full sm:w-auto h-12 px-7 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#33312C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                className="w-full sm:w-auto h-12 px-7 rounded-xl bg-[#463753] text-[#FCFBF8] text-sm font-medium hover:bg-[#5E4C6C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <span>{c.ctaPrimary}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <div className="text-[11px] text-[#8C847A] pl-0.5">{c.ctaPrimarySub}</div>
+              <div className="text-[11px] text-[#847A8C] pl-0.5">{c.ctaPrimarySub}</div>
             </div>
 
             <div className="space-y-1.5">
               <button
                 type="button"
                 onClick={onGoCompat}
-                className="w-full sm:w-auto h-12 px-7 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] text-sm font-medium hover:bg-[#EDE8DF]/70 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                className="w-full sm:w-auto h-12 px-7 rounded-xl border border-[#D4CADB] bg-[#FCFBF8] text-[#1E1D1B] text-sm font-medium hover:bg-[#F3EFF6] hover:border-[#B6A5C2] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
-                <HeartHandshake className="w-4 h-4 text-[#B25749]" />
+                <HeartHandshake className="w-4 h-4 text-[#7A6A87]" />
                 <span>{c.ctaSecondary}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#8C847A]" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#847A8C]" />
               </button>
-              <div className="text-[11px] text-[#8C847A] pl-0.5">{c.ctaSecondarySub}</div>
+              <div className="text-[11px] text-[#847A8C] pl-0.5">{c.ctaSecondarySub}</div>
             </div>
           </div>
 
@@ -279,14 +279,14 @@ export function HomeHeroPhilosophy({
 
         {/* Right 5 Cols: Original "時猫星曆 · 十二地支月相星盤" Song Literary Card */}
         <div className="lg:col-span-5">
-          <div className="relative rounded-3xl bg-[#FCFBF8] border border-[#E2DACD] p-6 sm:p-7 shadow-[0_14px_40px_-24px_rgba(30,29,27,0.12)]">
+          <div className="relative rounded-3xl bg-gradient-to-b from-[#FCFBF8] via-[#FCFBF8] to-[#F5F1F8]/75 border border-[#DDD4E3] p-6 sm:p-7 shadow-[0_14px_40px_-24px_rgba(70,55,83,0.16)]">
             {/* Header with Cinnabar Vertical Seal */}
-            <div className="flex items-start justify-between border-b border-[#EDE8DF] pb-4">
+            <div className="flex items-start justify-between border-b border-[#EAE3EF] pb-4">
               <div className="space-y-0.5">
                 <div className="text-sm font-serif font-semibold text-[#1E1D1B] tracking-wider">
                   {c.cardTitle}
                 </div>
-                <div className="text-[10px] font-display tracking-[0.22em] text-[#9A9389]">
+                <div className="text-[10px] font-display tracking-[0.22em] text-[#83748F]">
                   {c.cardEn}
                 </div>
               </div>
@@ -305,18 +305,18 @@ export function HomeHeroPhilosophy({
                 className="w-full max-w-[272px] h-auto"
                 aria-hidden="true"
               >
-                {/* Delicate dashed celestial ring & solid meridian orbit */}
+                {/* Delicate dashed celestial ring & solid meridian orbit in muted Guofeng plum */}
                 <circle
                   cx="140"
                   cy="114"
                   r="96"
                   fill="none"
-                  stroke="#E8E1D5"
+                  stroke="#DDD4E3"
                   strokeWidth="1"
                   strokeDasharray="2 4"
                 />
-                <circle cx="140" cy="114" r="78" fill="none" stroke="#D5CBB9" strokeWidth="1" />
-                <circle cx="140" cy="114" r="56" fill="#F6F3EC" fillOpacity="0.55" stroke="#E5DDD0" strokeWidth="1" />
+                <circle cx="140" cy="114" r="78" fill="none" stroke="#C8BCD1" strokeWidth="1" />
+                <circle cx="140" cy="114" r="56" fill="#F3EFF6" fillOpacity="0.62" stroke="#DCD3E3" strokeWidth="1" />
 
                 {/* 12 Earthly Branches arrayed softly around the meridian */}
                 {BRANCHES.map((br, i) => {
@@ -330,7 +330,7 @@ export function HomeHeroPhilosophy({
                       x={x}
                       y={y}
                       textAnchor="middle"
-                      fill={isCardinal ? '#7A5D3A' : '#A69D90'}
+                      fill={isCardinal ? '#5E4C6C' : '#968B9E'}
                       fontSize={isCardinal ? '10.5' : '9.5'}
                       fontFamily="serif"
                     >
@@ -342,7 +342,7 @@ export function HomeHeroPhilosophy({
                 {/* Crescent moon emblem at upper-left arc */}
                 <path
                   d="M 86 68 A 10 10 0 1 0 98 80 A 7.8 7.8 0 1 1 86 68 Z"
-                  fill="#B6955E"
+                  fill="#8B789B"
                   opacity="0.72"
                 />
 
@@ -351,7 +351,7 @@ export function HomeHeroPhilosophy({
                 <circle cx="195" cy="72" r="7" fill="none" stroke="#B25749" strokeOpacity="0.28" strokeWidth="1" />
 
                 {/* Delicate vertical divider hairline */}
-                <line x1="140" y1="74" x2="140" y2="154" stroke="#DDD4C5" strokeWidth="0.9" />
+                <line x1="140" y1="74" x2="140" y2="154" stroke="#D5CBE0" strokeWidth="0.9" />
 
                 {/* Vertical Poetic Couplet inside the sanctuary circle */}
                 <text
@@ -368,7 +368,7 @@ export function HomeHeroPhilosophy({
                 <text
                   x="123"
                   y="83"
-                  fill="#6E5436"
+                  fill="#5E4C6C"
                   fontSize="12.5"
                   fontFamily="serif"
                   letterSpacing="2"
@@ -377,27 +377,27 @@ export function HomeHeroPhilosophy({
                   {c.coupletLeft}
                 </text>
               </svg>
-              <div className="text-[11px] text-[#9A9389] tracking-wider -mt-1">
+              <div className="text-[11px] text-[#83748F] tracking-wider -mt-1">
                 {c.seasonNote}
               </div>
             </div>
 
             {/* 3-Part Literary Cadence Footer */}
-            <div className="grid grid-cols-3 border-t border-[#EDE8DF] pt-4 text-center divide-x divide-[#EDE8DF]">
+            <div className="grid grid-cols-3 border-t border-[#EAE3EF] pt-4 text-center divide-x divide-[#EAE3EF]">
               {c.cadenceSteps.map((step, idx) => (
                 <div key={idx} className="space-y-1 px-1">
-                  <div className="font-serif text-xs text-[#B25749]">{c.cadenceLabels[idx]}</div>
+                  <div className="font-serif text-xs text-[#5E4C6C] font-medium">{c.cadenceLabels[idx]}</div>
                   <div className="text-xs text-[#4A463F]">{step}</div>
                 </div>
               ))}
             </div>
 
             {/* Quiet Literary Epigraph */}
-            <div className="mt-4 pt-3 border-t border-[#EDE8DF]/70 flex items-center justify-between text-xs">
-              <span className="font-mono text-[10px] tracking-[0.22em] text-[#9A9389]">
+            <div className="mt-4 pt-3 border-t border-[#EAE3EF]/80 flex items-center justify-between text-xs">
+              <span className="font-mono text-[10px] tracking-[0.22em] text-[#8B7D96]">
                 TOKINEKO
               </span>
-              <span className="font-serif text-[#6E5436] tracking-[0.14em]">
+              <span className="font-serif text-[#5E4C6C] tracking-[0.14em]">
                 {c.motto}
               </span>
             </div>
@@ -415,9 +415,9 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
   return (
     <section className="pt-4 pb-2 space-y-6">
       <div className="space-y-2">
-        <div className="flex items-center gap-3 text-xs text-[#8C7A62]">
+        <div className="flex items-center gap-3 text-xs text-[#6B5A78]">
           <span className="font-mono tracking-widest">{c.sec1Num}</span>
-          <span className="w-8 h-px bg-[#C7B79E]" aria-hidden="true" />
+          <span className="w-8 h-px bg-[#C3B5CE]" aria-hidden="true" />
           <span>{c.sec1Eyebrow}</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
@@ -425,7 +425,7 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
         </h2>
       </div>
 
-      <div className="border-t border-[#DFD9CE] divide-y divide-[#DFD9CE]">
+      <div className="border-t border-[#DFD8E4] divide-y divide-[#E4DDE9]">
         {c.items.map((item, idx) => {
           const Icon = icons[idx] || ScrollText;
           return (
@@ -435,10 +435,10 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
             >
               {/* Left Stage Label + Thin Icon */}
               <div className="md:col-span-2 flex md:flex-col items-center md:items-start gap-2.5">
-                <span className="font-serif text-xl text-[#A17D57] tracking-wider leading-none">
+                <span className="font-serif text-xl text-[#5E4C6C] tracking-wider leading-none">
                   {item.stage}
                 </span>
-                <Icon className="w-4 h-4 text-[#B25749]/75" />
+                <Icon className="w-4 h-4 text-[#7A6A87]/80" />
               </div>
 
               {/* Center Title & Literary Explanation */}
@@ -450,8 +450,8 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
               </div>
 
               {/* Right Subtle Hairline Note */}
-              <div className="md:col-span-3 md:text-right flex items-center md:justify-end gap-2 text-xs text-[#8C847A] md:pt-1.5">
-                <span className="hidden md:inline-block w-px h-3.5 bg-[#D5C9B6]" aria-hidden="true" />
+              <div className="md:col-span-3 md:text-right flex items-center md:justify-end gap-2 text-xs text-[#7A6F82] md:pt-1.5">
+                <span className="hidden md:inline-block w-px h-3.5 bg-[#D4CADB]" aria-hidden="true" />
                 <span>{item.note}</span>
               </div>
             </div>

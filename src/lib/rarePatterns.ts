@@ -6,6 +6,7 @@ export type RarityTier = 'legendary' | 'rare' | 'scarce' | 'notable';
 
 export interface RarePatternItem {
   id: string;
+  spiritId?: string;
   tier: RarityTier;
   categoryLabel: string;
   name: string;
@@ -42,6 +43,54 @@ export interface ChartRarityReport {
 
 const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬']);
 const YANG_BRANCHES = new Set(['子', '寅', '辰', '午', '申', '戌']);
+
+const STEMS_ORDER = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+const BRANCHES_ORDER = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
+const STEM_FIVE_HE: Record<string, string> = {
+  甲: '己', 己: '甲',
+  乙: '庚', 庚: '乙',
+  丙: '辛', 辛: '丙',
+  丁: '壬', 壬: '丁',
+  戊: '癸', 癸: '戊',
+};
+
+const BRANCH_SIX_HE: Record<string, string> = {
+  子: '丑', 丑: '子',
+  寅: '亥', 亥: '寅',
+  卯: '戌', 戌: '卯',
+  辰: '酉', 酉: '辰',
+  巳: '申', 申: '巳',
+  午: '未', 未: '午',
+};
+
+const ELEMENT_GENERATES: Record<string, string> = {
+  wood: 'fire',
+  fire: 'earth',
+  earth: 'metal',
+  metal: 'water',
+  water: 'wood',
+};
+
+const ELEMENT_CN: Record<string, string> = {
+  wood: '木',
+  fire: '火',
+  earth: '土',
+  metal: '金',
+  water: '水',
+};
+
+function isConsecutiveCycle(items: string[], order: string[]): 'asc' | 'desc' | null {
+  if (items.length < 4) return null;
+  const idxs = items.map((x) => order.indexOf(x));
+  if (idxs.some((i) => i < 0)) return null;
+  const n = order.length;
+  const isAsc = idxs.every((val, i) => i === 0 || (idxs[i - 1] + 1) % n === val);
+  if (isAsc) return 'asc';
+  const isDesc = idxs.every((val, i) => i === 0 || (idxs[i - 1] - 1 + n) % n === val);
+  if (isDesc) return 'desc';
+  return null;
+}
 
 const S2T: Record<string, string> = {
   贵: '貴', 华: '華', 盖: '蓋', 极: '極', 学: '學', 国: '國', 驿: '驛', 马: '馬',
@@ -294,6 +343,18 @@ export function evaluateChartRarity(
     },
   ];
 
+  const stackSpiritMap: Record<string, string> = {
+    huagai: 'double_huagai',
+    tianyi: 'double_tianyi',
+    taohua: 'bianye_taohua',
+    yima: 'yima',
+    taiji: 'taiji',
+    jiangxing: 'jiangxing',
+    wenchang: 'wenchang',
+    lushen: 'lushen',
+    fuxing: 'fuxing',
+  };
+
   for (const cfg of stackConfigs) {
     const found = ssById.get(cfg.id);
     if (!found || found.count < 2) continue;
@@ -305,6 +366,7 @@ export function evaluateChartRarity(
     const reading = count === 4 ? cfg.reading4 : count === 3 ? cfg.reading3 : cfg.reading2;
     pushPattern({
       id: `stack_${cfg.id}_${count}`,
+      spiritId: stackSpiritMap[cfg.id] || cfg.id,
       tier,
       categoryLabel: loc('神煞叠格', lang),
       name: loc(`${multPrefix}${cfg.cnBase}`, lang),
@@ -320,10 +382,105 @@ export function evaluateChartRarity(
   // =======================================================
   // 2. Classical Legendary Formations (经典稀世古格)
   // =======================================================
+
+  // 2A. 蝴蝶双飞格 (四柱对称双柱：ABAB / AABB / ABBA)
+  if (!unknownTime && fullGzs.length === 4) {
+    const [p0, p1, p2, p3] = fullGzs;
+    const isABAB = p0 === p2 && p1 === p3 && p0 !== p1;
+    const isAABB = p0 === p1 && p2 === p3 && p0 !== p2;
+    const isABBA = p0 === p3 && p1 === p2 && p0 !== p1;
+    if (isABAB || isAABB || isABBA) {
+      const pairDesc = isABAB
+        ? `年日同「${p0}」· 月时同「${p1}」`
+        : isAABB
+          ? `年月同「${p0}」· 日时同「${p2}」`
+          : `年时同「${p0}」· 月日同「${p1}」`;
+      pushPattern({
+        id: 'hudie_shuangfei',
+        spiritId: 'hudie_shuangfei',
+        tier: 'legendary',
+        categoryLabel: loc('孤本奇格', lang),
+        name: loc('蝴蝶双飞格', lang),
+        maskedName: loc('胡蝶〇〇孤本', lang),
+        occurrencePct: 0.03,
+        triggerTag: loc(pairDesc, lang),
+        shortHook: loc('四柱两两成双对映，万中难寻的镜像比翼古格', lang),
+        masterReading: loc(
+          `四柱干支严密对称成双（${pairDesc}），入《三命通会》极罕见孤本「蝴蝶双飞格」，概率不足万分之三。古诀赞其「双蝶并翼，气势相呼」，代表你天生自带双轨共振的奇异命理结构——极易在跨界双主业、合拍伴侣/合伙人共创，或美学与商业并行的路径中爆发成倍势能；唯须留心顺运乘双翼齐飞、逆运勿令情绪反复内耗。`,
+          lang
+        ),
+        classicalBasis: loc('《三命通会·论蝴蝶双飞》', lang),
+      });
+    }
+  }
+
+  // 2B. 天干连珠 / 地支连茹 (四柱干或支严格顺逆连贯)
+  if (!unknownTime && gans.length === 4 && zhis.length === 4) {
+    const ganDir = isConsecutiveCycle(gans, STEMS_ORDER);
+    const zhiDir = isConsecutiveCycle(zhis, BRANCHES_ORDER);
+    if (ganDir || zhiDir) {
+      const both = Boolean(ganDir && zhiDir);
+      const label = both
+        ? '天干连珠兼地支连茹'
+        : ganDir
+          ? `天干连珠（${gans.join('')}）`
+          : `地支连茹（${zhis.join('')}）`;
+      pushPattern({
+        id: 'lianzhu_lianru',
+        spiritId: 'lianzhu_lianru',
+        tier: 'legendary',
+        categoryLabel: loc('连珠古格', lang),
+        name: loc(label, lang),
+        maskedName: loc('连珠〇〇古格', lang),
+        occurrencePct: both ? 0.02 : 0.08,
+        triggerTag: ganDir ? gans.join(' → ') : zhis.join(' → '),
+        shortHook: loc('四柱气机如星河贯珠一气呵成，主非凡传承与长线大运', lang),
+        masterReading: loc(
+          `原局四柱呈现极罕见的「${label}」，四柱气脉首尾相衔、毫无断层，犹如北斗连珠贯天。古法视连珠连茹为「气贯长虹」之象，主人生脉络清晰连贯、极擅借势迭代与长期复利，一旦站上契合的行业周期，便能如滚雪球般层层递进、气势难挡。`,
+          lang
+        ),
+        classicalBasis: loc('《渊海子平·论连珠连茹》', lang),
+      });
+    }
+  }
+
+  // 2C. 天地德合 / 双鸳鸯合 (相邻两柱天干五合 + 地支六合同时成立)
+  {
+    const pillarNames = ['年', '月', '日', '时'];
+    const dehePairs: string[] = [];
+    for (let i = 0; i < pillars.length - 1; i++) {
+      const a = pillars[i];
+      const b = pillars[i + 1];
+      if (STEM_FIVE_HE[a.gan] === b.gan && BRANCH_SIX_HE[a.zhi] === b.zhi) {
+        dehePairs.push(`${pillarNames[i]}${pillarNames[i + 1]}（${a.gan}${a.zhi} × ${b.gan}${b.zhi}）`);
+      }
+    }
+    if (dehePairs.length > 0) {
+      const isDouble = dehePairs.length >= 2;
+      pushPattern({
+        id: 'tiandi_dehe',
+        spiritId: 'tiandi_dehe',
+        tier: 'legendary',
+        categoryLabel: loc('鸳鸯贵格', lang),
+        name: loc(isDouble ? '双重天地德合（双鸳鸯）' : '天地德合（鸳鸯双合）', lang),
+        maskedName: loc('天地〇〇贵格', lang),
+        occurrencePct: isDouble ? 0.03 : 0.12,
+        triggerTag: loc(dehePairs.join(' · '), lang),
+        shortHook: loc('相邻两柱干合支合同时相应，贵气和鸣、天作之合', lang),
+        masterReading: loc(
+          `原局${dehePairs.join('与')}同时构成天干五合与地支六合，古称「天地德合」亦名「鸳鸯双合」，千中难逢。天地同合代表表里如一、人缘与资源磁场极度融洽，既主关键合作与亲密关系中易逢灵魂默契，也象征能在复杂博弈里化干戈为玉帛、左右逢源。`,
+          lang
+        ),
+        classicalBasis: loc('《三命通会·论天地德合》', lang),
+      });
+    }
+  }
+
   const ganSeq = gans.join('');
   if (ganSeq.includes('甲戊庚')) {
     pushPattern({
       id: 'sanqi_tian',
+      spiritId: 'sanqi',
       tier: 'legendary',
       categoryLabel: loc('三奇古格', lang),
       name: loc('天上三奇（甲戊庚）', lang),
@@ -337,6 +494,7 @@ export function evaluateChartRarity(
   } else if (ganSeq.includes('乙丙丁')) {
     pushPattern({
       id: 'sanqi_di',
+      spiritId: 'sanqi',
       tier: 'legendary',
       categoryLabel: loc('三奇古格', lang),
       name: loc('地下三奇（乙丙丁）', lang),
@@ -350,6 +508,7 @@ export function evaluateChartRarity(
   } else if (ganSeq.includes('壬癸辛')) {
     pushPattern({
       id: 'sanqi_ren',
+      spiritId: 'sanqi',
       tier: 'legendary',
       categoryLabel: loc('三奇古格', lang),
       name: loc('人中三奇（壬癸辛）', lang),
@@ -627,11 +786,191 @@ export function evaluateChartRarity(
     });
   }
 
-  // 日主极旺 / 日主极弱 (异格边缘)
-  if (chart.bazi.strength.level === 'very_weak' || chart.bazi.strength.level === 'very_strong') {
+  // 2D. 专旺五格（曲直／炎上／稼穑／从革／润下）
+  let matchedZhuanWang = false;
+  if (!unknownTime && pillars.length === 4) {
+    const dmEl = chart.bazi.dayMasterElement;
+    const monthZhi = zhis[1];
+    const counts = chart.bazi.elementCounts;
+    const zhuanWangSpecs: Record<
+      string,
+      { name: string; months: string[]; enemy: keyof typeof counts; hook: string; reading: string }
+    > = {
+      wood: {
+        name: '曲直仁寿格（专旺木）',
+        months: ['寅', '卯', '辰', '亥'],
+        enemy: 'metal',
+        hook: '东方生生不息的仁厚专旺奇格，主长寿才华与开创格局',
+        reading:
+          '满盘木气清纯得令、不见强金破局，成五大专旺古格之首「曲直仁寿格」。主仁厚大度、生命力与创造力极为丰沛，如参天巨木自成林海，最宜顺其生发之势在教育、文化、创意与长期主义事业中成就标杆。',
+      },
+      fire: {
+        name: '炎上光明格（专旺火）',
+        months: ['巳', '午', '未', '寅'],
+        enemy: 'water',
+        hook: '南方烈焰照世的领袖奇格，主高光声望与极强号召力',
+        reading:
+          '全盘火势纯正通明、无强水相激，入古籍盛赞的「炎上格」。主热情磊落、才华璀璨而富有礼仪风度，自带舞台中心聚光灯效应，最宜顺势泄秀于传播、美学、科技或公众领导舞台。',
+      },
+      earth: {
+        name: '稼穑厚载格（专旺土）',
+        months: ['辰', '戌', '丑', '未'],
+        enemy: 'wood',
+        hook: '厚德载物、聚财守基的帝王厚土奇格',
+        reading:
+          '四柱土气厚实纯粹、无强木疏破，成「稼穑格」稀世贵局。古称「稼穑重重，宽厚聚富」，代表你天生具备惊人的信用资产、资源承载力与稳健定力，越深耕实业、资产配置或大平台统筹越显大器。',
+      },
+      metal: {
+        name: '从革锋芒格（专旺金）',
+        months: ['申', '酉', '戌'],
+        enemy: 'fire',
+        hook: '西方肃杀果断的权威奇格，主铁腕执行与行业标准制定',
+        reading:
+          '全盘金气凝练刚纯、不见烈火破格，入「从革格」奇局。主重义气、决断俐落、追求极致精准与秩序，极易在金融、法政、精密技术、战略决策等高壁垒领域成为令人敬重的掌舵者。',
+      },
+      water: {
+        name: '润下玄智格（专旺水）',
+        months: ['亥', '子', '丑', '申'],
+        enemy: 'earth',
+        hook: '北方上善若水的智谋奇格，主纵横洞察与流动生财',
+        reading:
+          '全盘水势澄澈汇流、不见重土壅塞，成「润下格」高贵异局。古誉「润下格成，智冠群伦」，代表思维灵动深邃、善察时势潮汐，在跨国流动、贸易、咨询、内容与创新赛道如鱼得水。',
+      },
+    };
+    const spec = zhuanWangSpecs[dmEl];
+    if (
+      spec &&
+      spec.months.includes(monthZhi) &&
+      counts[spec.enemy] === 0 &&
+      counts[dmEl] >= 4 &&
+      chart.bazi.strength.samePartyPct >= 80
+    ) {
+      matchedZhuanWang = true;
+      pushPattern({
+        id: 'zhuanwang_wuge',
+        spiritId: 'zhuanwang_wuge',
+        tier: 'legendary',
+        categoryLabel: loc('专旺古格', lang),
+        name: loc(spec.name, lang),
+        maskedName: loc('专旺〇〇古格', lang),
+        occurrencePct: 0.15,
+        triggerTag: loc(`月令 ${monthZhi} · 同党 ${chart.bazi.strength.samePartyPct}%`, lang),
+        shortHook: loc(spec.hook, lang),
+        masterReading: loc(spec.reading, lang),
+        classicalBasis: loc('《滴天髓·论专旺五格》', lang),
+      });
+    }
+  }
+
+  // 2E. 五气朝元 / 五行连环相生（四柱天干或地支一路顺生不绝）
+  if (!unknownTime && pillars.length === 4) {
+    const ganEls = pillars.map((p) => p.ganElement);
+    const zhiEls = pillars.map((p) => p.zhiElement);
+    const isChain = (els: string[]) =>
+      els.every((el, i) => i === 0 || ELEMENT_GENERATES[els[i - 1]] === el);
+    const ganForward = isChain(ganEls);
+    const ganReverse = isChain([...ganEls].reverse());
+    const zhiForward = isChain(zhiEls);
+    const zhiReverse = isChain([...zhiEls].reverse());
+    if (ganForward || ganReverse || zhiForward || zhiReverse) {
+      const seqLabel = ganForward
+        ? ganEls.map((e) => ELEMENT_CN[e]).join('→')
+        : ganReverse
+          ? [...ganEls].reverse().map((e) => ELEMENT_CN[e]).join('→')
+          : zhiForward
+            ? zhiEls.map((e) => ELEMENT_CN[e]).join('→')
+            : [...zhiEls].reverse().map((e) => ELEMENT_CN[e]).join('→');
+      const kindLabel = ganForward || ganReverse ? '天干连环相生' : '地支连环相生';
+      pushPattern({
+        id: 'wuqi_chaoyuan',
+        spiritId: 'wuqi_chaoyuan',
+        tier: 'legendary',
+        categoryLabel: loc('周流古格', lang),
+        name: loc('五气朝元（连环相生）', lang),
+        maskedName: loc('五气〇〇古格', lang),
+        occurrencePct: 0.22,
+        triggerTag: loc(`${kindLabel} · ${seqLabel}`, lang),
+        shortHook: loc('四柱五行一路顺生无阻、生生不息的顶级流通格局', lang),
+        masterReading: loc(
+          `原局四柱呈现极罕见的「${kindLabel}（${seqLabel}）」，能量如玉环相扣、首尾顺生而无战克阻滞，古称「五气朝元・流通有情」。这类命格最大的福泽在于心境通达、转型丝滑，无论人生步入哪个周期，都能将过往积累无缝转化为下一阶段的新生能量。`,
+          lang
+        ),
+        classicalBasis: loc('《滴天髓·论顺局流通》', lang),
+      });
+    }
+  }
+
+  // 2F. 飞天禄马 / 六阴朝阳 / 六乙鼠贵（《三命通会》著名暗冲暗借奇格）
+  if (!unknownTime && pillars.length === 4) {
+    const dayGz = fullGzs[2];
+    const hourGz = fullGzs[3];
+    const dm = gans[2];
+    const ziCount = zhis.filter((z) => z === '子').length;
+    const wuCount = zhis.filter((z) => z === '午').length;
+
+    if (dm === '辛' && hourGz === '戊子' && !gans.includes('丙') && !gans.includes('丁') && !zhis.includes('午')) {
+      pushPattern({
+        id: 'feitian_luma',
+        spiritId: 'feitian_luma',
+        tier: 'legendary',
+        categoryLabel: loc('暗借奇格', lang),
+        name: loc('六阴朝阳格（辛日戊子）', lang),
+        maskedName: loc('六阴〇〇奇格', lang),
+        occurrencePct: 0.25,
+        triggerTag: loc(`日柱 ${dayGz} · 时柱 戊子`, lang),
+        shortHook: loc('辛金遇戊子暗邀丙火官星，大器晚成、贵不露锋', lang),
+        masterReading: loc(
+          '辛金日主生于戊子时且原局不见明火填实，入《三命通会》大贵外格「六阴朝阳格」。古诀云「辛逢戊子号朝阳，运喜西方禄位昌」，主气质清雅内敛而暗藏远大志向，往往在低调深耕后一鸣惊人。',
+          lang
+        ),
+        classicalBasis: loc('《三命通会·论六阴朝阳格》', lang),
+      });
+    } else if (dm === '乙' && hourGz === '丙子' && !zhis.includes('午') && !gans.includes('庚') && !gans.includes('辛')) {
+      pushPattern({
+        id: 'feitian_luma',
+        spiritId: 'feitian_luma',
+        tier: 'legendary',
+        categoryLabel: loc('暗借奇格', lang),
+        name: loc('六乙鼠贵格（乙日丙子）', lang),
+        maskedName: loc('六乙〇〇奇格', lang),
+        occurrencePct: 0.25,
+        triggerTag: loc(`日柱 ${dayGz} · 时柱 丙子`, lang),
+        shortHook: loc('乙木逢丙子暗邀天乙贵人，灵慧巧捷、清贵绝尘', lang),
+        masterReading: loc(
+          '乙木日主见丙子时且无午冲、无官杀混杂，成《渊海子平》赫赫有名的「六乙鼠贵格」。象征才思灵巧、贵人常在暗中铺路，擅长以巧思与柔和魅力撬动高阶资源。',
+          lang
+        ),
+        classicalBasis: loc('《渊海子平·论六乙鼠贵格》', lang),
+      });
+    } else if (
+      (['庚子', '壬子'].includes(dayGz) && ziCount >= 3 && !zhis.includes('午')) ||
+      (['丙午', '丁未'].includes(dayGz) && wuCount >= 3 && !zhis.includes('子'))
+    ) {
+      pushPattern({
+        id: 'feitian_luma',
+        spiritId: 'feitian_luma',
+        tier: 'legendary',
+        categoryLabel: loc('暗冲奇格', lang),
+        name: loc('飞天禄马格', lang),
+        maskedName: loc('飞天〇〇奇格', lang),
+        occurrencePct: 0.22,
+        triggerTag: loc(`日柱 ${dayGz} · 暗冲官禄`, lang),
+        shortHook: loc('无中生有、隔空暗冲官禄贵气的传奇外格', lang),
+        masterReading: loc(
+          `日坐「${dayGz}」且地支重聚旺气暗冲对宫官禄，成《三命通会》传奇奇格「飞天禄马格」。代表你天生擅长破常规、辟蓝海，在旁人看不见机会的空白领域总能无中生有、一跃成名。`,
+          lang
+        ),
+        classicalBasis: loc('《三命通会·论飞天禄马格》', lang),
+      });
+    }
+  }
+
+  // 日主极旺 / 日主极弱 (异格边缘 — 若已入专旺五格则不重复列示)
+  if (!matchedZhuanWang && (chart.bazi.strength.level === 'very_weak' || chart.bazi.strength.level === 'very_strong')) {
     const isStrong = chart.bazi.strength.level === 'very_strong';
     pushPattern({
       id: isStrong ? 'extreme_strong' : 'extreme_weak',
+      spiritId: isStrong ? 'zhuanwang_wuge' : 'taiji',
       tier: 'scarce',
       categoryLabel: loc('旺衰异格', lang),
       name: loc(isStrong ? '一气极旺（近专旺格）' : '柔顺极弱（近假从势格）', lang),
@@ -649,12 +988,107 @@ export function evaluateChartRarity(
     });
   }
 
-  // 紫微帝星坐命 / 紫府同宫 (双体系合参稀有度)
-  const mingPalace = chart.ziwei.palaces[chart.ziwei.lifePalaceIndex];
+  // =======================================================
+  // 3. Ziwei Dou Shu Rare Ancient Formations (紫微斗数稀有大格)
+  // =======================================================
+  const palaces = chart.ziwei.palaces || [];
+  const lifeIdx = chart.ziwei.lifePalaceIndex;
+  const mingPalace = palaces[lifeIdx];
   const majorNames = (mingPalace?.majorStars || []).map((s) => s.name);
+
+  // SanFang SiZheng (三方四正: 命宫、官禄、迁移、财帛)
+  const sanFangIndices = [lifeIdx, (lifeIdx + 4) % 12, (lifeIdx + 6) % 12, (lifeIdx + 8) % 12];
+  const sanFangPalaces = sanFangIndices.map((idx) => palaces[idx]).filter(Boolean);
+
+  // 3A. 紫微三奇嘉会格 (化禄 × 化权 × 化科 同时会照命宫三方四正)
+  {
+    const foundMutagens = new Map<string, string>();
+    for (const p of sanFangPalaces) {
+      for (const st of [...(p.majorStars || []), ...(p.minorStars || [])]) {
+        const m = st.mutagen || '';
+        if (/禄|祿/.test(m)) foundMutagens.set('禄', `${st.name}化禄`);
+        if (/权|權/.test(m)) foundMutagens.set('权', `${st.name}化权`);
+        if (/科/.test(m)) foundMutagens.set('科', `${st.name}化科`);
+      }
+    }
+    if (foundMutagens.has('禄') && foundMutagens.has('权') && foundMutagens.has('科')) {
+      const detail = [foundMutagens.get('禄'), foundMutagens.get('权'), foundMutagens.get('科')].join(' · ');
+      pushPattern({
+        id: 'ziwei_sanqi',
+        spiritId: 'ziwei_sanqi',
+        tier: 'legendary',
+        categoryLabel: loc('紫微奇格', lang),
+        name: loc('紫微三奇嘉会格', lang),
+        maskedName: loc('三奇〇〇紫微格', lang),
+        occurrencePct: 0.35,
+        triggerTag: loc(detail, lang),
+        shortHook: loc('化禄・化权・化科三奇齐聚命宫三方四正的顶级富贵格', lang),
+        masterReading: loc(
+          `紫微本命三方四正罕见同时齐聚「${detail}」，入《紫微斗数全书》至高富贵格局「三奇嘉会格」。禄主财源机遇、权主实权魄力、科主声望文名，三者共振代表你既有把理想变现的能力，也有掌局与赢得高阶口碑的先天星象加持。`,
+          lang
+        ),
+        classicalBasis: loc('《紫微斗数全书·三奇嘉会格》', lang),
+      });
+    }
+  }
+
+  // 3B. 极向离明格 (紫微居午无煞) / 君臣庆会格 (紫微坐命会四吉以上)
+  if (majorNames.includes('紫微')) {
+    const mingMinor = (mingPalace?.minorStars || []).map((s) => s.name);
+    const shaRegex = /擎羊|陀罗|陀羅|火星|铃星|鈴星|地空|地劫/;
+    const mingHasSha = mingMinor.some((n) => shaRegex.test(n));
+    const isWuPalace = mingPalace?.earthlyBranch === '午';
+
+    const courtMinisters = new Set<string>();
+    const ministerRegex = /左辅|左輔|右弼|文昌|文曲|天魁|天钺|天鉞|禄存|祿存|天府|天相/;
+    for (const p of sanFangPalaces) {
+      for (const st of [...(p.majorStars || []), ...(p.minorStars || [])]) {
+        if (ministerRegex.test(st.name)) courtMinisters.add(st.name);
+      }
+    }
+
+    if (isWuPalace && !mingHasSha) {
+      pushPattern({
+        id: 'junchen_qinghui',
+        spiritId: 'junchen_qinghui',
+        tier: 'legendary',
+        categoryLabel: loc('紫微极格', lang),
+        name: loc('极向离明格（紫微居午）', lang),
+        maskedName: loc('极向〇〇帝格', lang),
+        occurrencePct: 0.38,
+        triggerTag: loc(`紫微居午宫 · 无煞冲破`, lang),
+        shortHook: loc('帝星直坐正南离明之位、无煞清纯的至尊紫微大格', lang),
+        masterReading: loc(
+          '北斗帝星紫微稳坐正南「午」宫庙旺之地，且命宫清纯无煞星侵扰，入《紫微斗数全书》至高帝格「极向离明格」。象征光芒坦荡、胸怀宽广且自带权威公信力，越站在阳光开阔的大舞台越能展现统御与领导风范。',
+          lang
+        ),
+        classicalBasis: loc('《紫微斗数全书·极向离明格》', lang),
+      });
+    } else if (courtMinisters.size >= 4) {
+      const mList = Array.from(courtMinisters).slice(0, 5).join(' · ');
+      pushPattern({
+        id: 'junchen_qinghui',
+        spiritId: 'junchen_qinghui',
+        tier: 'legendary',
+        categoryLabel: loc('紫微极格', lang),
+        name: loc('君臣庆会格（紫微会吉）', lang),
+        maskedName: loc('君臣〇〇帝格', lang),
+        occurrencePct: 0.42,
+        triggerTag: loc(`紫微 × ${mList}`, lang),
+        shortHook: loc('帝星得辅弼昌曲魁钺等百官朝拱，群贤毕至的领袖大格', lang),
+        masterReading: loc(
+          `紫微帝星坐命，且三方四正齐聚「${mList}」等文武辅弼吉曜拱照，成「君臣庆会」稀世大格。古称「紫微无辅为孤君，得百官朝拱则成大业」，代表你天生自带凝聚优秀人才与高阶盟友的向心力，极宜带队创业、统筹大盘。`,
+          lang
+        ),
+        classicalBasis: loc('《紫微斗数全书·君臣庆会格》', lang),
+      });
+    }
+  }
+
   if (majorNames.includes('紫微') && majorNames.includes('天府')) {
     pushPattern({
       id: 'ziwei_zifu',
+      spiritId: 'dizuo',
       tier: 'scarce',
       categoryLabel: loc('紫微双帝', lang),
       name: loc('紫府同宫坐命', lang),
@@ -665,9 +1099,10 @@ export function evaluateChartRarity(
       masterReading: loc('紫微斗数命宫同时坐守北斗帝星「紫微」与南斗财库「天府」，称「紫府同宫」大格。主器宇雍容、兼备统御力与稳健理财定力，适合掌控核心资源与长期基业。', lang),
       classicalBasis: loc('《紫微斗数全书·紫府同宫格》', lang),
     });
-  } else if (majorNames.includes('紫微')) {
+  } else if (majorNames.includes('紫微') && !patterns.some((p) => p.id === 'junchen_qinghui')) {
     pushPattern({
       id: 'ziwei_emperor',
+      spiritId: 'dizuo',
       tier: 'notable',
       categoryLabel: loc('紫微帝座', lang),
       name: loc('紫微帝星坐命', lang),
@@ -684,6 +1119,7 @@ export function evaluateChartRarity(
   if (ssById.has('luma_jiaochi')) {
     pushPattern({
       id: 'luma_jiaochi',
+      spiritId: 'luma_jiaochi',
       tier: 'notable',
       categoryLabel: loc('吉星交会', lang),
       name: loc('禄马交驰格', lang),
@@ -785,15 +1221,21 @@ export function evaluateChartRarity(
   // Global Benchmark Leaderboard (so Master users see where their chart ranks among legendary rare charts)
   const matchedIds = new Set(patterns.map((p) => p.id));
   const benchmarkSpecs: { id: string; matchKeys: string[]; cn: string; tier: RarityTier; pct: number }[] = [
+    { id: 'bm_hudie', matchKeys: ['hudie_shuangfei'], cn: '蝴蝶双飞格（镜像孤本）', tier: 'legendary', pct: 0.03 },
     { id: 'bm_huagai4', matchKeys: ['stack_huagai_4'], cn: '四重华盖（孤本奇格）', tier: 'legendary', pct: 0.04 },
     { id: 'bm_taohua4', matchKeys: ['stack_taohua_4'], cn: '四重桃花（遍野绝华）', tier: 'legendary', pct: 0.04 },
+    { id: 'bm_lianzhu', matchKeys: ['lianzhu_lianru'], cn: '天干连珠 / 地支连茹', tier: 'legendary', pct: 0.08 },
     { id: 'bm_siku', matchKeys: ['siku_juquan', 'sizheng_quan', 'sisheng_quan'], cn: '四库俱全 / 四正四生全', tier: 'legendary', pct: 0.09 },
+    { id: 'bm_dehe', matchKeys: ['tiandi_dehe'], cn: '天地德合（鸳鸯双合）', tier: 'legendary', pct: 0.12 },
+    { id: 'bm_zhuanwang', matchKeys: ['zhuanwang_wuge'], cn: '专旺五格（曲直／炎上／稼穑／从革／润下）', tier: 'legendary', pct: 0.15 },
     { id: 'bm_sanqi', matchKeys: ['sanqi_tian', 'sanqi_di', 'sanqi_ren'], cn: '天上 / 地下 / 人中三奇', tier: 'legendary', pct: 0.18 },
-    { id: 'bm_huagai3', matchKeys: ['stack_huagai_3'], cn: '三重华盖（清雅宗师）', tier: 'rare', pct: 0.35 },
+    { id: 'bm_wuqi', matchKeys: ['wuqi_chaoyuan'], cn: '五气朝元（连环相生）', tier: 'legendary', pct: 0.22 },
+    { id: 'bm_feitian', matchKeys: ['feitian_luma'], cn: '飞天禄马 / 六阴朝阳 / 六乙鼠贵', tier: 'legendary', pct: 0.25 },
+    { id: 'bm_zwsanqi', matchKeys: ['ziwei_sanqi'], cn: '紫微三奇嘉会格（禄权科会命）', tier: 'legendary', pct: 0.35 },
+    { id: 'bm_junchen', matchKeys: ['junchen_qinghui'], cn: '极向离明 / 君臣庆会格', tier: 'legendary', pct: 0.4 },
     { id: 'bm_tianyi3', matchKeys: ['stack_tianyi_3', 'stack_tianyi_4'], cn: '三重及以上天乙贵人', tier: 'rare', pct: 0.65 },
     { id: 'bm_sanhui', matchKeys: ['sanhui_寅卯辰', 'sanhui_巳午未', 'sanhui_申酉戌', 'sanhui_亥子丑', 'sanhe_申子辰', 'sanhe_寅午戌', 'sanhe_亥卯未', 'sanhe_巳酉丑'], cn: '地支三会方局 / 三合全成', tier: 'rare', pct: 1.2 },
     { id: 'bm_erde', matchKeys: ['tianyue_erde'], cn: '天月二德并见', tier: 'rare', pct: 1.8 },
-    { id: 'bm_huagai2', matchKeys: ['stack_huagai_2'], cn: '双重华盖（审美异格）', tier: 'scarce', pct: 2.8 },
     { id: 'bm_chuny', matchKeys: ['chun_yang', 'chun_yin'], cn: '四柱纯阳 / 四柱纯阴', tier: 'scarce', pct: 6.25 },
   ];
 
@@ -818,4 +1260,78 @@ export function evaluateChartRarity(
     stackedHighlightsCount,
     benchmarks,
   };
+}
+
+/**
+ * Curated ultra-rare ancient patterns for interactive SSR reveal preview
+ * (when a visitor wants to preview the Song-style SSR summon ritual directly).
+ */
+export function getShowcaseSsrPatterns(lang: Lang): RarePatternItem[] {
+  const items: Omit<RarePatternItem, 'oneInN'>[] = [
+    {
+      id: 'hudie_shuangfei',
+      spiritId: 'hudie_shuangfei',
+      tier: 'legendary',
+      categoryLabel: loc('孤本奇格', lang),
+      name: loc('蝴蝶双飞格', lang),
+      maskedName: loc('胡蝶〇〇孤本', lang),
+      occurrencePct: 0.03,
+      triggerTag: loc('年日同柱 · 月时同柱', lang),
+      shortHook: loc('四柱两两成双对映，万中难寻的镜像比翼古格', lang),
+      masterReading: loc(
+        '四柱干支严密对称成双，入《三命通会》极罕见孤本「蝴蝶双飞格」，概率不足万分之三。主双轨共振、跨界齐飞与难得的同频默契。',
+        lang
+      ),
+      classicalBasis: loc('《三命通会·论蝴蝶双飞》', lang),
+    },
+    {
+      id: 'tiandi_dehe',
+      spiritId: 'tiandi_dehe',
+      tier: 'legendary',
+      categoryLabel: loc('鸳鸯贵格', lang),
+      name: loc('天地德合（鸳鸯双合）', lang),
+      maskedName: loc('天地〇〇贵格', lang),
+      occurrencePct: 0.12,
+      triggerTag: loc('天干五合 × 地支六合', lang),
+      shortHook: loc('相邻两柱干合支合同时相应，贵气和鸣、天作之合', lang),
+      masterReading: loc(
+        '相邻两柱同时构成天干五合与地支六合，古称「天地德合・鸳鸯双合」。主表里如一、贵人同频、合作与缘分自带极强和谐共振。',
+        lang
+      ),
+      classicalBasis: loc('《三命通会·论天地德合》', lang),
+    },
+    {
+      id: 'wuqi_chaoyuan',
+      spiritId: 'wuqi_chaoyuan',
+      tier: 'legendary',
+      categoryLabel: loc('周流古格', lang),
+      name: loc('五气朝元（连环相生）', lang),
+      maskedName: loc('五气〇〇古格', lang),
+      occurrencePct: 0.22,
+      triggerTag: loc('木→火→土→金→水 连环顺生', lang),
+      shortHook: loc('四柱五行一路顺生无阻、生生不息的顶级流通格局', lang),
+      masterReading: loc(
+        '四柱气机如玉环相扣、首尾顺生而无战克阻滞，古称「五气朝元」。代表心境通达、周期转换丝滑，能将每段积累化为下阶段助力。',
+        lang
+      ),
+      classicalBasis: loc('《滴天髓·论顺局流通》', lang),
+    },
+    {
+      id: 'ziwei_sanqi',
+      spiritId: 'ziwei_sanqi',
+      tier: 'legendary',
+      categoryLabel: loc('紫微奇格', lang),
+      name: loc('紫微三奇嘉会格', lang),
+      maskedName: loc('三奇〇〇紫微格', lang),
+      occurrencePct: 0.35,
+      triggerTag: loc('化禄 × 化权 × 化科 会照命宫', lang),
+      shortHook: loc('化禄・化权・化科三奇齐聚命宫三方四正的顶级富贵格', lang),
+      masterReading: loc(
+        '紫微命宫三方四正同时齐聚化禄、化权、化科三奇，入《紫微斗数全书》至高富贵格局「三奇嘉会格」。财富、实权与声望三线齐鸣。',
+        lang
+      ),
+      classicalBasis: loc('《紫微斗数全书·三奇嘉会格》', lang),
+    },
+  ];
+  return items.map((it) => ({ ...it, oneInN: Math.max(2, Math.round(100 / it.occurrencePct)) }));
 }
