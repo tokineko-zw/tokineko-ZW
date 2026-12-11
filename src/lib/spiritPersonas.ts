@@ -16,8 +16,8 @@ import hongluanImg from '../assets/images/celestial_hongluan_1796810215645.jpg';
 import lushenImg from '../assets/images/celestial_lushen_1796810218120.jpg';
 import { EXPANDED_ENGINE_ID_MAP, EXPANDED_SPIRIT_PROFILES } from './spiritPersonasExpanded';
 
-// Batch 3 & 4 — Optional-safe Vite glob so builds pass even before binary .jpg files are synced
-const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.jpg', {
+// Batch 3, 4 & 5 — Optional-safe Vite glob so builds pass even before binary files are synced
+const EXTRA_CELESTIAL_GLOB = import.meta.glob('../assets/images/celestial_*.{jpg,webp}', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
@@ -40,6 +40,12 @@ const lumaTongxiangImg = extraImg('celestial_luma_tongxiang_1796972686043.jpg');
 const lumaJiaochiImg = extraImg('celestial_luma_jiaochi_1796972689083.jpg');
 const dexiuImg = extraImg('celestial_dexiu_1796972692821.jpg');
 const kuigangImg = extraImg('celestial_kuigang_1796972696544.jpg');
+const jinshenImg = extraImg('celestial_jinshen_1796983888873.webp');
+const gongluImg = extraImg('celestial_gonglu_1796983888875.webp');
+const riluGuishiImg = extraImg('celestial_rilu_guishi_1796983888883.webp');
+const bianyeTaohuaImg = extraImg('celestial_bianye_taohua_1796983888886.webp');
+const jiangYinImg = extraImg('celestial_jiang_yin_1796983888888.webp');
+const jialuImg = extraImg('celestial_jialu_1796983888890.webp');
 
 export type CelestialMotif =
   | 'canopy'
@@ -1670,6 +1676,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'jinshen',
     category: 'rare',
+    image: jinshenImg,
     motif: 'sword',
     rarityTier: 'rare',
     rarityHint: '4.8%',
@@ -1693,6 +1700,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'gonglu',
     category: 'rare',
+    image: gongluImg,
     motif: 'vault',
     rarityTier: 'legendary',
     rarityHint: '0.9%',
@@ -1716,6 +1724,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'jialu',
     category: 'rare',
+    image: jialuImg,
     motif: 'vault',
     rarityTier: 'legendary',
     rarityHint: '1.1%',
@@ -1835,6 +1844,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'rilu_guishi',
     category: 'rare',
+    image: riluGuishiImg,
     motif: 'ruyi',
     rarityTier: 'legendary',
     rarityHint: '1.8%',
@@ -1858,6 +1868,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'bianye_taohua',
     category: 'rare',
+    image: bianyeTaohuaImg,
     motif: 'phoenix',
     rarityTier: 'legendary',
     rarityHint: '0.6%',
@@ -1881,6 +1892,7 @@ export const SPIRIT_PROFILES: SpiritProfile[] = [
   makeSpiritCard({
     id: 'jiang_yin',
     category: 'rare',
+    image: jiangYinImg,
     motif: 'seal',
     rarityTier: 'legendary',
     rarityHint: '1.4%',
