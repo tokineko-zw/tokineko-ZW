@@ -855,6 +855,16 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
       `<script>var _hmt=_hmt||[];(function(){var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?${safeBaidu}";var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>`
     );
   }
+  const baiduVerify = (process.env.BAIDU_SITE_VERIFICATION || '').trim();
+  if (/^[a-z0-9_-]{6,64}$/i.test(baiduVerify)) {
+    analyticsSnippets.push(`<meta name="baidu-site-verification" content="${escapeHtml(baiduVerify)}" />`);
+  }
+  if (opts.robots !== 'noindex, nofollow') {
+    analyticsSnippets.push(
+      '<meta name="applicable-device" content="pc,mobile" />',
+      '<meta http-equiv="Cache-Control" content="no-transform" />'
+    );
+  }
   if (analyticsSnippets.length > 0 && opts.robots !== 'noindex, nofollow') {
     html = html.replace('</head>', () => `    ${analyticsSnippets.join('\n    ')}\n  </head>`);
   }
@@ -1620,12 +1630,158 @@ async function startServer() {
       );
   });
 
+  app.get('/sitemap-baidu.xml', (req, res) => {
+    const store = ensureStore();
+    const baseUrl = getBaseUrl(req);
+    const publishedCn = store.articles
+      .filter((a) => a.status === 'published' && a.lang === 'zh-CN')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+    const today = new Date().toISOString().slice(0, 10);
+    const latestArticleDate = publishedCn[0]?.updatedAt.slice(0, 10) || today;
+
+    const corePaths = [
+      { path: '/', lastmod: today, freq: 'daily', prio: '1.0' },
+      { path: '/ziwei', lastmod: today, freq: 'weekly', prio: '0.9' },
+      { path: '/palm', lastmod: today, freq: 'weekly', prio: '0.9' },
+      { path: '/compatibility', lastmod: today, freq: 'weekly', prio: '0.9' },
+      { path: '/daily', lastmod: today, freq: 'daily', prio: '0.9' },
+      { path: '/articles', lastmod: latestArticleDate, freq: 'daily', prio: '0.9' },
+      { path: '/about', lastmod: today, freq: 'monthly', prio: '0.6' },
+      { path: `/${bioSlug}`, lastmod: today, freq: 'weekly', prio: '0.8' },
+    ];
+    const urls = [
+      ...corePaths.map(
+        (u) =>
+          `<url><loc>${escapeXml(baseUrl)}${escapeXml(u.path)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.prio}</priority></url>`
+      ),
+      ...publishedCn.map(
+        (a) =>
+          `<url><loc>${escapeXml(baseUrl)}/article/${escapeXml(encodeURIComponent(a.slug))}</loc><lastmod>${escapeXml(a.updatedAt.slice(0, 10))}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
+      ),
+    ];
+    res
+      .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
+      .type('application/xml')
+      .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`);
+  });
+
+  // Baidu Webmaster file verification route (works alongside <meta name="baidu-site-verification">)
+  app.get('/baidu_verify_:code.html', (req, res) => {
+    const envVerify = (process.env.BAIDU_SITE_VERIFICATION || '').trim();
+    const rawCode = String(req.params.code || '').trim();
+    if (envVerify && (rawCode === envVerify || rawCode === `codeva-${envVerify}` || `codeva-${rawCode}` === envVerify)) {
+      res.type('text/plain').send(envVerify);
+      return;
+    }
+    res.status(404).send('Not found');
+  });
+
   app.get('/robots.txt', (req, res) => {
     const baseUrl = getBaseUrl(req);
     res
       .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
       .type('text/plain')
-      .send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${baseUrl}/sitemap.xml\n`);
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /admin',
+          'Disallow: /api/',
+          'Disallow: /me',
+          'Disallow: /c/',
+          `Sitemap: ${baseUrl}/sitemap.xml`,
+          `Sitemap: ${baseUrl}/sitemap-baidu.xml`,
+          '',
+        ].join('\n')
+      );
+  });
+
+  // ========================
+  // Baidu Search Indexing Push Helper (http://data.zz.baidu.com/urls)
+  // ========================
+  async function pushUrlsToBaidu(baseUrl: string, urls: string[]): Promise<{
+    ok: boolean;
+    configured: boolean;
+    pushedCount?: number;
+    success?: number;
+    remain?: number;
+    notSameSite?: string[];
+    error?: string;
+  }> {
+    const token = (process.env.BAIDU_PUSH_TOKEN || '').trim();
+    if (!token) {
+      return { ok: false, configured: false, error: 'BAIDU_PUSH_TOKEN not configured' };
+    }
+    const siteHost = (process.env.APP_DOMAIN || '').trim() || new URL(baseUrl).origin;
+    const siteParam = siteHost.startsWith('http') ? siteHost : `https://${siteHost}`;
+    const endpoint = `http://data.zz.baidu.com/urls?site=${encodeURIComponent(siteParam)}&token=${encodeURIComponent(token)}`;
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: urls.join('\n'),
+        signal: AbortSignal.timeout(10000),
+      });
+      const json = (await resp.json()) as {
+        success?: number;
+        remain?: number;
+        not_same_site?: string[];
+        message?: string;
+      };
+      if (!resp.ok) {
+        return { ok: false, configured: true, error: json.message || `HTTP_${resp.status}` };
+      }
+      return {
+        ok: true,
+        configured: true,
+        pushedCount: urls.length,
+        success: json.success ?? 0,
+        remain: json.remain,
+        notSameSite: json.not_same_site,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        configured: true,
+        error: err instanceof Error ? err.message : 'Network error',
+      };
+    }
+  }
+
+  app.get('/api/admin/seo/baidu-status', requireAdmin, (req, res) => {
+    const baseUrl = getBaseUrl(req);
+    const store = ensureStore();
+    const cnCount = store.articles.filter((a) => a.status === 'published' && a.lang === 'zh-CN').length;
+    res.json({
+      verifyConfigured: Boolean((process.env.BAIDU_SITE_VERIFICATION || '').trim()),
+      pushConfigured: Boolean((process.env.BAIDU_PUSH_TOKEN || '').trim()),
+      tongjiConfigured: Boolean((process.env.BAIDU_TONGJI_ID || '').trim()),
+      sitemapUrl: `${baseUrl}/sitemap-baidu.xml`,
+      cnArticleCount: cnCount,
+    });
+  });
+
+  app.post('/api/admin/seo/baidu-push', requireAdmin, async (req, res) => {
+    const store = ensureStore();
+    const baseUrl = getBaseUrl(req);
+    const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+    const cnArticles = store.articles
+      .filter((a) => a.status === 'published' && a.lang === 'zh-CN')
+      .map((a) => `${baseUrl}/article/${encodeURIComponent(a.slug)}`);
+    const allUrls = [
+      `${baseUrl}/`,
+      `${baseUrl}/ziwei`,
+      `${baseUrl}/palm`,
+      `${baseUrl}/compatibility`,
+      `${baseUrl}/daily`,
+      `${baseUrl}/articles`,
+      `${baseUrl}/about`,
+      `${baseUrl}/${bioSlug}`,
+      ...cnArticles,
+    ];
+    const result = await pushUrlsToBaidu(baseUrl, allUrls);
+    res.status(result.ok ? 200 : result.configured ? 502 : 400).json(result);
   });
 
   // ========================
@@ -1732,6 +1888,10 @@ async function startServer() {
 
     store.articles.unshift(article);
     writeStore(store);
+    if (article.status === 'published' && article.lang === 'zh-CN') {
+      const baseUrl = getBaseUrl(req);
+      void pushUrlsToBaidu(baseUrl, [`${baseUrl}/article/${encodeURIComponent(article.slug)}`]);
+    }
     res.status(201).json({ article });
   });
 

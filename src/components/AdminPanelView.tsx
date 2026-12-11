@@ -156,6 +156,16 @@ export function AdminPanelView({
   const [membersData, setMembersData] = useState<AdminMembersData | null>(null);
   const [loadingMembers, setLoadingMembers] = useState(false);
 
+  const [baiduStatus, setBaiduStatus] = useState<{
+    verifyConfigured: boolean;
+    pushConfigured: boolean;
+    tongjiConfigured: boolean;
+    sitemapUrl: string;
+    cnArticleCount: number;
+  } | null>(null);
+  const [baiduPushing, setBaiduPushing] = useState(false);
+  const [baiduPushResult, setBaiduPushResult] = useState<string>('');
+
   const loadMembers = async (activeToken: string) => {
     setLoadingMembers(true);
     try {
@@ -525,7 +535,7 @@ export function AdminPanelView({
   };
 
   const loadAdminData = async (activeToken: string) => {
-    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes, membersRes] = await Promise.all([
+    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes, membersRes, baiduRes] = await Promise.all([
       fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/links'),
       fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
@@ -534,6 +544,7 @@ export function AdminPanelView({
       fetch('/api/admin/bookings', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/trends', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/members', { headers: { Authorization: `Bearer ${activeToken}` } }),
+      fetch('/api/admin/seo/baidu-status', { headers: { Authorization: `Bearer ${activeToken}` } }),
     ]);
     if (artRes.status === 401 || statsRes.status === 401) {
       setToken(null);
@@ -565,6 +576,9 @@ export function AdminPanelView({
     if (membersRes.ok) {
       const mData = (await membersRes.json()) as AdminMembersData;
       setMembersData(mData);
+    }
+    if (baiduRes.ok) {
+      setBaiduStatus(await baiduRes.json());
     }
   };
 
@@ -1127,6 +1141,60 @@ export function AdminPanelView({
                         即時檢索小紅書、Threads、YouTube 最火話題，一鍵生成含對照表的專欄草稿
                       </div>
                     </button>
+
+                    <div className="p-3.5 rounded-xl bg-[#FAF4EA] border border-[#E5D7C1] space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#1E1D1B]">百度收錄與主動推送 (SEO)</span>
+                        <a
+                          href="/sitemap-baidu.xml"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-[#B25749] hover:underline font-mono"
+                        >
+                          /sitemap-baidu.xml
+                        </a>
+                      </div>
+                      <div className="text-[11px] text-[#5C5346]">
+                        站長驗證：{baiduStatus?.verifyConfigured ? '✅ 已配置' : '未配置 (BAIDU_SITE_VERIFICATION)'} ·
+                        主動推送：{baiduStatus?.pushConfigured ? '✅ 已配置' : '未配置 (BAIDU_PUSH_TOKEN)'}
+                      </div>
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          disabled={baiduPushing || !baiduStatus?.pushConfigured}
+                          onClick={async () => {
+                            if (!token) return;
+                            setBaiduPushing(true);
+                            setBaiduPushResult('');
+                            try {
+                              const r = await fetch('/api/admin/seo/baidu-push', {
+                                method: 'POST',
+                                headers: { Authorization: `Bearer ${token}` },
+                              });
+                              const d = (await r.json()) as {
+                                ok?: boolean;
+                                success?: number;
+                                remain?: number;
+                                error?: string;
+                              };
+                              setBaiduPushResult(
+                                d.ok
+                                  ? `推送成功 ${d.success ?? 0} 條（今日剩餘配額 ${d.remain ?? '-'}）`
+                                  : `推送失敗：${d.error || '請檢查 Token'}`
+                              );
+                            } finally {
+                              setBaiduPushing(false);
+                            }
+                          }}
+                          className="h-8 px-3 rounded-lg bg-[#1E1D1B] hover:bg-[#B25749] disabled:opacity-45 text-[#FCFBF8] text-[11px] font-medium cursor-pointer"
+                        >
+                          {baiduPushing ? '推送中…' : '一鍵向百度推送全站 URL'}
+                        </button>
+                        {baiduPushResult && (
+                          <span className="text-[11px] text-[#2E6B49]">{baiduPushResult}</span>
+                        )}
+                      </div>
+                    </div>
 
                     <button
                       type="button"
