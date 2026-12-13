@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   BellRing,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -8,23 +10,28 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Globe,
   KeyRound,
   Loader2,
+  Play,
   RefreshCw,
+  Rss,
+  Save,
   Send,
   Sparkles,
   Trash2,
   Workflow,
-  AlertCircle,
 } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import type {
+  AutoSchedulerConfig,
   AutomationStatus,
   PushTestResult,
   SocialPlatformKey,
   SocialPostBatchRecord,
   SocialPostItem,
   SocialPostThemeKey,
+  SocialPostToneKey,
 } from '../lib/cmsTypes';
 
 interface AgentIntegrationPanelProps {
@@ -41,19 +48,39 @@ const PLATFORM_META: Record<
   SocialPlatformKey,
   { label: string; tag: string; accent: string }
 > = {
-  threads: { label: 'Threads (脆)', tag: '對話互動型', accent: 'text-[#1E1D1B]' },
-  x: { label: 'X (Twitter)', tag: '精煉金句型', accent: 'text-[#1E1D1B]' },
-  xiaohongshu: { label: '小紅書', tag: '圖文筆記型', accent: 'text-[#B25749]' },
-  instagram: { label: 'Instagram', tag: '宋式美學型', accent: 'text-[#7A5D3A]' },
+  threads: { label: 'Threads (脆)', tag: '活人碎念型', accent: 'text-[#1E1D1B]' },
+  x: { label: 'X (Twitter)', tag: '有梗觀察型', accent: 'text-[#1E1D1B]' },
+  xiaohongshu: { label: '小紅書', tag: '普通人安利', accent: 'text-[#B25749]' },
+  instagram: { label: 'Instagram', tag: '日常氛圍型', accent: 'text-[#7A5D3A]' },
 };
 
-const THEME_OPTIONS: Array<{ id: SocialPostThemeKey; label: string; sub: string }> = [
-  { id: 'daily_ganzhi', label: '今日真實干支日籤', sub: '自動抓取當日干支、納音、節氣宜忌' },
-  { id: 'compat_hook', label: '雙人合盤共鳴話題', sub: '切入情侶／曖昧互補與六邊形戰力對比' },
-  { id: 'ziwei_story', label: '紫微主星性格反差', sub: '白話拆解十二宮與主星反差魅力' },
-  { id: 'shensha_viral', label: '神煞與稀有命格科普', sub: '把華蓋／紅鸞／貴人轉譯成天賦洞察' },
-  { id: 'custom', label: '自訂靈感主題', sub: '依下方輸入的自訂切入點客製撰寫' },
+const TONE_OPTIONS: Array<{ id: SocialPostToneKey; label: string; sub: string }> = [
+  { id: 'friend_casual', label: '朋友安利 · 日常碎念', sub: '像朋友順口分享好玩免費網站，零廣告感（推薦）' },
+  { id: 'funny_relatable', label: '幽默吐槽 · 搞笑反差', sub: '打工人／曖昧日常自嘲有梗，容易被轉發 @好友' },
+  { id: 'warm_story', label: '溫暖陪伴 · 深夜聊天', sub: '像好友散步喝茶安撫焦慮，溫柔真誠有溫度' },
 ];
+
+const THEME_OPTIONS: Array<{ id: SocialPostThemeKey; label: string; sub: string }> = [
+  { id: 'daily_ganzhi', label: '今日真實干支日常', sub: '結合當日干支節氣聊今天適合摸魚還是衝' },
+  { id: 'compat_hook', label: '雙人合盤搞笑／暖心日常', sub: '情侶／閨蜜玩六邊形對比圖的真實小插曲' },
+  { id: 'ziwei_story', label: '紫微主星性格反差', sub: '把身邊常見朋友的個性用主星講得超有共鳴' },
+  { id: 'shensha_viral', label: '神煞迷思輕鬆反轉', sub: '吐槽以前總被嚇唬、其實華蓋貴人超可愛' },
+  { id: 'custom', label: '自訂生活靈感', sub: '依下方輸入的生活場景自然展開分享' },
+];
+
+const DEFAULT_SCHEDULER: AutoSchedulerConfig = {
+  enabled: false,
+  runHourUtc8: 8,
+  lang: 'zh-TW',
+  tone: 'friend_casual',
+  generateArticle: true,
+  autoPublishArticle: false,
+  generateSocialPosts: true,
+  autoPushSocial: true,
+  lastRunDate: null,
+  lastRunAt: null,
+  lastRunStatus: '',
+};
 
 export function AgentIntegrationPanel({
   adminToken,
@@ -71,7 +98,7 @@ export function AgentIntegrationPanel({
   const [pushMode, setPushMode] = useState<'booking_sample' | 'custom'>('booking_sample');
   const [customPushTitle, setCustomPushTitle] = useState('🐾 時猫觀象 · 手機推播連線測試');
   const [customPushMsg, setCustomPushMsg] = useState(
-    '這是一則來自後台的測試推播。收到此訊息即代表新預約與自動推文皆可正常送達您的手機。'
+    '這是一則來自後台的測試推播。收到此訊息即代表新預約與每日自動推文皆可正常送達您的手機。'
   );
   const [pushingTest, setPushingTest] = useState(false);
   const [pushTestResult, setPushTestResult] = useState<PushTestResult | null>(null);
@@ -79,6 +106,7 @@ export function AgentIntegrationPanel({
 
   // Auto Social Post Studio state
   const [postLang, setPostLang] = useState<Lang>('zh-TW');
+  const [postTone, setPostTone] = useState<SocialPostToneKey>('friend_casual');
   const [postTheme, setPostTheme] = useState<SocialPostThemeKey>('daily_ganzhi');
   const [customTopic, setCustomTopic] = useState('');
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformKey[]>([
@@ -96,7 +124,24 @@ export function AgentIntegrationPanel({
   const [pushingPostKey, setPushingPostKey] = useState<string | null>(null);
   const [postPushFeedback, setPostPushFeedback] = useState<PushTestResult | null>(null);
 
+  // Built-in SEO & Daily Scheduler state
+  const [schedulerForm, setSchedulerForm] = useState<AutoSchedulerConfig>(
+    status?.scheduler || DEFAULT_SCHEDULER
+  );
+  const [savingScheduler, setSavingScheduler] = useState(false);
+  const [schedulerSavedMsg, setSchedulerSavedMsg] = useState('');
+  const [runningDailyNow, setRunningDailyNow] = useState(false);
+  const [dailyRunMsg, setDailyRunMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pushingIndexNow, setPushingIndexNow] = useState(false);
+  const [indexNowFeedback, setIndexNowFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://shimaolab.com';
+
+  useEffect(() => {
+    if (status?.scheduler) {
+      setSchedulerForm(status.scheduler);
+    }
+  }, [status?.scheduler]);
 
   const loadSavedBatches = async () => {
     if (!adminToken) return;
@@ -188,6 +233,7 @@ export function AgentIntegrationPanel({
         },
         body: JSON.stringify({
           lang: postLang,
+          tone: postTone,
           theme: postTheme,
           customTopic,
           platforms: selectedPlatforms,
@@ -261,9 +307,98 @@ export function AgentIntegrationPanel({
     }
   };
 
+  const handlePushIndexNow = async () => {
+    if (!adminToken || pushingIndexNow) return;
+    setPushingIndexNow(true);
+    setIndexNowFeedback(null);
+    try {
+      const res = await fetch('/api/admin/seo/indexnow-push', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json()) as {
+        result?: { ok: boolean; message: string };
+      };
+      if (data.result) {
+        setIndexNowFeedback({ ok: data.result.ok, text: data.result.message });
+      }
+      onRefresh();
+    } catch {
+      setIndexNowFeedback({ ok: false, text: 'IndexNow 推送請求失敗' });
+    } finally {
+      setPushingIndexNow(false);
+    }
+  };
+
+  const handleSaveScheduler = async () => {
+    if (!adminToken || savingScheduler) return;
+    setSavingScheduler(true);
+    setSchedulerSavedMsg('');
+    try {
+      const res = await fetch('/api/admin/automation/scheduler', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(schedulerForm),
+      });
+      if (res.ok) {
+        setSchedulerSavedMsg(
+          schedulerForm.enabled
+            ? `已開啟！每天 ${String(schedulerForm.runHourUtc8).padStart(2, '0')}:00 (UTC+8) 將自動執行`
+            : '已儲存（目前為關閉狀態）'
+        );
+        onRefresh();
+      }
+    } finally {
+      setSavingScheduler(false);
+    }
+  };
+
+  const handleRunDailySchedulerNow = async () => {
+    if (!adminToken || runningDailyNow) return;
+    setRunningDailyNow(true);
+    setDailyRunMsg(null);
+    try {
+      // Save latest toggle choices first so the run reflects current checkboxes
+      await fetch('/api/admin/automation/scheduler', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(schedulerForm),
+      });
+      const res = await fetch('/api/admin/automation/scheduler/run-now', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        summary?: string;
+        batches?: SocialPostBatchRecord[];
+        batch?: SocialPostBatchRecord | null;
+      };
+      setDailyRunMsg({
+        ok: Boolean(data.ok),
+        text: data.summary || (data.ok ? '試跑完成' : '執行失敗'),
+      });
+      if (Array.isArray(data.batches)) {
+        setBatches(data.batches);
+        if (data.batch?.id) setActiveBatchId(data.batch.id);
+      }
+      onRefresh();
+    } catch {
+      setDailyRunMsg({ ok: false, text: '無法連線至排程執行介面' });
+    } finally {
+      setRunningDailyNow(false);
+    }
+  };
+
   const formatPostCopyText = (item: SocialPostItem) => {
     const tags = item.hashtags.map((h) => `#${h}`).join(' ');
-    return [item.title, '', item.body, item.ctaLine ? `\n${item.ctaLine}` : '', tags ? `\n${tags}` : '']
+    return [item.title, '', item.body, tags ? `\n${tags}` : '']
       .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
       .join('\n')
       .trim();
@@ -272,7 +407,7 @@ export function AgentIntegrationPanel({
   // Optional n8n daily cron workflow that calls our own server-side /api/automation/generate-posts
   const n8nDailyPostWorkflowJson = JSON.stringify(
     {
-      name: '時猫觀象 · 每日 08:30 自動生產多平台推文並推送手機',
+      name: '時猫觀象 · 每日 08:30 自動生產自然風多平台推文並推送手機',
       nodes: [
         {
           parameters: {
@@ -302,12 +437,13 @@ export function AgentIntegrationPanel({
             jsonBody: JSON.stringify({
               lang: 'zh-TW',
               theme: 'daily_ganzhi',
+              tone: 'friend_casual',
               platforms: ['threads', 'x', 'xiaohongshu', 'instagram'],
               autoPush: true,
             }),
           },
           id: 'generate-and-push',
-          name: '一鍵生成今日干支推文並推送手機',
+          name: '一鍵生成今日自然風推文並推送手機',
           type: 'n8n-nodes-base.httpRequest',
           typeVersion: 4.2,
           position: [520, 300],
@@ -315,7 +451,7 @@ export function AgentIntegrationPanel({
       ],
       connections: {
         '每日 08:30 觸發': {
-          main: [[{ node: '一鍵生成今日干支推文並推送手機', type: 'main', index: 0 }]],
+          main: [[{ node: '一鍵生成今日自然風推文並推送手機', type: 'main', index: 0 }]],
         },
       },
       settings: { timezone: 'Asia/Taipei' },
@@ -336,6 +472,13 @@ export function AgentIntegrationPanel({
     URL.revokeObjectURL(url);
   };
 
+  const rssFeeds = [
+    { id: 'rss-all', label: '全語系總源', url: `${baseUrl}/rss.xml` },
+    { id: 'rss-tw', label: '繁體中文 RSS', url: `${baseUrl}/rss-tw.xml` },
+    { id: 'rss-cn', label: '簡體中文 RSS', url: `${baseUrl}/rss-cn.xml` },
+    { id: 'rss-jp', label: '日文 RSS', url: `${baseUrl}/rss-jp.xml` },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Top 4 Live Connection Cards */}
@@ -355,7 +498,7 @@ export function AgentIntegrationPanel({
             TELEGRAM_BOT_TOKEN + CHAT_ID
           </div>
           <p className="text-xs text-[#6A655D] leading-relaxed">
-            免架 n8n，伺服器直接把新預約與自動生成的每日推文推到你的 Telegram 手機端。
+            免架 n8n，伺服器直接把新預約與每日自動推文推到您的 Telegram 手機端。
           </p>
         </div>
 
@@ -374,13 +517,13 @@ export function AgentIntegrationPanel({
             N8N_BOOKING_WEBHOOK_URL
           </div>
           <p className="text-xs text-[#6A655D] leading-relaxed">
-            可填 n8n、Discord、飛書或企業微信 Webhook，新預約與推文一鍵觸發通知。
+            相容 n8n、Discord、飛書或企業微信 Webhook，新預約與推文一鍵通知。
           </p>
         </div>
 
         <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[#6A655D]">站內自動推文引擎（Gemini）</span>
+            <span className="text-xs text-[#6A655D]">站內自動推文與專欄引擎</span>
             <span
               className={`text-xs font-medium ${
                 status?.geminiConfigured ? 'text-[#2E7D5B]' : 'text-[#B25749]'
@@ -390,29 +533,31 @@ export function AgentIntegrationPanel({
             </span>
           </div>
           <div className="text-sm font-serif font-semibold text-[#1E1D1B]">
-            真實干支 × 多平台推文工坊
+            去廣告活人語感 × 真實干支
           </div>
           <p className="text-xs text-[#6A655D] leading-relaxed">
-            免裝 Dify，直接依今日真實曆法干支一鍵產出 Threads、X、小紅書、IG 貼文。
+            免裝 Dify，直接像朋友聊天一樣產出親民、暖心或搞笑的多平台分享貼文。
           </p>
         </div>
 
         <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[#6A655D]">外部排程入站密鑰</span>
+            <span className="text-xs text-[#6A655D]">站內每日全自動排程</span>
             <span
               className={`text-xs font-medium ${
-                status?.configured ? 'text-[#2E7D5B]' : 'text-[#9A9389]'
+                schedulerForm.enabled ? 'text-[#2E7D5B]' : 'text-[#9A9389]'
               }`}
             >
-              {status?.configured ? `已啟用 (${status.keyPrefix})` : '未產生（可選）'}
+              {schedulerForm.enabled
+                ? `已開啟 (${String(schedulerForm.runHourUtc8).padStart(2, '0')}:00)`
+                : '尚未開啟'}
             </span>
           </div>
           <div className="text-sm font-serif font-semibold text-[#1E1D1B]">
-            X-API-Key（可選配定時任務）
+            RSS ＋ IndexNow ＋ 每日生稿
           </div>
           <p className="text-xs text-[#6A655D] leading-relaxed">
-            若之後想用 n8n 或 Cron 每天早上自動觸發生成推文，才需要此密鑰。
+            開啟後每天自動寫專欄、推搜尋引擎、生成推文包送到手機，零手動維運。
           </p>
         </div>
       </div>
@@ -426,20 +571,18 @@ export function AgentIntegrationPanel({
               <span>1. 即時推播測試台（Telegram 直推 ＋ Webhook）</span>
             </h2>
             <p className="text-xs text-[#6A655D]">
-              立即發送一則真實推播到已設定的管道，驗證客戶提交預約單或推文生成時能否秒收通知。
+              立即發送一則真實推播到已設定的管道，驗證客戶提交預約單或每日推文生成時能否秒收通知。
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className="h-9 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] text-xs text-[#1E1D1B] hover:bg-[#EDE8DF] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>重新檢查狀態</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="h-9 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] text-xs text-[#1E1D1B] hover:bg-[#EDE8DF] inline-flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>重新檢查狀態</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -589,26 +732,26 @@ export function AgentIntegrationPanel({
         )}
       </section>
 
-      {/* SECTION 2: One-Click Auto Social Post Generator Studio */}
+      {/* SECTION 2: One-Click Natural Social Post Generator Studio */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
           <div className="space-y-1">
             <h2 className="text-base font-serif font-semibold text-[#1E1D1B] inline-flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#B25749]" />
-              <span>2. 一鍵自動推文生產工坊（Threads · X · 小紅書 · Instagram）</span>
+              <span>2. 自動推文生產工坊（去廣告 · 朋友推薦口吻）</span>
             </h2>
             <p className="text-xs text-[#6A655D]">
-              自動讀取今日真實公曆／農曆干支與節氣，直接產出符合各平台語感的爆款推文與配圖建議，並支援一鍵推送到手機方便發布。
+              結合今日真實干支與普通人生活視角，自動生成親民、暖心或搞笑的活人貼文（把工具推薦自然放在留言區，完全不像硬廣告）。
             </p>
           </div>
           {batches.length > 0 && (
             <div className="text-xs text-[#6A655D] shrink-0">
-              已保存 <span className="font-mono text-[#1E1D1B]">{batches.length}</span> 組歷史推文包
+              已保存 <span className="font-mono text-[#1E1D1B]">{batches.length}</span> 組推文包
             </div>
           )}
         </div>
 
-        {/* Controls Grid */}
+        {/* Language & Platforms */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-4 space-y-2">
             <label className="text-xs font-medium text-[#4A463F]">1. 推文語系</label>
@@ -661,9 +804,34 @@ export function AgentIntegrationPanel({
           </div>
         </div>
 
+        {/* Tone Picker (Anti-Ad Natural Voice) */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-[#4A463F]">3. 說話語氣（去廣告活人風格）</label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {TONE_OPTIONS.map((opt) => {
+              const active = postTone === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPostTone(opt.id)}
+                  className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#FDECE9]/55 border-[#B25749] text-[#1E1D1B]'
+                      : 'bg-[#F6F3EC]/60 border-[#DFD9CE] text-[#4A463F] hover:border-[#B25749]/50'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{opt.label}</div>
+                  <div className="text-[11px] text-[#6A655D] mt-0.5 leading-snug">{opt.sub}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Theme Picker */}
         <div className="space-y-2">
-          <label className="text-xs font-medium text-[#4A463F]">3. 內容切入方向</label>
+          <label className="text-xs font-medium text-[#4A463F]">4. 日常切入話題</label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             {THEME_OPTIONS.map((opt) => {
               const active = postTheme === opt.id;
@@ -690,13 +858,13 @@ export function AgentIntegrationPanel({
         <div className="flex flex-col md:flex-row md:items-end gap-3">
           <div className="flex-1 space-y-1">
             <label className="text-xs font-medium text-[#4A463F]">
-              補充靈感／想推的賣點（選填）
+              補充日常靈感／生活情境（選填）
             </label>
             <input
               type="text"
               value={customTopic}
               onChange={(e) => setCustomTopic(e.target.value)}
-              placeholder="例如：今天想多強調「雙人六邊形戰力對比圖」，引導情侶互相 tag 來測合盤…"
+              placeholder="例如：週一不想上班摸魚測了一下跟同事的合盤，結果發現他居然剋我財庫笑死…"
               className="w-full h-10 px-3.5 rounded-xl border border-[#CFC7BA] bg-white text-xs text-[#1E1D1B]"
             />
           </div>
@@ -708,7 +876,7 @@ export function AgentIntegrationPanel({
               onChange={(e) => setAutoPushAfterGen(e.target.checked)}
               className="accent-[#B25749]"
             />
-            <span>生成後自動推送到手機</span>
+            <span>生成後自動推到手機</span>
           </label>
 
           <button
@@ -722,7 +890,7 @@ export function AgentIntegrationPanel({
             ) : (
               <Sparkles className="w-4 h-4" />
             )}
-            <span>{generatingPosts ? '正在結合今日干支生成推文…' : '立即生成多平台推文'}</span>
+            <span>{generatingPosts ? '正在生成自然風推文…' : '立即生成多平台推文'}</span>
           </button>
         </div>
 
@@ -784,6 +952,11 @@ export function AgentIntegrationPanel({
                   <span className="font-mono text-[#B25749] font-medium">{activeBatch.date}</span>
                   <span className="text-[#CFC7BA]">·</span>
                   <span className="font-serif font-semibold text-[#1E1D1B]">{activeBatch.dayGanZhi}</span>
+                  {activeBatch.tone && (
+                    <span className="text-[11px] text-[#7A5D3A] bg-[#FAF4EA] border border-[#E5D7C1] px-2 py-0.5 rounded">
+                      {TONE_OPTIONS.find((t) => t.id === activeBatch.tone)?.label.split(' · ')[0] || activeBatch.tone}
+                    </span>
+                  )}
                   {activeBatch.pushedAt && (
                     <span className="text-[11px] text-[#2E7D5B] bg-[#EAF4EE] px-2 py-0.5 rounded">
                       已推送手機
@@ -821,6 +994,7 @@ export function AgentIntegrationPanel({
               {activeBatch.posts.map((post, idx) => {
                 const meta = PLATFORM_META[post.platform] || PLATFORM_META.threads;
                 const copyId = `post-${activeBatch.id}-${post.platform}-${idx}`;
+                const ctaCopyId = `cta-${activeBatch.id}-${post.platform}-${idx}`;
                 const fullCopy = formatPostCopyText(post);
                 const pushKey = `${activeBatch.id}:${post.platform}`;
                 return (
@@ -862,7 +1036,7 @@ export function AgentIntegrationPanel({
                             ) : (
                               <Copy className="w-3 h-3" />
                             )}
-                            <span>{copiedId === copyId ? '已複製' : '複製全文'}</span>
+                            <span>{copiedId === copyId ? '已複製' : '複製正文'}</span>
                           </button>
                         </div>
                       </div>
@@ -873,7 +1047,7 @@ export function AgentIntegrationPanel({
 
                       {post.hook && (
                         <div className="text-[11px] text-[#9A3327] bg-[#FDECE9]/60 border border-[#E8C5BE] rounded-lg px-2.5 py-1.5">
-                          吸睛開場：{post.hook}
+                          自然開場：{post.hook}
                         </div>
                       )}
 
@@ -882,9 +1056,19 @@ export function AgentIntegrationPanel({
                       </div>
 
                       {post.ctaLine && (
-                        <div className="text-[11px] text-[#4A463F]">
-                          <span className="font-medium text-[#7A5D3A]">導流短句：</span>
-                          {post.ctaLine}
+                        <div className="flex items-start justify-between gap-2 text-[11px] bg-[#FAF4EA]/85 border border-[#E5D7C1] rounded-lg px-2.5 py-2 text-[#4A463F]">
+                          <div>
+                            <span className="font-medium text-[#7A5D3A]">置頂留言推薦句（不硬廣）：</span>
+                            {post.ctaLine}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(ctaCopyId, post.ctaLine)}
+                            className="text-[#7A5D3A] hover:text-[#B25749] shrink-0 cursor-pointer"
+                            title="複製留言句"
+                          >
+                            {copiedId === ctaCopyId ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
                         </div>
                       )}
 
@@ -901,7 +1085,7 @@ export function AgentIntegrationPanel({
 
                     {post.visualCue && (
                       <div className="pt-2 border-t border-[#E5DFD5] text-[11px] text-[#6A655D]">
-                        <span className="font-medium text-[#1E1D1B]">配圖建議：</span>
+                        <span className="font-medium text-[#1E1D1B]">日常配圖建議：</span>
                         {post.visualCue}
                       </div>
                     )}
@@ -914,13 +1098,302 @@ export function AgentIntegrationPanel({
           <div className="rounded-xl border border-dashed border-[#CFC7BA] bg-[#F6F3EC]/45 py-8 px-4 text-center space-y-1.5">
             <div className="text-xs font-medium text-[#4A463F]">尚未生成推文包</div>
             <p className="text-[11px] text-[#6A655D]">
-              點擊上方「立即生成多平台推文」，系統會依今日真實干支與節氣，一次為您產出 Threads、X、小紅書、IG 文案。
+              選好語氣（推薦「朋友安利」或「幽默吐槽」），點擊「立即生成多平台推文」，即可獲得完全不像廣告的自然貼文。
             </p>
           </div>
         )}
       </section>
 
-      {/* SECTION 3: Optional Advanced n8n / Cron Scheduling & API Key */}
+      {/* SECTION 3: Built-In Zero-Touch SEO Automation (RSS + IndexNow + Daily Scheduler) */}
+      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-serif font-semibold text-[#1E1D1B] inline-flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-[#B25749]" />
+              <span>3. 全自動 SEO 引擎（RSS 外鏈分發 · IndexNow 秒推 · 每日定時排程）</span>
+            </h2>
+            <p className="text-xs text-[#6A655D]">
+              免裝 n8n 也能讓網站每天定時自己寫專欄、通知搜尋引擎收錄、生成日常推文並推到手機；外部平台只要綁一次 RSS 即可自動同步。
+            </p>
+          </div>
+        </div>
+
+        {/* RSS Syndication + IndexNow Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* RSS 2.0 Feeds */}
+          <div className="rounded-xl border border-[#E5DFD5] bg-[#F6F3EC]/60 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[#1E1D1B] inline-flex items-center gap-1.5">
+                <Rss className="w-3.5 h-3.5 text-[#B25749]" />
+                <span>標準 RSS 2.0 自動分發源（綁定 Pinterest / Buffer / Postiz / Blogger）</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {rssFeeds.map((feed) => (
+                <div
+                  key={feed.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FCFBF8] border border-[#E8E2D7] text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-medium text-[#1E1D1B] mr-2">{feed.label}</span>
+                    <span className="font-mono text-[11px] text-[#6A655D] break-all">{feed.url}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => copyText(feed.id, feed.url)}
+                      className="h-7 px-2.5 rounded border border-[#CFC7BA] bg-[#F6F3EC] text-[11px] text-[#1E1D1B] hover:border-[#B25749] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === feed.id ? <Check className="w-3 h-3 text-[#2E7D5B]" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedId === feed.id ? '已複製' : '複製'}</span>
+                    </button>
+                    <a
+                      href={feed.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-7 px-2 rounded border border-[#DFD9CE] text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center"
+                      title="開啟預覽"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* IndexNow Instant Search Engine Ping */}
+          <div className="rounded-xl border border-[#E5DFD5] bg-[#F6F3EC]/60 p-4 flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#1E1D1B] inline-flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[#2E7D5B]" />
+                  <span>IndexNow 搜尋引擎秒推（Bing / Yandex / Naver）</span>
+                </div>
+                <span className="text-[11px] text-[#2E7D5B] bg-[#EAF4EE] px-2 py-0.5 rounded font-medium">
+                  發文時自動觸發
+                </span>
+              </div>
+              <p className="text-xs text-[#6A655D] leading-relaxed">
+                每當站內發布新文章時，伺服器會自動向 IndexNow 推送最新網址加速收錄，並自動提供驗證檔：
+              </p>
+              {status?.indexNowKey && (
+                <div className="px-3 py-2 rounded-lg bg-[#FCFBF8] border border-[#E8E2D7] text-[11px] font-mono text-[#4A463F] break-all">
+                  {baseUrl}/{status.indexNowKey}.txt
+                </div>
+              )}
+              {status?.lastIndexNowStatus && (
+                <div className="text-[11px] text-[#6A655D]">
+                  最近狀態：{status.lastIndexNowStatus}
+                  {status.lastIndexNowAt ? `（${new Date(status.lastIndexNowAt).toLocaleString()}）` : ''}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handlePushIndexNow}
+                disabled={pushingIndexNow}
+                className="h-9 px-4 rounded-xl bg-[#1E1D1B] hover:bg-[#B25749] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {pushingIndexNow ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
+                <span>{pushingIndexNow ? '推送中…' : '立即推送全站公開頁面至 IndexNow'}</span>
+              </button>
+              {indexNowFeedback && (
+                <div className={`text-[11px] ${indexNowFeedback.ok ? 'text-[#2E7D5B]' : 'text-[#8C6A3A]'}`}>
+                  {indexNowFeedback.text}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Built-In Daily Auto-Scheduler Config Card */}
+        <div className="rounded-xl border border-[#DFD9CE] bg-[#FAF7F2] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-sm font-serif font-semibold text-[#1E1D1B]">
+                站內每日全自動排程開關（免 n8n · 伺服器自動跑）
+              </div>
+              <p className="text-xs text-[#6A655D]">
+                每天固定時間（台北／上海時間 UTC+8）自動執行，無須人工值守。
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={schedulerForm.enabled}
+                onChange={(e) => setSchedulerForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+                className="w-4 h-4 accent-[#B25749]"
+              />
+              <span className="text-xs font-medium text-[#1E1D1B]">
+                {schedulerForm.enabled ? '排程已開啟' : '啟用每日自動排程'}
+              </span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-[#6A655D]">每日執行時間（UTC+8）</label>
+              <select
+                value={schedulerForm.runHourUtc8}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, runHourUtc8: Number(e.target.value) }))
+                }
+                className="w-full h-10 px-3 rounded-xl border border-[#CFC7BA] bg-white text-xs text-[#1E1D1B]"
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    每天 {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-[#6A655D]">每日自動生成語系</label>
+              <select
+                value={schedulerForm.lang}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, lang: e.target.value as Lang }))
+                }
+                className="w-full h-10 px-3 rounded-xl border border-[#CFC7BA] bg-white text-xs text-[#1E1D1B]"
+              >
+                <option value="zh-TW">繁體中文（台灣／港澳）</option>
+                <option value="zh-CN">简体中文（中国大陆）</option>
+                <option value="ja-JP">日本語（日本市場）</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-[#6A655D]">自動推文語氣</label>
+              <select
+                value={schedulerForm.tone}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({
+                    ...prev,
+                    tone: e.target.value as SocialPostToneKey,
+                  }))
+                }
+                className="w-full h-10 px-3 rounded-xl border border-[#CFC7BA] bg-white text-xs text-[#1E1D1B]"
+              >
+                <option value="friend_casual">朋友安利 · 日常碎念（最自然）</option>
+                <option value="funny_relatable">幽默吐槽 · 搞笑反差</option>
+                <option value="warm_story">溫暖陪伴 · 深夜聊天</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-[#3F3C36]">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FCFBF8] border border-[#E8E2D7] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={schedulerForm.generateArticle}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, generateArticle: e.target.checked }))
+                }
+                className="mt-0.5 accent-[#B25749]"
+              />
+              <div>
+                <div className="font-medium text-[#1E1D1B]">自動撰寫今日干支 SEO 專欄</div>
+                <div className="text-[11px] text-[#6A655D]">依當日真實干支節氣生成 1000 字長尾 SEO 文章</div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FCFBF8] border border-[#E8E2D7] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={schedulerForm.autoPublishArticle}
+                disabled={!schedulerForm.generateArticle}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, autoPublishArticle: e.target.checked }))
+                }
+                className="mt-0.5 accent-[#B25749]"
+              />
+              <div className={!schedulerForm.generateArticle ? 'opacity-50' : ''}>
+                <div className="font-medium text-[#1E1D1B]">寫完直接公開發布 ＋ 自動推 IndexNow / RSS</div>
+                <div className="text-[11px] text-[#6A655D]">不勾選時會先進草稿箱等您審閱後再發布</div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FCFBF8] border border-[#E8E2D7] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={schedulerForm.generateSocialPosts}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, generateSocialPosts: e.target.checked }))
+                }
+                className="mt-0.5 accent-[#B25749]"
+              />
+              <div>
+                <div className="font-medium text-[#1E1D1B]">自動生成 4 平台日常風推文包</div>
+                <div className="text-[11px] text-[#6A655D]">同步產出 Threads、X、小紅書、IG 非廣告感分享文</div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FCFBF8] border border-[#E8E2D7] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={schedulerForm.autoPushSocial}
+                disabled={!schedulerForm.generateSocialPosts}
+                onChange={(e) =>
+                  setSchedulerForm((prev) => ({ ...prev, autoPushSocial: e.target.checked }))
+                }
+                className="mt-0.5 accent-[#B25749]"
+              />
+              <div className={!schedulerForm.generateSocialPosts ? 'opacity-50' : ''}>
+                <div className="font-medium text-[#1E1D1B]">生成後自動推播到手機（Telegram / Webhook）</div>
+                <div className="text-[11px] text-[#6A655D]">每天早上直接滑手機 2 分鐘複製貼上發布</div>
+              </div>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveScheduler}
+                disabled={savingScheduler}
+                className="h-9 px-4 rounded-xl bg-[#1E1D1B] hover:bg-[#32302C] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {savingScheduler ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>儲存排程設定</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRunDailySchedulerNow}
+                disabled={runningDailyNow}
+                className="h-9 px-4 rounded-xl bg-[#B25749] hover:bg-[#9B483B] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {runningDailyNow ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                <span>{runningDailyNow ? '正在執行完整每日流程…' : '立即試跑一次每日排程'}</span>
+              </button>
+            </div>
+            {schedulerSavedMsg && (
+              <span className="text-xs text-[#2E7D5B]">{schedulerSavedMsg}</span>
+            )}
+          </div>
+
+          {(dailyRunMsg || schedulerForm.lastRunStatus) && (
+            <div
+              className={`p-3 rounded-xl border text-xs ${
+                dailyRunMsg
+                  ? dailyRunMsg.ok
+                    ? 'bg-[#EAF4EE] border-[#BBDAC6] text-[#235E44]'
+                    : 'bg-[#FDF2F0] border-[#E6B8AF] text-[#9A3327]'
+                  : 'bg-[#FCFBF8] border-[#E8E2D7] text-[#4A463F]'
+              }`}
+            >
+              {dailyRunMsg
+                ? dailyRunMsg.text
+                : `上次執行（${schedulerForm.lastRunAt ? new Date(schedulerForm.lastRunAt).toLocaleString() : schedulerForm.lastRunDate}）：${schedulerForm.lastRunStatus}`}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* SECTION 4: Optional Advanced n8n & API Key */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden">
         <button
           type="button"
@@ -930,10 +1403,10 @@ export function AgentIntegrationPanel({
           <div className="space-y-0.5">
             <div className="text-sm font-serif font-semibold text-[#1E1D1B] inline-flex items-center gap-2">
               <Workflow className="w-4 h-4 text-[#6B8874]" />
-              <span>進階設定：定時全自動排程（n8n / API 密鑰，可選）</span>
+              <span>進階選項：外部 n8n API 密鑰與接口（選配）</span>
             </div>
             <p className="text-xs text-[#6A655D]">
-              若想每天早上 08:30 自動觸發推文生產並推到手機，或串接外部排程時再展開設定。
+              若同時要串接外部 n8n 或自訂腳本呼叫本站，才需展開產生 X-API-Key。
             </p>
           </div>
           {showAdvancedN8n ? (
@@ -945,7 +1418,6 @@ export function AgentIntegrationPanel({
 
         {showAdvancedN8n && (
           <div className="px-5 sm:px-6 pb-6 pt-2 border-t border-[#EDE8DF] space-y-5">
-            {/* API Key Management */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="text-xs font-medium text-[#1E1D1B] inline-flex items-center gap-1.5">
@@ -1001,7 +1473,6 @@ export function AgentIntegrationPanel({
               </div>
             )}
 
-            {/* Endpoints */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
               {[
                 {
@@ -1009,7 +1480,7 @@ export function AgentIntegrationPanel({
                   method: 'POST',
                   label: '定時自動推文＋推播接口',
                   url: `${baseUrl}/api/automation/generate-posts`,
-                  hint: '單一請求完成今日干支推文生成並推到 Telegram / Webhook',
+                  hint: '單一請求完成今日自然風推文生成並推到手機',
                 },
                 {
                   id: 'ep-brief',
@@ -1023,7 +1494,7 @@ export function AgentIntegrationPanel({
                   method: 'POST',
                   label: 'SEO 專欄自動寫入草稿箱',
                   url: `${baseUrl}/api/automation/articles`,
-                  hint: '傳入文章 JSON 寫入草稿箱或直接發布並更新 sitemap',
+                  hint: '寫入草稿箱或直接發布（發布時自動觸發 IndexNow）',
                 },
               ].map((ep) => (
                 <div
@@ -1050,14 +1521,13 @@ export function AgentIntegrationPanel({
               ))}
             </div>
 
-            {/* One-Click Download Minimal n8n Daily Auto-Post Workflow */}
             <div className="p-4 rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="text-xs font-medium text-[#1E1D1B]">
                   下載極簡版 n8n 每日定時推文工作流（只需 2 個節點）
                 </div>
                 <p className="text-[11px] text-[#6A655D]">
-                  不需要在 n8n 寫複雜 Prompt，直接排程呼叫本站接口即可自動生成今日干支推文並推送手機。
+                  直接排程呼叫本站接口生成朋友推薦風推文並推送手機。
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">

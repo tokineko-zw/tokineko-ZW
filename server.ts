@@ -19,6 +19,7 @@ import {
   SEO_LANGS,
 } from './server/seoPages';
 import type {
+  AutoSchedulerConfig,
   AutomationStatus,
   BioAnalyticsData,
   BioLinkItem,
@@ -34,6 +35,7 @@ import type {
   PalmHandSide,
   SiteSettings,
   SocialPostBatchRecord,
+  SocialPostToneKey,
   TrendDomainKey,
   TrendReportRecord,
   UnlockCodeItem,
@@ -44,8 +46,10 @@ import {
   scanSocialMetaphysicsTrends,
 } from './server/trendRadarService';
 import {
+  buildDailyAstronomicalContext,
   dispatchPushNotification,
   formatSocialBatchForPush,
+  generateDailySeoArticle,
   generateDailySocialPosts,
   isTelegramConfigured,
   sanitizeSocialPostInput,
@@ -78,6 +82,12 @@ interface StoredAutomationConfig {
   totalPublished: number;
 }
 
+interface StoredSeoAutoConfig {
+  indexNowKey: string;
+  lastIndexNowAt: string | null;
+  lastIndexNowStatus: string;
+}
+
 interface CmsStoreData {
   seedVersion?: number;
   adminHash: StoredAdminHash | null;
@@ -90,9 +100,35 @@ interface CmsStoreData {
   bookings: ConsultationBooking[];
   trendReports: TrendReportRecord[];
   socialPosts: SocialPostBatchRecord[];
+  seoAuto: StoredSeoAutoConfig;
+  scheduler: AutoSchedulerConfig;
 }
 
 const CURRENT_SEED_VERSION = 3;
+
+function createDefaultSeoAuto(): StoredSeoAutoConfig {
+  return {
+    indexNowKey: crypto.randomBytes(16).toString('hex'),
+    lastIndexNowAt: null,
+    lastIndexNowStatus: '',
+  };
+}
+
+function createDefaultScheduler(): AutoSchedulerConfig {
+  return {
+    enabled: false,
+    runHourUtc8: 8,
+    lang: 'zh-TW',
+    tone: 'friend_casual',
+    generateArticle: true,
+    autoPublishArticle: false,
+    generateSocialPosts: true,
+    autoPushSocial: true,
+    lastRunDate: null,
+    lastRunAt: null,
+    lastRunStatus: '',
+  };
+}
 
 function createEmptyAutomation(): StoredAutomationConfig {
   return {
@@ -461,6 +497,8 @@ function ensureStore(): CmsStoreData {
       bookings: [],
       trendReports: [],
       socialPosts: [],
+      seoAuto: createDefaultSeoAuto(),
+      scheduler: createDefaultScheduler(),
     };
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
@@ -478,6 +516,13 @@ function ensureStore(): CmsStoreData {
       if (newSeeds.length > 0) {
         articles = [...newSeeds, ...articles];
       }
+      shouldPersistMigration = true;
+    }
+
+    const seoAuto: StoredSeoAutoConfig = parsed.seoAuto?.indexNowKey
+      ? { ...createDefaultSeoAuto(), ...parsed.seoAuto }
+      : createDefaultSeoAuto();
+    if (!parsed.seoAuto?.indexNowKey) {
       shouldPersistMigration = true;
     }
 
@@ -511,6 +556,10 @@ function ensureStore(): CmsStoreData {
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       trendReports: Array.isArray(parsed.trendReports) ? parsed.trendReports : [],
       socialPosts: Array.isArray(parsed.socialPosts) ? parsed.socialPosts : [],
+      seoAuto,
+      scheduler: parsed.scheduler
+        ? { ...createDefaultScheduler(), ...parsed.scheduler }
+        : createDefaultScheduler(),
     };
 
     if (shouldPersistMigration) {
@@ -530,6 +579,8 @@ function ensureStore(): CmsStoreData {
       bookings: [],
       trendReports: [],
       socialPosts: [],
+      seoAuto: createDefaultSeoAuto(),
+      scheduler: createDefaultScheduler(),
     };
   }
 }
@@ -1689,6 +1740,141 @@ async function startServer() {
       .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`);
   });
 
+  // Standard Multi-Language RSS 2.0 Feeds for Pinterest / Buffer / Postiz / n8n / Blogger auto-syndication
+  const serveRssFeed = (req: Request, res: Response, forcedLang?: Lang) => {
+    const store = ensureStore();
+    const baseUrl = getBaseUrl(req);
+    const queryLang = typeof req.query.lang === 'string' ? req.query.lang.trim() : '';
+    const filterLang: Lang | null =
+      forcedLang ||
+      (queryLang === 'zh-TW' || queryLang === 'zh-CN' || queryLang === 'ja-JP' ? queryLang : null);
+
+    const items = store.articles
+      .filter((a) => a.status === 'published' && (!filterLang || a.lang === filterLang))
+      .slice(0, 40);
+
+    const feedTitle =
+      filterLang === 'ja-JP'
+        ? '時猫観象 TOKINEKO — 四柱推命 × 紫微斗数コラム'
+        : filterLang === 'zh-CN'
+          ? '时猫观象 TOKINEKO — 每日干支与命理科普专栏'
+          : '時猫觀象 TOKINEKO — 每日干支與八字紫微專欄';
+    const feedLang = filterLang === 'ja-JP' ? 'ja' : filterLang === 'zh-CN' ? 'zh-CN' : 'zh-TW';
+    const selfUrl = `${baseUrl}${req.originalUrl}`;
+
+    const itemsXml = items
+      .map((a) => {
+        const articlePath = localizedPath(a.lang, `/article/${encodeURIComponent(a.slug)}`);
+        const link = `${baseUrl}${articlePath}`;
+        const pubDate = new Date(a.createdAt || a.updatedAt).toUTCString();
+        const desc = a.seoDescription || a.excerpt || a.content.slice(0, 220);
+        return [
+          '  <item>',
+          `    <title>${escapeXml(a.title)}</title>`,
+          `    <link>${escapeXml(link)}</link>`,
+          `    <guid isPermaLink="true">${escapeXml(link)}</guid>`,
+          `    <pubDate>${escapeXml(pubDate)}</pubDate>`,
+          `    <category>${escapeXml(a.category || '觀象專欄')}</category>`,
+          `    <description>${escapeXml(desc)}</description>`,
+          '  </item>',
+        ].join('\n');
+      })
+      .join('\n');
+
+    const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>${escapeXml(feedTitle)}</title>
+  <link>${escapeXml(baseUrl)}</link>
+  <description>${escapeXml(store.settings.brandSub || '子平八字 × 紫微斗數合參 · 每日觀象專欄')}</description>
+  <language>${feedLang}</language>
+  <atom:link href="${escapeXml(selfUrl)}" rel="self" type="application/rss+xml" />
+  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${itemsXml}
+</channel>
+</rss>`;
+
+    res
+      .set('Cache-Control', 'public, max-age=1800, s-maxage=1800, stale-while-revalidate=3600')
+      .type('application/rss+xml; charset=utf-8')
+      .send(rssXml);
+  };
+
+  app.get('/rss.xml', (req, res) => serveRssFeed(req, res));
+  app.get('/rss-tw.xml', (req, res) => serveRssFeed(req, res, 'zh-TW'));
+  app.get('/rss-cn.xml', (req, res) => serveRssFeed(req, res, 'zh-CN'));
+  app.get('/rss-jp.xml', (req, res) => serveRssFeed(req, res, 'ja-JP'));
+
+  const getEffectiveIndexNowKey = (store: CmsStoreData): string => {
+    const envKey = (process.env.INDEXNOW_KEY || '').trim();
+    if (envKey && /^[a-zA-Z0-9-]{8,128}$/.test(envKey)) return envKey;
+    return store.seoAuto.indexNowKey;
+  };
+
+  const pingIndexNow = async (
+    baseUrl: string,
+    urlList: string[]
+  ): Promise<{ ok: boolean; statusCode?: number; message: string; submittedCount: number }> => {
+    const store = ensureStore();
+    const key = getEffectiveIndexNowKey(store);
+    const cleanUrls = Array.from(new Set(urlList.filter(Boolean))).slice(0, 100);
+    if (cleanUrls.length === 0) {
+      return { ok: false, message: '沒有可推送的公開網址', submittedCount: 0 };
+    }
+    let parsedHost = '';
+    try {
+      const u = new URL(baseUrl);
+      parsedHost = u.hostname;
+    } catch {
+      return { ok: false, message: '站點網址格式異常', submittedCount: 0 };
+    }
+    if (!parsedHost || parsedHost === 'localhost' || parsedHost === '127.0.0.1' || parsedHost.endsWith('.local')) {
+      const msg = `本地開發域名 (${parsedHost}) 略過外部 IndexNow 推送；部署至正式域名後會自動推送`;
+      store.seoAuto.lastIndexNowAt = new Date().toISOString();
+      store.seoAuto.lastIndexNowStatus = msg;
+      writeStore(store);
+      return { ok: false, message: msg, submittedCount: cleanUrls.length };
+    }
+    try {
+      const resp = await fetch('https://api.indexnow.org/indexnow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          host: parsedHost,
+          key,
+          keyLocation: `${baseUrl.replace(/\/$/, '')}/${key}.txt`,
+          urlList: cleanUrls,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const ok = resp.status === 200 || resp.status === 202;
+      const msg = ok
+        ? `IndexNow 已受理 ${cleanUrls.length} 個網址（HTTP ${resp.status}）`
+        : `IndexNow 回傳 HTTP ${resp.status}`;
+      store.seoAuto.lastIndexNowAt = new Date().toISOString();
+      store.seoAuto.lastIndexNowStatus = msg;
+      writeStore(store);
+      return { ok, statusCode: resp.status, message: msg, submittedCount: cleanUrls.length };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'IndexNow 連線逾時';
+      store.seoAuto.lastIndexNowAt = new Date().toISOString();
+      store.seoAuto.lastIndexNowStatus = `推送失敗：${msg}`;
+      writeStore(store);
+      return { ok: false, message: msg, submittedCount: cleanUrls.length };
+    }
+  };
+
+  // IndexNow ownership verification text file (`/{key}.txt`)
+  app.get('/:keyFile.txt', (req, res, next) => {
+    const store = ensureStore();
+    const expected = getEffectiveIndexNowKey(store);
+    if (req.params.keyFile === expected) {
+      res.type('text/plain; charset=utf-8').send(expected);
+      return;
+    }
+    next();
+  });
+
   // Baidu Webmaster file verification route (works alongside <meta name="baidu-site-verification">)
   app.get('/baidu_verify_:code.html', (req, res) => {
     const envVerify = (process.env.BAIDU_SITE_VERIFICATION || '').trim();
@@ -1911,9 +2097,13 @@ async function startServer() {
 
     store.articles.unshift(article);
     writeStore(store);
-    if (article.status === 'published' && article.lang === 'zh-CN') {
+    if (article.status === 'published') {
       const baseUrl = getBaseUrl(req);
-      void pushUrlsToBaidu(baseUrl, [`${baseUrl}/article/${encodeURIComponent(article.slug)}`]);
+      const articleUrl = `${baseUrl}${localizedPath(article.lang, `/article/${encodeURIComponent(article.slug)}`)}`;
+      void pingIndexNow(baseUrl, [articleUrl, `${baseUrl}/articles`]);
+      if (article.lang === 'zh-CN') {
+        void pushUrlsToBaidu(baseUrl, [`${baseUrl}/article/${encodeURIComponent(article.slug)}`]);
+      }
     }
     res.status(201).json({ article });
   });
@@ -1969,6 +2159,11 @@ async function startServer() {
 
     store.articles[idx] = updated;
     writeStore(store);
+    if (updated.status === 'published') {
+      const baseUrl = getBaseUrl(req);
+      const articleUrl = `${baseUrl}${localizedPath(updated.lang, `/article/${encodeURIComponent(updated.slug)}`)}`;
+      void pingIndexNow(baseUrl, [articleUrl]);
+    }
     res.json({ article: updated });
   });
 
@@ -2108,6 +2303,10 @@ async function startServer() {
       bookingWebhookConfigured,
       telegramConfigured,
       geminiConfigured,
+      indexNowKey: getEffectiveIndexNowKey(store),
+      lastIndexNowAt: store.seoAuto.lastIndexNowAt,
+      lastIndexNowStatus: store.seoAuto.lastIndexNowStatus,
+      scheduler: store.scheduler,
     };
 
     if (envKey) {
@@ -2234,6 +2433,7 @@ async function startServer() {
       const batch = await generateDailySocialPosts({
         lang: input.lang,
         theme: input.theme,
+        tone: input.tone,
         customTopic: input.customTopic,
         platforms: input.platforms,
         baseUrl: getBaseUrl(req),
@@ -2331,6 +2531,226 @@ async function startServer() {
     store.socialPosts.splice(idx, 1);
     writeStore(store);
     res.json({ ok: true, batches: store.socialPosts });
+  });
+
+  // Admin: One-Click IndexNow Push (Bing / Yandex / Seznam instant crawling)
+  app.post('/api/admin/seo/indexnow-push', requireAdmin, async (req, res) => {
+    const store = ensureStore();
+    const baseUrl = getBaseUrl(req);
+    const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+    const urls = [
+      `${baseUrl}/`,
+      `${baseUrl}/tw`,
+      `${baseUrl}/jp`,
+      `${baseUrl}/ziwei`,
+      `${baseUrl}/palm`,
+      `${baseUrl}/compatibility`,
+      `${baseUrl}/daily`,
+      `${baseUrl}/articles`,
+      `${baseUrl}/${bioSlug}`,
+      ...store.articles
+        .filter((a) => a.status === 'published')
+        .slice(0, 60)
+        .map((a) => `${baseUrl}${localizedPath(a.lang, `/article/${encodeURIComponent(a.slug)}`)}`),
+    ];
+    const result = await pingIndexNow(baseUrl, urls);
+    const refreshed = ensureStore();
+    res.json({ result, status: buildAutomationStatus(refreshed) });
+  });
+
+  // Built-In Daily SEO & Auto-Post Scheduler (Zero n8n Required)
+  let dailyJobRunning = false;
+  const runDailySeoAutomationJob = async (
+    baseUrl: string,
+    manual = false
+  ): Promise<{
+    ok: boolean;
+    summary: string;
+    article: CmsArticle | null;
+    batch: SocialPostBatchRecord | null;
+    indexNowMessage: string;
+    pushOk: boolean;
+  }> => {
+    if (dailyJobRunning) {
+      return {
+        ok: false,
+        summary: '每日自動化任務正在執行中，請稍候再試',
+        article: null,
+        batch: null,
+        indexNowMessage: '',
+        pushOk: false,
+      };
+    }
+    dailyJobRunning = true;
+    const astro = buildDailyAstronomicalContext();
+    let createdArticle: CmsArticle | null = null;
+    let createdBatch: SocialPostBatchRecord | null = null;
+    let indexNowMessage = '';
+    let pushOk = false;
+    const steps: string[] = [];
+
+    try {
+      const store = ensureStore();
+      const cfg = store.scheduler;
+      const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+
+      if (cfg.generateArticle) {
+        const gen = await generateDailySeoArticle({
+          lang: cfg.lang,
+          baseUrl,
+          bioSlug,
+        });
+        let slug = sanitizeSlug(gen.slug) || `daily-${astro.date}`;
+        if (store.articles.some((a) => a.slug === slug)) {
+          slug = `${slug.slice(0, 52)}-${crypto.randomBytes(2).toString('hex')}`;
+        }
+        const now = new Date().toISOString();
+        const status: 'published' | 'draft' = cfg.autoPublishArticle ? 'published' : 'draft';
+        createdArticle = {
+          id: `art-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          slug,
+          lang: cfg.lang,
+          category: gen.category,
+          title: gen.title,
+          excerpt: gen.excerpt,
+          content: gen.content,
+          seoTitle: gen.seoTitle,
+          seoDescription: gen.seoDescription,
+          keywords: gen.keywords,
+          status,
+          createdAt: now,
+          updatedAt: now,
+        };
+        store.articles.unshift(createdArticle);
+        store.automation.totalPublished += 1;
+        writeStore(store);
+        steps.push(status === 'published' ? `已自動發布專欄《${gen.title}》` : `已寫入專欄草稿《${gen.title}》`);
+
+        if (status === 'published') {
+          const artUrl = `${baseUrl.replace(/\/$/, '')}${localizedPath(cfg.lang, `/article/${encodeURIComponent(slug)}`)}`;
+          const idxRes = await pingIndexNow(baseUrl, [artUrl, `${baseUrl.replace(/\/$/, '')}/articles`]);
+          indexNowMessage = idxRes.message;
+          steps.push(idxRes.message);
+          if (cfg.lang === 'zh-CN') {
+            void pushUrlsToBaidu(baseUrl, [`${baseUrl.replace(/\/$/, '')}/article/${encodeURIComponent(slug)}`]);
+          }
+        }
+      }
+
+      if (cfg.generateSocialPosts) {
+        createdBatch = await generateDailySocialPosts({
+          lang: cfg.lang,
+          theme: 'daily_ganzhi',
+          tone: cfg.tone || 'friend_casual',
+          customTopic: createdArticle ? `今天剛寫好一篇《${createdArticle.title}》，可以自然聊裡面的日常體感` : '',
+          platforms: ['threads', 'x', 'xiaohongshu', 'instagram'],
+          baseUrl,
+          bioSlug,
+        });
+
+        if (cfg.autoPushSocial) {
+          const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+          const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+          const pushRes = await dispatchPushNotification({
+            title: `🐾 時猫觀象 · ${astro.date} 每日自動推文包`,
+            text: formatSocialBatchForPush(createdBatch),
+            event: 'tokineko.scheduler.daily_posts',
+            payload: { batch: createdBatch, article: createdArticle },
+            safeWebhookUrl,
+            webhookToken,
+          });
+          pushOk = pushRes.ok;
+          if (pushRes.ok) {
+            createdBatch.pushedAt = pushRes.sentAt;
+            steps.push('推文包已推送手機');
+          } else {
+            steps.push(pushRes.anyConfigured ? '推播發送失敗' : '未設推播管道（已存站內）');
+          }
+        }
+
+        const latestStore = ensureStore();
+        latestStore.socialPosts.unshift(createdBatch);
+        if (latestStore.socialPosts.length > 30) {
+          latestStore.socialPosts = latestStore.socialPosts.slice(0, 30);
+        }
+        writeStore(latestStore);
+        steps.push(`已生成 ${createdBatch.posts.length} 平台自然風推文`);
+      }
+
+      const finalStore = ensureStore();
+      const summary = `${manual ? '手動試跑' : '定時執行'}完成：${steps.join(' · ') || '無勾選項目'}`;
+      finalStore.scheduler.lastRunDate = astro.date;
+      finalStore.scheduler.lastRunAt = new Date().toISOString();
+      finalStore.scheduler.lastRunStatus = summary;
+      writeStore(finalStore);
+
+      return {
+        ok: true,
+        summary,
+        article: createdArticle,
+        batch: createdBatch,
+        indexNowMessage,
+        pushOk,
+      };
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      const errStore = ensureStore();
+      errStore.scheduler.lastRunAt = new Date().toISOString();
+      errStore.scheduler.lastRunStatus = `執行失敗：${mapped.error}`;
+      writeStore(errStore);
+      return {
+        ok: false,
+        summary: mapped.error,
+        article: createdArticle,
+        batch: createdBatch,
+        indexNowMessage,
+        pushOk,
+      };
+    } finally {
+      dailyJobRunning = false;
+    }
+  };
+
+  app.put('/api/admin/automation/scheduler', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const body = (req.body || {}) as Record<string, unknown>;
+    const hourNum = Number(body.runHourUtc8);
+    const validTones: SocialPostToneKey[] = ['friend_casual', 'funny_relatable', 'warm_story'];
+    const rawTone = String(body.tone || store.scheduler.tone) as SocialPostToneKey;
+    const rawLang = String(body.lang || store.scheduler.lang);
+
+    store.scheduler = {
+      ...store.scheduler,
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : store.scheduler.enabled,
+      runHourUtc8: Number.isFinite(hourNum) ? Math.max(0, Math.min(23, Math.floor(hourNum))) : store.scheduler.runHourUtc8,
+      lang: rawLang === 'zh-CN' || rawLang === 'ja-JP' || rawLang === 'zh-TW' ? rawLang : store.scheduler.lang,
+      tone: validTones.includes(rawTone) ? rawTone : store.scheduler.tone,
+      generateArticle:
+        typeof body.generateArticle === 'boolean' ? body.generateArticle : store.scheduler.generateArticle,
+      autoPublishArticle:
+        typeof body.autoPublishArticle === 'boolean'
+          ? body.autoPublishArticle
+          : store.scheduler.autoPublishArticle,
+      generateSocialPosts:
+        typeof body.generateSocialPosts === 'boolean'
+          ? body.generateSocialPosts
+          : store.scheduler.generateSocialPosts,
+      autoPushSocial:
+        typeof body.autoPushSocial === 'boolean' ? body.autoPushSocial : store.scheduler.autoPushSocial,
+    };
+    writeStore(store);
+    res.json({ ok: true, status: buildAutomationStatus(store) });
+  });
+
+  app.post('/api/admin/automation/scheduler/run-now', requireAdmin, async (req, res) => {
+    const baseUrl = getBaseUrl(req);
+    const runResult = await runDailySeoAutomationJob(baseUrl, true);
+    const refreshed = ensureStore();
+    res.status(runResult.ok ? 200 : 502).json({
+      ...runResult,
+      status: buildAutomationStatus(refreshed),
+      batches: refreshed.socialPosts,
+    });
   });
 
   // Admin: Per-Customer Master Unlock Codes Management
@@ -3180,6 +3600,7 @@ async function startServer() {
       const batch = await generateDailySocialPosts({
         lang: input.lang,
         theme: input.theme,
+        tone: input.tone,
         customTopic: input.customTopic,
         platforms: input.platforms,
         baseUrl: getBaseUrl(req),
@@ -3288,6 +3709,14 @@ async function startServer() {
     store.automation.lastUsedAt = now;
     store.automation.totalPublished += 1;
     writeStore(store);
+
+    if (savedArticle.status === 'published') {
+      const articleUrl = `${baseUrl}${localizedPath(savedArticle.lang, `/article/${encodeURIComponent(savedArticle.slug)}`)}`;
+      void pingIndexNow(baseUrl, [articleUrl, `${baseUrl}/articles`]);
+      if (savedArticle.lang === 'zh-CN') {
+        void pushUrlsToBaidu(baseUrl, [`${baseUrl}/article/${encodeURIComponent(savedArticle.slug)}`]);
+      }
+    }
 
     res.status(action === 'created' ? 201 : 200).json({
       ok: true,
@@ -3636,6 +4065,33 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Tokineko full-stack server running on http://0.0.0.0:${PORT}`);
+
+    // Lightweight built-in daily SEO & auto-post scheduler (checks every 5 min in UTC+8)
+    setInterval(() => {
+      try {
+        const store = ensureStore();
+        if (!store.scheduler.enabled) return;
+        const now = new Date();
+        const utc8 = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+        const todayStr = `${utc8.getUTCFullYear()}-${String(utc8.getUTCMonth() + 1).padStart(2, '0')}-${String(utc8.getUTCDate()).padStart(2, '0')}`;
+        const currentHour = utc8.getUTCHours();
+        if (store.scheduler.lastRunDate === todayStr) return;
+        if (currentHour < store.scheduler.runHourUtc8) return;
+
+        const configuredBase = (process.env.APP_URL || '').trim();
+        const domain = (process.env.APP_DOMAIN || '').trim();
+        const baseUrl =
+          configuredBase && configuredBase !== 'MY_APP_URL'
+            ? configuredBase.replace(/\/$/, '')
+            : domain
+              ? `https://${domain}`
+              : `http://localhost:${PORT}`;
+
+        void runDailySeoAutomationJob(baseUrl, false);
+      } catch {
+        // Never crash background ticker
+      }
+    }, 5 * 60 * 1000);
   });
 }
 

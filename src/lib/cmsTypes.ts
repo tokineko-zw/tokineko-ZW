@@ -117,10 +117,29 @@ export interface AutomationStatus {
   bookingWebhookConfigured?: boolean;
   telegramConfigured?: boolean;
   geminiConfigured?: boolean;
+  indexNowKey?: string;
+  lastIndexNowAt?: string | null;
+  lastIndexNowStatus?: string;
+  scheduler?: AutoSchedulerConfig;
 }
 
 export type SocialPlatformKey = 'threads' | 'x' | 'xiaohongshu' | 'instagram';
 export type SocialPostThemeKey = 'daily_ganzhi' | 'compat_hook' | 'ziwei_story' | 'shensha_viral' | 'custom';
+export type SocialPostToneKey = 'friend_casual' | 'funny_relatable' | 'warm_story';
+
+export interface AutoSchedulerConfig {
+  enabled: boolean;
+  runHourUtc8: number;
+  lang: Lang;
+  tone: SocialPostToneKey;
+  generateArticle: boolean;
+  autoPublishArticle: boolean;
+  generateSocialPosts: boolean;
+  autoPushSocial: boolean;
+  lastRunDate: string | null;
+  lastRunAt: string | null;
+  lastRunStatus: string;
+}
 
 export interface SocialPostItem {
   platform: SocialPlatformKey;
@@ -139,6 +158,7 @@ export interface SocialPostBatchRecord {
   dayGanZhi: string;
   lang: Lang;
   theme: SocialPostThemeKey;
+  tone?: SocialPostToneKey;
   customTopic: string;
   dailySummary: string;
   posts: SocialPostItem[];
