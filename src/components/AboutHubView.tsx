@@ -1,14 +1,61 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import type { UIStrings } from '../lib/i18n';
+import type { Lang, UIStrings } from '../lib/i18n';
+import type { SiteSettings } from '../lib/cmsTypes';
 import { CatCircleEmblem, InstagramIcon, ThreadsIcon, XSocialIcon } from './BrandMarks';
 
 interface AboutHubViewProps {
   t: UIStrings;
+  lang: Lang;
+  settings?: SiteSettings | null;
   onNavigate: (tab: 'single' | 'compatibility' | 'master' | 'links') => void;
 }
 
-export function AboutHubView({ t, onNavigate }: AboutHubViewProps) {
+export function AboutHubView({ t, lang, settings, onNavigate }: AboutHubViewProps) {
+  const socialLinks: Array<{
+    key: string;
+    label: string;
+    url?: string;
+    icon?: React.ReactNode;
+  }> = [
+    {
+      key: 'threads',
+      label: 'Threads',
+      url: settings?.threadsUrl?.trim(),
+      icon: <ThreadsIcon className="w-3.5 h-3.5" />,
+    },
+    {
+      key: 'instagram',
+      label: 'Instagram',
+      url: settings?.instagramUrl?.trim(),
+      icon: <InstagramIcon className="w-3.5 h-3.5" />,
+    },
+    {
+      key: 'x',
+      label: 'X',
+      url: settings?.xUrl?.trim(),
+      icon: <XSocialIcon className="w-3 h-3" />,
+    },
+    ...(settings?.xiaohongshuUrl?.trim()
+      ? [
+          {
+            key: 'xhs',
+            label: lang === 'zh-CN' ? '小红书' : '小紅書',
+            url: settings.xiaohongshuUrl.trim(),
+          },
+        ]
+      : []),
+    ...(settings?.douyinUrl?.trim()
+      ? [
+          {
+            key: 'douyin',
+            label: '抖音',
+            url: settings.douyinUrl.trim(),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="max-w-3xl mx-auto space-y-8">
       {/* Brand Philosophy */}
@@ -63,16 +110,26 @@ export function AboutHubView({ t, onNavigate }: AboutHubViewProps) {
           ))}
         </div>
 
-        <div className="pt-3 flex items-center justify-center gap-6 text-xs text-[#6A655D]">
-          <span className="inline-flex items-center gap-1.5">
-            <ThreadsIcon className="w-4 h-4" /> @tokineko.bazi
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <InstagramIcon className="w-4 h-4" /> @tokineko.bazi
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <XSocialIcon className="w-3.5 h-3.5" /> @tokineko_ai
-          </span>
+        <div className="pt-3 flex flex-wrap items-center justify-center gap-2.5 text-xs">
+          {socialLinks.map((item) => (
+            <a
+              key={item.key}
+              href={item.url || '#'}
+              target={item.url ? '_blank' : undefined}
+              rel={item.url ? 'noopener noreferrer' : undefined}
+              onClick={(e) => {
+                if (!item.url) {
+                  e.preventDefault();
+                  onNavigate('links');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DFD9CE] bg-[#F6F3EC]/70 text-[#4A463F] hover:border-[#B25749] hover:text-[#1E1D1B] transition-colors"
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              <ArrowUpRight className="w-3 h-3 opacity-60" />
+            </a>
+          ))}
         </div>
       </section>
     </div>

@@ -33,6 +33,7 @@ import type {
   PalmFocusArea,
   PalmHandSide,
   SiteSettings,
+  SocialPostBatchRecord,
   TrendDomainKey,
   TrendReportRecord,
   UnlockCodeItem,
@@ -42,6 +43,13 @@ import {
   sanitizeScanInput,
   scanSocialMetaphysicsTrends,
 } from './server/trendRadarService';
+import {
+  dispatchPushNotification,
+  formatSocialBatchForPush,
+  generateDailySocialPosts,
+  isTelegramConfigured,
+  sanitizeSocialPostInput,
+} from './server/socialPostService';
 import {
   analyzePalmImage,
   validatePalmImagePayload,
@@ -81,6 +89,7 @@ interface CmsStoreData {
   unlockCodes: UnlockCodeItem[];
   bookings: ConsultationBooking[];
   trendReports: TrendReportRecord[];
+  socialPosts: SocialPostBatchRecord[];
 }
 
 const CURRENT_SEED_VERSION = 3;
@@ -451,6 +460,7 @@ function ensureStore(): CmsStoreData {
       unlockCodes: [],
       bookings: [],
       trendReports: [],
+      socialPosts: [],
     };
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
@@ -500,6 +510,7 @@ function ensureStore(): CmsStoreData {
       unlockCodes: Array.isArray(parsed.unlockCodes) ? parsed.unlockCodes : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       trendReports: Array.isArray(parsed.trendReports) ? parsed.trendReports : [],
+      socialPosts: Array.isArray(parsed.socialPosts) ? parsed.socialPosts : [],
     };
 
     if (shouldPersistMigration) {
@@ -518,6 +529,7 @@ function ensureStore(): CmsStoreData {
       unlockCodes: [],
       bookings: [],
       trendReports: [],
+      socialPosts: [],
     };
   }
 }
@@ -1064,7 +1076,18 @@ function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: str
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', true);
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    if (isHttps) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
   // Allow larger base64 palm photo payloads on /api/palm/analyze before the global 1MB parser runs
   app.use('/api/palm/analyze', express.json({ limit: '6mb' }));
   app.use(express.json({ limit: '1mb' }));
@@ -2073,6 +2096,19 @@ async function startServer() {
     );
     const n8nChatConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_CHAT_WEBHOOK_URL || ''));
     const bookingWebhookConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || ''));
+    const telegramConfigured = isTelegramConfigured();
+    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const geminiConfigured = Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY');
+
+    const baseStatus = {
+      lastUsedAt: store.automation.lastUsedAt,
+      totalPublished: store.automation.totalPublished,
+      difyConfigured,
+      n8nChatConfigured,
+      bookingWebhookConfigured,
+      telegramConfigured,
+      geminiConfigured,
+    };
 
     if (envKey) {
       return {
@@ -2080,11 +2116,7 @@ async function startServer() {
         source: 'env',
         keyPrefix: `${envKey.slice(0, 6)}••••`,
         createdAt: store.automation.createdAt,
-        lastUsedAt: store.automation.lastUsedAt,
-        totalPublished: store.automation.totalPublished,
-        difyConfigured,
-        n8nChatConfigured,
-        bookingWebhookConfigured,
+        ...baseStatus,
       };
     }
     if (store.automation.keyHash) {
@@ -2093,11 +2125,7 @@ async function startServer() {
         source: 'generated',
         keyPrefix: store.automation.keyPrefix,
         createdAt: store.automation.createdAt,
-        lastUsedAt: store.automation.lastUsedAt,
-        totalPublished: store.automation.totalPublished,
-        difyConfigured,
-        n8nChatConfigured,
-        bookingWebhookConfigured,
+        ...baseStatus,
       };
     }
     return {
@@ -2105,11 +2133,7 @@ async function startServer() {
       source: 'none',
       keyPrefix: '',
       createdAt: null,
-      lastUsedAt: store.automation.lastUsedAt,
-      totalPublished: store.automation.totalPublished,
-      difyConfigured,
-      n8nChatConfigured,
-      bookingWebhookConfigured,
+      ...baseStatus,
     };
   };
 
@@ -2143,6 +2167,170 @@ async function startServer() {
     };
     writeStore(store);
     res.json({ status: buildAutomationStatus(store) });
+  });
+
+  // Admin: Live Test Push Notification (Telegram Bot + Webhook/n8n)
+  app.post('/api/admin/automation/test-push', requireAdmin, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const mode = body.mode === 'custom' ? 'custom' : 'booking_sample';
+    const customTitle = String(body.title || '').trim().slice(0, 120);
+    const customMessage = String(body.message || '').trim().slice(0, 2800);
+
+    const sampleRef = `TK-TEST-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const title =
+      mode === 'custom' && customTitle
+        ? customTitle
+        : mode === 'custom'
+          ? '🐾 時猫觀象 · 測試推播通知'
+          : `🐾 時猫觀象 · 新預約通知測試（${sampleRef}）`;
+
+    const text =
+      mode === 'custom' && customMessage
+        ? customMessage
+        : [
+            `預約編號：${sampleRef}`,
+            `服務項目：大師八卷精批全書（測試單）`,
+            `客戶稱呼：林小姐（測試）`,
+            `聯繫方式：LINE / @tokineko_test`,
+            `附帶命盤：1995-08-16 14:30｜乙亥 申月 丙午 乙未｜紫微命宮：天機太陰`,
+            `諮詢備註：這是一則由後台發出的即時推播測試訊息，確認手機端能正常接收。`,
+          ].join('\n');
+
+    const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+    const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+
+    const result = await dispatchPushNotification({
+      title,
+      text,
+      event: mode === 'custom' ? 'tokineko.push.test_custom' : 'tokineko.booking.test',
+      payload: {
+        isTest: true,
+        booking: {
+          referenceCode: sampleRef,
+          name: '林小姐（測試）',
+          contactChannel: 'line',
+          contactValue: '@tokineko_test',
+          serviceType: 'master_report',
+          question: text,
+        },
+      },
+      safeWebhookUrl,
+      webhookToken,
+    });
+
+    res.json({ result });
+  });
+
+  // Admin: Built-In Social Post Auto-Generator (Gemini + Real Daily Gan-Zhi)
+  app.get('/api/admin/automation/social-posts', requireAdmin, (_req, res) => {
+    const store = ensureStore();
+    res.json({ batches: store.socialPosts });
+  });
+
+  app.post('/api/admin/automation/generate-posts', requireAdmin, async (req, res) => {
+    try {
+      const store = ensureStore();
+      const input = sanitizeSocialPostInput((req.body || {}) as Record<string, unknown>);
+      const batch = await generateDailySocialPosts({
+        lang: input.lang,
+        theme: input.theme,
+        customTopic: input.customTopic,
+        platforms: input.platforms,
+        baseUrl: getBaseUrl(req),
+        bioSlug: sanitizeVanitySlug(store.bioPage.slug),
+      });
+
+      let pushResult = null;
+      if (input.autoPush) {
+        const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+        const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+        pushResult = await dispatchPushNotification({
+          title: `🐾 時猫觀象 · 今日自動推文包（${batch.date}）`,
+          text: formatSocialBatchForPush(batch),
+          event: 'tokineko.social_posts.generated',
+          payload: { batch },
+          safeWebhookUrl,
+          webhookToken,
+        });
+        if (pushResult.ok) {
+          batch.pushedAt = pushResult.sentAt;
+        }
+      }
+
+      store.socialPosts.unshift(batch);
+      if (store.socialPosts.length > 30) {
+        store.socialPosts = store.socialPosts.slice(0, 30);
+      }
+      writeStore(store);
+
+      res.status(201).json({
+        ok: true,
+        batch,
+        batches: store.socialPosts,
+        pushResult,
+      });
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  });
+
+  app.post('/api/admin/automation/social-posts/:id/push', requireAdmin, async (req, res) => {
+    const store = ensureStore();
+    const batch = store.socialPosts.find((b) => b.id === req.params.id);
+    if (!batch) {
+      res.status(404).json({ error: '找不到該推文批次' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const singlePlatform = typeof body.platform === 'string' ? body.platform.trim() : '';
+    const singlePost = singlePlatform
+      ? batch.posts.find((p) => p.platform === singlePlatform)
+      : undefined;
+
+    const text = singlePost
+      ? [
+          `【${singlePost.platform.toUpperCase()}】${singlePost.title}`,
+          singlePost.body,
+          singlePost.ctaLine ? `👉 ${singlePost.ctaLine}` : '',
+          singlePost.hashtags.map((h) => `#${h}`).join(' '),
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : formatSocialBatchForPush(batch);
+
+    const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+    const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+
+    const result = await dispatchPushNotification({
+      title: singlePost
+        ? `🐾 時猫觀象推文（${singlePost.platform.toUpperCase()} · ${batch.date}）`
+        : `🐾 時猫觀象 · 自動推文包（${batch.date}）`,
+      text,
+      event: 'tokineko.social_posts.pushed',
+      payload: { batchId: batch.id, platform: singlePost?.platform || 'all', batch },
+      safeWebhookUrl,
+      webhookToken,
+    });
+
+    if (result.ok) {
+      batch.pushedAt = result.sentAt;
+      writeStore(store);
+    }
+
+    res.json({ result, batches: store.socialPosts });
+  });
+
+  app.delete('/api/admin/automation/social-posts/:id', requireAdmin, (req, res) => {
+    const store = ensureStore();
+    const idx = store.socialPosts.findIndex((b) => b.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: '找不到該推文批次' });
+      return;
+    }
+    store.socialPosts.splice(idx, 1);
+    writeStore(store);
+    res.json({ ok: true, batches: store.socialPosts });
   });
 
   // Admin: Per-Customer Master Unlock Codes Management
@@ -2567,24 +2755,39 @@ async function startServer() {
       updatedAt: now,
     };
 
-    // Optional instant push notification to owner via n8n webhook (env-only, SSRF-checked)
+    // Optional instant push notification to owner via Telegram Bot and/or n8n/Webhook (env-only, SSRF-checked)
     const bookingWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
-    if (bookingWebhookUrl) {
-      const token = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+    const bookingWebhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+    if (bookingWebhookUrl || isTelegramConfigured()) {
+      const serviceLabels: Record<BookingServiceType, string> = {
+        master_report: '大師八卷精批全書',
+        rectify_hour: '不確定時辰 · 反推定盤',
+        annual_consult: '1 對 1 事業感情諮詢',
+        compat_deep: '完整合盤六卷全書',
+      };
+      const pushBody = [
+        `預約編號：${booking.referenceCode}`,
+        `服務項目：${serviceLabels[booking.serviceType] || booking.serviceType}`,
+        `客戶稱呼：${booking.name}`,
+        `聯繫方式：${booking.contactChannel.toUpperCase()} / ${booking.contactValue}`,
+        booking.chartSnapshot
+          ? `附帶命盤：${booking.chartSnapshot.solarDate}｜${booking.chartSnapshot.pillarsText}｜紫微命宮：${booking.chartSnapshot.ziweiMing}`
+          : '附帶命盤：未附單盤（請見下方備註）',
+        booking.question ? `諮詢內容：${booking.question}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       try {
-        const resp = await fetch(bookingWebhookUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            event: 'tokineko.booking.created',
-            booking,
-          }),
-          signal: AbortSignal.timeout(7000),
+        const pushRes = await dispatchPushNotification({
+          title: `🐾 時猫觀象 · 新預約（${booking.referenceCode}）`,
+          text: pushBody,
+          event: 'tokineko.booking.created',
+          payload: { booking },
+          safeWebhookUrl: bookingWebhookUrl,
+          webhookToken: bookingWebhookToken,
         });
-        booking.webhookDispatched = resp.ok;
+        booking.webhookDispatched = pushRes.ok;
       } catch {
         booking.webhookDispatched = false;
       }
@@ -2964,6 +3167,50 @@ async function startServer() {
       store.automation.lastUsedAt = new Date().toISOString();
       writeStore(store);
       res.status(201).json({ ok: true, report });
+    } catch (err) {
+      const mapped = formatTrendApiError(err);
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  });
+
+  app.post('/api/automation/generate-posts', requireAutomationKey, async (req, res) => {
+    try {
+      const store = ensureStore();
+      const input = sanitizeSocialPostInput((req.body || {}) as Record<string, unknown>);
+      const batch = await generateDailySocialPosts({
+        lang: input.lang,
+        theme: input.theme,
+        customTopic: input.customTopic,
+        platforms: input.platforms,
+        baseUrl: getBaseUrl(req),
+        bioSlug: sanitizeVanitySlug(store.bioPage.slug),
+      });
+
+      let pushResult = null;
+      if (input.autoPush) {
+        const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+        const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+        pushResult = await dispatchPushNotification({
+          title: `🐾 時猫觀象 · 每日自動推文包（${batch.date}）`,
+          text: formatSocialBatchForPush(batch),
+          event: 'tokineko.social_posts.generated',
+          payload: { batch },
+          safeWebhookUrl,
+          webhookToken,
+        });
+        if (pushResult.ok) {
+          batch.pushedAt = pushResult.sentAt;
+        }
+      }
+
+      store.socialPosts.unshift(batch);
+      if (store.socialPosts.length > 30) {
+        store.socialPosts = store.socialPosts.slice(0, 30);
+      }
+      store.automation.lastUsedAt = new Date().toISOString();
+      writeStore(store);
+
+      res.status(201).json({ ok: true, batch, pushResult });
     } catch (err) {
       const mapped = formatTrendApiError(err);
       res.status(mapped.status).json({ error: mapped.error });

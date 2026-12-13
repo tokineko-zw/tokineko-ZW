@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -12,7 +12,6 @@ import {
   ArrowRight,
   Link2,
   Share2,
-  CalendarCheck2,
   ShieldCheck,
   User,
   X,
@@ -28,32 +27,67 @@ import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsT
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
 import { BirthInputFields } from './components/BirthInputForm';
 import { BaziChartSection } from './components/BaziChartSection';
-import { ZiweiPageView } from './components/ZiweiPageView';
-import { CompatibilityView } from './components/CompatibilityView';
 import { MasterPaywallCard } from './components/MasterPaywallCard';
 import { RarePatternMasterCard, type SsrRevealPayload } from './components/RarePatternMasterCard';
 import { RarePatternSsrReveal } from './components/RarePatternSsrReveal';
 import { evaluateChartRarity } from './lib/rarePatterns';
-import { AboutHubView } from './components/AboutHubView';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
-import { DailyFortuneSection } from './components/DailyFortuneSection';
-import { ArticlesView } from './components/ArticlesView';
-import { AdminPanelView } from './components/AdminPanelView';
-import { LinksBioView } from './components/LinksBioView';
 import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhilosophySections';
 import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { ChartPersonaCard } from './components/ChartPersonaCard';
-import { ShareChartModal } from './components/ShareChartModal';
-import { BookingConsultModal } from './components/BookingConsultModal';
 import { HomeFaqSection } from './components/HomeFaqSection';
-import { PalmReadingPageView } from './components/PalmReadingPageView';
 import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
 import { useMember, type SavedChartItem } from './lib/memberClient';
 import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
-import { MemberCenterView } from './components/MemberCenterView';
 import { CompatInviteModal } from './components/CompatInviteModal';
-import { CompatInviteLandingView } from './components/CompatInviteLandingView';
+
+const ZiweiPageView = lazy(() =>
+  import('./components/ZiweiPageView').then((m) => ({ default: m.ZiweiPageView }))
+);
+const CompatibilityView = lazy(() =>
+  import('./components/CompatibilityView').then((m) => ({ default: m.CompatibilityView }))
+);
+const AboutHubView = lazy(() =>
+  import('./components/AboutHubView').then((m) => ({ default: m.AboutHubView }))
+);
+const DailyFortuneSection = lazy(() =>
+  import('./components/DailyFortuneSection').then((m) => ({ default: m.DailyFortuneSection }))
+);
+const ArticlesView = lazy(() =>
+  import('./components/ArticlesView').then((m) => ({ default: m.ArticlesView }))
+);
+const AdminPanelView = lazy(() =>
+  import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
+);
+const LinksBioView = lazy(() =>
+  import('./components/LinksBioView').then((m) => ({ default: m.LinksBioView }))
+);
+const ShareChartModal = lazy(() =>
+  import('./components/ShareChartModal').then((m) => ({ default: m.ShareChartModal }))
+);
+const BookingConsultModal = lazy(() =>
+  import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
+);
+const PalmReadingPageView = lazy(() =>
+  import('./components/PalmReadingPageView').then((m) => ({ default: m.PalmReadingPageView }))
+);
+const MemberCenterView = lazy(() =>
+  import('./components/MemberCenterView').then((m) => ({ default: m.MemberCenterView }))
+);
+const CompatInviteLandingView = lazy(() =>
+  import('./components/CompatInviteLandingView').then((m) => ({
+    default: m.CompatInviteLandingView,
+  }))
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-[45vh] w-full flex items-center justify-center py-16">
+      <div className="text-xs font-serif tracking-[0.2em] text-[#8C7A62]">TOKINEKO · …</div>
+    </div>
+  );
+}
 
 type ActiveTab =
   | 'single'
@@ -273,6 +307,69 @@ export default function App() {
     }
   }, [lang]);
 
+  useEffect(() => {
+    if (activeTab === 'links') return; // Handled by LinksBioView with localized bioPage.displayName
+    if (activeTab === 'articles' && articleSlug) return; // Handled by ArticlesView per article
+    const titles: Record<Exclude<ActiveTab, 'links'>, Record<Lang, string>> = {
+      single: {
+        'zh-CN': '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 120 神煞与稀有命格',
+        'zh-TW': '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 120 神煞與稀有命格',
+        'ja-JP': '時猫観象 TOKINEKO — 無料真太陽時四柱推命 × 紫微斗数・星霊カード',
+      },
+      master: {
+        'zh-CN': '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 流年详批',
+        'zh-TW': '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參 · 流年詳批',
+        'ja-JP': '時猫観象 TOKINEKO — 四柱推命 × 紫微斗数 本格流年鑑定',
+      },
+      ziwei: {
+        'zh-CN': '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象',
+        'zh-TW': '免費紫微斗數排盤 · 十二宮三方四正與生年四化｜時猫觀象',
+        'ja-JP': '無料紫微斗数命盤 · 十二宮三方四正と生年四化｜時猫観象',
+      },
+      palm: {
+        'zh-CN': '宋式宣纸手相初诊报告 · 掌纹五行气色解析与一对一预约｜时猫观象',
+        'zh-TW': '宋式宣紙手相初診報告 · 掌紋五行氣色解析與一對一預約｜時猫觀象',
+        'ja-JP': '宋式和紙・AI手相診断レポート · 掌紋五行解析｜時猫観象',
+      },
+      compatibility: {
+        'zh-CN': '免费双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
+        'zh-TW': '免費雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
+        'ja-JP': '無料相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
+      },
+      daily: {
+        'zh-CN': '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象',
+        'zh-TW': '每日觀象靈籤 · 今日真實干支運勢抽籤與黃曆宜忌｜時猫觀象',
+        'ja-JP': '今日の観象おみくじ · 干支暦の運勢と開運ヒント｜時猫観象',
+      },
+      articles: {
+        'zh-CN': '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象',
+        'zh-TW': '觀象專欄 · 八字神煞、紫微斗數與流年科普百科｜時猫觀象',
+        'ja-JP': '観象コラム · 四柱推命・紫微斗数と開運知識｜時猫観象',
+      },
+      about: {
+        'zh-CN': '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO',
+        'zh-TW': '關於時猫觀象 · 真太陽時八字與紫微斗數排盤說明｜TOKINEKO',
+        'ja-JP': '時猫観象について · 真太陽時命盤と鑑定方針｜TOKINEKO',
+      },
+      me: {
+        'zh-CN': '会员中心｜时猫观象 TOKINEKO',
+        'zh-TW': '會員中心｜時猫觀象 TOKINEKO',
+        'ja-JP': 'マイページ｜時猫観象 TOKINEKO',
+      },
+      invite: {
+        'zh-CN': '双人合盘邀请 · 测测我们的命盘契合度｜时猫观象',
+        'zh-TW': '雙人合盤邀請 · 測測我們的命盤契合度｜時猫觀象',
+        'ja-JP': '相性診断の招待 · 二人のご縁を占う｜時猫観象',
+      },
+      admin: {
+        'zh-CN': '站长控制台｜时猫观象 TOKINEKO',
+        'zh-TW': '站長控制台｜時猫觀象 TOKINEKO',
+        'ja-JP': '管理コンソール｜時猫観象 TOKINEKO',
+      },
+    };
+    document.title = titles[activeTab][lang];
+  }, [activeTab, articleSlug, lang]);
+
   const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
   const [singleDraft, setSingleDraft] = useState<BirthInput>(DEFAULT_PERSON_A);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
@@ -459,7 +556,6 @@ export default function App() {
       setActiveTab('single');
       setArticleSlug(null);
       syncUrlPath('/');
-      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘';
       setTimeout(() => {
         const targetId = hasGeneratedChart ? 'master-unlock-panel' : 'birth-intake-section';
         document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
@@ -474,43 +570,33 @@ export default function App() {
     if (tab === 'admin') {
       setArticleSlug(null);
       syncUrlPath('/admin');
-      document.title = '站长控制台｜时猫观象 TOKINEKO';
     } else if (tab === 'me') {
       setArticleSlug(null);
       syncUrlPath('/me');
-      document.title = '会员中心｜时猫观象 TOKINEKO';
     } else if (tab === 'ziwei') {
       setArticleSlug(null);
       syncUrlPath('/ziwei');
-      document.title = '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象';
     } else if (tab === 'palm') {
       setArticleSlug(null);
       syncUrlPath('/palm');
-      document.title = '宋式宣纸手相初诊报告 · 掌纹五行气色解析与一对一预约｜时猫观象';
     } else if (tab === 'compatibility') {
       setArticleSlug(null);
       syncUrlPath('/compatibility');
-      document.title = '免费双人合盘 · 八字合婚与紫微斗数情侣契合度测算｜时猫观象';
     } else if (tab === 'daily') {
       setArticleSlug(null);
       syncUrlPath('/daily');
-      document.title = '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象';
     } else if (tab === 'articles') {
       setArticleSlug(null);
       syncUrlPath('/articles');
-      document.title = '观象专栏 · 八字神煞、紫微斗数与流年科普百科｜时猫观象';
     } else if (tab === 'about') {
       setArticleSlug(null);
       syncUrlPath('/about');
-      document.title = '关于时猫观象 · 真太阳时八字与紫微斗数排盘说明｜TOKINEKO';
     } else if (tab === 'links') {
       setArticleSlug(null);
       syncUrlPath(`/${bioPage.slug || 'tokineko'}`);
-      document.title = `${bioPage.displayName}｜官方社群传送门`;
     } else {
       setArticleSlug(null);
       syncUrlPath('/');
-      document.title = '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 120 神煞与稀有命格';
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -641,27 +727,31 @@ export default function App() {
   // Dedicated Standalone WordPress-Style Admin Backend Mode (/admin)
   if (activeTab === 'admin') {
     return (
-      <AdminPanelView
-        onSettingsUpdated={(next) => setSiteSettings(next)}
-        onBioPageUpdated={(next) => setBioPage(next)}
-        onPreviewArticle={handlePreviewArticle}
-        onOpenBioLinks={() => navigateTab('links')}
-        onExitToSite={() => navigateTab('single')}
-      />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <AdminPanelView
+          onSettingsUpdated={(next) => setSiteSettings(next)}
+          onBioPageUpdated={(next) => setBioPage(next)}
+          onPreviewArticle={handlePreviewArticle}
+          onOpenBioLinks={() => navigateTab('links')}
+          onExitToSite={() => navigateTab('single')}
+        />
+      </Suspense>
     );
   }
 
   // Dedicated Standalone Linktree / Linksgood Bio Page Mode (/tokineko)
   if (activeTab === 'links') {
     return (
-      <LinksBioView
-        lang={lang}
-        onChangeLang={handleSelectLang}
-        t={t}
-        bioPage={bioPage}
-        settings={siteSettings}
-        onEnterMainSite={(targetTab) => navigateTab(targetTab)}
-      />
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <LinksBioView
+          lang={lang}
+          onChangeLang={handleSelectLang}
+          t={t}
+          bioPage={bioPage}
+          settings={siteSettings}
+          onEnterMainSite={(targetTab) => navigateTab(targetTab)}
+        />
+      </Suspense>
     );
   }
 
@@ -979,20 +1069,6 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleOpenBooking('master_report')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9B483B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <CalendarCheck2 className="w-3.5 h-3.5" />
-                  <span>
-                    {lang === 'ja-JP'
-                      ? '命盤付き個別予約'
-                      : lang === 'zh-TW'
-                        ? '帶盤預約詳批'
-                        : '带盘预约详批'}
-                  </span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => openSharePoster()}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B25749] bg-[#FDECE9]/55 text-[#9A3327] text-xs font-medium hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -1115,9 +1191,9 @@ export default function App() {
               />
             </div>
 
-            {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock */}
+            {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock (expands full-width once unlocked) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <section className="lg:col-span-7 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 print-card">
+              <section className={`${masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-7'} bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 print-card`}>
                 <div className="space-y-5">
                   <div className="space-y-2 border-b border-[#EDE8DF] pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1219,20 +1295,6 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={openCompatInviteModal}
-                      className="h-10 px-4 rounded-xl bg-[#B25749] hover:bg-[#9B483B] text-xs font-medium text-[#FCFBF8] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <HeartHandshake className="w-3.5 h-3.5" />
-                      <span>
-                        {lang === 'ja-JP'
-                          ? 'SNSで相手を合盤に招待'
-                          : lang === 'zh-TW'
-                            ? '分享連結邀 TA 合盤'
-                            : '分享链接邀 TA 合盘'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => navigateTab('compatibility')}
                       className="h-10 px-4 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:bg-[#F6F3EC] transition-colors whitespace-nowrap cursor-pointer"
                     >
@@ -1242,8 +1304,8 @@ export default function App() {
                 </div>
               </section>
 
-              {/* Right 5 Cols: Master Detailed Report Paid Unlock Panel (Frosted Locked by Default) */}
-              <div className="lg:col-span-5">
+              {/* Right 5 Cols (Full 12 Cols when Unlocked): Master Detailed Report */}
+              <div className={masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-5'}>
                 <MasterPaywallCard
                   chart={singleChart}
                   lang={lang}
@@ -1284,18 +1346,23 @@ export default function App() {
               </button>
             </div>
 
-            <ShareChartModal
-              open={shareModalOpen}
-              onClose={() => setShareModalOpen(false)}
-              chart={singleChart}
-              lang={lang}
-              initialSpiritId={shareSpiritId}
-              overrideShareUrl={shareOverrideUrl}
-              onOpenCompatInvite={openCompatInviteModal}
-            />
+            {shareModalOpen && (
+              <Suspense fallback={null}>
+                <ShareChartModal
+                  open={shareModalOpen}
+                  onClose={() => setShareModalOpen(false)}
+                  chart={singleChart}
+                  lang={lang}
+                  initialSpiritId={shareSpiritId}
+                  overrideShareUrl={shareOverrideUrl}
+                  onOpenCompatInvite={openCompatInviteModal}
+                />
+              </Suspense>
+            )}
           </div>
         )}
 
+        <Suspense fallback={<RouteLoadingFallback />}>
         {activeTab === 'ziwei' && (
           <ZiweiPageView
             chart={singleChart}
@@ -1344,6 +1411,8 @@ export default function App() {
             onOpenAuth={() => openAuthModal('palm_referral', 'register')}
             onOpenCompatInvite={openCompatInviteModal}
             memberRefCode={member.user?.referral.code || null}
+            settings={siteSettings}
+            onOpenBooking={handleOpenBooking}
           />
         )}
 
@@ -1477,8 +1546,14 @@ export default function App() {
         )}
 
         {activeTab === 'about' && (
-          <AboutHubView t={t} onNavigate={(tab) => navigateTab(tab)} />
+          <AboutHubView
+            t={t}
+            lang={lang}
+            settings={siteSettings}
+            onNavigate={(tab) => navigateTab(tab)}
+          />
         )}
+        </Suspense>
       </main>
 
       {/* Quiet Public Footer + Cultural Compliance Disclaimer */}
@@ -1560,7 +1635,7 @@ export default function App() {
                 onClick={(e) => {
                   if (!siteSettings?.threadsUrl) {
                     e.preventDefault();
-                    navigateTab('about');
+                    navigateTab('links');
                   }
                 }}
                 className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
@@ -1574,7 +1649,7 @@ export default function App() {
                 onClick={(e) => {
                   if (!siteSettings?.instagramUrl) {
                     e.preventDefault();
-                    navigateTab('about');
+                    navigateTab('links');
                   }
                 }}
                 className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
@@ -1588,7 +1663,7 @@ export default function App() {
                 onClick={(e) => {
                   if (!siteSettings?.xUrl) {
                     e.preventDefault();
-                    navigateTab('about');
+                    navigateTab('links');
                   }
                 }}
                 className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
@@ -1673,15 +1748,44 @@ export default function App() {
       />
 
       {/* Chart-Attached Consultation Booking Modal */}
-      <BookingConsultModal
-        open={bookingModalOpen}
-        onClose={() => setBookingModalOpen(false)}
-        chart={hasGeneratedChart ? singleChart : null}
-        defaultService={bookingService}
-        initialQuestion={bookingPresetQuestion}
-        lang={lang}
-        settings={siteSettings}
-      />
+      {bookingModalOpen && (() => {
+        const isCompatBooking = bookingService === 'compat_deep' || activeTab === 'compatibility';
+        const attachedChart = isCompatBooking
+          ? compatResult.chartA
+          : hasGeneratedChart
+            ? singleChart
+            : null;
+        let effectiveQuestion = bookingPresetQuestion;
+        if (isCompatBooking) {
+          const nameA = compatResult.chartA.input.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方(A)');
+          const nameB = compatResult.chartB.input.name?.trim() || (lang === 'ja-JP' ? 'お相手(B)' : '乙方(B)');
+          const pillarsA = compatResult.chartA.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ');
+          const pillarsB = compatResult.chartB.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ');
+          const relLabel = t.form.relations[relationType];
+          const dualSummary =
+            lang === 'ja-JP'
+              ? `【双盤データ】${nameA}（${compatResult.chartA.solarDateText} / ${pillarsA}）× ${nameB}（${compatResult.chartB.solarDateText} / ${pillarsB}）｜${relLabel}・相性 ${compatResult.score}%`
+              : lang === 'zh-CN'
+                ? `【双盘数据】${nameA}（${compatResult.chartA.solarDateText} / ${pillarsA}）× ${nameB}（${compatResult.chartB.solarDateText} / ${pillarsB}）｜${relLabel} · 契合度 ${compatResult.score}%`
+                : `【雙盤資料】${nameA}（${compatResult.chartA.solarDateText} / ${pillarsA}）× ${nameB}（${compatResult.chartB.solarDateText} / ${pillarsB}）｜${relLabel} · 契合度 ${compatResult.score}%`;
+          effectiveQuestion = bookingPresetQuestion?.trim()
+            ? `${bookingPresetQuestion.trim()}\n${dualSummary}`
+            : dualSummary;
+        }
+        return (
+          <Suspense fallback={null}>
+            <BookingConsultModal
+              open={bookingModalOpen}
+              onClose={() => setBookingModalOpen(false)}
+              chart={attachedChart}
+              defaultService={bookingService}
+              initialQuestion={effectiveQuestion}
+              lang={lang}
+              settings={siteSettings}
+            />
+          </Suspense>
+        );
+      })()}
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
       <CatConcierge

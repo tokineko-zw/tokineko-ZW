@@ -867,7 +867,7 @@ export function AdminPanelView({
     { id: 'settings', label: '外觀文案與設定', icon: Settings },
     { id: 'links', label: `社群傳送門 (/${bioForm?.slug || 'tokineko'})`, icon: Link2 },
     { id: 'analytics', label: '流量與點擊分析', icon: BarChart3 },
-    { id: 'agent', label: 'Dify / n8n 自動化', icon: Bot },
+    { id: 'agent', label: '推播與自動推文', icon: Bot },
   ];
 
   const handleSelectSection = (id: AdminSection) => {
@@ -2239,9 +2239,10 @@ export function AdminPanelView({
             />
           )}
 
-          {/* 6. Dify / n8n Automation Hub */}
+          {/* 6. Native Push Test Bench & Auto Social Post Studio */}
           {subTab === 'agent' && (
             <AgentIntegrationPanel
+              adminToken={token || ''}
               status={automationStatus}
               loading={loadingAutomation}
               freshApiKey={freshApiKey}
@@ -2268,7 +2269,9 @@ export function AdminPanelView({
             <BookingsAdminPanel
               bookings={bookings}
               loading={loadingBookings}
-              bookingWebhookConfigured={automationStatus?.bookingWebhookConfigured}
+              bookingWebhookConfigured={Boolean(
+                automationStatus?.bookingWebhookConfigured || automationStatus?.telegramConfigured
+              )}
               onUpdate={handleUpdateBooking}
               onDelete={handleDeleteBooking}
               onRefresh={() => token && loadBookings(token)}

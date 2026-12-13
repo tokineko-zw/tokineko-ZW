@@ -115,6 +115,52 @@ export interface AutomationStatus {
   difyConfigured: boolean;
   n8nChatConfigured: boolean;
   bookingWebhookConfigured?: boolean;
+  telegramConfigured?: boolean;
+  geminiConfigured?: boolean;
+}
+
+export type SocialPlatformKey = 'threads' | 'x' | 'xiaohongshu' | 'instagram';
+export type SocialPostThemeKey = 'daily_ganzhi' | 'compat_hook' | 'ziwei_story' | 'shensha_viral' | 'custom';
+
+export interface SocialPostItem {
+  platform: SocialPlatformKey;
+  title: string;
+  hook: string;
+  body: string;
+  hashtags: string[];
+  visualCue: string;
+  ctaLine: string;
+}
+
+export interface SocialPostBatchRecord {
+  id: string;
+  createdAt: string;
+  date: string;
+  dayGanZhi: string;
+  lang: Lang;
+  theme: SocialPostThemeKey;
+  customTopic: string;
+  dailySummary: string;
+  posts: SocialPostItem[];
+  pushedAt: string | null;
+}
+
+export interface PushChannelResult {
+  channel: 'telegram' | 'webhook';
+  label: string;
+  configured: boolean;
+  ok: boolean;
+  statusCode?: number;
+  latencyMs?: number;
+  error?: string;
+}
+
+export interface PushTestResult {
+  ok: boolean;
+  anyConfigured: boolean;
+  sentAt: string;
+  previewText: string;
+  channels: PushChannelResult[];
 }
 
 export interface UnlockCodeItem {

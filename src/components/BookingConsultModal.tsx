@@ -74,17 +74,17 @@ export function BookingConsultModal({
 
   const masterPrice =
     lang === 'ja-JP'
-      ? settings?.priceMasterJp?.trim() || '¥1,480'
+      ? settings?.priceMasterJp?.trim() || '¥4,280'
       : lang === 'zh-CN'
-        ? settings?.priceMasterCn?.trim() || '¥68'
-        : settings?.priceMasterTw?.trim() || 'NT$ 299';
+        ? settings?.priceMasterCn?.trim() || '¥199'
+        : settings?.priceMasterTw?.trim() || 'NT$ 890';
 
   const compatPrice =
     lang === 'ja-JP'
-      ? settings?.priceCompatJp?.trim() || '¥980'
+      ? settings?.priceCompatJp?.trim() || '¥1,980'
       : lang === 'zh-CN'
-        ? settings?.priceCompatCn?.trim() || '¥48'
-        : settings?.priceCompatTw?.trim() || 'NT$ 199';
+        ? settings?.priceCompatCn?.trim() || '¥89'
+        : settings?.priceCompatTw?.trim() || 'NT$ 390';
 
   const curYear = new Date().getFullYear();
   const curYearRange = `${curYear}–${curYear + 2}`;
