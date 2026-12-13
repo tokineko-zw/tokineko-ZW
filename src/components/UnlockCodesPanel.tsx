@@ -120,9 +120,9 @@ export function UnlockCodesPanel({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">大師詳批與手相解鎖碼管理</h1>
+          <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">全站解鎖碼管理（詳批 · 合盤 · 手相）</h1>
           <p className="text-xs text-[#6A655D] mt-1">
-            所有解鎖碼均於伺服器端校驗：支援「一客一碼」手動發放，亦支援「批次產碼」直接匯入微店／麵包多／小紅書店鋪自動發卡。
+            所有解鎖碼均於伺服器端校驗，通用於大師八卷精批、完整合盤六卷與手相初診；支援「一客一碼」手動發放與「批次產碼」自動發卡。
           </p>
         </div>
         <button
@@ -218,7 +218,7 @@ export function UnlockCodesPanel({
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
               <Layers className="w-4 h-4 text-[#8C7A62]" />
-              <span>批次產生自動發卡卡密（¥19.9 手相初診 · 微店／麵包多／小紅書／Stripe 專用）</span>
+              <span>批次產生自動發卡卡密（手相初診／合盤／詳批通用 · 微店／麵包多／小紅書／Stripe 專用）</span>
             </div>
             <p className="text-xs text-[#6A655D]">
               一次生成 10–50 組卡密（每行一組），直接貼進微店、麵包多、小紅書店鋪或海外自動發貨商品庫存，顧客下單後無需加微信即可自助解鎖。

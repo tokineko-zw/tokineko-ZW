@@ -222,7 +222,7 @@ export function TrendRadarPanel({
             社媒爆款命理選題雷達
           </h1>
           <p className="text-xs text-[#6A655D]">
-            即時檢索小紅書、Threads、YouTube、Dcard 等社群最火的八字、紫微斗數與面相手相相術話題，拆解爆紅切入點並一鍵生成帶表格的專欄草稿。
+            即時檢索小紅書、Threads、YouTube、Dcard 等社群最火的八字、紫微斗數、面相與手相話題，拆解爆紅切入點並一鍵生成帶表格的專欄草稿。
           </p>
         </div>
 

@@ -27,6 +27,7 @@ import {
   KeyRound,
   CalendarCheck2,
   Radar,
+  Rss,
   Users,
 } from 'lucide-react';
 import type {
@@ -83,7 +84,7 @@ interface ArticleDraft {
 const EMPTY_DRAFT: ArticleDraft = {
   title: '',
   slug: '',
-  lang: 'zh-CN',
+  lang: 'zh-TW',
   category: '星曜科普',
   status: 'published',
   excerpt: '',
@@ -863,7 +864,7 @@ export function AdminPanelView({
       icon: Radar,
       badge: trendReports.length > 0 ? String(trendReports.length) : undefined,
     },
-    { id: 'unlock', label: '詳批解鎖碼 (一客一碼)', icon: KeyRound, badge: String(unlockCodes.length) },
+    { id: 'unlock', label: '解鎖碼管理 (一客一碼)', icon: KeyRound, badge: String(unlockCodes.length) },
     { id: 'settings', label: '外觀文案與設定', icon: Settings },
     { id: 'links', label: `社群傳送門 (/${bioForm?.slug || 'tokineko'})`, icon: Link2 },
     { id: 'analytics', label: '流量與點擊分析', icon: BarChart3 },
@@ -926,6 +927,15 @@ export function AdminPanelView({
           >
             <Globe className="w-3 h-3 text-[#7EA289]" />
             <span>Sitemap</span>
+          </a>
+          <a
+            href="/rss.xml"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:inline-flex h-7 px-2.5 rounded-md bg-[#2A2824] hover:bg-[#383530] text-[#CFC7BA] items-center gap-1"
+          >
+            <Rss className="w-3 h-3 text-[#E07A6A]" />
+            <span>RSS</span>
           </a>
           <button
             type="button"
@@ -1131,6 +1141,19 @@ export function AdminPanelView({
 
                     <button
                       type="button"
+                      onClick={() => handleSelectSection('agent')}
+                      className="w-full p-3.5 rounded-xl bg-[#EEF4F0]/75 border border-[#C6D8CC] hover:border-[#2E6B49] text-left transition-colors space-y-0.5 cursor-pointer"
+                    >
+                      <div className="font-semibold text-[#1E1D1B]">
+                        推播測試、自動推文與每日 SEO 排程
+                      </div>
+                      <div className="text-[#4F6356]">
+                        一鍵測試 Telegram / Webhook 推播、生成零廣告感日常推文，並管理每日自動寫文與 IndexNow 推送
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleSelectSection('trends')}
                       className="w-full p-3.5 rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] hover:border-[#B25749] text-left transition-colors space-y-0.5 cursor-pointer"
                     >
@@ -1243,7 +1266,7 @@ export function AdminPanelView({
                 <div>
                   <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">文章與星曜科普管理</h1>
                   <p className="text-xs text-[#6A655D] mt-0.5">
-                    撰寫華蓋、太極貴人、七殺等一般人難以看懂的命盤名詞詳解，同步自動更新 Google SEO 與 Sitemap。
+                    撰寫華蓋、太極貴人、七殺等一般人難以看懂的命盤名詞詳解，發布時同步更新 Sitemap、RSS 訂閱源並主動推送 IndexNow 收錄。
                   </p>
                 </div>
                 <button
@@ -1469,7 +1492,7 @@ export function AdminPanelView({
                   {/* SEO Panel + Google SERP Preview */}
                   <div className="rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] p-4 space-y-3.5">
                     <div className="text-xs font-semibold text-[#1E1D1B]">
-                      SEO 搜尋引擎設定（自動同步 Meta 標籤與 Sitemap）
+                      SEO 搜尋引擎設定（自動同步 Meta 標籤、Sitemap、RSS 與 IndexNow 推送）
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <label className="block space-y-1">
@@ -1652,7 +1675,7 @@ export function AdminPanelView({
                 <div className="space-y-4">
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-[#3F3C36]">
-                      右下角「時猫小助手」開場歡迎語（引導加 LINE / 微信私訊）
+                      右下角「時猫小助手」開場歡迎語（繁體前台顯示，引導加 LINE / 微信私訊）
                     </span>
                     <textarea
                       rows={2}

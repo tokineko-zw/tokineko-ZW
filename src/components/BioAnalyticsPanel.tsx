@@ -26,6 +26,7 @@ const SOURCE_LABELS: Record<string, string> = {
   instagram: 'Instagram',
   x: 'X (Twitter)',
   xiaohongshu: '小紅書',
+  douyin: '抖音',
   line: 'LINE',
   wechat: '微信 WeChat',
   google: 'Google 搜尋',
@@ -37,7 +38,9 @@ const TRACKABLE_CHANNELS = [
   { id: 'threads', label: 'Threads 簡介專用' },
   { id: 'instagram', label: 'Instagram Bio 專用' },
   { id: 'x', label: 'X (Twitter) 專用' },
-  { id: 'xiaohongshu', label: '小紅書 / 主頁專用' },
+  { id: 'xiaohongshu', label: '小紅書主頁專用' },
+  { id: 'douyin', label: '抖音主頁專用' },
+  { id: 'wechat', label: '微信公眾號 / 朋友圈專用' },
   { id: 'line', label: 'LINE 圖文選單專用' },
 ];
 

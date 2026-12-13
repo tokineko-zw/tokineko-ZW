@@ -27,10 +27,10 @@ interface BookingsAdminPanelProps {
 }
 
 const SERVICE_LABELS: Record<BookingServiceType, string> = {
-  master_report: '三年大師詳批',
+  master_report: '大師八卷精批全書',
   rectify_hour: '反推定盤',
   annual_consult: '1對1事業感情諮詢',
-  compat_deep: '雙人合盤深讀',
+  compat_deep: '完整合盤六卷全書',
 };
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -142,7 +142,7 @@ export function BookingsAdminPanel({
             className="h-9 px-3 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] text-xs text-[#4A463F] hover:text-[#1E1D1B] inline-flex items-center gap-1.5"
           >
             <Bell className={`w-3.5 h-3.5 ${bookingWebhookConfigured ? 'text-[#2E7D5B]' : 'text-[#9A9389]'}`} />
-            <span>{bookingWebhookConfigured ? 'n8n 即時通知已啟用' : '設定 n8n 即時通知'}</span>
+            <span>{bookingWebhookConfigured ? '即時推播通知已啟用' : '設定即時推播通知'}</span>
           </button>
           <button
             type="button"
@@ -249,7 +249,7 @@ export function BookingsAdminPanel({
                       {b.createdAt.replace('T', ' ').slice(0, 16)}
                     </span>
                     {b.webhookDispatched && (
-                      <span className="text-[11px] text-[#2E7D5B]">· 已推播 n8n</span>
+                      <span className="text-[11px] text-[#2E7D5B]">· 已推播通知</span>
                     )}
                   </div>
 
