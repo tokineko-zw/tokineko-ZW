@@ -135,7 +135,7 @@ function NatalWheel({
       </div>
 
       {/* Circular Neo-Chinese Natal Wheel */}
-      <div className="relative w-32 h-32 sm:w-40 sm:h-40">
+      <div className="relative w-28 h-28 sm:w-40 sm:h-40">
         <svg viewBox="0 0 160 160" className="w-full h-full">
           <circle cx="80" cy="80" r="76" fill="#EDE8DF" fillOpacity="0.65" stroke="#CFC7BA" strokeWidth="1.2" />
           <circle cx="80" cy="80" r="46" fill="#FCFBF8" stroke="#CFC7BA" strokeWidth="1.2" />
@@ -176,15 +176,437 @@ function NatalWheel({
         </svg>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap justify-center">
         {topElements.map((el) => (
           <span
             key={el}
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium text-[#FCFBF8] ${ELEMENT_STYLE[el].bg}`}
+            className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-[#FCFBF8] ${ELEMENT_STYLE[el].bg}`}
           >
             {t.bazi.elementPoetic[el]}
           </span>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function getPalaceByOffset(chart: FullChartResult, offsetFromLife: number) {
+  const len = chart.ziwei.palaces.length;
+  if (len === 0) return undefined;
+  const idx = (chart.ziwei.lifePalaceIndex + ((offsetFromLife % len) + len)) % len;
+  return chart.ziwei.palaces[idx];
+}
+
+function getPalaceMajorText(chart: FullChartResult, offsetFromLife: number, fallback: string): string {
+  const palace = getPalaceByOffset(chart, offsetFromLife);
+  if (!palace || palace.majorStars.length === 0) return fallback;
+  return palace.majorStars
+    .map((s) => `${s.name}${s.mutagen ? `[${s.mutagen}]` : ''}`)
+    .join(' · ');
+}
+
+function DualBaziSideBySideCard({
+  chartA,
+  chartB,
+  nameA,
+  nameB,
+  lang,
+  t,
+  onSelectFull,
+}: {
+  chartA: FullChartResult;
+  chartB: FullChartResult;
+  nameA: string;
+  nameB: string;
+  lang: Lang;
+  t: UIStrings;
+  onSelectFull: (person: 'A' | 'B') => void;
+}) {
+  const labels =
+    lang === 'ja-JP'
+      ? {
+          strength: '日主強弱',
+          favorable: '喜用五行',
+          elementsTitle: '五行バランス並排対比',
+          shenShaTitle: '核心神煞対照',
+          ziweiQuickTitle: '紫微主要宮位クイック対照',
+          ming: '命宮',
+          spouse: '夫妻宮',
+          career: '官禄宮',
+          emptyStar: '借対宮主星',
+          viewFullA: '甲方の詳細八字を開く →',
+          viewFullB: '乙方の詳細八字を開く →',
+          pillarShort: ['年', '月', '日', '時'],
+        }
+      : lang === 'zh-CN'
+        ? {
+            strength: '身强弱',
+            favorable: '喜用参考',
+            elementsTitle: '五行能量左右并排对比',
+            shenShaTitle: '核心神煞并排对照',
+            ziweiQuickTitle: '紫微三核心宫位速览',
+            ming: '命宫',
+            spouse: '夫妻',
+            career: '官禄',
+            emptyStar: '空宫借对宫',
+            viewFullA: '看甲方完整八字详盘 →',
+            viewFullB: '看乙方完整八字详盘 →',
+            pillarShort: ['年', '月', '日', '时'],
+          }
+        : {
+            strength: '身強弱',
+            favorable: '喜用參考',
+            elementsTitle: '五行能量左右並列對比',
+            shenShaTitle: '核心神煞並列對照',
+            ziweiQuickTitle: '紫微三核心宮位速覽',
+            ming: '命宮',
+            spouse: '夫妻',
+            career: '官祿',
+            emptyStar: '空宮借對宮',
+            viewFullA: '看甲方完整八字詳盤 →',
+            viewFullB: '看乙方完整八字詳盤 →',
+            pillarShort: ['年', '月', '日', '時'],
+          };
+
+  const favA = chartA.bazi.strength.favorableElements.map((el) => t.bazi.elements[el]).join('·');
+  const favB = chartB.bazi.strength.favorableElements.map((el) => t.bazi.elements[el]).join('·');
+
+  return (
+    <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden">
+      {/* Side-by-Side Header Bar */}
+      <div className="grid grid-cols-2 divide-x divide-[#E5DFD5] bg-[#F6F3EC] border-b border-[#E5DFD5]">
+        <div className="p-3 sm:p-4 space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-serif font-semibold text-[#1E1D1B] truncate">
+              A · {nameA}
+            </span>
+            <span className="text-[11px] font-mono text-[#B25749] shrink-0">
+              {chartA.bazi.dayMaster}
+            </span>
+          </div>
+          <div className="text-[11px] text-[#6A655D] truncate">
+            {chartA.bazi.strength.levelLabel} · {labels.favorable} {favA}
+          </div>
+          <div className="text-[10px] font-mono text-[#8C847A] truncate">
+            {chartA.solarDateText}
+          </div>
+        </div>
+
+        <div className="p-3 sm:p-4 space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-serif font-semibold text-[#1E1D1B] truncate">
+              B · {nameB}
+            </span>
+            <span className="text-[11px] font-mono text-[#2E7D5B] shrink-0">
+              {chartB.bazi.dayMaster}
+            </span>
+          </div>
+          <div className="text-[11px] text-[#6A655D] truncate">
+            {chartB.bazi.strength.levelLabel} · {labels.favorable} {favB}
+          </div>
+          <div className="text-[10px] font-mono text-[#8C847A] truncate">
+            {chartB.solarDateText}
+          </div>
+        </div>
+      </div>
+
+      {/* Four Pillars Side-by-Side Rows */}
+      <div className="divide-y divide-[#EDE8DF]">
+        {chartA.bazi.pillars.map((pA, idx) => {
+          const pB = chartB.bazi.pillars[idx];
+          const tags = getPillarPairTags(
+            pA.gan,
+            pA.zhi,
+            pA.ganElement,
+            pB.gan,
+            pB.zhi,
+            pB.ganElement,
+            lang
+          );
+          const isDay = idx === 2;
+          const mainTag = tags[0];
+
+          return (
+            <div
+              key={idx}
+              className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3 ${
+                isDay ? 'bg-[#FAF5EE]/80' : ''
+              }`}
+            >
+              {/* Person A Pillar */}
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-baseline gap-1 font-serif text-lg sm:text-xl font-semibold leading-none shrink-0">
+                  <span className={ELEMENT_STYLE[pA.ganElement].text}>{pA.gan}</span>
+                  <span className={ELEMENT_STYLE[pA.zhiElement].text}>{pA.zhi}</span>
+                </div>
+                <div className="text-right min-w-0">
+                  <div className="text-[11px] text-[#4A463F] font-medium truncate">
+                    {pA.tenGod}
+                  </div>
+                  <div className="text-[10px] text-[#8C847A] truncate">{pA.naYin}</div>
+                </div>
+              </div>
+
+              {/* Center Axis + Match Status */}
+              <div className="flex flex-col items-center justify-center px-1.5 min-w-[66px] text-center">
+                <span
+                  className={`text-[11px] font-serif font-semibold ${
+                    isDay ? 'text-[#B25749]' : 'text-[#6A655D]'
+                  }`}
+                >
+                  {labels.pillarShort[idx]}
+                </span>
+                <span
+                  className={`text-[10px] leading-tight mt-0.5 ${
+                    mainTag.tone === 'good'
+                      ? 'text-[#2E6B49] font-medium'
+                      : mainTag.tone === 'tension'
+                        ? 'text-[#B25749] font-medium'
+                        : 'text-[#8C847A]'
+                  }`}
+                >
+                  {mainTag.label}
+                </span>
+              </div>
+
+              {/* Person B Pillar */}
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="text-left min-w-0">
+                  <div className="text-[11px] text-[#4A463F] font-medium truncate">
+                    {pB.tenGod}
+                  </div>
+                  <div className="text-[10px] text-[#8C847A] truncate">{pB.naYin}</div>
+                </div>
+                <div className="flex items-baseline gap-1 font-serif text-lg sm:text-xl font-semibold leading-none shrink-0">
+                  <span className={ELEMENT_STYLE[pB.ganElement].text}>{pB.gan}</span>
+                  <span className={ELEMENT_STYLE[pB.zhiElement].text}>{pB.zhi}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Mirrored Five-Element Bars */}
+      <div className="px-3.5 py-3.5 sm:px-5 border-t border-[#EDE8DF] bg-[#FAF8F3] space-y-2">
+        <div className="text-[11px] font-medium text-[#6A655D] text-center">
+          {labels.elementsTitle}
+        </div>
+        <div className="space-y-1.5">
+          {(['wood', 'fire', 'earth', 'metal', 'water'] as ElementKey[]).map((el) => {
+            const pctA = chartA.bazi.elementPercents[el] ?? 0;
+            const pctB = chartB.bazi.elementPercents[el] ?? 0;
+            return (
+              <div key={el} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[11px]">
+                <div className="flex items-center justify-end gap-1.5">
+                  <span className="font-mono tabular-nums text-[10px] text-[#6A655D] w-7 text-right">
+                    {pctA}%
+                  </span>
+                  <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden flex justify-end">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                    />
+                  </div>
+                </div>
+                <span className={`font-serif font-semibold w-5 text-center ${ELEMENT_STYLE[el].text}`}>
+                  {t.bazi.elements[el]}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                    />
+                  </div>
+                  <span className="font-mono tabular-nums text-[10px] text-[#6A655D] w-7">
+                    {pctB}%
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Side-by-Side Core Ziwei Palaces + ShenSha */}
+      <div className="grid grid-cols-2 divide-x divide-[#EDE8DF] border-t border-[#EDE8DF] text-[11px]">
+        <div className="p-3 sm:p-4 space-y-2 min-w-0">
+          <div className="font-medium text-[#8C7A62]">{labels.ziweiQuickTitle} (A)</div>
+          <div className="space-y-1 text-[#3F3C36]">
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.ming}：</span>
+              {getPalaceMajorText(chartA, 0, labels.emptyStar)}
+            </div>
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.spouse}：</span>
+              {getPalaceMajorText(chartA, 10, labels.emptyStar)}
+            </div>
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.career}：</span>
+              {getPalaceMajorText(chartA, 4, labels.emptyStar)}
+            </div>
+          </div>
+          {chartA.bazi.shenSha.length > 0 && (
+            <div className="pt-1.5 border-t border-[#F0EBE2] text-[10px] text-[#6A655D] leading-relaxed">
+              <span className="text-[#8C7A62]">{labels.shenShaTitle}：</span>
+              {chartA.bazi.shenSha.slice(0, 5).join(' · ')}
+            </div>
+          )}
+        </div>
+
+        <div className="p-3 sm:p-4 space-y-2 min-w-0">
+          <div className="font-medium text-[#8C7A62]">{labels.ziweiQuickTitle} (B)</div>
+          <div className="space-y-1 text-[#3F3C36]">
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.ming}：</span>
+              {getPalaceMajorText(chartB, 0, labels.emptyStar)}
+            </div>
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.spouse}：</span>
+              {getPalaceMajorText(chartB, 10, labels.emptyStar)}
+            </div>
+            <div className="truncate">
+              <span className="text-[#8C847A]">{labels.career}：</span>
+              {getPalaceMajorText(chartB, 4, labels.emptyStar)}
+            </div>
+          </div>
+          {chartB.bazi.shenSha.length > 0 && (
+            <div className="pt-1.5 border-t border-[#F0EBE2] text-[10px] text-[#6A655D] leading-relaxed">
+              <span className="text-[#8C7A62]">{labels.shenShaTitle}：</span>
+              {chartB.bazi.shenSha.slice(0, 5).join(' · ')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Quick Jump to Individual Full BaZi */}
+      <div className="grid grid-cols-2 divide-x divide-[#E5DFD5] border-t border-[#E5DFD5] bg-[#F6F3EC]/70">
+        <button
+          type="button"
+          onClick={() => onSelectFull('A')}
+          className="h-10 px-2 text-[11px] font-medium text-[#4A463F] hover:text-[#B25749] hover:bg-[#EFEAE0] transition-colors cursor-pointer truncate"
+        >
+          {labels.viewFullA}
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectFull('B')}
+          className="h-10 px-2 text-[11px] font-medium text-[#4A463F] hover:text-[#B25749] hover:bg-[#EFEAE0] transition-colors cursor-pointer truncate"
+        >
+          {labels.viewFullB}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DualZiweiSideBySideCard({
+  chartA,
+  chartB,
+  nameA,
+  nameB,
+  lang,
+  onSelectFull,
+}: {
+  chartA: FullChartResult;
+  chartB: FullChartResult;
+  nameA: string;
+  nameB: string;
+  lang: Lang;
+  onSelectFull: (person: 'A' | 'B') => void;
+}) {
+  const palaceOffsets: Array<{ offset: number; highlight?: boolean }> = [
+    { offset: 0, highlight: true },  // 命宮
+    { offset: 10, highlight: true }, // 夫妻
+    { offset: 2, highlight: true },  // 福德
+    { offset: 4 },                   // 官祿
+    { offset: 8 },                   // 財帛
+    { offset: 6 },                   // 遷移
+    { offset: 5 },                   // 交友
+    { offset: 3 },                   // 田宅
+    { offset: 9 },                   // 子女
+    { offset: 1 },                   // 父母
+    { offset: 11 },                  // 兄弟
+    { offset: 7 },                   // 疾厄
+  ];
+  const emptyText = lang === 'ja-JP' ? '空宮' : lang === 'zh-CN' ? '空宫' : '空宮';
+
+  return (
+    <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl overflow-hidden">
+      <div className="grid grid-cols-[64px_1fr_1fr] bg-[#F6F3EC] border-b border-[#E5DFD5] text-[11px] font-medium text-[#4A463F]">
+        <div className="px-2.5 py-2.5 text-center border-r border-[#E5DFD5]">
+          {lang === 'ja-JP' ? '宮位' : lang === 'zh-CN' ? '宫位' : '宮位'}
+        </div>
+        <div className="px-3 py-2.5 border-r border-[#E5DFD5] truncate">
+          A · {nameA} <span className="font-mono text-[10px] text-[#8C847A]">({chartA.ziwei.fiveElementsClass})</span>
+        </div>
+        <div className="px-3 py-2.5 truncate">
+          B · {nameB} <span className="font-mono text-[10px] text-[#8C847A]">({chartB.ziwei.fiveElementsClass})</span>
+        </div>
+      </div>
+
+      <div className="divide-y divide-[#EDE8DF] text-xs">
+        {palaceOffsets.map(({ offset, highlight }) => {
+          const pA = getPalaceByOffset(chartA, offset);
+          const pB = getPalaceByOffset(chartB, offset);
+          if (!pA && !pB) return null;
+          const isHighlight = Boolean(highlight);
+          const renderStars = (p: typeof pA) => {
+            if (!p) return '—';
+            if (p.majorStars.length === 0) return <span className="text-[#9A9389]">{emptyText}</span>;
+            return p.majorStars.map((s, idx) => (
+              <span key={`${s.name}-${idx}`} className="inline-block mr-1.5">
+                <span className="font-medium text-[#1E1D1B]">{s.name}</span>
+                {s.mutagen && (
+                  <span className="text-[10px] text-[#B25749] font-semibold ml-0.5">
+                    {s.mutagen}
+                  </span>
+                )}
+              </span>
+            ));
+          };
+
+          return (
+            <div
+              key={offset}
+              className={`grid grid-cols-[64px_1fr_1fr] items-center ${
+                isHighlight ? 'bg-[#FAF5EE]/85' : ''
+              }`}
+            >
+              <div
+                className={`px-2 py-2.5 text-center text-[11px] font-serif border-r border-[#EDE8DF] ${
+                  isHighlight ? 'font-semibold text-[#B25749]' : 'text-[#6A655D]'
+                }`}
+              >
+                {pA?.name || pB?.name}
+              </div>
+              <div className="px-2.5 py-2 border-r border-[#EDE8DF] text-[11px] leading-snug">
+                {renderStars(pA)}
+              </div>
+              <div className="px-2.5 py-2 text-[11px] leading-snug">
+                {renderStars(pB)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 divide-x divide-[#E5DFD5] border-t border-[#E5DFD5] bg-[#F6F3EC]/70">
+        <button
+          type="button"
+          onClick={() => onSelectFull('A')}
+          className="h-10 px-2 text-[11px] font-medium text-[#4A463F] hover:text-[#B25749] hover:bg-[#EFEAE0] transition-colors cursor-pointer truncate"
+        >
+          {lang === 'ja-JP' ? '甲方の十二宮方盤を開く →' : lang === 'zh-CN' ? '展开甲方十二宫方盘 →' : '展開甲方十二宮方盤 →'}
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectFull('B')}
+          className="h-10 px-2 text-[11px] font-medium text-[#4A463F] hover:text-[#B25749] hover:bg-[#EFEAE0] transition-colors cursor-pointer truncate"
+        >
+          {lang === 'ja-JP' ? '乙方の十二宮方盤を開く →' : lang === 'zh-CN' ? '展开乙方十二宫方盘 →' : '展開乙方十二宮方盤 →'}
+        </button>
       </div>
     </div>
   );
@@ -218,7 +640,10 @@ export function CompatibilityView({
   const [draftRel, setDraftRel] = useState<RelationType>(relationType);
   const [unlocked, setUnlocked] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'bazi' | 'ziwei'>('bazi');
-  const [activeZiweiPerson, setActiveZiweiPerson] = useState<'A' | 'B'>('A');
+  const [baziDisplayMode, setBaziDisplayMode] = useState<'side' | 'A' | 'B'>('side');
+  const [activeZiweiPerson, setActiveZiweiPerson] = useState<'side' | 'A' | 'B'>('side');
+  const [intakeTab, setIntakeTab] = useState<'A' | 'B'>('A');
+  const [editTab, setEditTab] = useState<'A' | 'B'>('A');
 
   useEffect(() => {
     setDraftA(inputA);
@@ -396,9 +821,51 @@ export function CompatibilityView({
             </div>
           </div>
 
-          {/* Dual Side-by-Side Birth Input Forms */}
+          {/* Mobile A/B Form Switcher (keeps desktop side-by-side untouched) */}
+          <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDE8DF]">
+            <button
+              type="button"
+              onClick={() => setIntakeTab('A')}
+              className={`py-2 px-3 rounded-lg text-left transition-colors cursor-pointer ${
+                intakeTab === 'A'
+                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                  : 'text-[#6A655D]'
+              }`}
+            >
+              <div className="text-xs font-serif font-semibold flex items-center justify-between">
+                <span>{t.form.personA}</span>
+                {intakeTab === 'A' && <span className="text-[10px] text-[#B25749]">●</span>}
+              </div>
+              <div className="text-[10px] font-mono text-[#8C847A] truncate mt-0.5">
+                {draftA.date} · {draftA.city}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIntakeTab('B')}
+              className={`py-2 px-3 rounded-lg text-left transition-colors cursor-pointer ${
+                intakeTab === 'B'
+                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                  : 'text-[#6A655D]'
+              }`}
+            >
+              <div className="text-xs font-serif font-semibold flex items-center justify-between">
+                <span>{t.form.personB}</span>
+                {intakeTab === 'B' && <span className="text-[10px] text-[#B25749]">●</span>}
+              </div>
+              <div className="text-[10px] font-mono text-[#8C847A] truncate mt-0.5">
+                {draftB.date} · {draftB.city}
+              </div>
+            </button>
+          </div>
+
+          {/* Dual Side-by-Side Birth Input Forms (Tabbed on mobile, 2-col on desktop) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-            <div className="rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5">
+            <div
+              className={`rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5 space-y-4 ${
+                intakeTab === 'A' ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <BirthInputFields
                 value={draftA}
                 onChange={setDraftA}
@@ -407,8 +874,23 @@ export function CompatibilityView({
                 heading={t.form.personA}
                 idPrefix="compat-intake-a"
               />
+              <button
+                type="button"
+                onClick={() => setIntakeTab('B')}
+                className="lg:hidden w-full h-10 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:border-[#B25749] hover:text-[#B25749] transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP'
+                  ? '次へ：乙方 (B) の生辰を入力 →'
+                  : lang === 'zh-CN'
+                    ? '下一步：填写乙方 (B) 生辰 →'
+                    : '下一步：填寫乙方 (B) 生辰 →'}
+              </button>
             </div>
-            <div className="rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5">
+            <div
+              className={`rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5 space-y-4 ${
+                intakeTab === 'B' ? 'block' : 'hidden lg:block'
+              }`}
+            >
               <BirthInputFields
                 value={draftB}
                 onChange={setDraftB}
@@ -417,6 +899,17 @@ export function CompatibilityView({
                 heading={t.form.personB}
                 idPrefix="compat-intake-b"
               />
+              <button
+                type="button"
+                onClick={() => setIntakeTab('A')}
+                className="lg:hidden w-full h-9 rounded-lg text-xs text-[#6A655D] hover:text-[#1E1D1B] transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP'
+                  ? '← 甲方 (A) の入力に戻る'
+                  : lang === 'zh-CN'
+                    ? '← 返回修改甲方 (A)'
+                    : '← 返回修改甲方 (A)'}
+              </button>
             </div>
           </div>
 
@@ -599,29 +1092,53 @@ export function CompatibilityView({
         </div>
 
         {formOpen && (
-          <form onSubmit={handleSubmit} className="pt-4 border-t border-[#EDE8DF] space-y-6">
+          <form onSubmit={handleSubmit} className="pt-4 border-t border-[#EDE8DF] space-y-5">
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDE8DF]">
+              <button
+                type="button"
+                onClick={() => setEditTab('A')}
+                className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  editTab === 'A' ? 'bg-[#FCFBF8] text-[#B25749] shadow-2xs' : 'text-[#6A655D]'
+                }`}
+              >
+                {t.form.personA} · {draftA.date}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditTab('B')}
+                className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  editTab === 'B' ? 'bg-[#FCFBF8] text-[#B25749] shadow-2xs' : 'text-[#6A655D]'
+                }`}
+              >
+                {t.form.personB} · {draftB.date}
+              </button>
+            </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <BirthInputFields
-                value={draftA}
-                onChange={setDraftA}
-                lang={lang}
-                t={t}
-                heading={t.form.personA}
-                idPrefix="compat-edit-a"
-              />
-              <BirthInputFields
-                value={draftB}
-                onChange={setDraftB}
-                lang={lang}
-                t={t}
-                heading={t.form.personB}
-                idPrefix="compat-edit-b"
-              />
+              <div className={editTab === 'A' ? 'block' : 'hidden lg:block'}>
+                <BirthInputFields
+                  value={draftA}
+                  onChange={setDraftA}
+                  lang={lang}
+                  t={t}
+                  heading={t.form.personA}
+                  idPrefix="compat-edit-a"
+                />
+              </div>
+              <div className={editTab === 'B' ? 'block' : 'hidden lg:block'}>
+                <BirthInputFields
+                  value={draftB}
+                  onChange={setDraftB}
+                  lang={lang}
+                  t={t}
+                  heading={t.form.personB}
+                  idPrefix="compat-edit-b"
+                />
+              </div>
             </div>
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
               >
                 {t.form.submitCompat}
               </button>
@@ -631,12 +1148,12 @@ export function CompatibilityView({
       </div>
 
       {/* Main Compatibility Visual Stage + Pillar-by-Pillar Comparison + Integrated Dual Spirit Strip */}
-      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-8 space-y-7">
+      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 sm:p-8 space-y-5 sm:space-y-7">
         {/* Dual Wheels + Vertical 年月日時 Axis */}
-        <div className="flex items-center justify-center gap-4 sm:gap-10">
+        <div className="flex items-center justify-center gap-2.5 sm:gap-10">
           <NatalWheel label="A" chart={result.chartA} t={t} />
 
-          <div className="flex flex-col items-center justify-center gap-3 py-2 text-[#9A9389] font-serif text-sm sm:text-base select-none">
+          <div className="flex flex-col items-center justify-center gap-2.5 sm:gap-3 py-2 text-[#9A9389] font-serif text-xs sm:text-base select-none">
             {t.compat.axisLabels.map((lbl, i) => (
               <span key={i}>{lbl}</span>
             ))}
@@ -777,50 +1294,50 @@ export function CompatibilityView({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
             {/* Person A Compact Spirit Card */}
-            <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3.5 flex items-center gap-3.5">
-              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+            <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3 sm:p-3.5 flex flex-col items-center text-center md:flex-row md:items-center md:text-left gap-2.5 sm:gap-3.5">
+              <div className="relative w-14 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
                 <SpiritCardArtwork spirit={spiritA} alt={`${nameA} - ${spiritACopy.name}`} />
               </div>
-              <div className="min-w-0 space-y-1">
-                <div className="text-[11px] font-mono text-[#7C756A] truncate">
+              <div className="min-w-0 w-full space-y-1">
+                <div className="text-[10px] sm:text-[11px] font-mono text-[#7C756A] truncate">
                   {nameA} · {personaA.dayMasterLabel}
                 </div>
-                <div className="flex flex-wrap items-baseline gap-2">
+                <div className="flex flex-wrap items-baseline justify-center md:justify-start gap-x-2 gap-y-0.5">
                   <span
-                    className="font-serif text-base font-semibold"
+                    className="font-serif text-sm sm:text-base font-semibold"
                     style={{ color: spiritA.accentColor }}
                   >
                     {spiritACopy.name}
                   </span>
-                  <span className="text-[11px] text-[#6A655D]">{spiritACopy.shortTrait}</span>
+                  <span className="text-[10px] sm:text-[11px] text-[#6A655D]">{spiritACopy.shortTrait}</span>
                 </div>
-                <p className="text-xs text-[#4A463F] leading-relaxed line-clamp-2">
+                <p className="text-[11px] sm:text-xs text-[#4A463F] leading-relaxed line-clamp-2">
                   {spiritACopy.tagline}
                 </p>
               </div>
             </div>
 
             {/* Person B Compact Spirit Card */}
-            <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3.5 flex items-center gap-3.5">
-              <div className="relative w-16 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+            <div className="rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] p-3 sm:p-3.5 flex flex-col items-center text-center md:flex-row md:items-center md:text-left gap-2.5 sm:gap-3.5">
+              <div className="relative w-14 sm:w-20 aspect-[3/4] rounded-lg bg-[#FAF8F2] border border-[#EDE8DF] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
                 <SpiritCardArtwork spirit={spiritB} alt={`${nameB} - ${spiritBCopy.name}`} />
               </div>
-              <div className="min-w-0 space-y-1">
-                <div className="text-[11px] font-mono text-[#7C756A] truncate">
+              <div className="min-w-0 w-full space-y-1">
+                <div className="text-[10px] sm:text-[11px] font-mono text-[#7C756A] truncate">
                   {nameB} · {personaB.dayMasterLabel}
                 </div>
-                <div className="flex flex-wrap items-baseline gap-2">
+                <div className="flex flex-wrap items-baseline justify-center md:justify-start gap-x-2 gap-y-0.5">
                   <span
-                    className="font-serif text-base font-semibold"
+                    className="font-serif text-sm sm:text-base font-semibold"
                     style={{ color: spiritB.accentColor }}
                   >
                     {spiritBCopy.name}
                   </span>
-                  <span className="text-[11px] text-[#6A655D]">{spiritBCopy.shortTrait}</span>
+                  <span className="text-[10px] sm:text-[11px] text-[#6A655D]">{spiritBCopy.shortTrait}</span>
                 </div>
-                <p className="text-xs text-[#4A463F] leading-relaxed line-clamp-2">
+                <p className="text-[11px] sm:text-xs text-[#4A463F] leading-relaxed line-clamp-2">
                   {spiritBCopy.tagline}
                 </p>
               </div>
@@ -864,71 +1381,191 @@ export function CompatibilityView({
         </div>
 
         {chartViewMode === 'bazi' ? (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-1 text-xs">
-                <span className="font-serif font-semibold text-[#1E1D1B]">
-                  {copy.personALabel} · {nameA}
-                </span>
-                <span className="font-mono text-[#6A655D]">
-                  {result.chartA.trueSolar.cityLabel} · {result.chartA.solarDateText}
-                </span>
+          <div className="space-y-3.5">
+            {/* Compact Mobile/Tablet View Switcher: Side-by-Side Matrix | Person A Full | Person B Full */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex p-1 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setBaziDisplayMode('side')}
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    baziDisplayMode === 'side'
+                      ? 'bg-[#B25749] text-[#FCFBF8]'
+                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  }`}
+                >
+                  {lang === 'ja-JP' ? '並排対照' : lang === 'zh-CN' ? '并排对照' : '並列對照'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBaziDisplayMode('A')}
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    baziDisplayMode === 'A'
+                      ? 'bg-[#B25749] text-[#FCFBF8]'
+                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  }`}
+                >
+                  {copy.personALabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBaziDisplayMode('B')}
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    baziDisplayMode === 'B'
+                      ? 'bg-[#B25749] text-[#FCFBF8]'
+                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  }`}
+                >
+                  {copy.personBLabel}
+                </button>
               </div>
-              <BaziChartSection chart={result.chartA} t={t} lang={lang} />
+              <span className="text-[11px] text-[#8C847A] xl:hidden">
+                {baziDisplayMode === 'side'
+                  ? lang === 'ja-JP'
+                    ? '一目で双方を比較・切替で詳細盤を展開'
+                    : lang === 'zh-CN'
+                      ? '手机一屏并排对照，点甲方/乙方可看完整详盘'
+                      : '手機一屏並列對照，點甲方／乙方可看完整詳盤'
+                  : lang === 'ja-JP'
+                    ? '蔵干・大運まで含む完全八字盤'
+                    : lang === 'zh-CN'
+                      ? '已展开完整藏干、十神与大运详盘'
+                      : '已展開完整藏干、十神與大運詳盤'}
+              </span>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-1 text-xs">
-                <span className="font-serif font-semibold text-[#1E1D1B]">
-                  {copy.personBLabel} · {nameB}
-                </span>
-                <span className="font-mono text-[#6A655D]">
-                  {result.chartB.trueSolar.cityLabel} · {result.chartB.solarDateText}
-                </span>
+            {baziDisplayMode === 'side' ? (
+              <>
+                {/* Mobile & Tablet (< xl): Ultra-Compact Side-by-Side Comparison Matrix */}
+                <div className="xl:hidden">
+                  <DualBaziSideBySideCard
+                    chartA={result.chartA}
+                    chartB={result.chartB}
+                    nameA={nameA}
+                    nameB={nameB}
+                    lang={lang}
+                    t={t}
+                    onSelectFull={(person) => setBaziDisplayMode(person)}
+                  />
+                </div>
+
+                {/* Desktop (xl+): Full Side-by-Side Detailed BaZi Charts */}
+                <div className="hidden xl:grid xl:grid-cols-2 gap-6 items-start">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-1 text-xs">
+                      <span className="font-serif font-semibold text-[#1E1D1B]">
+                        {copy.personALabel} · {nameA}
+                      </span>
+                      <span className="font-mono text-[#6A655D]">
+                        {result.chartA.trueSolar.cityLabel} · {result.chartA.solarDateText}
+                      </span>
+                    </div>
+                    <BaziChartSection chart={result.chartA} t={t} lang={lang} />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-1 text-xs">
+                      <span className="font-serif font-semibold text-[#1E1D1B]">
+                        {copy.personBLabel} · {nameB}
+                      </span>
+                      <span className="font-mono text-[#6A655D]">
+                        {result.chartB.trueSolar.cityLabel} · {result.chartB.solarDateText}
+                      </span>
+                    </div>
+                    <BaziChartSection chart={result.chartB} t={t} lang={lang} />
+                  </div>
+                </div>
+              </>
+            ) : baziDisplayMode === 'A' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <span className="font-serif font-semibold text-[#1E1D1B]">
+                    {copy.personALabel} · {nameA}
+                  </span>
+                  <span className="font-mono text-[#6A655D]">
+                    {result.chartA.trueSolar.cityLabel} · {result.chartA.solarDateText}
+                  </span>
+                </div>
+                <BaziChartSection chart={result.chartA} t={t} lang={lang} />
               </div>
-              <BaziChartSection chart={result.chartB} t={t} lang={lang} />
-            </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <span className="font-serif font-semibold text-[#1E1D1B]">
+                    {copy.personBLabel} · {nameB}
+                  </span>
+                  <span className="font-mono text-[#6A655D]">
+                    {result.chartB.trueSolar.cityLabel} · {result.chartB.solarDateText}
+                  </span>
+                </div>
+                <BaziChartSection chart={result.chartB} t={t} lang={lang} />
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="inline-flex p-1 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE]">
+              <div className="inline-flex p-1 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveZiweiPerson('side')}
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    activeZiweiPerson === 'side'
+                      ? 'bg-[#B25749] text-[#FCFBF8]'
+                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                  }`}
+                >
+                  {lang === 'ja-JP' ? '並排速覧' : lang === 'zh-CN' ? '并排速览' : '並列速覽'}
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveZiweiPerson('A')}
-                  className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     activeZiweiPerson === 'A'
                       ? 'bg-[#B25749] text-[#FCFBF8]'
                       : 'text-[#6A655D] hover:text-[#1E1D1B]'
                   }`}
                 >
-                  {copy.personALabel} · {nameA}
+                  {copy.personALabel}
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveZiweiPerson('B')}
-                  className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     activeZiweiPerson === 'B'
                       ? 'bg-[#B25749] text-[#FCFBF8]'
                       : 'text-[#6A655D] hover:text-[#1E1D1B]'
                   }`}
                 >
-                  {copy.personBLabel} · {nameB}
+                  {copy.personBLabel}
                 </button>
               </div>
-              <div className="text-xs font-mono text-[#6A655D]">
-                {activeZiweiPerson === 'A'
-                  ? `${result.chartA.ziwei.fiveElementsClass} · ${result.chartA.solarDateText}`
-                  : `${result.chartB.ziwei.fiveElementsClass} · ${result.chartB.solarDateText}`}
-              </div>
+              {activeZiweiPerson !== 'side' && (
+                <div className="text-xs font-mono text-[#6A655D]">
+                  {activeZiweiPerson === 'A'
+                    ? `${result.chartA.ziwei.fiveElementsClass} · ${result.chartA.solarDateText}`
+                    : `${result.chartB.ziwei.fiveElementsClass} · ${result.chartB.solarDateText}`}
+                </div>
+              )}
             </div>
 
-            <ZiweiGridSection
-              key={activeZiweiPerson}
-              chart={activeZiweiPerson === 'A' ? result.chartA : result.chartB}
-              t={t}
-              lang={lang}
-            />
+            {activeZiweiPerson === 'side' ? (
+              <DualZiweiSideBySideCard
+                chartA={result.chartA}
+                chartB={result.chartB}
+                nameA={nameA}
+                nameB={nameB}
+                lang={lang}
+                onSelectFull={(person) => setActiveZiweiPerson(person)}
+              />
+            ) : (
+              <ZiweiGridSection
+                key={activeZiweiPerson}
+                chart={activeZiweiPerson === 'A' ? result.chartA : result.chartB}
+                t={t}
+                lang={lang}
+              />
+            )}
           </div>
         )}
       </section>

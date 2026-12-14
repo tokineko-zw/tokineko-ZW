@@ -13,7 +13,10 @@ import {
   buildHomeJsonLd,
   renderHomeFaqHtml,
   hreflangCluster,
+  singleLangHreflangs,
+  rssAlternateLink,
   localizedPath,
+  LOCALE_META,
   HOME_KEYWORDS,
   TOOL_PATHS,
   SEO_LANGS,
@@ -799,13 +802,18 @@ interface RouteSeoOptions {
   canonicalUrl: string;
   htmlLang?: string;
   ogLocale?: string;
+  ogSiteName?: string;
   hreflangs?: { lang: string; href: string }[];
+  rssFeed?: { title: string; href: string };
+  articleMeta?: { publishedTime?: string; modifiedTime?: string; section?: string };
   ogType?: 'website' | 'article' | 'profile';
   ogImage?: string;
   robots?: string;
   jsonLd?: Record<string, unknown>;
   rootHtml?: string;
 }
+
+const ALL_OG_LOCALES = ['zh_CN', 'zh_TW', 'ja_JP'] as const;
 
 function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
   const safeTitle = escapeHtml(opts.title);
@@ -821,10 +829,22 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
   if (opts.htmlLang) {
     html = html.replace(/<html\s+lang="[^"]*"/, () => `<html lang="${escapeHtml(opts.htmlLang!)}"`);
   }
-  if (opts.ogLocale) {
+  if (opts.ogSiteName) {
     html = html.replace(
-      /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/>/,
-      () => `<meta property="og:locale" content="${escapeHtml(opts.ogLocale!)}" />`
+      /<meta\s+property="og:site_name"\s+content="[^"]*"\s*\/>/,
+      () => `<meta property="og:site_name" content="${escapeHtml(opts.ogSiteName!)}" />`
+    );
+  }
+  if (opts.ogLocale) {
+    const activeLocale = opts.ogLocale;
+    const altLocales = ALL_OG_LOCALES.filter((loc) => loc !== activeLocale);
+    const localeBlock = [
+      `<meta property="og:locale" content="${escapeHtml(activeLocale)}" />`,
+      ...altLocales.map((loc) => `<meta property="og:locale:alternate" content="${escapeHtml(loc)}" />`),
+    ].join('\n    ');
+    html = html.replace(
+      /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/>(?:\s*<meta\s+property="og:locale:alternate"\s+content="[^"]*"\s*\/>)*/g,
+      () => localeBlock
     );
   }
   html = html.replace(
@@ -845,9 +865,12 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
   const hreflangTags = (opts.hreflangs || [])
     .map((h) => `\n    <link rel="alternate" hreflang="${escapeHtml(h.lang)}" href="${escapeHtml(h.href)}" />`)
     .join('');
+  const rssTag = opts.rssFeed
+    ? `\n    <link rel="alternate" type="application/rss+xml" title="${escapeHtml(opts.rssFeed.title)}" href="${escapeHtml(opts.rssFeed.href)}" />`
+    : '';
   html = html.replace(
     /<link\s+rel="canonical"[\s\S]*?\/>/,
-    () => `<link rel="canonical" href="${safeCanonical}" />${hreflangTags}`
+    () => `<link rel="canonical" href="${safeCanonical}" />${hreflangTags}${rssTag}`
   );
   html = html.replace(
     /<meta\s+property="og:url"[\s\S]*?\/>/,
@@ -861,9 +884,23 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
     /<meta\s+property="og:description"[\s\S]*?\/>/,
     () => `<meta property="og:description" content="${safeDesc}" />`
   );
+  const articleMetaTags =
+    opts.ogType === 'article' && opts.articleMeta
+      ? [
+          opts.articleMeta.publishedTime
+            ? `\n    <meta property="article:published_time" content="${escapeHtml(opts.articleMeta.publishedTime)}" />`
+            : '',
+          opts.articleMeta.modifiedTime
+            ? `\n    <meta property="article:modified_time" content="${escapeHtml(opts.articleMeta.modifiedTime)}" />`
+            : '',
+          opts.articleMeta.section
+            ? `\n    <meta property="article:section" content="${escapeHtml(opts.articleMeta.section)}" />`
+            : '',
+        ].join('')
+      : '';
   html = html.replace(
     /<meta\s+property="og:type"[\s\S]*?\/>/,
-    () => `<meta property="og:type" content="${safeOgType}" />`
+    () => `<meta property="og:type" content="${safeOgType}" />${articleMetaTags}`
   );
   html = html.replace(
     /<meta\s+property="og:image"[\s\S]*?\/>/,
@@ -895,8 +932,16 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
     html = html.replace('<div id="root"></div>', () => `<div id="root">${safeRoot}</div>`);
   }
 
-  // Optional zero-code analytics injection via environment variables
+  // Optional zero-code analytics & Search Console verification injection via environment variables
   const analyticsSnippets: string[] = [];
+  const googleVerify = (process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+  if (/^[a-z0-9_-]{8,128}$/i.test(googleVerify)) {
+    analyticsSnippets.push(`<meta name="google-site-verification" content="${escapeHtml(googleVerify)}" />`);
+  }
+  const bingVerify = (process.env.BING_SITE_VERIFICATION || '').trim();
+  if (/^[a-f0-9]{16,64}$/i.test(bingVerify)) {
+    analyticsSnippets.push(`<meta name="msvalidate.01" content="${escapeHtml(bingVerify)}" />`);
+  }
   const ga4Id = (process.env.GA_MEASUREMENT_ID || '').trim();
   if (/^G-[A-Z0-9]+$/i.test(ga4Id)) {
     const safeGa = escapeHtml(ga4Id);
@@ -1032,12 +1077,13 @@ function injectArticleSeoHtml(
     )
     .join('');
 
-  const langPrefix = article.lang === 'zh-TW' ? '/zh-TW' : article.lang === 'ja-JP' ? '/ja' : '';
-  const homeLabel = article.lang === 'ja-JP' ? 'ホーム' : article.lang === 'zh-TW' ? '首頁' : '首页';
+  const meta = LOCALE_META[article.lang];
+  const langPrefix = meta.prefix;
+  const homeLabel = meta.homeLabel;
   const colLabel = article.lang === 'ja-JP' ? '観象コラム' : article.lang === 'zh-TW' ? '觀象專欄' : '观象专栏';
   const moreLabel = article.lang === 'ja-JP' ? '関連記事' : article.lang === 'zh-TW' ? '延伸閱讀' : '延伸阅读';
-  const htmlLang = article.lang === 'ja-JP' ? 'ja' : article.lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
-  const ogLocale = article.lang === 'ja-JP' ? 'ja_JP' : article.lang === 'zh-TW' ? 'zh_TW' : 'zh_CN';
+  const htmlLang = meta.htmlLang;
+  const ogLocale = meta.ogLocale;
 
   const rootHtml = `<main style="max-width:760px;margin:0 auto;padding:32px 20px;font-family:serif;color:#1E1D1B"><nav><a href="${escapeHtml(baseUrl)}${langPrefix || '/'}">${homeLabel}</a> / <a href="${escapeHtml(baseUrl)}${langPrefix}/articles">${colLabel}</a></nav><article><h1>${escapeHtml(article.title)}</h1><p>${escapeHtml(article.excerpt)}</p>${renderMarkdownToSafeCrawlerHtml(article.content)}</article>${relatedLinksHtml ? `<section><h2>${moreLabel}</h2><ul>${relatedLinksHtml}</ul></section>` : ''}</main>`;
 
@@ -1048,6 +1094,14 @@ function injectArticleSeoHtml(
     canonicalUrl,
     htmlLang,
     ogLocale,
+    ogSiteName: meta.siteName,
+    hreflangs: singleLangHreflangs(article.lang, canonicalUrl),
+    rssFeed: rssAlternateLink(baseUrl, article.lang),
+    articleMeta: {
+      publishedTime: article.createdAt,
+      modifiedTime: article.updatedAt,
+      section: article.category,
+    },
     ogType: 'article',
     ogImage,
     jsonLd: {
@@ -1058,18 +1112,18 @@ function injectArticleSeoHtml(
           headline: article.title,
           description: pageDesc,
           image: [ogImage],
-          inLanguage: article.lang,
+          inLanguage: meta.contentLang,
           keywords: article.keywords.join(', '),
           datePublished: article.createdAt,
           dateModified: article.updatedAt,
           author: {
             '@type': 'Organization',
-            name: '时猫观象 TOKINEKO',
+            name: meta.siteName,
             url: `${baseUrl}/`,
           },
           publisher: {
             '@type': 'Organization',
-            name: '时猫观象 TOKINEKO',
+            name: meta.siteName,
             logo: {
               '@type': 'ImageObject',
               url: `${baseUrl}/favicon.svg`,
@@ -1083,8 +1137,8 @@ function injectArticleSeoHtml(
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: homeLabel, item: `${baseUrl}${langPrefix || '/'}` },
-            { '@type': 'ListItem', position: 2, name: colLabel, item: `${baseUrl}${langPrefix}/articles` },
+            { '@type': 'ListItem', position: 1, name: homeLabel, item: `${baseUrl}${localizedPath(article.lang, '/')}` },
+            { '@type': 'ListItem', position: 2, name: colLabel, item: `${baseUrl}${localizedPath(article.lang, '/articles')}` },
             { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
           ],
         },
@@ -1764,8 +1818,7 @@ async function startServer() {
 
     const itemsXml = items
       .map((a) => {
-        const articlePath = localizedPath(a.lang, `/article/${encodeURIComponent(a.slug)}`);
-        const link = `${baseUrl}${articlePath}`;
+        const link = `${baseUrl}/article/${encodeURIComponent(a.slug)}`;
         const pubDate = new Date(a.createdAt || a.updatedAt).toUTCString();
         const desc = a.seoDescription || a.excerpt || a.content.slice(0, 220);
         return [
@@ -3735,7 +3788,7 @@ ${itemsXml}
     template: string,
     url: string,
     req: Request
-  ): { html: string; status: number } => {
+  ): { html: string; status: number; contentLanguage: string } => {
     const rawPath = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     // Detect optional language prefix (/zh-CN, /zh-TW, /ja) so each locale renders strictly isolated content
     let routeLang: Lang = 'zh-CN';
@@ -3768,6 +3821,7 @@ ${itemsXml}
       const isInvite = cleanPath.startsWith('/c/');
       return {
         status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: isInvite
             ? '好友邀请你来测双人合盘｜时猫观象 TOKINEKO'
@@ -3785,6 +3839,7 @@ ${itemsXml}
     if (cleanPath === '/admin') {
       return {
         status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: '站长控制台｜时猫观象 TOKINEKO',
           description: '时猫观象站点后台管理入口。',
@@ -3801,11 +3856,13 @@ ${itemsXml}
       if (art) {
         return {
           status: 200,
+          contentLanguage: LOCALE_META[art.lang].contentLang,
           html: injectArticleSeoHtml(template, art, baseUrl, published),
         };
       }
       return {
         status: 404,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: '未找到该专栏文章｜时猫观象 TOKINEKO',
           description: '您访问的命理专栏页面不存在或已下线，请返回观象专栏浏览全部文章。',
@@ -3819,6 +3876,7 @@ ${itemsXml}
     if (cleanPath === `/${bioSlug}` || cleanPath === '/links') {
       return {
         status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
         html: injectBioSeoHtml(template, store.bioPage, baseUrl),
       };
     }
@@ -3872,6 +3930,7 @@ ${itemsXml}
 
       return {
         status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: articlesMeta.title,
           description: articlesMeta.description,
@@ -3879,12 +3938,9 @@ ${itemsXml}
           canonicalUrl,
           htmlLang: articlesMeta.htmlLang,
           ogLocale: articlesMeta.ogLocale,
-          hreflangs: [
-            { lang: 'zh-Hans', href: `${baseUrl}/articles` },
-            { lang: 'zh-Hant', href: `${baseUrl}/zh-TW/articles` },
-            { lang: 'ja', href: `${baseUrl}/ja/articles` },
-            { lang: 'x-default', href: `${baseUrl}/articles` },
-          ],
+          ogSiteName: LOCALE_META[routeLang].siteName,
+          hreflangs: hreflangCluster(baseUrl, '/articles'),
+          rssFeed: rssAlternateLink(baseUrl, routeLang),
           jsonLd: {
             '@context': 'https://schema.org',
             '@graph': [
@@ -3892,6 +3948,7 @@ ${itemsXml}
                 '@type': 'CollectionPage',
                 name: articlesMeta.h1,
                 url: canonicalUrl,
+                inLanguage: LOCALE_META[routeLang].contentLang,
                 mainEntity: {
                   '@type': 'ItemList',
                   itemListElement: localizedPublished.slice(0, 20).map((a, idx) => ({
@@ -3905,7 +3962,7 @@ ${itemsXml}
               {
                 '@type': 'BreadcrumbList',
                 itemListElement: [
-                  { '@type': 'ListItem', position: 1, name: articlesMeta.homeName, item: `${baseUrl}${langPrefix === '/zh-CN' ? '' : langPrefix}/` },
+                  { '@type': 'ListItem', position: 1, name: articlesMeta.homeName, item: `${baseUrl}${localizedPath(routeLang, '/')}` },
                   { '@type': 'ListItem', position: 2, name: articlesMeta.colName, item: canonicalUrl },
                 ],
               },
@@ -3919,7 +3976,11 @@ ${itemsXml}
     // Tool pages (/ziwei, /palm, /compatibility, /daily, /about) — localized per language prefix
     const toolSeo = buildToolPageSeo(cleanPath, routeLang, baseUrl);
     if (toolSeo) {
-      return { status: 200, html: applySeoToHtml(template, toolSeo) };
+      return {
+        status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
+        html: applySeoToHtml(template, toolSeo),
+      };
     }
 
     // Home page ('/', '/zh-CN', '/zh-TW', '/ja') — strictly isolated by language, core tools only in nav
@@ -3985,6 +4046,7 @@ ${itemsXml}
 
     return {
       status: 200,
+      contentLanguage: LOCALE_META[routeLang].contentLang,
       html: applySeoToHtml(template, {
         title: homeCopy.title,
         description: homeCopy.desc,
@@ -3992,7 +4054,9 @@ ${itemsXml}
         canonicalUrl: homeCopy.canonical,
         htmlLang: homeCopy.htmlLang,
         ogLocale: homeCopy.ogLocale,
+        ogSiteName: LOCALE_META[routeLang].siteName,
         hreflangs: hreflangCluster(baseUrl, '/'),
+        rssFeed: rssAlternateLink(baseUrl, routeLang),
         ogImage: `${baseUrl}/og-cover.png`,
         jsonLd: buildHomeJsonLd(routeLang, baseUrl, homeCopy.h1, homeCopy.desc),
         rootHtml: homeRootHtml,
@@ -4014,7 +4078,10 @@ ${itemsXml}
         let template = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
         template = await vite.transformIndexHtml(url, template);
         const result = applyDynamicSeo(template, url, req);
-        res.status(result.status).set({ 'Content-Type': 'text/html' }).end(result.html);
+        res
+          .status(result.status)
+          .set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': result.contentLanguage })
+          .end(result.html);
       } catch (e) {
         next(e);
       }
@@ -4056,6 +4123,7 @@ ${itemsXml}
         .status(result.status)
         .set({
           'Content-Type': 'text/html; charset=utf-8',
+          'Content-Language': result.contentLanguage,
           'Cache-Control': cacheControl,
           Vary: 'Accept-Encoding',
         })

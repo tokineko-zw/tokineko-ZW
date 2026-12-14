@@ -50,7 +50,7 @@ const PLATFORM_META: Record<
 > = {
   threads: { label: 'Threads (脆)', tag: '活人碎念型', accent: 'text-[#1E1D1B]' },
   x: { label: 'X (Twitter)', tag: '有梗觀察型', accent: 'text-[#1E1D1B]' },
-  xiaohongshu: { label: '小紅書', tag: '普通人安利', accent: 'text-[#B25749]' },
+  xiaohongshu: { label: '小紅書', tag: '合規去引流版', accent: 'text-[#B25749]' },
   instagram: { label: 'Instagram', tag: '日常氛圍型', accent: 'text-[#7A5D3A]' },
 };
 
@@ -1045,6 +1045,12 @@ export function AgentIntegrationPanel({
                         {post.title}
                       </div>
 
+                      {post.platform === 'xiaohongshu' && (
+                        <div className="text-[11px] text-[#2E6B49] leading-relaxed">
+                          小紅書合規校驗：已去外鏈與私訊導流詞 · 已過濾迷信敏感詞 · 標題 {Array.from(post.title).length}/20 字
+                        </div>
+                      )}
+
                       {post.hook && (
                         <div className="text-[11px] text-[#9A3327] bg-[#FDECE9]/60 border border-[#E8C5BE] rounded-lg px-2.5 py-1.5">
                           自然開場：{post.hook}
@@ -1058,7 +1064,11 @@ export function AgentIntegrationPanel({
                       {post.ctaLine && (
                         <div className="flex items-start justify-between gap-2 text-[11px] bg-[#FAF4EA]/85 border border-[#E5D7C1] rounded-lg px-2.5 py-2 text-[#4A463F]">
                           <div>
-                            <span className="font-medium text-[#7A5D3A]">置頂留言推薦句（不硬廣）：</span>
+                            <span className="font-medium text-[#7A5D3A]">
+                              {post.platform === 'xiaohongshu'
+                                ? '評論區安全互動（無引流詞）：'
+                                : '置頂留言推薦句（不硬廣）：'}
+                            </span>
                             {post.ctaLine}
                           </div>
                           <button

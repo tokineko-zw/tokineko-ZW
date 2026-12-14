@@ -31,7 +31,7 @@ const PLATFORM_GUIDES: Record<SocialPlatformKey, string> = {
   x:
     'X（Twitter）：簡短有梗或一針見血的普通人觀察，120–220字。像推友真誠分享自己的小發現或吐槽，好讀好轉發，文末最多用半句話順口帶到免費小工具（像分享寶藏網站一樣）。',
   xiaohongshu:
-    '小紅書：活人感超強的普通人分享筆記！標題像真人說話（例如「救命…隨手測了雙人六邊形笑到停不下來」「打工人別亂衝，今天這日子只適合摸魚」），250–420字，分段好讀，分享真實體感而非產品說明書，完全去廣告味。',
+    '小紅書（嚴格合規版）：活人感超強的普通人日常文化筆記！標題嚴格控制在 10–18 字以內（符合小紅書 20 字上限，勿用「救命」「最準」「必看」等極限詞）。220–380 字、自然分段，以「傳統文化趣味科普／干支節氣生活／性格心理觀察」切入，嚴禁任何算命迷信詞、嚴禁任何網址域名、嚴禁「私訊／加V／微信／點主頁／看簡介」等任何引流字眼；ctaLine 只寫純評論區互動提問，文末自然帶一句輕鬆理性提示（如「傳統文化趣味分享，開心參考就好」）。',
   instagram:
     'Instagram：生活感＋溫柔美學的日常分享，140–260字。像質感生活博主隨手記錄今日節氣心情與小發現，文字輕盈真誠，搭配簡單好拍的日常畫面建議。',
 };
@@ -131,6 +131,112 @@ export function sanitizeSocialPostInput(body: Record<string, unknown>): {
   };
 }
 
+const XHS_REPLACEMENTS_TW: Array<[RegExp, string]> = [
+  [/https?:\/\/\S+/gi, ''],
+  [/www\.\S+/gi, ''],
+  [/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|cn|net|org|io|tw|jp|co)(?:\/\S*)?/gi, ''],
+  [/加\s*(?:微信|微|v|vx|wx|line|賴)/gi, '評論區聊聊'],
+  [/(?:微信號|微信号|微信|加V|私訊我|私信我|滴滴我|找我測|找我测|公眾號|公众号|二維碼|二维码|掃碼|扫码|點主頁|点主页|主頁連結|主页链接|看簡介|看简介|免費領|免费领)/gi, '評論區互動'],
+  [/(?:算命|算卦|占卜|批命|算八字|測八字|测八字|看手相|看面相|看相)/g, '傳統文化趣味觀察'],
+  [/(?:改命|轉運|转运|化煞|招財符|招财符|招財|招财)/g, '調整生活節奏'],
+  [/(?:血光之災|血光之灾|大凶|災禍|灾祸|克夫|克妻|破財|破财)/g, '留意情緒與溝通節奏'],
+  [/(?:神準|神准|準到嚇人|准到吓人|百分百準|百分百准|全網最準|全网最准)/g, '挺有生活共鳴'],
+  [/(?:命理大師|命理大师|算命大師|算命大师|大師親批|大师亲批|大師|大师)/g, '傳統文化愛好者'],
+  [/(?:全網第一|全网第一|最強|最强|絕對有效|绝对有效|必看神器|神器|救命！|救命…|救命)/g, '小發現'],
+];
+
+const XHS_REPLACEMENTS_CN: Array<[RegExp, string]> = [
+  [/https?:\/\/\S+/gi, ''],
+  [/www\.\S+/gi, ''],
+  [/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|cn|net|org|io|tw|jp|co)(?:\/\S*)?/gi, ''],
+  [/加\s*(?:微信|微|v|vx|wx|line|賴)/gi, '评论区聊聊'],
+  [/(?:微信號|微信号|微信|加V|私訊我|私信我|滴滴我|找我測|找我测|公眾號|公众号|二維碼|二维码|掃碼|扫码|點主頁|点主页|主頁連結|主页链接|看簡介|看简介|免費領|免费领)/gi, '评论区互动'],
+  [/(?:算命|算卦|占卜|批命|算八字|測八字|测八字|看手相|看面相|看相)/g, '传统文化趣味观察'],
+  [/(?:改命|轉運|转运|化煞|招財符|招财符|招財|招财)/g, '调整生活节奏'],
+  [/(?:血光之災|血光之灾|大凶|災禍|灾祸|克夫|克妻|破財|破财)/g, '留意情绪与沟通节奏'],
+  [/(?:神準|神准|準到嚇人|准到吓人|百分百準|百分百准|全網最準|全网最准)/g, '挺有生活共鸣'],
+  [/(?:命理大師|命理大师|算命大師|算命大师|大師親批|大师亲批|大師|大师)/g, '传统文化爱好者'],
+  [/(?:全網第一|全网第一|最強|最强|絕對有效|绝对有效|必看神器|神器|救命！|救命…|救命)/g, '小发现'],
+];
+
+const XHS_BANNED_TAG_RE =
+  /(算命|占卜|算卦|看相|改命|轉運|转运|大師|大师|化煞|招財|招财|微信|私訊|私信|主頁|主页|算八字|測八字|测八字|免費領|免费领|加v|vx|line|二維碼|二维码)/i;
+
+function cleanXhsText(text: string, lang: Lang): string {
+  const rules = lang === 'zh-CN' ? XHS_REPLACEMENTS_CN : XHS_REPLACEMENTS_TW;
+  let out = text;
+  for (const [pattern, replacement] of rules) {
+    out = out.replace(pattern, replacement);
+  }
+  return out
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^[，。、：；\s]+/, '')
+    .trim();
+}
+
+function sanitizeXiaohongshuPost(post: SocialPostItem, lang: Lang): SocialPostItem {
+  const safeTitleRaw = cleanXhsText(post.title, lang).replace(/\s+/g, ' ');
+  // Xiaohongshu hard limit: 20 characters for note title
+  const titleChars = Array.from(safeTitleRaw);
+  const title = titleChars.length > 20 ? titleChars.slice(0, 20).join('').replace(/[，。、：；！？\s]+$/, '') : safeTitleRaw;
+
+  const hook = cleanXhsText(post.hook, lang);
+  let body = cleanXhsText(post.body, lang);
+
+  // Append a light, natural rational reminder if missing (compliant with XHS cultural content rules)
+  const hasRationalNote = /(娛樂|娱乐|趣味|參考|参考|傳統文化|传统文化|僅供|仅供)/.test(body);
+  if (!hasRationalNote && body) {
+    const suffix =
+      lang === 'zh-CN'
+        ? '\n\n（传统文化趣味分享，开心参考就好，日子还是自己过出来的～）'
+        : lang === 'ja-JP'
+          ? '\n\n（伝統文化の読み物として気軽に楽しんでみてください）'
+          : '\n\n（傳統文化趣味分享，開心參考就好，生活還是自己過出來的～）';
+    body = `${body}${suffix}`;
+  }
+
+  let ctaLine = cleanXhsText(post.ctaLine, lang);
+  // Ensure CTA has zero link/DM solicitation
+  if (!ctaLine || /(連結|链接|網址|网址|官網|官网|主頁|主页|私訊|私信|留言區取|留言区取)/.test(ctaLine)) {
+    ctaLine =
+      lang === 'zh-CN'
+        ? '你平时会按节气调整自己的工作和休息节奏吗？评论区聊聊今天的状态吧～'
+        : lang === 'ja-JP'
+          ? 'みなさんは季節の変わり目、どうやって気分転換していますか？コメントで教えてください。'
+          : '你平時會跟著節氣調整工作和休息節奏嗎？評論區聊聊今天的狀態吧～';
+  }
+
+  const safeFallbackTags =
+    lang === 'zh-CN'
+      ? ['传统文化', '节气生活', '性格观察', '日常碎碎念', '情绪价值', '自我成长']
+      : lang === 'ja-JP'
+        ? ['伝統文化', '季節の暮らし', '性格タイプ', '日々の気づき', 'ライフスタイル']
+        : ['傳統文化', '節氣生活', '性格觀察', '日常碎碎念', '情緒價值', '自我成長'];
+
+  const filteredTags = post.hashtags
+    .map((h) => cleanXhsText(h, lang).replace(/^#+/, '').trim())
+    .filter((h) => h.length > 0 && h.length <= 16 && !XHS_BANNED_TAG_RE.test(h));
+
+  const tagSet = new Set<string>(filteredTags);
+  for (const fallback of safeFallbackTags) {
+    if (tagSet.size >= 5) break;
+    tagSet.add(fallback);
+  }
+
+  const visualCue = cleanXhsText(post.visualCue, lang);
+
+  return {
+    ...post,
+    title: title || (lang === 'zh-CN' ? '今日节气生活小记' : '今日節氣生活小記'),
+    hook,
+    body,
+    ctaLine,
+    visualCue,
+    hashtags: Array.from(tagSet).slice(0, 6),
+  };
+}
+
 export async function generateDailySocialPosts(params: {
   lang: Lang;
   theme: SocialPostThemeKey;
@@ -156,14 +262,25 @@ export async function generateDailySocialPosts(params: {
     .map((p) => `- ${p}: ${PLATFORM_GUIDES[p]}`)
     .join('\n');
 
-  const prompt = `你現在不是廣告文案，而是一個平常愛喝咖啡、偶爾看看八字紫微調劑生活的普通人（剛好很喜歡「時猫觀象」這個免費小工具，像跟身邊朋友閒聊一樣分享）。
+  const hasXiaohongshu = params.platforms.includes('xiaohongshu');
+  const xhsComplianceBlock = hasXiaohongshu
+    ? `
+【小紅書專屬合規紅線（針對 xiaohongshu 篇必須 100% 嚴守，違規會限流下架）】
+1. **嚴禁封建迷信與玄學高危詞**：小紅書篇的標題、正文、標籤、ctaLine 全程**絕不可出現**「算命、算卦、占卜、看相、算八字、批命、改命、轉運、招財、化煞、大師、破財、克夫、克妻、血光之災、大凶、災禍、神準、準到嚇人、天命注定」等詞！請全部轉化為「傳統文化趣味科普、古人干支曆法、節氣生活節奏、性格觀察、相處默契小互動」。
+2. **嚴禁任何站外引流與聯絡誘導**：小紅書篇全程**絕不可出現任何網址或域名**（如 https://、shimaolab.com、.com），也**絕不可出現**「微信、加V、vx、LINE、私訊、滴滴、點主頁、主頁連結、看簡介、掃碼、公眾號、免費領、找我測」等導流詞！
+3. **嚴禁極限詞與標題超長**：小紅書標題嚴格控制在 **18 字以內**（官方上限 20 字），不用「第一、最強、最準、絕對、100%、神器、必看、救命」。
+4. **安全互動與合規標籤**：小紅書篇的 ctaLine 只能寫純社區討論提問（如「大家今天狀態怎麼樣？評論區聊聊」「@你的好朋友來看看像不像」）；hashtags 只選安全文化／生活標籤（如「傳統文化」「節氣生活」「性格觀察」「日常碎碎念」「情緒價值」「自我成長」），勿放「算命」「占卜」「看相」「轉運」。
+`
+    : '';
+
+  const prompt = `你現在不是廣告文案，而是一個平常愛喝咖啡、偶爾看看傳統干支文化與性格觀察調劑生活的普通人（剛好很喜歡「時猫觀象」這個免費小工具，像跟身邊朋友閒聊一樣分享）。
 
 【嚴格去廣告紅線（務必遵守）】
 1. **嚴禁任何生硬廣告詞與推銷口吻**：絕不出現「立即點擊」「限時解鎖」「重磅推薦」「命理神器」「私訊預約大師」「立即體驗」「專屬福利」「快來解鎖你的命運」這類機器人行銷話術！
 2. **要像活人、像朋友推薦**：可以從日常小事切入（例如上班不想努力、跟朋友喝飲料閒聊、睡前亂滑手機），語氣親民、溫暖或帶點輕鬆搞笑。
-3. **提及網站時要雲淡風輕**：像朋友順口說「我用的是叫時猫觀象的免費小網站，不用註冊也沒彈窗廣告，放留言區／主頁有興趣自己玩看看」，甚至正文裡可以只聊內容，把推薦留在 ctaLine 當作置頂留言。
+3. **提及網站時要雲淡風輕**（僅限 Threads / X / Instagram；**小紅書篇禁止提網址與導流**）：像朋友順口分享免費小工具，不推銷。
 4. **絕不恐嚇、不賣焦慮**，讓刷到的人會心一笑或覺得被安慰到。
-
+${xhsComplianceBlock}
 【今日真實曆法數據（禁止編造干支）】
 - 公曆：${astro.solarDate}（${astro.date}）
 - 農曆：${astro.lunarDate}
@@ -178,7 +295,7 @@ ${TONE_GUIDES[tone]}
 【本次內容切入點】
 - 主題：${THEME_DESCRIPTIONS[params.theme]}
 ${params.customTopic ? `- 補充日常靈感：${params.customTopic}` : ''}
-- 參考網址（可放留言區自取，不要硬塞在正文開頭）：${bioUrl}
+- 參考網址（僅供 Threads / X / Instagram 留言區參考，**小紅書篇嚴禁放入任何網址或主頁導流詞**）：${bioUrl}
 
 【語言要求】
 ${langDirective}
@@ -188,12 +305,12 @@ ${platformBlock}
 
 輸出為嚴格 JSON，posts 陣列順序對應所選平台，每項包含：
 - platform: 平台鍵值（${params.platforms.join(' / ')}）
-- title: 像真人說話的標題或主題句（去廣告感）
+- title: 像真人說話的標題或主題句（去廣告感；小紅書嚴格 ≤ 18 字）
 - hook: 第一句吸睛開場（15–35字，像聊天開場白）
 - body: 完整可複製發布的貼文內文（自然分段、有生活感與互動提問）
-- hashtags: 4–6 個自然搜尋標籤（不帶 # 號）
-- visualCue: 簡單好做的日常配圖建議（例如咖啡桌＋手機截圖、手寫小紙條、六邊形對比截圖等）
-- ctaLine: 1 句超自然、像朋友放留言區的溫和分享句（不推銷，純分享免費工具）`;
+- hashtags: 4–6 個自然搜尋標籤（不帶 # 號；小紅書僅用生活／文化安全標籤）
+- visualCue: 簡單好做的日常配圖建議（例如咖啡桌＋手寫小紙條、節氣風景照等；小紅書避免出現二維碼或網址截圖）
+- ctaLine: 1 句自然互動句（小紅書嚴禁任何網址、微信、私訊、主頁引流，只寫純評論區交流問題）`;
 
   const response = await ai.models.generateContent({
     model: 'gemini-4-hydrogen',
@@ -262,7 +379,7 @@ ${platformBlock}
             .filter(Boolean)
             .slice(0, 8)
         : [];
-      return {
+      const rawPost: SocialPostItem = {
         platform,
         title: String(obj.title || '').trim() || `${astro.dayGanZhi}日碎念`,
         hook: String(obj.hook || '').trim(),
@@ -271,6 +388,7 @@ ${platformBlock}
         visualCue: String(obj.visualCue || '').trim(),
         ctaLine: String(obj.ctaLine || '').trim(),
       };
+      return platform === 'xiaohongshu' ? sanitizeXiaohongshuPost(rawPost, params.lang) : rawPost;
     })
     .filter((p): p is SocialPostItem => Boolean(p));
 

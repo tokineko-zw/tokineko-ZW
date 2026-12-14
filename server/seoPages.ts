@@ -17,7 +17,9 @@ export interface LocalizedSeoResult {
   canonicalUrl: string;
   htmlLang?: string;
   ogLocale?: string;
+  ogSiteName?: string;
   hreflangs?: { lang: string; href: string }[];
+  rssFeed?: { title: string; href: string };
   ogType?: 'website' | 'article' | 'profile';
   ogImage?: string;
   robots?: string;
@@ -29,11 +31,63 @@ export const SEO_LANGS: SeoLang[] = ['zh-CN', 'zh-TW', 'ja-JP'];
 
 export const LOCALE_META: Record<
   SeoLang,
-  { prefix: string; htmlLang: string; ogLocale: string; homeLabel: string; brand: string; currency: string }
+  {
+    prefix: string;
+    htmlLang: string;
+    contentLang: string;
+    ogLocale: string;
+    hreflangCodes: string[];
+    homeLabel: string;
+    brand: string;
+    siteName: string;
+    currency: string;
+    palmPrice: string;
+    rssPath: string;
+    rssTitle: string;
+  }
 > = {
-  'zh-CN': { prefix: '', htmlLang: 'zh-Hans', ogLocale: 'zh_CN', homeLabel: '首页', brand: '时猫观象', currency: 'CNY' },
-  'zh-TW': { prefix: '/zh-TW', htmlLang: 'zh-Hant', ogLocale: 'zh_TW', homeLabel: '首頁', brand: '時猫觀象', currency: 'CNY' },
-  'ja-JP': { prefix: '/ja', htmlLang: 'ja', ogLocale: 'ja_JP', homeLabel: 'ホーム', brand: '時猫観象', currency: 'CNY' },
+  'zh-CN': {
+    prefix: '',
+    htmlLang: 'zh-Hans',
+    contentLang: 'zh-CN',
+    ogLocale: 'zh_CN',
+    hreflangCodes: ['zh-Hans', 'zh-CN'],
+    homeLabel: '首页',
+    brand: '时猫观象',
+    siteName: '时猫观象 TOKINEKO',
+    currency: 'CNY',
+    palmPrice: '19.9',
+    rssPath: '/rss-cn.xml',
+    rssTitle: '时猫观象 TOKINEKO — 每日干支与命理科普专栏 (RSS)',
+  },
+  'zh-TW': {
+    prefix: '/zh-TW',
+    htmlLang: 'zh-Hant',
+    contentLang: 'zh-TW',
+    ogLocale: 'zh_TW',
+    hreflangCodes: ['zh-Hant', 'zh-TW', 'zh-HK'],
+    homeLabel: '首頁',
+    brand: '時猫觀象',
+    siteName: '時猫觀象 TOKINEKO',
+    currency: 'TWD',
+    palmPrice: '99',
+    rssPath: '/rss-tw.xml',
+    rssTitle: '時猫觀象 TOKINEKO — 每日干支與八字紫微專欄 (RSS)',
+  },
+  'ja-JP': {
+    prefix: '/ja',
+    htmlLang: 'ja',
+    contentLang: 'ja-JP',
+    ogLocale: 'ja_JP',
+    hreflangCodes: ['ja', 'ja-JP'],
+    homeLabel: 'ホーム',
+    brand: '時猫観象',
+    siteName: '時猫観象 TOKINEKO',
+    currency: 'JPY',
+    palmPrice: '450',
+    rssPath: '/rss-jp.xml',
+    rssTitle: '時猫観象 TOKINEKO — 四柱推命 × 紫微斗数コラム (RSS)',
+  },
 };
 
 export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/daily', '/about'] as const;
@@ -55,12 +109,34 @@ export function localizedPath(lang: SeoLang, p: string): string {
   return `${prefix}${p}`;
 }
 
-/** hreflang cluster for a logical path across all supported locales */
+/**
+ * Full cross-region hreflang cluster for Google (incl. Yahoo! JAPAN) and Bing (incl. Yahoo! Taiwan).
+ * Includes both script-level (zh-Hans, zh-Hant, ja) and region-level (zh-CN, zh-TW, zh-HK, ja-JP) tags.
+ */
 export function hreflangCluster(baseUrl: string, p: string): { lang: string; href: string }[] {
+  const entries: { lang: string; href: string }[] = [];
+  for (const l of SEO_LANGS) {
+    const href = `${baseUrl}${localizedPath(l, p)}`;
+    for (const code of LOCALE_META[l].hreflangCodes) {
+      entries.push({ lang: code, href });
+    }
+  }
+  entries.push({ lang: 'x-default', href: `${baseUrl}${localizedPath('zh-CN', p)}` });
+  return entries;
+}
+
+/** Self-referencing hreflang tags for single-language articles */
+export function singleLangHreflangs(lang: SeoLang, canonicalUrl: string): { lang: string; href: string }[] {
   return [
-    ...SEO_LANGS.map((l) => ({ lang: LOCALE_META[l].htmlLang, href: `${baseUrl}${localizedPath(l, p)}` })),
-    { lang: 'x-default', href: `${baseUrl}${localizedPath('zh-CN', p)}` },
+    ...LOCALE_META[lang].hreflangCodes.map((code) => ({ lang: code, href: canonicalUrl })),
+    { lang: 'x-default', href: canonicalUrl },
   ];
+}
+
+/** Localized RSS feed auto-discovery metadata */
+export function rssAlternateLink(baseUrl: string, lang: SeoLang): { title: string; href: string } {
+  const meta = LOCALE_META[lang];
+  return { title: meta.rssTitle, href: `${baseUrl}${meta.rssPath}` };
 }
 
 interface Faq {
@@ -615,8 +691,8 @@ export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: stri
       url: canonicalUrl,
       description: copy.description,
       inLanguage: lang,
-      provider: { '@type': 'Organization', name: '时猫观象 TOKINEKO', url: `${baseUrl}/` },
-      offers: { '@type': 'Offer', price: '19.9', priceCurrency: meta.currency },
+      provider: { '@type': 'Organization', name: meta.siteName, url: `${baseUrl}/` },
+      offers: { '@type': 'Offer', price: meta.palmPrice, priceCurrency: meta.currency },
     };
   } else if (toolPath === '/about') {
     mainEntity = { '@type': 'AboutPage', name: copy.h1, url: canonicalUrl, inLanguage: lang };
@@ -655,7 +731,9 @@ export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: stri
     canonicalUrl,
     htmlLang: meta.htmlLang,
     ogLocale: meta.ogLocale,
+    ogSiteName: meta.siteName,
     hreflangs: hreflangCluster(baseUrl, toolPath),
+    rssFeed: rssAlternateLink(baseUrl, lang),
     jsonLd: { '@context': 'https://schema.org', '@graph': graph },
     rootHtml: renderBody(baseUrl, lang, copy, [
       [localizedPath(lang, '/'), meta.homeLabel],
@@ -732,20 +810,21 @@ const HOME_FAQ: Record<SeoLang, Faq[]> = {
 };
 
 export function buildHomeJsonLd(lang: SeoLang, baseUrl: string, name: string, description: string): Record<string, unknown> {
+  const meta = LOCALE_META[lang];
   const url = `${baseUrl}${localizedPath(lang, '/')}`;
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebSite',
-        name: '时猫观象 TOKINEKO',
-        alternateName: ['時猫觀象', '時猫観象', 'TOKINEKO', 'shimaolab'],
+        name: meta.siteName,
+        alternateName: ['時猫觀象', '時猫観象', '时猫观象', 'TOKINEKO', 'shimaolab'],
         url: `${baseUrl}/`,
-        inLanguage: ['zh-Hans', 'zh-Hant', 'ja'],
+        inLanguage: ['zh-Hans', 'zh-Hant', 'zh-TW', 'ja', 'ja-JP'],
       },
       {
         '@type': 'Organization',
-        name: '时猫观象 TOKINEKO',
+        name: meta.siteName,
         url: `${baseUrl}/`,
         logo: `${baseUrl}/favicon.svg`,
       },
@@ -754,10 +833,10 @@ export function buildHomeJsonLd(lang: SeoLang, baseUrl: string, name: string, de
         name,
         url,
         description,
-        inLanguage: LOCALE_META[lang].htmlLang,
+        inLanguage: meta.contentLang,
         applicationCategory: 'LifestyleApplication',
         operatingSystem: 'All',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+        offers: { '@type': 'Offer', price: '0', priceCurrency: meta.currency },
       },
       faqJsonLd(HOME_FAQ[lang]) as Record<string, unknown>,
     ],

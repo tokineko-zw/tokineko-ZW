@@ -42,40 +42,119 @@ import { useMember, type SavedChartItem } from './lib/memberClient';
 import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
 import { CompatInviteModal } from './components/CompatInviteModal';
 
-const ZiweiPageView = lazy(() =>
+function isChunkFetchError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('Loading chunk') ||
+    msg.includes('ChunkLoadError')
+  );
+}
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstErr) {
+      if (!isChunkFetchError(firstErr)) throw firstErr;
+      // Short retry handles transient dev-server restart or brief network blip
+      await new Promise((r) => setTimeout(r, 350));
+      try {
+        return await importer();
+      } catch (secondErr) {
+        // After a fresh deploy, old hashed chunk filenames may no longer exist: reload once safely
+        try {
+          const key = 'tokineko_chunk_reload_ts';
+          const last = Number(sessionStorage.getItem(key) || '0');
+          if (Date.now() - last > 15_000) {
+            sessionStorage.setItem(key, String(Date.now()));
+            window.location.reload();
+            return await new Promise<never>(() => {});
+          }
+        } catch {
+          // Ignore storage restrictions
+        }
+        throw secondErr;
+      }
+    }
+  });
+}
+
+class RouteErrorBoundary extends React.Component<
+  { resetKey: string; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { resetKey: string; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+          <p className="font-serif text-base text-[#1E1D1B]">頁面模組載入逾時，請重新整理後再試</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 text-xs font-serif tracking-widest border border-[#1E1D1B] bg-[#1E1D1B] text-[#F6F3EC] hover:bg-[#3A3733] transition-colors"
+          >
+            重新載入頁面
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const ZiweiPageView = lazyWithRetry(() =>
   import('./components/ZiweiPageView').then((m) => ({ default: m.ZiweiPageView }))
 );
-const CompatibilityView = lazy(() =>
+const CompatibilityView = lazyWithRetry(() =>
   import('./components/CompatibilityView').then((m) => ({ default: m.CompatibilityView }))
 );
-const AboutHubView = lazy(() =>
+const AboutHubView = lazyWithRetry(() =>
   import('./components/AboutHubView').then((m) => ({ default: m.AboutHubView }))
 );
-const DailyFortuneSection = lazy(() =>
+const DailyFortuneSection = lazyWithRetry(() =>
   import('./components/DailyFortuneSection').then((m) => ({ default: m.DailyFortuneSection }))
 );
-const ArticlesView = lazy(() =>
+const ArticlesView = lazyWithRetry(() =>
   import('./components/ArticlesView').then((m) => ({ default: m.ArticlesView }))
 );
-const AdminPanelView = lazy(() =>
+const AdminPanelView = lazyWithRetry(() =>
   import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
 );
-const LinksBioView = lazy(() =>
+const LinksBioView = lazyWithRetry(() =>
   import('./components/LinksBioView').then((m) => ({ default: m.LinksBioView }))
 );
-const ShareChartModal = lazy(() =>
+const ShareChartModal = lazyWithRetry(() =>
   import('./components/ShareChartModal').then((m) => ({ default: m.ShareChartModal }))
 );
-const BookingConsultModal = lazy(() =>
+const BookingConsultModal = lazyWithRetry(() =>
   import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
 );
-const PalmReadingPageView = lazy(() =>
+const PalmReadingPageView = lazyWithRetry(() =>
   import('./components/PalmReadingPageView').then((m) => ({ default: m.PalmReadingPageView }))
 );
-const MemberCenterView = lazy(() =>
+const MemberCenterView = lazyWithRetry(() =>
   import('./components/MemberCenterView').then((m) => ({ default: m.MemberCenterView }))
 );
-const CompatInviteLandingView = lazy(() =>
+const CompatInviteLandingView = lazyWithRetry(() =>
   import('./components/CompatInviteLandingView').then((m) => ({
     default: m.CompatInviteLandingView,
   }))
@@ -727,31 +806,35 @@ export default function App() {
   // Dedicated Standalone WordPress-Style Admin Backend Mode (/admin)
   if (activeTab === 'admin') {
     return (
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <AdminPanelView
-          onSettingsUpdated={(next) => setSiteSettings(next)}
-          onBioPageUpdated={(next) => setBioPage(next)}
-          onPreviewArticle={handlePreviewArticle}
-          onOpenBioLinks={() => navigateTab('links')}
-          onExitToSite={() => navigateTab('single')}
-        />
-      </Suspense>
+      <RouteErrorBoundary resetKey={activeTab}>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminPanelView
+            onSettingsUpdated={(next) => setSiteSettings(next)}
+            onBioPageUpdated={(next) => setBioPage(next)}
+            onPreviewArticle={handlePreviewArticle}
+            onOpenBioLinks={() => navigateTab('links')}
+            onExitToSite={() => navigateTab('single')}
+          />
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 
   // Dedicated Standalone Linktree / Linksgood Bio Page Mode (/tokineko)
   if (activeTab === 'links') {
     return (
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <LinksBioView
-          lang={lang}
-          onChangeLang={handleSelectLang}
-          t={t}
-          bioPage={bioPage}
-          settings={siteSettings}
-          onEnterMainSite={(targetTab) => navigateTab(targetTab)}
-        />
-      </Suspense>
+      <RouteErrorBoundary resetKey={activeTab}>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <LinksBioView
+            lang={lang}
+            onChangeLang={handleSelectLang}
+            t={t}
+            bioPage={bioPage}
+            settings={siteSettings}
+            onEnterMainSite={(targetTab) => navigateTab(targetTab)}
+          />
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 
@@ -1362,6 +1445,7 @@ export default function App() {
           </div>
         )}
 
+        <RouteErrorBoundary resetKey={activeTab}>
         <Suspense fallback={<RouteLoadingFallback />}>
         {activeTab === 'ziwei' && (
           <ZiweiPageView
@@ -1554,6 +1638,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       {/* Quiet Public Footer + Cultural Compliance Disclaimer */}
