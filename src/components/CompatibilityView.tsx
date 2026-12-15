@@ -776,36 +776,36 @@ export function CompatibilityView({
     return (
       <div className="space-y-6 pt-2">
         <div className="text-center space-y-2 max-w-2xl mx-auto">
-          <div className="text-xs font-display tracking-[0.22em] text-[#8C7A62]">
+          <div className="text-xs font-display tracking-[0.22em] text-[#F5C96B] font-semibold">
             {copy.stepEyebrow}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
             {t.compatHero.title}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6A655D] leading-relaxed">{copy.stepDesc}</p>
+          <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">{copy.stepDesc}</p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(30,29,27,0.1)]"
+          className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
         >
           {/* Relationship Scenario Switcher */}
-          <div className="space-y-2.5 border-b border-[#EDE8DF] pb-4">
+          <div className="space-y-2.5 border-b border-[#E3D8C2] pb-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <div className="text-sm font-serif font-semibold text-[#1E1D1B]">{copy.stepTitle}</div>
-                <div className="text-xs text-[#6A655D]">{copy.relationLabel}</div>
+                <div className="text-sm font-serif font-semibold text-[#1A0F33]">{copy.stepTitle}</div>
+                <div className="text-xs text-[#4A3E66]">{copy.relationLabel}</div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-[#EDE8DF] self-start sm:self-auto">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE] self-start sm:self-auto">
                 {(['romantic', 'friendship', 'family', 'situationship', 'marriage', 'business'] as RelationType[]).map((rel) => (
                   <button
                     key={rel}
                     type="button"
                     onClick={() => setDraftRel(rel)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                       draftRel === rel
-                        ? 'bg-[#FCFBF8] text-[#B25749] shadow-xs'
-                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                        ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                        : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/75 border border-transparent'
                     }`}
                   >
                     {t.form.relations[rel]}
@@ -813,30 +813,30 @@ export function CompatibilityView({
                 ))}
               </div>
             </div>
-            <div className="text-xs text-[#7A5D3A] bg-[#F6F3EC] border border-[#E5DFD5] rounded-lg px-3 py-2">
+            <div className="text-xs font-medium text-[#3B1973] bg-[#F1ECE1] border border-[#DFD4BE] rounded-lg px-3 py-2">
               {copy.relationFocus[draftRel]}
             </div>
-            <div className="text-[11px] text-[#5C564E] bg-[#FAF4EA]/75 border border-[#E8DAC4] rounded-lg px-3 py-2 leading-relaxed">
+            <div className="text-[11px] text-[#4A3E66] bg-[#FAF6EE] border border-[#DFD4BE] rounded-lg px-3 py-2 leading-relaxed">
               {reassuranceText}
             </div>
           </div>
 
           {/* Mobile A/B Form Switcher (keeps desktop side-by-side untouched) */}
-          <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDE8DF]">
+          <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE]">
             <button
               type="button"
               onClick={() => setIntakeTab('A')}
               className={`py-2 px-3 rounded-lg text-left transition-colors cursor-pointer ${
                 intakeTab === 'A'
-                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                  : 'text-[#6A655D]'
+                  ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                  : 'text-[#4A3E66] border border-transparent'
               }`}
             >
               <div className="text-xs font-serif font-semibold flex items-center justify-between">
                 <span>{t.form.personA}</span>
-                {intakeTab === 'A' && <span className="text-[10px] text-[#B25749]">●</span>}
+                {intakeTab === 'A' && <span className="text-[10px] text-[#F5C96B]">●</span>}
               </div>
-              <div className="text-[10px] font-mono text-[#8C847A] truncate mt-0.5">
+              <div className={`text-[10px] font-mono truncate mt-0.5 ${intakeTab === 'A' ? 'text-[#DDD4F6]' : 'text-[#635682]'}`}>
                 {draftA.date} · {draftA.city}
               </div>
             </button>
@@ -845,15 +845,15 @@ export function CompatibilityView({
               onClick={() => setIntakeTab('B')}
               className={`py-2 px-3 rounded-lg text-left transition-colors cursor-pointer ${
                 intakeTab === 'B'
-                  ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                  : 'text-[#6A655D]'
+                  ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                  : 'text-[#4A3E66] border border-transparent'
               }`}
             >
               <div className="text-xs font-serif font-semibold flex items-center justify-between">
                 <span>{t.form.personB}</span>
-                {intakeTab === 'B' && <span className="text-[10px] text-[#B25749]">●</span>}
+                {intakeTab === 'B' && <span className="text-[10px] text-[#F5C96B]">●</span>}
               </div>
-              <div className="text-[10px] font-mono text-[#8C847A] truncate mt-0.5">
+              <div className={`text-[10px] font-mono truncate mt-0.5 ${intakeTab === 'B' ? 'text-[#DDD4F6]' : 'text-[#635682]'}`}>
                 {draftB.date} · {draftB.city}
               </div>
             </button>
@@ -862,7 +862,7 @@ export function CompatibilityView({
           {/* Dual Side-by-Side Birth Input Forms (Tabbed on mobile, 2-col on desktop) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
             <div
-              className={`rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5 space-y-4 ${
+              className={`rounded-xl bg-[#F1ECE1]/70 border border-[#DFD4BE] p-4 sm:p-5 space-y-4 ${
                 intakeTab === 'A' ? 'block' : 'hidden lg:block'
               }`}
             >
@@ -877,7 +877,7 @@ export function CompatibilityView({
               <button
                 type="button"
                 onClick={() => setIntakeTab('B')}
-                className="lg:hidden w-full h-10 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:border-[#B25749] hover:text-[#B25749] transition-colors cursor-pointer"
+                className="lg:hidden w-full h-10 rounded-lg bg-[#3B1973] text-xs font-semibold text-[#FAF7F2] hover:bg-[#4B2391] transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP'
                   ? '次へ：乙方 (B) の生辰を入力 →'
@@ -887,7 +887,7 @@ export function CompatibilityView({
               </button>
             </div>
             <div
-              className={`rounded-xl bg-[#F6F3EC]/60 border border-[#E5DFD5] p-4 sm:p-5 space-y-4 ${
+              className={`rounded-xl bg-[#F1ECE1]/70 border border-[#DFD4BE] p-4 sm:p-5 space-y-4 ${
                 intakeTab === 'B' ? 'block' : 'hidden lg:block'
               }`}
             >
@@ -902,7 +902,7 @@ export function CompatibilityView({
               <button
                 type="button"
                 onClick={() => setIntakeTab('A')}
-                className="lg:hidden w-full h-9 rounded-lg text-xs text-[#6A655D] hover:text-[#1E1D1B] transition-colors cursor-pointer"
+                className="lg:hidden w-full h-9 rounded-lg text-xs font-medium text-[#3B1973] hover:text-[#D9483B] transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP'
                   ? '← 甲方 (A) の入力に戻る'
@@ -913,26 +913,26 @@ export function CompatibilityView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#EDE8DF] space-y-2.5">
+          <div className="pt-4 border-t border-[#E3D8C2] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={handleOpenSample}
-                className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left cursor-pointer"
+                className="text-xs font-medium text-[#3B1973] hover:text-[#D9483B] underline decoration-[#D9B468] underline-offset-4 transition-colors text-left cursor-pointer"
               >
                 {copy.sampleBtn} →
               </button>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl text-sm active:scale-[0.99] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <span>{t.form.submitCompat}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] text-[#8C847A]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+            <div className="inline-flex items-center gap-1.5 text-[11px] text-[#635682]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
               <span>{privacyNoteText}</span>
             </div>
           </div>
@@ -954,7 +954,7 @@ export function CompatibilityView({
   return (
     <div className="space-y-6 pt-1">
       {invitedByName && !isLoggedIn && onOpenAuth && (
-        <div className="rounded-2xl bg-[#FAF2EE] border border-[#DFC5BD] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#5C322A] no-print">
+        <div className="rounded-2xl bg-[#24114E]/82 border border-[#E5C17B]/45 backdrop-blur-md px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#FAF7F2] no-print">
           <span>
             {lang === 'ja-JP'
               ? `【${invitedByName}】さんとの相性合盤が完了しました！無料会員登録すると友だちの手相無料枠を応援でき、自分の招待リンクも発行できます。`
@@ -965,7 +965,7 @@ export function CompatibilityView({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="h-8 px-3.5 rounded-lg bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-imperial-gold h-8 px-3.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {lang === 'ja-JP' ? '無料登録して応援する →' : lang === 'zh-TW' ? '免費註冊助力好友 →' : '免费注册助力好友 →'}
           </button>
@@ -973,7 +973,7 @@ export function CompatibilityView({
       )}
 
       {/* Top Result Header with Back to Form */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DFD9CE] pb-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-4">
         <div className="space-y-1.5">
           <button
             type="button"
@@ -982,15 +982,15 @@ export function CompatibilityView({
               setFormOpen(false);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="inline-flex items-center gap-1.5 text-xs text-[#6A655D] hover:text-[#B25749] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{copy.backToForm}</span>
           </button>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
             {nameA} × {nameB} · {t.compatHero.title}
           </h1>
-          <p className="text-xs text-[#6A655D]">
+          <p className="text-xs text-[#B8ACD8]">
             {result.chartA.solarDateText} ({result.chartA.trueSolar.cityLabel}) ·{' '}
             {result.chartB.solarDateText} ({result.chartB.trueSolar.cityLabel})
           </p>
@@ -1025,7 +1025,7 @@ export function CompatibilityView({
                 // ignore
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#9A3327] bg-[#FAF2EE] border border-[#DFC5BD] rounded-lg hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap cursor-pointer"
+            className="btn-imperial-gold inline-flex items-center gap-1.5 px-3.5 py-2 text-xs rounded-lg transition-all whitespace-nowrap cursor-pointer"
           >
             {copiedShare ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
             <span>
@@ -1039,9 +1039,9 @@ export function CompatibilityView({
             <button
               type="button"
               onClick={onOpenCompatInvite}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1E1D1B] bg-[#FCFBF8] border border-[#CFC7BA] rounded-lg hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FAF7F2] bg-[#1D0E3D]/72 border border-[#A78BFA]/35 rounded-lg hover:border-[#E5C17B]/60 hover:bg-[#2B165C] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <HeartHandshake className="w-3.5 h-3.5 text-[#B25749]" />
+              <HeartHandshake className="w-3.5 h-3.5 text-[#F5C96B]" />
               <span>
                 {lang === 'ja-JP' ? '別の友だちを招待' : lang === 'zh-TW' ? '發起合盤邀請' : '发起合盘邀请'}
               </span>
@@ -1051,7 +1051,7 @@ export function CompatibilityView({
           <button
             type="button"
             onClick={() => setFormOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FCFBF8] bg-[#1E1D1B] rounded-lg hover:bg-[#32302C] transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FAF7F2] bg-[#3B1973] border border-[#E5C17B]/45 rounded-lg hover:bg-[#4B2391] transition-colors whitespace-nowrap cursor-pointer"
           >
             <span>{formOpen ? t.form.collapseToggle : t.form.editToggle}</span>
             {formOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1060,9 +1060,9 @@ export function CompatibilityView({
       </div>
 
       {/* Relationship Selector + Collapsible Re-calculate Dual Birth Form */}
-      <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="jade-scroll-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-[#EDE8DF]">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE]">
             {(['romantic', 'friendship', 'family', 'situationship', 'marriage', 'business'] as RelationType[]).map((rel) => (
               <button
                 key={rel}
@@ -1071,10 +1071,10 @@ export function CompatibilityView({
                   setDraftRel(rel);
                   onUpdate(inputA, inputB, rel);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   relationType === rel
-                    ? 'bg-[#FCFBF8] text-[#B25749] shadow-xs'
-                    : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                    ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                    : 'text-[#4A3E66] hover:text-[#1A0F33]'
                 }`}
               >
                 {t.form.relations[rel]}
@@ -1082,23 +1082,23 @@ export function CompatibilityView({
             ))}
           </div>
 
-          <div className="text-xs text-[#7A5D3A]">
+          <div className="text-xs text-[#8A5A1E] font-medium">
             {copy.relationFocus[relationType]}
           </div>
         </div>
 
-        <div className="text-[11px] text-[#5C564E] bg-[#FAF4EA]/75 border border-[#E8DAC4] rounded-lg px-3.5 py-2 leading-relaxed">
+        <div className="text-[11px] text-[#4A3E66] bg-[#F1ECE1]/80 border border-[#DFD4BE] rounded-lg px-3.5 py-2 leading-relaxed">
           {reassuranceText}
         </div>
 
         {formOpen && (
-          <form onSubmit={handleSubmit} className="pt-4 border-t border-[#EDE8DF] space-y-5">
-            <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EDE8DF]">
+          <form onSubmit={handleSubmit} className="pt-4 border-t border-[#E3D8C2] space-y-5">
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE]">
               <button
                 type="button"
                 onClick={() => setEditTab('A')}
                 className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  editTab === 'A' ? 'bg-[#FCFBF8] text-[#B25749] shadow-2xs' : 'text-[#6A655D]'
+                  editTab === 'A' ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs' : 'text-[#4A3E66]'
                 }`}
               >
                 {t.form.personA} · {draftA.date}
@@ -1107,7 +1107,7 @@ export function CompatibilityView({
                 type="button"
                 onClick={() => setEditTab('B')}
                 className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  editTab === 'B' ? 'bg-[#FCFBF8] text-[#B25749] shadow-2xs' : 'text-[#6A655D]'
+                  editTab === 'B' ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs' : 'text-[#4A3E66]'
                 }`}
               >
                 {t.form.personB} · {draftB.date}
@@ -1138,7 +1138,7 @@ export function CompatibilityView({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
+                className="btn-imperial-gold w-full sm:w-auto px-6 py-2.5 rounded-lg text-sm transition-all cursor-pointer"
               >
                 {t.form.submitCompat}
               </button>

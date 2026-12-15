@@ -41,6 +41,7 @@ import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
 import { useMember, type SavedChartItem } from './lib/memberClient';
 import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
 import { CompatInviteModal } from './components/CompatInviteModal';
+import { CelestialBioBackdrop } from './components/CelestialBioBackdrop';
 
 function isChunkFetchError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err || '');
@@ -106,11 +107,11 @@ class RouteErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-[45vh] w-full flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-          <p className="font-serif text-base text-[#1E1D1B]">頁面模組載入逾時，請重新整理後再試</p>
+          <p className="font-serif text-base text-[#FAF7F2]">頁面模組載入逾時，請重新整理後再試</p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 text-xs font-serif tracking-widest border border-[#1E1D1B] bg-[#1E1D1B] text-[#F6F3EC] hover:bg-[#3A3733] transition-colors"
+            className="btn-imperial-gold px-5 py-2 text-xs font-serif tracking-widest rounded-lg cursor-pointer"
           >
             重新載入頁面
           </button>
@@ -163,7 +164,7 @@ const CompatInviteLandingView = lazyWithRetry(() =>
 function RouteLoadingFallback() {
   return (
     <div className="min-h-[45vh] w-full flex items-center justify-center py-16">
-      <div className="text-xs font-serif tracking-[0.2em] text-[#8C7A62]">TOKINEKO · …</div>
+      <div className="text-xs font-serif tracking-[0.22em] text-[#DDD4F6]">TOKINEKO · …</div>
     </div>
   );
 }
@@ -887,18 +888,21 @@ export default function App() {
   const brandSubLabel = siteSettings?.brandSub?.trim() && lang !== 'ja-JP' ? siteSettings.brandSub.trim() : t.brandSub;
 
   return (
-    <div className="min-h-screen paper-canvas text-[#1E1D1B] flex flex-col">
-      {/* Top Bar Contract: Single Row, 3 Zones */}
-      <header className="sticky top-0 z-30 h-14 bg-[#F6F3EC]/92 backdrop-blur-md border-b border-[#DFD9CE] no-print">
+    <div className="ziwei-theme relative min-h-screen ziwei-cosmic-canvas text-[#FAF7F2] flex flex-col overflow-x-clip">
+      {/* Permanent Full-Viewport Shimmering Purple Cosmic Starfield + Eastern Ziwei Astrolabe */}
+      <CelestialBioBackdrop />
+
+      {/* Top Bar Contract: Single Row, 3 Zones (Translucent Cosmic Purple + Starlight Ivory + 180° Complementary Imperial Gold) */}
+      <header className="sticky top-0 z-30 h-14 bg-[#0E0522]/76 backdrop-blur-md border-b border-[#A78BFA]/22 no-print">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
           {/* Zone 1: Single-line Brand Wordmark + Circular Mystical Cat Medallion */}
           <button
             type="button"
             onClick={() => navigateTab('single', { resetChart: true })}
-            className="inline-flex items-center gap-2.5 text-[#1E1D1B] whitespace-nowrap shrink-0 focus-visible:outline-none cursor-pointer"
+            className="inline-flex items-center gap-2.5 text-[#FAF7F2] whitespace-nowrap shrink-0 focus-visible:outline-none cursor-pointer"
           >
             <CatSealSquare className="w-8 h-8 shrink-0" />
-            <span className="font-serif text-lg font-semibold tracking-[0.12em]">
+            <span className="font-serif text-lg font-bold tracking-[0.12em]">
               {brandLabel}
             </span>
           </button>
@@ -912,22 +916,22 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTab(item.id)}
-                  className={`relative py-4 transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative py-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'text-[#1E1D1B] font-medium'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      ? 'text-[#F5C96B] font-semibold'
+                      : 'text-[#D8D0F0] hover:text-[#FAF7F2]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#1E1D1B]" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F0B94B]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Language Switcher (简 / 繁 / 日) + Member Login / Center */}
+          {/* Zone 3: Language Switcher (简 / 繁 / 日) + Member Login / Register */}
           <div className="flex items-center gap-2 text-xs shrink-0">
             <div className="flex items-center gap-1">
               {(
@@ -938,14 +942,14 @@ export default function App() {
                 ] as const
               ).map((opt, idx) => (
                 <React.Fragment key={opt.code}>
-                  {idx > 0 && <span className="text-[#CFC7BA] select-none">/</span>}
+                  {idx > 0 && <span className="text-[#A78BFA]/40 select-none">/</span>}
                   <button
                     type="button"
                     onClick={() => handleSelectLang(opt.code)}
-                    className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap ${
+                    className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap cursor-pointer ${
                       lang === opt.code
-                        ? 'text-[#B25749] font-semibold'
-                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                        ? 'text-[#F5C96B] font-semibold'
+                        : 'text-[#B8ACD8] hover:text-[#FAF7F2]'
                     }`}
                   >
                     {opt.label}
@@ -954,7 +958,7 @@ export default function App() {
               ))}
             </div>
 
-            <span className="text-[#DFD9CE] select-none">|</span>
+            <span className="text-[#A78BFA]/30 select-none">|</span>
 
             {member.user ? (
               <button
@@ -962,14 +966,14 @@ export default function App() {
                 onClick={() => navigateTab('me')}
                 className={`relative h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   activeTab === 'me'
-                    ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
-                    : 'bg-[#FCFBF8] text-[#1E1D1B] border-[#DFD9CE] hover:border-[#B25749]'
+                    ? 'bg-[#F0B94B] text-[#140828] border-[#F0B94B] font-semibold'
+                    : 'bg-[#1D0E3D]/70 text-[#FAF7F2] border-[#A78BFA]/35 hover:border-[#F5C96B]/70'
                 }`}
               >
-                <User className="w-3.5 h-3.5 text-[#B25749]" />
+                <User className={`w-3.5 h-3.5 ${activeTab === 'me' ? 'text-[#140828]' : 'text-[#F5C96B]'}`} />
                 <span className="max-w-[84px] truncate">{member.user.displayName}</span>
                 {(member.user.referral.rewards.length > 0 || member.user.rebates.pendingCount > 0) && (
-                  <span className="w-2 h-2 rounded-full bg-[#2E7D5B]" title="Member rewards available" />
+                  <span className="w-2 h-2 rounded-full bg-[#D9483B]" title="Member rewards available" />
                 )}
               </button>
             ) : (
@@ -977,18 +981,18 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openAuthModal('general', 'login')}
-                  className="h-8 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] hover:border-[#1E1D1B] text-[#1E1D1B] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/60 hover:bg-[#2B165C] hover:border-[#A78BFA]/60 text-[#FAF7F2] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <span>{lang === 'ja-JP' ? 'ログイン' : lang === 'zh-TW' ? '登入' : '登录'}</span>
                 </button>
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('general', 'register')}
-                    className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <User className="w-3.5 h-3.5 hidden sm:inline" />
-                    <span>{lang === 'ja-JP' ? '会員登録' : lang === 'zh-TW' ? '免費註冊' : '免费注册'}</span>
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('general', 'register')}
+                  className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#F0B94B] hover:bg-[#F7CA63] text-[#140828] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_-6px_rgba(240,185,75,0.55)]"
+                >
+                  <User className="w-3.5 h-3.5 hidden sm:inline" />
+                  <span>{lang === 'ja-JP' ? '会員登録' : lang === 'zh-TW' ? '免費註冊' : '免费注册'}</span>
+                </button>
               </div>
             )}
           </div>
@@ -997,16 +1001,16 @@ export default function App() {
 
       {/* Optional Private-Order Announcement Bar (controlled from /admin) */}
       {siteSettings?.announcementText?.trim() && (
-        <div className="bg-[#EFE9DC] border-b border-[#DFD9CE] px-4 py-2 text-center text-xs text-[#5C4934] no-print">
+        <div className="relative z-10 bg-[#1B0D3A]/85 backdrop-blur-sm border-b border-[#E5C17B]/25 px-4 py-2 text-center text-xs text-[#F5C96B] no-print">
           {siteSettings.announcementText.trim()}
         </div>
       )}
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-14 overflow-x-clip">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-14 overflow-x-clip">
         {activeTab === 'single' && !hasGeneratedChart && (
-          <div className="space-y-10">
-            {/* Serene Original Song-Literary Hero + Twelve-Branch Moon Dial */}
+          <div className="space-y-12">
+            {/* Layer 1: Open Purple-Starfield Hero + Translucent Twelve-Branch Astrolabe */}
             <HomeHeroPhilosophy
               lang={lang}
               brandName={brandLabel}
@@ -1017,19 +1021,19 @@ export default function App() {
               onGoCompat={() => navigateTab('compatibility')}
             />
 
-            {/* 01 · 靜心起盤（主頁核心焦點：緊接首屏展開生辰起盤表單） */}
+            {/* Layer 2 (30% Focal Zone): 01 · 靜心起盤 — 月華暖玉實色撞色卷軸 */}
             <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DFD9CE] pb-5">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-3 text-xs text-[#8C7A62]">
-                    <span className="font-mono tracking-widest">01</span>
-                    <span className="w-8 h-px bg-[#C7B79E]" aria-hidden="true" />
+                  <div className="flex items-center gap-3 text-xs font-medium text-[#E5C17B]">
+                    <span className="font-mono tracking-widest text-[#F5C96B] font-semibold">01</span>
+                    <span className="w-8 h-px bg-[#E5C17B]/45" aria-hidden="true" />
                     <span>{t.singleHero.enSub.replace(/^0[12]\s*·\s*/, '')}</span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+                  <h2 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
                     {t.singleHero.title}
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#6A655D] max-w-2xl leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#CFC5EC] max-w-2xl leading-relaxed">
                     {t.singleHero.subtitle}
                   </p>
                 </div>
@@ -1037,7 +1041,7 @@ export default function App() {
 
               <form
                 onSubmit={handleSingleSubmit}
-                className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(30,29,27,0.1)]"
+                className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
               >
                 <BirthInputFields
                   value={singleDraft}
@@ -1050,19 +1054,19 @@ export default function App() {
                   idPrefix="home-intake"
                 />
 
-                <div className="pt-3 border-t border-[#EDE8DF] space-y-2.5">
+                <div className="pt-4 border-t border-[#DFD4BE] space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <button
                       type="button"
                       onClick={handleOpenSampleChart}
-                      className="text-xs text-[#7A6A55] hover:text-[#B25749] underline underline-offset-4 transition-colors text-left cursor-pointer"
+                      className="text-xs font-medium text-[#3B1973] hover:text-[#D9483B] underline decoration-[#D9B468] underline-offset-4 transition-colors text-left cursor-pointer"
                     >
                       {t.singleHero.samplePreview} →
                     </button>
 
                     <button
                       type="submit"
-                      className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                      className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] text-sm font-bold active:scale-[0.99] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                     >
                       <span>{t.form.submitSingle}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1070,9 +1074,9 @@ export default function App() {
                   </div>
 
                   {/* Subtle Local-Only Privacy Trust Cue */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8C847A]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#635682]">
                     <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
                       <span>
                         {lang === 'ja-JP'
                           ? 'ブラウザ内で即時演算し、生年月日データは一切保存しません · 伝統文化参考'
@@ -1084,16 +1088,21 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setPrivacyModalOpen(true)}
-                      className="underline underline-offset-2 hover:text-[#1E1D1B] transition-colors cursor-pointer"
+                      className="underline underline-offset-2 text-[#4A3E66] hover:text-[#1A0F33] transition-colors cursor-pointer"
                     >
                       {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私與理性聲明' : '隐私与理性声明'}
                     </button>
                   </div>
                 </div>
-
-                {/* Compact ShenSha Spirit Preview Strip merged quietly inside the bottom of the charting card */}
-                <HomeSpiritGallery lang={lang} />
               </form>
+
+              {/* Layer 3: Translucent Velvet Deep-Purple 129 Spirit Gallery with Warm Jade Artwork Frames */}
+              <HomeSpiritGallery
+                lang={lang}
+                onStartReading={() => {
+                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
             </section>
 
             {/* 02 · 觀象三境（原創文藝哲理長卷） */}
@@ -1123,7 +1132,7 @@ export default function App() {
         {activeTab === 'single' && hasGeneratedChart && (
           <div className="space-y-6 pt-1">
             {/* Post-Submit Chart Reading Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DFD9CE] pb-5">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
               <div className="space-y-2">
                 <button
                   type="button"
@@ -1132,28 +1141,28 @@ export default function App() {
                     setSingleFormOpen(false);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs text-[#6A655D] hover:text-[#B25749] transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>{t.singleHero.backHome}</span>
                 </button>
-                <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+                <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
                   {t.singleHero.resultTitle}
                 </h1>
-                <p className="text-xs sm:text-sm text-[#6A655D]">
+                <p className="text-xs sm:text-sm text-[#CFC5EC]">
                   {t.singleHero.resultSubtitle}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
-                <div className="text-xs text-[#6A655D] font-mono tabular-nums">
+                <div className="text-xs text-[#B8ACD8] font-mono tabular-nums">
                   {singleChart.input.name || '命主'} · {singleChart.trueSolar.cityLabel} ·{' '}
                   {singleChart.solarDateText}
                 </div>
                 <button
                   type="button"
                   onClick={() => openSharePoster()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B25749] bg-[#FDECE9]/55 text-[#9A3327] text-xs font-medium hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="btn-imperial-gold inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   <span>
@@ -1167,9 +1176,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openCompatInviteModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1E1D1B] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium hover:bg-[#1E1D1B] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:bg-[#2B165C] hover:border-[#F5C96B]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <HeartHandshake className="w-3.5 h-3.5 text-[#B25749]" />
+                  <HeartHandshake className="w-3.5 h-3.5 text-[#F5C96B]" />
                   <span>
                     {lang === 'ja-JP'
                       ? '友だちを相性合盤に招待'
@@ -1181,7 +1190,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSingleFormOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E5C17B]/40 bg-[#271254]/75 text-[#F5C96B] text-xs font-medium hover:bg-[#3B1973] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>{singleFormOpen ? t.form.collapseToggle : t.form.editToggle}</span>
                   {singleFormOpen ? (
@@ -1193,11 +1202,11 @@ export default function App() {
               </div>
             </div>
 
-            {/* Collapsible Re-Calculate Birth Drawer */}
+            {/* Collapsible Re-Calculate Birth Drawer (Moonlit Warm Jade Scroll) */}
             {singleFormOpen && (
               <form
                 onSubmit={handleSingleSubmit}
-                className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5"
+                className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5"
               >
                 <BirthInputFields
                   value={singleDraft}
@@ -1209,7 +1218,7 @@ export default function App() {
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
-                    className="w-full sm:w-auto px-7 py-2.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors"
+                    className="btn-imperial-gold w-full sm:w-auto px-7 py-2.5 rounded-xl bg-gradient-to-b from-[#F5C767] to-[#E5A737] text-[#140828] text-sm font-bold transition-all cursor-pointer"
                   >
                     {t.form.submitSingle}
                   </button>
@@ -1545,17 +1554,17 @@ export default function App() {
         {activeTab === 'daily' && (
           <div className="space-y-6 pt-2 w-full max-w-5xl mx-auto min-w-0">
             <header className="text-center space-y-2 max-w-2xl mx-auto">
-              <div className="text-xs font-display tracking-[0.22em] text-[#8C7A62]">
+              <div className="text-xs font-display tracking-[0.22em] text-[#F5C96B]">
                 DAILY OMIKUJI · {lang === 'ja-JP' ? '今日の観象霊籤' : lang === 'zh-CN' ? '每日观象灵签' : '每日觀象靈籤'}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+              <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
                 {lang === 'ja-JP'
                   ? '今日の干支おみくじ'
                   : lang === 'zh-CN'
                     ? '静心摇一签，观今日天时'
                     : '靜心搖一籤，觀今日天時'}
               </h1>
-              <p className="text-xs sm:text-sm text-[#6A655D] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
                 {lang === 'ja-JP'
                   ? 'その日の干支暦と竹筒おみくじを合わせて、今日の過ごし方と小さな開運のヒントを受け取れます。'
                   : lang === 'zh-CN'
@@ -1566,17 +1575,17 @@ export default function App() {
 
             <DailyFortuneSection lang={lang} onAskAi={handleOpenConcierge} />
 
-            {/* Calm Cross-Link Footer back to Personal & Dual Charting */}
-            <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            {/* Translucent Velvet Cross-Link Footer back to Personal & Dual Charting */}
+            <div className="velvet-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="font-serif text-base font-semibold text-[#1E1D1B]">
+                <div className="font-serif text-base font-semibold text-[#FAF7F2]">
                   {lang === 'ja-JP'
                     ? 'より詳しく自分の運気の流れを観てみませんか？'
                     : lang === 'zh-CN'
                       ? '想结合自己的生辰看更细致的流年与合盘？'
                       : '想結合自己的生辰看更細緻的流年與合盤？'}
                 </div>
-                <div className="text-xs text-[#6A655D]">
+                <div className="text-xs text-[#DDD4F6]">
                   {lang === 'ja-JP'
                     ? '四柱推命と紫微斗数の合参排盤は無料でご利用いただけます。'
                     : lang === 'zh-CN'
@@ -1588,14 +1597,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTab('single')}
-                  className="h-10 px-5 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap"
+                  className="btn-imperial-gold h-10 px-5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer"
                 >
                   {lang === 'ja-JP' ? '個人命盤へ' : lang === 'zh-CN' ? '去排个人命盘' : '去排個人命盤'}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigateTab('compatibility')}
-                  className="h-10 px-5 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium hover:bg-[#F6F3EC] transition-colors whitespace-nowrap"
+                  className="h-10 px-5 rounded-xl border border-[#A78BFA]/40 bg-[#1E0F42]/60 text-[#F3EEFF] text-xs font-medium hover:bg-[#2B165C] transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {lang === 'ja-JP' ? '二人合盤へ' : lang === 'zh-CN' ? '去测双人合盘' : '去測雙人合盤'}
                 </button>
@@ -1641,28 +1650,28 @@ export default function App() {
         </RouteErrorBoundary>
       </main>
 
-      {/* Quiet Public Footer + Cultural Compliance Disclaimer */}
-      <footer className="border-t border-[#DFD9CE] py-6 pb-20 md:pb-6 no-print">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3 text-xs text-[#6A655D]">
+      {/* Translucent Velvet Cosmic Footer + Cultural Compliance Disclaimer */}
+      <footer className="relative z-10 border-t border-[#A78BFA]/22 bg-[#0E0522]/80 backdrop-blur-md py-6 pb-20 md:pb-6 no-print">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3 text-xs text-[#DDD4F6]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <CatSealSquare className="w-6 h-6" />
-              <span className="font-serif text-[#1E1D1B]">{brandLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>{brandSubLabel}</span>
-              <span aria-hidden="true">·</span>
+              <span className="font-serif font-semibold text-[#FAF7F2]">{brandLabel}</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
+              <span className="text-[#B8ACD8]">{brandSubLabel}</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
                 onClick={() => navigateTab('about')}
-                className="text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-2 transition-colors cursor-pointer"
+                className="text-[#DDD4F6] hover:text-[#F5C96B] underline underline-offset-2 transition-colors cursor-pointer"
               >
                 {t.nav.about}
               </button>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
                 onClick={() => setPrivacyModalOpen(true)}
-                className="text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-2 transition-colors cursor-pointer"
+                className="text-[#DDD4F6] hover:text-[#F5C96B] underline underline-offset-2 transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP'
                   ? 'プライバシーポリシー・免責事項'
@@ -1670,11 +1679,11 @@ export default function App() {
                     ? '隱私政策與理性聲明'
                     : '隐私政策与理性声明'}
               </button>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
                 onClick={() => navigateTab('links')}
-                className="text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+                className="text-[#F5C96B] hover:text-[#F7CE72] font-medium transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP'
                   ? `公式リンク集 (/${bioPage.slug || 'tokineko'})`
@@ -1682,23 +1691,23 @@ export default function App() {
                     ? `社群傳送門 (/${bioPage.slug || 'tokineko'})`
                     : `社媒传送门 (/${bioPage.slug || 'tokineko'})`}
               </button>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
                 onClick={() => navigateTab('admin')}
-                className="text-[#9A9389] hover:text-[#1E1D1B] transition-colors cursor-pointer"
+                className="text-[#B8ACD8] hover:text-[#FAF7F2] transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP' ? '管理画面' : lang === 'zh-TW' ? '站長入口' : '站长入口'}
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4 text-[#DDD4F6]">
               {siteSettings?.xiaohongshuUrl && (
                 <a
                   href={siteSettings.xiaohongshuUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#1E1D1B] transition-colors"
+                  className="hover:text-[#F5C96B] transition-colors"
                 >
                   {lang === 'zh-CN' ? '小红书' : '小紅書'}
                 </a>
@@ -1708,7 +1717,7 @@ export default function App() {
                   href={siteSettings.douyinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#1E1D1B] transition-colors"
+                  className="hover:text-[#F5C96B] transition-colors"
                 >
                   抖音
                 </a>
@@ -1723,7 +1732,7 @@ export default function App() {
                     navigateTab('links');
                   }
                 }}
-                className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
+                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
               >
                 <ThreadsIcon className="w-3.5 h-3.5" /> Threads
               </a>
@@ -1737,7 +1746,7 @@ export default function App() {
                     navigateTab('links');
                   }
                 }}
-                className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
+                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
               >
                 <InstagramIcon className="w-3.5 h-3.5" /> Instagram
               </a>
@@ -1751,14 +1760,14 @@ export default function App() {
                     navigateTab('links');
                   }
                 }}
-                className="inline-flex items-center gap-1 hover:text-[#1E1D1B] transition-colors"
+                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
               >
                 <XSocialIcon className="w-3 h-3" /> X
               </a>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#E8E2D7] text-[11px] text-[#8C847A] leading-relaxed">
+          <div className="pt-2 border-t border-[#A78BFA]/20 text-[11px] text-[#B8ACD8] leading-relaxed">
             {lang === 'ja-JP'
               ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザ内で即時演算し保存しません。医療・心理・法律・投資の助言を構成するものではありません。'
               : lang === 'zh-CN'
@@ -1772,7 +1781,7 @@ export default function App() {
       {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FCFBF8]/95 backdrop-blur-md border-t border-[#DFD9CE] grid grid-cols-6 no-print"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1782,8 +1791,8 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => navigateTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive ? 'text-[#B25749] font-medium' : 'text-[#6A655D]'
+              className={`flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                isActive ? 'text-[#F5C96B] font-semibold' : 'text-[#B8ACD8]'
               }`}
             >
               <Icon className="w-4 h-4" />

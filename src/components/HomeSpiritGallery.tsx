@@ -104,10 +104,10 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
 
   return (
     <>
-      <div className="rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] px-4 py-3 space-y-2.5">
+      <div className="velvet-card rounded-2xl px-4 sm:px-5 py-4 space-y-3">
         {/* Compact Header Row: Label + Full Atlas Button */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] text-[#7C756A] font-medium">{ui.label}</div>
+          <div className="text-[11px] sm:text-xs text-[#DDD4F6] font-medium">{ui.label}</div>
 
           <button
             type="button"
@@ -116,15 +116,15 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
               setCategory('all');
               setShowAtlas(true);
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D8CFC0] bg-[#FCFBF8] text-[11px] font-medium text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5C17B]/45 bg-[#24114E]/80 text-[11px] font-medium text-[#F5C96B] hover:bg-[#3B1973] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <BookOpen className="w-3 h-3" />
+            <BookOpen className="w-3 h-3 text-[#F5C96B]" />
             <span>{ui.openAtlas}</span>
           </button>
         </div>
 
         {/* Single-Row Horizontal Scrollable Preview Strip (12 Painted Deities + 6 Top Rare Cards) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="ziwei-scroll-thin flex items-center gap-2 overflow-x-auto pb-2">
           {previewStripSpirits.map((spirit) => {
             const c = spirit.copy[lang];
             const isSelected = spirit.id === activeSpirit.id;
@@ -136,22 +136,31 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                 onClick={() => setActiveId(spirit.id)}
                 className={`group shrink-0 inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg border transition-all text-left cursor-pointer ${
                   isSelected
-                    ? 'bg-[#FCFBF8] border-[#B25749]/75 shadow-2xs'
-                    : 'bg-[#FCFBF8]/65 border-[#E2DACD] hover:border-[#C7B9A5]'
+                    ? 'bg-[#3B1973] border-[#F5C96B] shadow-[0_6px_18px_-6px_rgba(245,201,107,0.45)]'
+                    : 'bg-[#1D0E3D]/70 border-[#A78BFA]/26 hover:border-[#E5C17B]/55 hover:bg-[#271254]/80'
                 }`}
               >
-                <div className="w-6 h-8 rounded overflow-hidden bg-[#FAF8F2] shrink-0 flex items-center justify-center">
+                <div className="keep-light-media w-6 h-8 rounded overflow-hidden border border-[#D9B468]/60 bg-[#FAF6EE] shrink-0 flex items-center justify-center">
                   <SpiritCardArtwork spirit={spirit} alt={c.name} compact />
                 </div>
                 <div className="min-w-0">
                   <div
-                    className="text-[11px] font-serif font-semibold whitespace-nowrap"
-                    style={{ color: isSelected ? spirit.accentColor : '#35322D' }}
+                    className={`text-[11px] font-serif font-semibold whitespace-nowrap ${
+                      isSelected ? 'text-[#FAF7F2]' : 'text-[#FAF7F2]'
+                    }`}
                   >
                     {c.name}
                   </div>
                   <div className="text-[10px] whitespace-nowrap">
-                    <span className={isRare ? 'text-[#B25749] font-medium' : 'text-[#8C847A]'}>
+                    <span
+                      className={
+                        isRare
+                          ? 'text-[#F5C96B] font-medium'
+                          : isSelected
+                            ? 'text-[#DDD4F6]'
+                            : 'text-[#B8ACD8]'
+                      }
+                    >
                       {isRare && spirit.rarityHint
                         ? `${getSpiritRarityLabel(spirit.rarityTier, lang)} · ${spirit.rarityHint}`
                         : catLabels[spirit.category]}
@@ -164,66 +173,63 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
         </div>
 
         {/* Quiet 1-Line Active Spirit Caption */}
-        <div className="pt-2 border-t border-[#E8E2D7] text-[11px] leading-relaxed text-[#5C564E] flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span
-            className="font-serif font-semibold"
-            style={{ color: activeSpirit.accentColor }}
-          >
+        <div className="pt-2 border-t border-[#A78BFA]/20 text-[11px] leading-relaxed text-[#DDD4F6] flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="font-serif font-semibold text-[#F5C96B]">
             {activeCopy.name}
           </span>
           {activeSpirit.rarityHint && (
-            <span className="font-mono tabular-nums text-[10px] text-[#B25749]">
+            <span className="font-mono tabular-nums text-[10px] text-[#E5C17B] font-semibold">
               {getSpiritRarityLabel(activeSpirit.rarityTier, lang)} {activeSpirit.rarityHint}
             </span>
           )}
-          <span className="text-[#8C7A62]">{activeCopy.shortTrait}</span>
-          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-          <span className="text-[#4A463F]">{activeCopy.tagline}</span>
+          <span className="text-[#FAF7F2] font-medium">{activeCopy.shortTrait}</span>
+          <span aria-hidden="true" className="text-[#A78BFA]/50">·</span>
+          <span className="text-[#DDD4F6]">{activeCopy.tagline}</span>
         </div>
       </div>
 
-      {/* Full 58-ShenSha Compendium Modal */}
+      {/* Full ShenSha Compendium Modal (Translucent Velvet Purple Outer + Warm Jade Artwork Inner Frames) */}
       {showAtlas && (
         <div
-          className="fixed inset-0 z-50 bg-[#1E1D1B]/45 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 bg-[#090416]/75 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label={ui.atlasTitle}
           onClick={() => setShowAtlas(false)}
         >
           <div
-            className="w-full max-w-5xl max-h-[88vh] rounded-3xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-5xl max-h-[88vh] rounded-3xl bg-[#160A33]/96 border border-[#E5C17B]/35 shadow-[0_28px_72px_-20px_rgba(4,1,12,0.9)] flex flex-col overflow-hidden text-[#FAF7F2]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 sm:px-7 py-4 border-b border-[#E8E2D7] flex items-start justify-between gap-4 bg-[#F6F3EC]/70 shrink-0">
+            <div className="px-5 sm:px-7 py-4 border-b border-[#A78BFA]/24 flex items-start justify-between gap-4 bg-[#12072B] shrink-0">
               <div className="space-y-1">
-                <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#1E1D1B]">
+                <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#F5C96B]">
                   {ui.atlasTitle}
                 </h3>
-                <p className="text-xs text-[#6A655D] leading-relaxed">{ui.atlasSub}</p>
+                <p className="text-xs text-[#DDD4F6] leading-relaxed">{ui.atlasSub}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAtlas(false)}
                 aria-label={ui.closeLabel}
-                className="p-2 rounded-xl border border-[#DFD9CE] bg-[#FCFBF8] text-[#5C564E] hover:text-[#1E1D1B] hover:border-[#B25749] transition-colors shrink-0 cursor-pointer"
+                className="p-2 rounded-xl border border-[#A78BFA]/30 bg-[#1E0F42] text-[#DDD4F6] hover:text-[#FAF7F2] hover:border-[#F5C96B] transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Search + Category Filter Bar inside Modal */}
-            <div className="px-5 sm:px-7 py-3 border-b border-[#EFEAE1] space-y-2.5 shrink-0">
+            <div className="px-5 sm:px-7 py-3 border-b border-[#A78BFA]/22 space-y-2.5 shrink-0 bg-[#180B36]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1 max-w-md">
-                  <Search className="w-3.5 h-3.5 text-[#9A9389] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-[#B8ACD8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={ui.searchPlaceholder}
-                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#DFD9CE] bg-[#F8F5EE]/70 text-xs text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#B25749] focus:bg-[#FCFBF8]"
+                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#A78BFA]/30 bg-[#12072B] text-xs text-[#FAF7F2] placeholder:text-[#B8ACD8] focus:outline-none focus:border-[#F5C96B]"
                   />
                 </div>
 
@@ -234,7 +240,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                       setShowAtlas(false);
                       onStartReading();
                     }}
-                    className="px-4 py-2 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="btn-imperial-gold px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {ui.ctaChart}
                   </button>
@@ -242,7 +248,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F3EFE6] border border-[#E5DFD5]">
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#12072B] border border-[#A78BFA]/26">
                   {categories.map((cat) => {
                     const isActive = category === cat;
                     const count =
@@ -256,8 +262,8 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                         onClick={() => setCategory(cat)}
                         className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isActive
-                            ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                            : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                            ? 'bg-[#F0B94B] text-[#140828] font-semibold shadow-2xs'
+                            : 'text-[#DDD4F6] hover:text-[#FAF7F2] hover:bg-[#24114E]'
                         }`}
                       >
                         {catLabels[cat]} ({count})
@@ -266,16 +272,16 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                   })}
                 </div>
 
-                <span className="text-[11px] font-mono tabular-nums text-[#8C847A]">
+                <span className="text-[11px] font-mono tabular-nums text-[#B8ACD8]">
                   {filteredSpirits.length} / {totalCount}
                 </span>
               </div>
             </div>
 
-            {/* Scrollable 58-Card Editorial Grid */}
-            <div className="p-5 sm:p-7 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {/* Scrollable Editorial Grid */}
+            <div className="p-5 sm:p-7 overflow-y-auto bg-[#12072B]/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {filteredSpirits.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-xs text-[#7C756A]">
+                <div className="col-span-full py-12 text-center text-xs text-[#B8ACD8]">
                   {ui.emptyText}
                 </div>
               ) : (
@@ -285,44 +291,42 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                   return (
                     <article
                       key={spirit.id}
-                      className={`rounded-2xl border p-4 flex flex-col gap-3 transition-colors ${
+                      className={`rounded-2xl border p-4 flex flex-col gap-3 transition-colors bg-[#1D0E3D]/85 ${
                         isRare
-                          ? 'border-[#DFC6B3] bg-[#FDF9F4] hover:border-[#B25749]/70'
-                          : 'border-[#E5DFD5] bg-[#FCFBF8] hover:border-[#C7B9A5]'
+                          ? 'border-[#E5C17B]/65 shadow-[0_8px_24px_-12px_rgba(245,201,107,0.28)] hover:border-[#F5C96B]'
+                          : 'border-[#A78BFA]/24 hover:border-[#A78BFA]/55'
                       }`}
                     >
                       <div className="flex items-start gap-3.5">
-                        <div className="w-20 aspect-[3/4] rounded-xl bg-[#FAF8F2] border border-[#ECE6DB] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                        {/* Song-Painting Artwork Inner Frame: Crisp Moonlit Warm Jade */}
+                        <div className="keep-light-media w-20 aspect-[3/4] rounded-xl border border-[#D9B468]/75 bg-[#FAF6EE] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
                           <SpiritCardArtwork spirit={spirit} alt={c.name} />
                         </div>
 
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="text-[10px] font-mono tracking-[0.1em] text-[#8C847A] flex flex-wrap items-center gap-x-1.5">
+                          <div className="text-[10px] font-mono tracking-[0.1em] text-[#B8ACD8] flex flex-wrap items-center gap-x-1.5">
                             <span>{catLabels[spirit.category]}</span>
                             <span aria-hidden="true">·</span>
-                            <span className={isRare ? 'text-[#B25749] font-semibold' : ''}>
+                            <span className={isRare ? 'text-[#F5C96B] font-semibold' : ''}>
                               {getSpiritRarityLabel(spirit.rarityTier, lang)}
                               {spirit.rarityHint ? ` ${spirit.rarityHint}` : ''}
                             </span>
                           </div>
-                          <h4
-                            className="font-serif text-lg font-semibold leading-snug"
-                            style={{ color: spirit.accentColor }}
-                          >
+                          <h4 className="font-serif text-lg font-semibold leading-snug text-[#FAF7F2]">
                             {c.name}
                           </h4>
-                          <div className="text-xs font-medium text-[#1E1D1B]">{c.archetype}</div>
-                          <p className="text-[11px] text-[#6A655D] leading-relaxed pt-0.5">
+                          <div className="text-xs font-medium text-[#E5C17B]">{c.archetype}</div>
+                          <p className="text-[11px] text-[#DDD4F6] leading-relaxed pt-0.5">
                             「{c.tagline}」
                           </p>
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#5C564E] leading-relaxed border-t border-[#F0EAE0] pt-2.5 flex-1">
+                      <p className="text-xs text-[#DDD4F6] leading-relaxed border-t border-[#A78BFA]/20 pt-2.5 flex-1">
                         {c.plainNote}
                       </p>
 
-                      <div className="text-[11px] text-[#7C756A] pt-1">
+                      <div className="text-[11px] text-[#B8ACD8] pt-1">
                         {c.traits.join(' · ')}
                       </div>
                     </article>

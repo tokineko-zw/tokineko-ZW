@@ -98,8 +98,8 @@ export function CompatInviteLandingView({
   if (loading) {
     return (
       <div className="max-w-xl mx-auto py-16 text-center space-y-3">
-        <Loader2 className="w-6 h-6 animate-spin text-[#B25749] mx-auto" />
-        <div className="text-xs text-[#6A655D]">
+        <Loader2 className="w-6 h-6 animate-spin text-[#F5C96B] mx-auto" />
+        <div className="text-xs text-[#DDD4F6]">
           {pick(lang, {
             cn: '正在开启好友的双人合盘邀请函…',
             tw: '正在開啟好友的雙人合盤邀請函…',
@@ -113,14 +113,14 @@ export function CompatInviteLandingView({
   if (error || !invite || !inviterPreview) {
     return (
       <div className="max-w-xl mx-auto pt-8">
-        <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 sm:p-8 text-center space-y-4">
-          <div className="text-lg font-serif font-semibold text-[#1E1D1B]">
+        <div className="velvet-card rounded-2xl p-6 sm:p-8 text-center space-y-4">
+          <div className="text-lg font-serif font-semibold text-[#FAF7F2]">
             {error || pick(lang, { cn: '邀请链接不存在或已失效', tw: '邀請連結不存在或已失效', ja: '招待リンクが見つかりません' })}
           </div>
           <button
             type="button"
             onClick={onGoHome}
-            className="h-10 px-6 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium cursor-pointer"
+            className="btn-imperial-gold h-10 px-6 rounded-xl text-xs cursor-pointer"
           >
             {pick(lang, { cn: '返回时猫观象首页免费排盘', tw: '返回時猫觀象首頁免費排盤', ja: 'トップページで無料命盤を作成' })}
           </button>
@@ -146,21 +146,21 @@ export function CompatInviteLandingView({
   return (
     <div className="max-w-4xl mx-auto pt-2 space-y-6">
       {/* Inviter Spirit Card Preview Banner (Privacy-Protected: No birth date/hour exposed) */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#FAF2EE] via-[#FCFBF8] to-[#F4EFE4] border border-[#DFC5BD] p-5 sm:p-7">
+      <section className="velvet-card-elevated rounded-2xl p-5 sm:p-7">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
           <div className="md:col-span-4 flex justify-center">
-            <div className="w-40 sm:w-44 rounded-2xl overflow-hidden border border-[#DFD5C5] bg-[#FCFBF8] shadow-sm">
+            <div className="keep-light-media w-40 sm:w-44 rounded-2xl overflow-hidden border-[1.5px] border-[#D9B468] bg-[#FAF6EE] shadow-md">
               <SpiritCardArtwork spirit={spirit} alt={spiritCopy.name} className="w-full h-auto" />
             </div>
           </div>
 
           <div className="md:col-span-8 space-y-3">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FCFBF8] border border-[#E5CFC9] text-[11px] font-medium text-[#B25749]">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#24114E]/80 border border-[#E5C17B]/45 text-[11px] font-medium text-[#F5C96B]">
               <HeartHandshake className="w-3.5 h-3.5" />
               <span>{pick(lang, RELATION_LABELS[relationType])}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-[26px] font-serif font-semibold text-[#1E1D1B] leading-snug">
+            <h1 className="text-2xl sm:text-[26px] font-serif font-semibold text-[#FAF7F2] leading-snug">
               {pick(lang, {
                 cn: `【${invite.inviterName}】邀请你一起测八字 × 紫微双人合盘`,
                 tw: `【${invite.inviterName}】邀請你一起測八字 × 紫微雙人合盤`,
@@ -168,7 +168,7 @@ export function CompatInviteLandingView({
               })}
             </h1>
 
-            <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
               {pick(lang, {
                 cn: `${invite.inviterName} 已排好命盘（本命星灵：【${spiritCopy.name}】·「${spiritCopy.tagline}」）。在下方输入您的出生信息，即可免费揭晓你们的五行互补度、四柱合冲与紫微相处温度。`,
                 tw: `${invite.inviterName} 已排好命盤（本命星靈：【${spiritCopy.name}】·「${spiritCopy.tagline}」）。在下方輸入您的出生資訊，即可免費揭曉你們的五行互補度、四柱合沖與紫微相處溫度。`,
@@ -176,8 +176,8 @@ export function CompatInviteLandingView({
               })}
             </p>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[#7A6A55]">
-              <Sparkles className="w-3.5 h-3.5 text-[#B25749]" />
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-[#CFC5EC]">
+              <Sparkles className="w-3.5 h-3.5 text-[#F5C96B]" />
               <span>
                 {pick(lang, {
                   cn: '隐私保护：双方具体出生时刻已受保护，无需注册即可立刻查看合盘结果',
@@ -193,18 +193,18 @@ export function CompatInviteLandingView({
       {/* Guest Birth Input Form */}
       <form
         onSubmit={handleSubmit}
-        className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(30,29,27,0.1)]"
+        className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E3D8C2] pb-4">
           <div>
-            <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">
+            <h2 className="text-lg font-serif font-semibold text-[#1A0F33]">
               {pick(lang, {
                 cn: '填写您的出生信息（乙方）',
                 tw: '填寫您的出生資訊（乙方）',
                 ja: 'あなたの生年月日を入力',
               })}
             </h2>
-            <p className="text-xs text-[#6A655D]">
+            <p className="text-xs text-[#4A3E66]">
               {pick(lang, {
                 cn: `系统将自动结合真太阳时，与【${invite.inviterName}】的命盘进行八字 × 紫微双轨合参`,
                 tw: `系統將自動結合真太陽時，與【${invite.inviterName}】的命盤進行八字 × 紫微雙軌合參`,
@@ -222,8 +222,8 @@ export function CompatInviteLandingView({
                 onClick={() => setRelationType(rel)}
                 className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                   relationType === rel
-                    ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
-                    : 'bg-[#F6F3EC] text-[#5C564E] border-[#DFD9CE]'
+                    ? 'bg-[#3B1973] text-[#FAF7F2] border-[#3B1973]'
+                    : 'bg-[#F1ECE1] text-[#4A3E66] border-[#DFD4BE] hover:text-[#1A0F33]'
                 }`}
               >
                 {pick(lang, RELATION_LABELS[rel])}
@@ -240,9 +240,9 @@ export function CompatInviteLandingView({
           idPrefix="invite-guest"
         />
 
-        <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-[#8C847A]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+        <div className="pt-3 border-t border-[#E3D8C2] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-[#635682]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
             <span>
               {pick(lang, {
                 cn: '您的生辰仅用于本次即时合盘演算，不会对外公开',
@@ -254,7 +254,7 @@ export function CompatInviteLandingView({
 
           <button
             type="submit"
-            className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <HeartHandshake className="w-4 h-4" />
             <span>

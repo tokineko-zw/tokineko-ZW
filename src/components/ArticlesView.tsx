@@ -582,36 +582,36 @@ export function ArticlesView({
         <button
           type="button"
           onClick={closeArticle}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6A655D] hover:text-[#1E1D1B] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{c.backToList}</span>
         </button>
 
-        <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 sm:p-10 space-y-6">
-          <header className="space-y-3 border-b border-[#EDE8DF] pb-6">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6A655D]">
-              <span className="font-medium text-[#B25749]">{selectedArticle.category}</span>
+        <div className="jade-scroll-card rounded-2xl p-6 sm:p-10 space-y-6">
+          <header className="space-y-3 border-b border-[#E3D8C2] pb-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#635682]">
+              <span className="font-semibold text-[#D9483B]">{selectedArticle.category}</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-[#9A9389]" />
+                <Calendar className="w-3.5 h-3.5 text-[#8A7D9E]" />
                 {selectedArticle.updatedAt.slice(0, 10)}
               </span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
-                <BookOpen className="w-3.5 h-3.5 text-[#9A9389]" />
+                <BookOpen className="w-3.5 h-3.5 text-[#8A7D9E]" />
                 {estimateReadMinutes(selectedArticle.content)} min
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono text-[#9A9389]">{selectedArticle.lang}</span>
+              <span className="font-mono text-[#635682]">{selectedArticle.lang}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B] leading-snug">
+            <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1A0F33] leading-snug">
               {selectedArticle.title}
             </h1>
 
             {selectedArticle.excerpt && (
-              <p className="text-sm sm:text-base text-[#6A655D] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#4A3E66] leading-relaxed">
                 {selectedArticle.excerpt}
               </p>
             )}
@@ -621,12 +621,12 @@ export function ArticlesView({
           {parsedArticle.toc.length >= 3 && (
             <nav
               aria-label="Article table of contents"
-              className="rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-4 space-y-2"
+              className="rounded-xl bg-[#F1ECE1]/85 border border-[#DFD4BE] p-4 space-y-2"
             >
-              <div className="text-[11px] font-serif font-semibold tracking-wider text-[#8C7A62]">
+              <div className="text-[11px] font-serif font-semibold tracking-wider text-[#8A5A1E]">
                 {lang === 'ja-JP' ? '目次' : lang === 'zh-TW' ? '本文目錄' : '本文目录'}
               </div>
-              <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 text-xs text-[#4A463F]">
+              <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 text-xs text-[#342754]">
                 {parsedArticle.toc.map((item, idx) => (
                   <li key={item.id} className="truncate">
                     <a
@@ -635,9 +635,9 @@ export function ArticlesView({
                         e.preventDefault();
                         document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' });
                       }}
-                      className="hover:text-[#B25749] transition-colors"
+                      className="hover:text-[#D9483B] transition-colors"
                     >
-                      <span className="font-mono text-[#9A9389] mr-1.5">0{idx + 1}.</span>
+                      <span className="font-mono text-[#635682] mr-1.5">0{idx + 1}.</span>
                       <span>{item.text}</span>
                     </a>
                   </li>
@@ -651,10 +651,10 @@ export function ArticlesView({
 
           {/* Keywords Footer */}
           {selectedArticle.keywords.length > 0 && (
-            <div className="pt-6 border-t border-[#EDE8DF] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#6A655D]">
-              <Tag className="w-3.5 h-3.5 text-[#9A9389]" />
+            <div className="pt-6 border-t border-[#E3D8C2] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#635682]">
+              <Tag className="w-3.5 h-3.5 text-[#8A7D9E]" />
               {selectedArticle.keywords.map((kw, i) => (
-                <span key={i} className="text-[#4A463F]">
+                <span key={i} className="text-[#4A3E66]">
                   #{kw}
                 </span>
               ))}
@@ -663,31 +663,31 @@ export function ArticlesView({
         </div>
 
         {/* Conversion CTA Card + Quiet End-of-Article Social Portal Link */}
-        <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 space-y-4">
+        <section className="velvet-card rounded-2xl p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">{c.ctaHeading}</h2>
-              <p className="text-xs sm:text-sm text-[#6A655D]">{c.ctaSub}</p>
+              <h2 className="text-lg font-serif font-semibold text-[#FAF7F2]">{c.ctaHeading}</h2>
+              <p className="text-xs sm:text-sm text-[#CFC5EC]">{c.ctaSub}</p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => onNavigate('single')}
-                className="h-10 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap cursor-pointer"
+                className="btn-imperial-gold h-10 px-4 rounded-xl text-xs transition-all whitespace-nowrap cursor-pointer"
               >
                 {c.ctaSingle}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('compatibility')}
-                className="h-10 px-4 rounded-xl border border-[#CFC7BA] bg-[#F6F3EC] text-[#1E1D1B] text-xs font-medium hover:bg-[#EDE8DF] transition-colors whitespace-nowrap cursor-pointer"
+                className="h-10 px-4 rounded-xl border border-[#A78BFA]/38 bg-[#24114E]/75 text-[#FAF7F2] text-xs font-medium hover:bg-[#3B1973] hover:border-[#E5C17B]/55 transition-colors whitespace-nowrap cursor-pointer"
               >
                 {c.ctaCompat}
               </button>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#EDE8DF] flex flex-wrap items-center justify-between gap-2 text-xs text-[#7C756A]">
+          <div className="pt-3 border-t border-[#A78BFA]/22 flex flex-wrap items-center justify-between gap-2 text-xs text-[#B8ACD8]">
             <span>
               {lang === 'ja-JP'
                 ? '日々の観象ノートやSNS・個別鑑定の窓口はこちら'
@@ -698,7 +698,7 @@ export function ArticlesView({
             <button
               type="button"
               onClick={() => onNavigate('links')}
-              className="text-[#B25749] hover:underline underline-offset-4 font-medium whitespace-nowrap cursor-pointer"
+              className="text-[#F5C96B] hover:underline underline-offset-4 font-medium whitespace-nowrap cursor-pointer"
             >
               {lang === 'ja-JP' ? '公式リンク集へ →' : lang === 'zh-CN' ? '前往社媒传送门 →' : '前往社群傳送門 →'}
             </button>
@@ -711,17 +711,17 @@ export function ArticlesView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DFD9CE] pb-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
         <div className="space-y-1">
-          <div className="text-xs font-display tracking-[0.2em] text-[#9A9389]">{c.eyebrow}</div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B]">{c.title}</h1>
-          <p className="text-xs sm:text-sm text-[#6A655D] max-w-2xl">{c.subtitle}</p>
+          <div className="text-xs font-display tracking-[0.2em] text-[#F5C96B] font-semibold">{c.eyebrow}</div>
+          <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-[#FAF7F2]">{c.title}</h1>
+          <p className="text-xs sm:text-sm text-[#DDD4F6] max-w-2xl">{c.subtitle}</p>
         </div>
 
         <button
           type="button"
           onClick={() => onNavigate('about')}
-          className="text-xs text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-4 whitespace-nowrap self-start md:self-end"
+          className="text-xs font-medium text-[#F5C96B] hover:text-[#F9D685] underline underline-offset-4 whitespace-nowrap self-start md:self-end cursor-pointer"
         >
           {c.aboutLink}
         </button>
@@ -729,7 +729,7 @@ export function ArticlesView({
 
       {/* Locale Scope Label & Search Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="text-xs text-[#7C756A]">
+        <div className="text-xs text-[#B8ACD8]">
           {lang === 'ja-JP'
             ? '表示中の語系：日本語コラム（右上の「简 / 繁 / 日」から切替可能）'
             : lang === 'zh-TW'
@@ -738,22 +738,22 @@ export function ArticlesView({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-[#9A9389] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#B8ACD8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={c.searchPlaceholder}
-            className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#1E1D1B]"
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#180B36]/80 border border-[#A78BFA]/30 text-xs text-[#FAF7F2] placeholder:text-[#B8ACD8] focus:outline-none focus:border-[#E5C17B]"
           />
         </div>
       </div>
 
       {/* Articles Grid */}
       {loading ? (
-        <div className="py-12 text-center text-sm text-[#6A655D]">{c.loading}</div>
+        <div className="py-12 text-center text-sm text-[#CFC5EC]">{c.loading}</div>
       ) : filtered.length === 0 ? (
-        <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-10 text-center text-sm text-[#6A655D]">
+        <div className="velvet-card text-[#CFC5EC] rounded-2xl p-10 text-center text-sm">
           {c.empty}
         </div>
       ) : (
@@ -762,30 +762,30 @@ export function ArticlesView({
             <article
               key={art.id}
               onClick={() => openArticle(art.slug)}
-              className="group cursor-pointer bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/45 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 transition-colors"
+              className="group cursor-pointer velvet-card hover:border-[#E5C17B]/55 rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 transition-colors"
             >
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-[#6A655D]">
-                  <span className="font-medium text-[#B25749]">{art.category}</span>
-                  <span className="font-mono tabular-nums text-[#9A9389]">
+                <div className="flex items-center justify-between text-xs text-[#B8ACD8]">
+                  <span className="font-semibold text-[#F5C96B]">{art.category}</span>
+                  <span className="font-mono tabular-nums text-[#B8ACD8]">
                     {art.updatedAt.slice(0, 10)} · {art.lang}
                   </span>
                 </div>
 
-                <h2 className="text-lg font-serif font-semibold text-[#1E1D1B] group-hover:text-[#B25749] transition-colors leading-snug">
+                <h2 className="text-lg font-serif font-semibold text-[#FAF7F2] group-hover:text-[#F5C96B] transition-colors leading-snug">
                   {art.title}
                 </h2>
 
-                <p className="text-xs sm:text-sm text-[#6A655D] leading-relaxed line-clamp-3">
+                <p className="text-xs sm:text-sm text-[#CFC5EC] leading-relaxed line-clamp-3">
                   {art.excerpt}
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-[#EDE8DF] flex items-center justify-between text-xs">
-                <span className="text-[#9A9389] truncate max-w-[65%]">
+              <div className="pt-3 border-t border-[#A78BFA]/20 flex items-center justify-between text-xs">
+                <span className="text-[#B8ACD8] truncate max-w-[65%]">
                   {art.keywords.slice(0, 3).map((k) => `#${k}`).join(' ')}
                 </span>
-                <span className="inline-flex items-center gap-1 font-medium text-[#1E1D1B] group-hover:text-[#B25749] whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 font-medium text-[#FAF7F2] group-hover:text-[#F5C96B] whitespace-nowrap">
                   <span>{c.readMore}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>

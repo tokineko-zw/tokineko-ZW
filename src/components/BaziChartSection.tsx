@@ -29,43 +29,43 @@ export const ELEMENT_STYLE: Record<
   }
 > = {
   wood: {
-    bg: 'bg-[#2E7D5B]',
-    softBg: 'bg-[#E3F3EB]',
-    border: 'border-[#2E7D5B]/55',
-    text: 'text-[#1F6547]',
-    bar: '#2E7D5B',
+    bg: 'bg-[#2D7A58]',
+    softBg: 'bg-[#E6F4ED]',
+    border: 'border-[#2D7A58]/50',
+    text: 'text-[#2D7A58]',
+    bar: '#2D7A58',
     char: '木',
   },
   fire: {
-    bg: 'bg-[#C83E32]',
-    softBg: 'bg-[#FDECE9]',
-    border: 'border-[#C83E32]/55',
-    text: 'text-[#B03126]',
-    bar: '#C83E32',
+    bg: 'bg-[#D9483B]',
+    softBg: 'bg-[#FDEEEC]',
+    border: 'border-[#D9483B]/50',
+    text: 'text-[#D9483B]',
+    bar: '#D9483B',
     char: '火',
   },
   earth: {
-    bg: 'bg-[#9E6A32]',
-    softBg: 'bg-[#F6ECDF]',
-    border: 'border-[#9E6A32]/55',
-    text: 'text-[#7F5220]',
-    bar: '#9E6A32',
+    bg: 'bg-[#B07828]',
+    softBg: 'bg-[#F8F0E0]',
+    border: 'border-[#B07828]/50',
+    text: 'text-[#B07828]',
+    bar: '#B07828',
     char: '土',
   },
   metal: {
-    bg: 'bg-[#C8941E]',
-    softBg: 'bg-[#FDF4D7]',
-    border: 'border-[#C8941E]/60',
-    text: 'text-[#966A08]',
-    bar: '#C8941E',
+    bg: 'bg-[#7C6A96]',
+    softBg: 'bg-[#F1EDF7]',
+    border: 'border-[#7C6A96]/50',
+    text: 'text-[#7C6A96]',
+    bar: '#7C6A96',
     char: '金',
   },
   water: {
-    bg: 'bg-[#2A6496]',
-    softBg: 'bg-[#E4EFF8]',
-    border: 'border-[#2A6496]/55',
-    text: 'text-[#1E4F7A]',
-    bar: '#2A6496',
+    bg: 'bg-[#2B6CB0]',
+    softBg: 'bg-[#E8F1FA]',
+    border: 'border-[#2B6CB0]/50',
+    text: 'text-[#2B6CB0]',
+    bar: '#2B6CB0',
     char: '水',
   },
 };
@@ -546,15 +546,15 @@ export function BaziChartSection({
   }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
 
   return (
-    <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5 print-card">
+    <section className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5 print-card">
       {/* Header Row + View Mode Switcher */}
-      <div className="flex flex-col gap-3 border-b border-[#EDE8DF] pb-4">
+      <div className="flex flex-col gap-3 border-b border-[#E3D8C2] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
+            <h2 className="text-xl font-serif font-semibold text-[#1A0F33] tracking-wide">
               {t.bazi.sectionTitle}
             </h2>
-            <span className="text-xs font-serif font-medium text-[#B25749]">
+            <span className="text-xs font-serif font-semibold text-[#D9483B]">
               {bazi.solarTerms.genderLabel}
             </span>
           </div>
@@ -564,10 +564,10 @@ export function BaziChartSection({
               <button
                 type="button"
                 onClick={() => setShowSanHuan((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   showSanHuan
-                    ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
-                    : 'bg-[#F6F3EC] text-[#5C564E] border-[#DFD9CE] hover:border-[#B25749]'
+                    ? 'bg-[#3B1973] text-[#FAF7F2] border-[#3B1973]'
+                    : 'bg-[#F1ECE1] text-[#4A3E66] border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973]'
                 }`}
               >
                 {showSanHuan ? '✓ ' : '+ '}
@@ -575,14 +575,14 @@ export function BaziChartSection({
               </button>
             )}
 
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE]">
               <button
                 type="button"
                 onClick={() => setViewMode('pro')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'pro'
-                    ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                    : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                    ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                    : 'text-[#4A3E66] hover:text-[#1A0F33]'
                 }`}
               >
                 {ui.proMode}
@@ -590,10 +590,10 @@ export function BaziChartSection({
               <button
                 type="button"
                 onClick={() => setViewMode('compact')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'compact'
-                    ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                    : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                    ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                    : 'text-[#4A3E66] hover:text-[#1A0F33]'
                 }`}
               >
                 {ui.compactMode}

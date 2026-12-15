@@ -2405,23 +2405,23 @@ export function PalmReadingPageView({
         {/* LEFT COLUMN: Value Proposition + Paid Unlock Gate / Upload Studio + Standard Photo Compliance Guide */}
         <div className="lg:col-span-5 space-y-5 no-print">
           <div className="space-y-2.5">
-            <div className="text-[11px] font-medium tracking-[0.16em] text-[#B25749]">
+            <div className="text-[11px] font-semibold tracking-[0.16em] text-[#F5C96B]">
               {ui.kicker}
             </div>
-            <h1 className="text-2xl sm:text-[26px] font-serif font-semibold text-[#1E1D1B] leading-snug">
+            <h1 className="text-2xl sm:text-[26px] font-serif font-semibold text-[#FAF7F2] leading-snug">
               {ui.title}
             </h1>
-            <p className="text-xs sm:text-sm text-[#5C574F] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
               {ui.lead}
             </p>
             {/* Unboxed Pricing & Deduction Metadata Line */}
             <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-              <span className="text-[#6A655D]">{ui.priceNote}</span>
-              <span className="font-mono tabular-nums text-base font-semibold text-[#B25749]">
+              <span className="text-[#B8ACD8]">{ui.priceNote}</span>
+              <span className="font-mono tabular-nums text-base font-semibold text-[#F5C96B]">
                 {priceLabel}
               </span>
-              <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
-              <span className="text-[#2E5E44] font-medium">{ui.deductNote}</span>
+              <span className="text-[#A78BFA]/45" aria-hidden="true">·</span>
+              <span className="text-[#6EE7B7] font-medium">{ui.deductNote}</span>
             </div>
           </div>
 
@@ -2439,21 +2439,21 @@ export function PalmReadingPageView({
 
           {/* Paid Unlock Gate OR Unlocked Upload Studio */}
           {!verifiedCode ? (
-            <div className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 space-y-5">
+            <div className="jade-scroll-card rounded-2xl p-5 space-y-5">
               {/* Step 1: Checkout / Get Unlock Code */}
               <div className="space-y-2.5">
-                <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
-                  <Lock className="w-4 h-4 text-[#B25749]" />
+                <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1A0F33]">
+                  <Lock className="w-4 h-4 text-[#D9483B]" />
                   <span>{ui.step1Title}</span>
                 </div>
-                <p className="text-xs text-[#6A655D] leading-relaxed">{ui.step1Desc}</p>
+                <p className="text-xs text-[#4A3E66] leading-relaxed">{ui.step1Desc}</p>
 
                 {checkoutUrl ? (
                   <a
                     href={checkoutUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full h-11 px-4 rounded-xl bg-[#B25749] hover:bg-[#9C493C] text-[#FCFBF8] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors"
+                    className="btn-imperial-gold w-full h-11 px-4 rounded-xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all"
                   >
                     <span>{ui.buyBtn}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -2463,13 +2463,13 @@ export function PalmReadingPageView({
                     <button
                       type="button"
                       onClick={() => setShowContactGuide((v) => !v)}
-                      className="w-full h-11 px-4 rounded-xl bg-[#B25749] hover:bg-[#9C493C] text-[#FCFBF8] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="btn-imperial-gold w-full h-11 px-4 rounded-xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
                     >
                       <span>{ui.contactBtn}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     {showContactGuide && (
-                      <div className="rounded-xl bg-[#F6F3EC] border border-[#E5DFD5] p-3.5 space-y-2 text-xs text-[#4A463F]">
+                      <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-3.5 space-y-2 text-xs text-[#4A3E66]">
                         <p className="leading-relaxed">
                           {lang === 'zh-CN'
                             ? `付款 ${priceLabel} 后即可领取专属解锁码（站长也可在后台「外观文案与设置」填入微店/面包多/Stripe 自动发卡链接，实现全程免人工自动发码）：`
@@ -2481,13 +2481,13 @@ export function PalmReadingPageView({
                             onClick={() =>
                               handleCopyContact(settings?.wechatHandle || 'tokineko_bazi')
                             }
-                            className="h-8 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/40 font-mono text-[11px] text-[#1E1D1B] inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <span>WeChat: {settings?.wechatHandle || 'tokineko_bazi'}</span>
                             {copiedContact ? (
-                              <Check className="w-3 h-3 text-[#2E7D5B]" />
+                              <Check className="w-3 h-3 text-[#2D7A58]" />
                             ) : (
-                              <Copy className="w-3 h-3 text-[#8A8277]" />
+                              <Copy className="w-3 h-3 text-[#635682]" />
                             )}
                           </button>
                           <button
@@ -2495,10 +2495,10 @@ export function PalmReadingPageView({
                             onClick={() =>
                               handleCopyContact(settings?.lineHandle || '@tokineko_ai')
                             }
-                            className="h-8 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] hover:border-[#1E1D1B]/40 font-mono text-[11px] text-[#1E1D1B] inline-flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <span>LINE: {settings?.lineHandle || '@tokineko_ai'}</span>
-                            <Copy className="w-3 h-3 text-[#8A8277]" />
+                            <Copy className="w-3 h-3 text-[#635682]" />
                           </button>
                         </div>
                       </div>
@@ -2507,12 +2507,12 @@ export function PalmReadingPageView({
                 )}
               </div>
 
-              <div className="border-t border-[#EDE8DF]" />
+              <div className="border-t border-[#E3D8C2]" />
 
               {/* Step 2: Redeem Unlock Code */}
               <form onSubmit={handleVerifyCode} className="space-y-3">
-                <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
-                  <KeyRound className="w-4 h-4 text-[#8C7A62]" />
+                <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1A0F33]">
+                  <KeyRound className="w-4 h-4 text-[#B07828]" />
                   <span>{ui.step2Title}</span>
                 </div>
 
@@ -2522,11 +2522,11 @@ export function PalmReadingPageView({
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                   placeholder={ui.codePlaceholder}
                   maxLength={32}
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] font-mono text-sm tracking-wider text-[#1E1D1B] placeholder:text-[#9A9389] placeholder:tracking-normal focus:outline-none focus:border-[#1E1D1B]"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFD4BE] font-mono text-sm tracking-wider text-[#1A0F33] placeholder:text-[#635682] placeholder:tracking-normal focus:outline-none focus:border-[#3B1973]"
                 />
 
                 {codeError && (
-                  <div className="text-xs text-[#B25749] flex items-start gap-1.5">
+                  <div className="text-xs text-[#D9483B] flex items-start gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{codeError}</span>
                   </div>
@@ -2535,7 +2535,7 @@ export function PalmReadingPageView({
                 <button
                   type="submit"
                   disabled={verifyingCode}
-                  className="w-full h-10 px-4 rounded-xl bg-[#1E1D1B] hover:bg-[#32302C] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full h-10 px-4 rounded-xl bg-[#3B1973] hover:bg-[#4B2391] disabled:opacity-60 text-[#FAF7F2] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {verifyingCode ? (
                     <>
@@ -2550,14 +2550,14 @@ export function PalmReadingPageView({
             </div>
           ) : (
             /* Unlocked Upload & High-Tier Palm Reading Studio */
-            <div className="bg-[#FCFBF8] border border-[#B25749]/45 rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EDE8DF]">
+            <div className="jade-scroll-card rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E3D8C2]">
                 <div className="space-y-0.5">
-                  <div className="text-xs font-serif font-semibold text-[#2E5E44] flex items-center gap-1.5">
+                  <div className="text-xs font-serif font-semibold text-[#2D7A58] flex items-center gap-1.5">
                     <Check className="w-3.5 h-3.5" />
                     <span>{ui.unlockedTitle}</span>
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums text-[#6A655D]">
+                  <div className="text-[11px] font-mono tabular-nums text-[#635682]">
                     {verifiedCode} · {ui.remainingLabel}：{remainingUses}
                   </div>
                 </div>
@@ -2568,7 +2568,7 @@ export function PalmReadingPageView({
                     setCodeInput('');
                     setCodeError('');
                   }}
-                  className="text-[11px] text-[#8A8277] hover:text-[#1E1D1B] underline underline-offset-2 cursor-pointer"
+                  className="text-[11px] text-[#635682] hover:text-[#3B1973] underline underline-offset-2 cursor-pointer"
                 >
                   {ui.switchCode}
                 </button>
@@ -2577,17 +2577,17 @@ export function PalmReadingPageView({
               {/* Hand Side + Gender Selectors */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#6A655D] block">{ui.handLabel}</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#ECE7DE] border border-[#DDD6CA]">
+                  <span className="text-[11px] text-[#4A3E66] block">{ui.handLabel}</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE]">
                     {(['left', 'right'] as const).map((side) => (
                       <button
                         key={side}
                         type="button"
                         onClick={() => setHandSide(side)}
-                        className={`h-8 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                        className={`h-8 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                           handSide === side
-                            ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
-                            : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
+                            ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                            : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/65'
                         }`}
                       >
                         {side === 'left' ? ui.leftHand.slice(0, 2) : ui.rightHand.slice(0, 2)}
@@ -2597,17 +2597,17 @@ export function PalmReadingPageView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[11px] text-[#6A655D] block">{ui.genderLabel}</span>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#ECE7DE] border border-[#DDD6CA]">
+                  <span className="text-[11px] text-[#4A3E66] block">{ui.genderLabel}</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE]">
                     {(['female', 'male'] as const).map((g) => (
                       <button
                         key={g}
                         type="button"
                         onClick={() => setGender(g)}
-                        className={`h-8 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                        className={`h-8 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                           gender === g
-                            ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
-                            : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
+                            ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                            : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/65'
                         }`}
                       >
                         {g === 'female' ? ui.female : ui.male}

@@ -25,19 +25,19 @@ const BRANCH_GRID_POS: Record<
 
 export function mutagenColor(m?: string): string {
   if (!m) return '';
-  if (m.includes('祿') || m.includes('禄')) return 'bg-[#5E7E69] text-[#FCFBF8]';
-  if (m.includes('權') || m.includes('权')) return 'bg-[#9E784F] text-[#FCFBF8]';
-  if (m.includes('科')) return 'bg-[#4E6478] text-[#FCFBF8]';
-  if (m.includes('忌')) return 'bg-[#B25749] text-[#FCFBF8]';
-  return 'bg-[#6A655D] text-[#FCFBF8]';
+  if (m.includes('祿') || m.includes('禄')) return 'bg-[#2D7A58] text-white';
+  if (m.includes('權') || m.includes('权')) return 'bg-[#B07828] text-white';
+  if (m.includes('科')) return 'bg-[#2B6CB0] text-white';
+  if (m.includes('忌')) return 'bg-[#D9483B] text-white';
+  return 'bg-[#7C6A96] text-white';
 }
 
 function minorStarColor(star: ZiweiStar): string {
-  if (star.type === 'tough') return 'text-[#9B4B3E] hover:text-[#B25749]';
+  if (star.type === 'tough') return 'text-[#D9483B] hover:text-[#B9382C]';
   if (star.type === 'soft' || star.type === 'lucun' || star.type === 'tianma') {
-    return 'text-[#3F6552] hover:text-[#274B39]';
+    return 'text-[#2D7A58] hover:text-[#1F5A40]';
   }
-  return 'text-[#526478] hover:text-[#1E1D1B]';
+  return 'text-[#635682] hover:text-[#3B1973]';
 }
 
 export function ZiweiTermModal({
@@ -284,35 +284,35 @@ export function ZiweiGridSection({
         : [];
 
   return (
-    <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-4 sm:p-6 space-y-5 print-card">
+    <section className="jade-scroll-card rounded-2xl p-4 sm:p-6 space-y-5 print-card">
       {/* Header + Time Layer Segmented Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDE8DF] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E3D8C2] pb-4">
         <div className="space-y-1">
-          <h2 className="text-xl font-serif font-semibold text-[#1E1D1B] tracking-wide">
+          <h2 className="text-xl font-serif font-semibold text-[#1A0F33] tracking-wide">
             {t.ziwei.sectionTitle}
           </h2>
-          <p className="text-xs text-[#6A655D]">{t.ziwei.subtitle}</p>
+          <p className="text-xs text-[#4A3E66]">{t.ziwei.subtitle}</p>
           {ruleMeta && (
-            <div className="text-[11px] text-[#8C7A62] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+            <div className="text-[11px] text-[#635682] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
               <span>{ruleMeta.ziweiSchoolLabel}</span>
-              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span aria-hidden="true" className="text-[#CFC2AA]">·</span>
               <span>{ruleMeta.leapMonthLabel}</span>
-              <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+              <span aria-hidden="true" className="text-[#CFC2AA]">·</span>
               <span>{ruleMeta.lateZiLabel}</span>
             </div>
           )}
         </div>
 
-        <div className="inline-flex gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] self-start sm:self-auto">
+        <div className="inline-flex gap-1 p-1 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE] self-start sm:self-auto">
           {(['natal', 'decadal', 'yearly'] as const).map((l) => (
             <button
               key={l}
               type="button"
               onClick={() => setLayer(l)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
                 layer === l
-                  ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
-                  : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
+                  ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
+                  : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/65'
               }`}
             >
               {t.ziwei.layers[l]}
@@ -644,7 +644,7 @@ export function ZiweiGridSection({
         {/* Center 2x2 Courtyard: Dynamic San Fang Si Zheng SVG + Interactive Core Chart Summary */}
         <div
           style={{ gridColumn: '2 / span 2', gridRow: '2 / span 2' }}
-          className="relative border border-[#D8D0C4] bg-[#F6F3EC]/75 flex flex-col items-center justify-center p-2.5 sm:p-5 text-center overflow-hidden"
+          className="relative border border-[#DFD4BE] bg-[#F1ECE1]/78 flex flex-col items-center justify-center p-2.5 sm:p-5 text-center overflow-hidden"
         >
           {/* SVG San Fang Si Zheng Lines */}
           <svg
@@ -653,55 +653,55 @@ export function ZiweiGridSection({
             className="absolute inset-0 w-full h-full pointer-events-none"
             aria-hidden="true"
           >
-            {/* Opposite line (solid cinnabar) */}
+            {/* Opposite line (solid vermilion) */}
             <line
               x1={pSelf.anchorX}
               y1={pSelf.anchorY}
               x2={pOpp.anchorX}
               y2={pOpp.anchorY}
-              stroke="#B25749"
-              strokeWidth="0.9"
-              strokeOpacity="0.48"
+              stroke="#D9483B"
+              strokeWidth="0.95"
+              strokeOpacity="0.58"
             />
-            {/* Trine triangle lines (dashed) */}
+            {/* Trine triangle lines (dashed royal purple) */}
             <line
               x1={pSelf.anchorX}
               y1={pSelf.anchorY}
               x2={pTri1.anchorX}
               y2={pTri1.anchorY}
-              stroke="#B25749"
-              strokeWidth="0.72"
+              stroke="#3B1973"
+              strokeWidth="0.75"
               strokeDasharray="2.5 2"
-              strokeOpacity="0.42"
+              strokeOpacity="0.48"
             />
             <line
               x1={pSelf.anchorX}
               y1={pSelf.anchorY}
               x2={pTri2.anchorX}
               y2={pTri2.anchorY}
-              stroke="#B25749"
-              strokeWidth="0.72"
+              stroke="#3B1973"
+              strokeWidth="0.75"
               strokeDasharray="2.5 2"
-              strokeOpacity="0.42"
+              strokeOpacity="0.48"
             />
             <line
               x1={pTri1.anchorX}
               y1={pTri1.anchorY}
               x2={pTri2.anchorX}
               y2={pTri2.anchorY}
-              stroke="#6B8874"
+              stroke="#2D7A58"
               strokeWidth="0.65"
               strokeDasharray="2 2"
-              strokeOpacity="0.38"
+              strokeOpacity="0.46"
             />
           </svg>
 
           {/* Center Editorial Plaque */}
-          <div className="relative z-10 bg-[#FCFBF8]/94 border border-[#DFD9CE] rounded-xl px-3 py-2.5 sm:px-5 sm:py-4 max-w-[94%] space-y-1.5 shadow-[0_8px_24px_-16px_rgba(30,29,27,0.18)]">
+          <div className="relative z-10 bg-[#FAF6EE]/96 border border-[#D9B468] border-t-[3px] border-t-[#3B1973] rounded-xl px-3 py-2.5 sm:px-5 sm:py-4 max-w-[94%] space-y-1.5 shadow-[0_10px_26px_-16px_rgba(26,15,51,0.22)]">
             <button
               type="button"
               onClick={() => openTerm(ziwei.fiveElementsClass, `${chart.input.name || '命主'} · ${ziwei.fiveElementsClass}`)}
-              className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-4 cursor-pointer"
+              className="text-xs sm:text-sm font-serif font-semibold text-[#3B1973] hover:text-[#D9483B] underline decoration-dotted underline-offset-4 cursor-pointer"
             >
               {ziwei.fiveElementsClass}
             </button>

@@ -6,34 +6,51 @@
   --font-display: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-paper: #F6F3EC;
-  --color-paper-soft: #FCFBF8;
-  --color-paper-warm: #EDE8DF;
-  --color-ink: #1E1D1B;
-  --color-ink-muted: #6A655D;
-  --color-ink-subtle: #9A9389;
-  --color-hairline: #DFD9CE;
+  /* Ziwei Shimmering Purple Cosmic Starfield × Imperial Gold (180° Complementary) × Moonlit Warm Jade */
+  --color-cosmos-deep: #090416;
+  --color-cosmos-mid: #160A33;
+  --color-cosmos-violet: #271152;
+  --color-velvet: #180B36;
+  --color-velvet-elevated: #211046;
+  --color-amethyst: #A78BFA;
+  --color-royal-purple: #3B1973;
 
-  /* Song Dynasty Muted Mineral Five Elements + Guofeng Low-Saturation Purple (暮山紫 / 煙紫 / 藕荷) */
-  --color-el-wood: #6B8874;
-  --color-el-fire: #B26255;
-  --color-el-earth: #A17D57;
-  --color-el-metal: #B5A78F;
-  --color-el-water: #4E6174;
-  --color-seal: #B25749;
-  --color-gold: #B6955E;
-  --color-plum: #5E4C6C;
-  --color-plum-deep: #463753;
-  --color-plum-muted: #7A6A87;
-  --color-plum-soft: #F3EFF6;
-  --color-plum-border: #DCD3E3;
+  /* 30% Focal Interactive Moonlit Warm Jade Scroll Tokens */
+  --color-paper: #FAF6EE;
+  --color-paper-soft: #FAF6EE;
+  --color-paper-warm: #F1ECE1;
+  --color-jade-border: #D9B468;
+  --color-ink: #1A0F33;
+  --color-ink-muted: #4A3E66;
+  --color-ink-subtle: #635682;
+  --color-hairline: #DFD4BE;
+
+  /* Starlight Typography on Deep Purple Cosmic Surfaces */
+  --color-starlight: #FAF7F2;
+  --color-starlight-muted: #DDD4F6;
+  --color-starlight-subtle: #B8ACD8;
+
+  /* 180° Complementary Imperial Flowing Gold & Traditional Cinnabar Seal */
+  --color-gold: #F5C96B;
+  --color-gold-cta: #F0B94B;
+  --color-gold-deep: #E5A737;
+  --color-gold-line: #E5C17B;
+  --color-seal: #D9483B;
+  --color-seal-hover: #BD382C;
+
+  /* Five Elements Mineral Semantics (High Contrast on Both Warm Jade & Deep Purple) */
+  --color-el-wood: #2D7A58;
+  --color-el-fire: #D9483B;
+  --color-el-earth: #B07828;
+  --color-el-metal: #7C6A96;
+  --color-el-water: #2B6CB0;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+    background-color: #090416;
+    color: #FAF7F2;
     scroll-behavior: smooth;
   }
 
@@ -47,30 +64,324 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Delicate Song Xuan-paper surface grain with whisper-soft Guofeng lotus-purple atmospheric veil */
-.paper-canvas {
-  background-color: #F6F3EC;
-  background-image:
-    radial-gradient(ellipse 88% 44% at 50% 0%, rgba(94, 76, 108, 0.075) 0%, rgba(122, 106, 135, 0.025) 48%, transparent 74%),
-    radial-gradient(ellipse 52% 36% at 94% 92%, rgba(94, 76, 108, 0.048) 0%, transparent 70%),
-    radial-gradient(rgba(70, 55, 83, 0.024) 0.75px, transparent 0.75px);
-  background-size: 100% 100%, 100% 100%, 20px 20px;
+/* Full-Viewport Ziwei Cosmic Purple Starfield Canvas */
+.ziwei-cosmic-canvas {
+  background: linear-gradient(180deg, #090416 0%, #160A33 48%, #271152 100%);
+  color: #FAF7F2;
 }
 
-/* Custom subtle scrollbars */
+/* 70% Surrounding Layer: Translucent Velvet Deep-Purple Glass Card */
+.velvet-card {
+  background-color: rgba(24, 11, 54, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(167, 139, 250, 0.24);
+  box-shadow: 0 18px 42px -22px rgba(6, 2, 16, 0.78);
+}
+
+.velvet-card-elevated {
+  background-color: rgba(33, 16, 70, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  box-shadow: 0 20px 46px -20px rgba(6, 2, 16, 0.82);
+}
+
+/* 30% Focal Interactive Layer: Solid Moonlit Warm Jade Scroll with Gilded Rim */
+.jade-scroll-card {
+  background-color: #FAF6EE;
+  color: #1A0F33;
+  border: 1.5px solid #D9B468;
+  box-shadow: 0 20px 50px -18px rgba(8, 3, 20, 0.82);
+}
+
+/* 180° Complementary Primary CTA: Imperial Flowing Gold */
+.btn-imperial-gold {
+  background-image: linear-gradient(180deg, #F7CE72 0%, #E8AD3D 100%);
+  color: #140828;
+  font-weight: 600;
+  box-shadow: 0 10px 30px -6px rgba(240, 185, 75, 0.52);
+  transition: filter 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease, box-shadow 160ms ease;
+}
+.btn-imperial-gold:hover {
+  background-image: linear-gradient(180deg, #F9D685 0%, #F0B94B 100%);
+  box-shadow: 0 14px 34px -6px rgba(245, 201, 107, 0.62);
+}
+
+/* Clean Cosmic Purple Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
-  height: 6px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(24, 11, 54, 0.65);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D0C7D6;
-  border-radius: 3px;
+  background: rgba(167, 139, 250, 0.36);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8D7C9A;
+  background: rgba(245, 201, 107, 0.62);
+}
+
+.ziwei-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 193, 123, 0.48) rgba(24, 11, 54, 0.5);
+}
+
+/*
+ * Scoped Screen-Only Normalization for Moonlit Warm Jade Focal Cards & Legacy Chart Components (.ziwei-theme)
+ * - Maps legacy warm-cream chart/result/modal surfaces (#FCFBF8, #F6F3EC, #EDE8DF) cleanly to
+ *   Moonlit Warm Jade (#FAF6EE) & Jade Well (#F1ECE1) with Deep Purple-Ink (#1A0F33 / #4A3E66 / #635682)
+ *   and Ziwei Royal Purple (#3B1973) active states, while leaving all explicit .velvet-card surfaces untouched.
+ * - Preserves /admin and @media print untouched.
+ */
+@media screen {
+  .ziwei-theme [class*="bg-[#FCFBF8]"],
+  .ziwei-theme [class*="bg-[#FBF9F4]"],
+  .ziwei-theme [class*="bg-[#FDF9F4]"] {
+    background-color: #FAF6EE;
+    color: #1A0F33;
+  }
+
+  .ziwei-theme [class*="bg-[#F6F3EC]"],
+  .ziwei-theme [class*="bg-[#F8F5EE]"],
+  .ziwei-theme [class*="bg-[#FAF8F2]"],
+  .ziwei-theme [class*="bg-[#FAF4EA]"],
+  .ziwei-theme [class*="bg-[#F3EFE6]"],
+  .ziwei-theme [class*="bg-[#F4EFE4]"],
+  .ziwei-theme [class*="bg-[#EDE8DF]"],
+  .ziwei-theme [class*="bg-[#ECE7DE]"],
+  .ziwei-theme [class*="bg-[#EAE4D9]"],
+  .ziwei-theme [class*="bg-[#F3EFF6]"],
+  .ziwei-theme [class*="bg-[#F5F1F8]"] {
+    background-color: #F1ECE1;
+  }
+
+  .ziwei-theme [class*="bg-[#FAF2EE]"],
+  .ziwei-theme [class*="bg-[#FDECE9]"] {
+    background-color: #FBF0EC;
+  }
+
+  .ziwei-theme [class*="border-[#DFD9CE]"],
+  .ziwei-theme [class*="border-[#DFD9E3]"],
+  .ziwei-theme [class*="border-[#DDD4E3]"],
+  .ziwei-theme [class*="border-[#DDD5C7]"],
+  .ziwei-theme [class*="border-[#DDD6CA]"],
+  .ziwei-theme [class*="border-[#D8CFC0]"],
+  .ziwei-theme [class*="border-[#D8CFC3]"],
+  .ziwei-theme [class*="border-[#CFC7BA]"],
+  .ziwei-theme [class*="border-[#E5DFD5]"],
+  .ziwei-theme [class*="border-[#E8E2D7]"],
+  .ziwei-theme [class*="border-[#EDE8DF]"],
+  .ziwei-theme [class*="border-[#EAE3EF]"],
+  .ziwei-theme [class*="border-[#EAE4EE]"],
+  .ziwei-theme [class*="border-[#E2DACD]"],
+  .ziwei-theme [class*="border-[#E5D4BA]"],
+  .ziwei-theme [class*="border-[#D4CADB]"] {
+    border-color: #DFD4BE;
+  }
+
+  .ziwei-theme [class*="border-[#DFC5BD]"],
+  .ziwei-theme [class*="border-[#E5CFC9]"] {
+    border-color: #E7B8B0;
+  }
+
+  .ziwei-theme [class*="divide-[#EDE8DF]"] > :not(:last-child),
+  .ziwei-theme [class*="divide-[#EAE4EE]"] > :not(:last-child),
+  .ziwei-theme [class*="divide-[#DFD9CE]"] > :not(:last-child) {
+    border-color: #DFD4BE;
+  }
+
+  /* High-Contrast Deep Purple-Ink Typography on Moonlit Warm Jade (WCAG AA ≥ 5.2:1) */
+  .ziwei-theme [class*="text-[#1E1D1B]"],
+  .ziwei-theme [class*="text-[#2B2926]"],
+  .ziwei-theme [class*="text-[#35322D]"] {
+    color: #1A0F33;
+  }
+
+  .ziwei-theme [class*="text-[#3F3C36]"],
+  .ziwei-theme [class*="text-[#4A463F]"],
+  .ziwei-theme [class*="text-[#5C564E]"],
+  .ziwei-theme [class*="text-[#5C574F]"],
+  .ziwei-theme [class*="text-[#5C544B]"],
+  .ziwei-theme [class*="text-[#6A655D]"],
+  .ziwei-theme [class*="text-[#6E685F]"] {
+    color: #4A3E66;
+  }
+
+  .ziwei-theme [class*="text-[#7C756A]"],
+  .ziwei-theme [class*="text-[#7A7267]"],
+  .ziwei-theme [class*="text-[#8C847A]"],
+  .ziwei-theme [class*="text-[#8A8277]"],
+  .ziwei-theme [class*="text-[#9A9389]"],
+  .ziwei-theme [class*="text-[#847A8C]"] {
+    color: #635682;
+  }
+
+  /* Legacy Dark Buttons & Purple Accents -> Ziwei Royal Deep Purple #3B1973 */
+  .ziwei-theme [class*="bg-[#1E1D1B]"],
+  .ziwei-theme [class*="bg-[#463753]"],
+  .ziwei-theme [class*="bg-[#6B645B]"] {
+    background-color: #3B1973;
+    color: #FAF7F2;
+  }
+
+  .ziwei-theme [class*="text-[#5E4C6C]"],
+  .ziwei-theme [class*="text-[#6B5A78]"],
+  .ziwei-theme [class*="text-[#7A6A87]"] {
+    color: #3B1973;
+  }
+
+  /* Legacy Seal & Amber Accents -> Vermilion #D9483B & Amber Earth #B07828 */
+  .ziwei-theme [class*="bg-[#B25749]"],
+  .ziwei-theme [class*="bg-[#C46656]"] {
+    background-color: #D9483B;
+    color: #FFFFFF;
+  }
+
+  .ziwei-theme [class*="text-[#B25749]"],
+  .ziwei-theme [class*="text-[#9A3327]"] {
+    color: #D9483B;
+  }
+
+  .ziwei-theme [class*="text-[#8C7A62]"],
+  .ziwei-theme [class*="text-[#7A6A55]"] {
+    color: #B07828;
+  }
+
+  /* Mineral Wood Refinement */
+  .ziwei-theme [class*="text-[#6B8874]"],
+  .ziwei-theme [class*="text-[#2E5E44]"] {
+    color: #2D7A58;
+  }
+
+  /* Song-Painting & QR Code Frames Always Keep Warm Jade / Crisp Light Backing */
+  .ziwei-theme .keep-light-media {
+    background-color: #FAF6EE;
+    color: #1A0F33;
+  }
+}
+
+/* Cosmic Starfield Twinkle & Shooting Star Keyframes (Compositor-Only transform & opacity) */
+@keyframes cosmic-twinkle-soft {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.84);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes cosmic-twinkle-bright {
+  0%, 100% {
+    opacity: 0.34;
+    transform: scale(0.86);
+  }
+  44% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  72% {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes cosmic-compass-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.82) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(14deg);
+  }
+}
+
+@keyframes cosmic-nebula-drift {
+  0%, 100% {
+    opacity: 0.78;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(1.5%, 2%, 0) scale(1.04);
+  }
+}
+
+@keyframes cosmic-meteor-glide {
+  0%, 84% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-32deg) scaleX(0.35);
+  }
+  88% {
+    opacity: 0.92;
+    transform: translate3d(-45px, 28px, 0) rotate(-32deg) scaleX(1);
+  }
+  96% {
+    opacity: 0;
+    transform: translate3d(-240px, 150px, 0) rotate(-32deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-260px, 162px, 0) rotate(-32deg) scaleX(0.4);
+  }
+}
+
+.cosmic-star-soft {
+  animation-name: cosmic-twinkle-soft;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: opacity, transform;
+}
+
+.cosmic-star-bright {
+  animation-name: cosmic-twinkle-bright;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: opacity, transform;
+}
+
+.cosmic-compass-star {
+  animation-name: cosmic-compass-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: opacity, transform;
+}
+
+.cosmic-nebula-drift {
+  animation: cosmic-nebula-drift 22s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.cosmic-nebula-drift-alt {
+  animation: cosmic-nebula-drift 28s ease-in-out infinite reverse;
+  will-change: opacity, transform;
+}
+
+.cosmic-meteor {
+  position: absolute;
+  width: 120px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(250, 247, 242, 0.96) 0%, rgba(245, 201, 107, 0.58) 38%, transparent 100%);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.cosmic-meteor-1 {
+  animation: cosmic-meteor-glide 15s ease-out infinite;
+  animation-delay: -4s;
+}
+
+.cosmic-meteor-2 {
+  width: 96px;
+  animation: cosmic-meteor-glide 23s ease-out infinite;
+  animation-delay: -13s;
 }
 
 @keyframes bamboo-shake {
@@ -119,8 +430,8 @@
     transform: scale(0.92);
   }
   50% {
-    opacity: 0.85;
-    transform: scale(1.12);
+    opacity: 0.88;
+    transform: scale(1.14);
   }
 }
 
@@ -179,16 +490,16 @@
 
 @keyframes report-glow-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(178, 87, 73, 0.34), 0 8px 28px rgba(30, 29, 27, 0.06);
-    border-color: #B25749;
+    box-shadow: 0 0 0 0 rgba(240, 185, 75, 0.42), 0 8px 28px rgba(8, 3, 20, 0.35);
+    border-color: #F0B94B;
   }
   60% {
-    box-shadow: 0 0 0 10px rgba(178, 87, 73, 0), 0 10px 34px rgba(178, 87, 73, 0.12);
-    border-color: #C7897E;
+    box-shadow: 0 0 0 10px rgba(240, 185, 75, 0), 0 10px 34px rgba(240, 185, 75, 0.16);
+    border-color: #D9B468;
   }
   100% {
-    box-shadow: 0 6px 28px rgba(30, 29, 27, 0.04);
-    border-color: #DDD4C5;
+    box-shadow: 0 20px 50px -18px rgba(8, 3, 20, 0.82);
+    border-color: #D9B468;
   }
 }
 
@@ -396,6 +707,12 @@
   .celestial-spin-inner,
   .celestial-spin-halo,
   .celestial-twinkle,
+  .cosmic-star-soft,
+  .cosmic-star-bright,
+  .cosmic-compass-star,
+  .cosmic-nebula-drift,
+  .cosmic-nebula-drift-alt,
+  .cosmic-meteor,
   .animate-seal-stamp,
   .animate-xuan-reveal,
   .animate-report-glow,
@@ -411,15 +728,26 @@
   .animate-ssr-ember {
     animation: none;
   }
+  .cosmic-meteor {
+    display: none;
+  }
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  .cosmic-starfield {
     display: none !important;
   }
-  body {
+  html,
+  body,
+  .ziwei-cosmic-canvas,
+  .velvet-card,
+  .velvet-card-elevated,
+  .jade-scroll-card {
     background: #FFFFFF !important;
+    background-image: none !important;
     color: #111111 !important;
+    box-shadow: none !important;
   }
   .print-card {
     box-shadow: none !important;

@@ -281,12 +281,12 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           };
 
   const selectClass =
-    'w-full h-11 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DDD6CA] text-sm text-[#1E1D1B] focus:outline-none focus:border-[#6B645B] transition-colors cursor-pointer';
+    'w-full h-11 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-sm text-[#1A0F33] focus:outline-none focus:border-[#3B1973] focus:ring-2 focus:ring-[#3B1973]/15 transition-colors cursor-pointer [color-scheme:light]';
 
   return (
     <div className="space-y-4">
       {heading && (
-        <div className="text-sm font-serif font-semibold tracking-wide text-[#1E1D1B] border-b border-[#DFD9CE] pb-2">
+        <div className="text-sm font-serif font-semibold tracking-wide text-[#3B1973] border-b border-[#DFD4BE] pb-2">
           {heading}
         </div>
       )}
@@ -294,29 +294,29 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
       {/* Row 1: Name + Gender + Solar/Lunar Toggle */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <label className="block space-y-1.5">
-          <span className="block text-xs text-[#6A655D]">{t.form.name}</span>
+          <span className="block text-xs font-medium text-[#4A3E66]">{t.form.name}</span>
           <input
             type="text"
             value={value.name}
             onChange={(e) => update('name', e.target.value)}
             placeholder={t.form.namePlaceholder}
-            className="w-full h-11 px-3.5 rounded-lg bg-[#FCFBF8] border border-[#DDD6CA] text-sm text-[#1E1D1B] placeholder:text-[#A39B90] focus:outline-none focus:border-[#6B645B] transition-colors"
+            className="w-full h-11 px-3.5 rounded-lg bg-white border border-[#DFD4BE] text-sm text-[#1A0F33] placeholder:text-[#635682] focus:outline-none focus:border-[#3B1973] focus:ring-2 focus:ring-[#3B1973]/15 transition-colors"
           />
         </label>
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="space-y-1.5">
-            <span className="block text-xs text-[#6A655D]">{t.form.gender}</span>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] h-11">
+            <span className="block text-xs font-medium text-[#4A3E66]">{t.form.gender}</span>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE] h-11">
               {(['female', 'male'] as const).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => update('gender', g)}
-                  className={`rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     value.gender === g
-                      ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
-                      : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
+                      ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                      : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/75'
                   }`}
                 >
                   {g === 'female' ? t.form.female : t.form.male}
@@ -326,17 +326,17 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-xs text-[#6A655D]">{t.form.calendar}</span>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ECE7DE] border border-[#DDD6CA] h-11">
+            <span className="block text-xs font-medium text-[#4A3E66]">{t.form.calendar}</span>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE] h-11">
               {(['solar', 'lunar'] as const).map((cal) => (
                 <button
                   key={cal}
                   type="button"
                   onClick={() => updateDatePart(year, month, safeDay, cal)}
-                  className={`rounded-md text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     value.calendar === cal
-                      ? 'bg-[#6B645B] text-[#FCFBF8] shadow-2xs'
-                      : 'text-[#6E685F] hover:text-[#3A3631] hover:bg-[#FCFBF8]/55'
+                      ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                      : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/75'
                   }`}
                 >
                   {cal === 'solar' ? t.form.solar.split(' ')[0] : t.form.lunar.split(' ')[0]}
@@ -350,22 +350,22 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
       {/* Row 2: Wenzhen-Style 5-Part Direct Date & Time Selectors (年 / 月 / 日 / 时 / 分) + Instant Quick Parse */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-[#6A655D]">{labels.dateTimeLabel}</span>
+          <span className="text-xs font-medium text-[#4A3E66]">{labels.dateTimeLabel}</span>
           <button
             type="button"
             onClick={() => {
               setShowQuickInput((v) => !v);
               setQuickError('');
             }}
-            className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#3B1973] hover:text-[#D9483B] transition-colors cursor-pointer"
           >
-            <Keyboard className="w-3.5 h-3.5" />
+            <Keyboard className="w-3.5 h-3.5 text-[#D9483B]" />
             <span>{labels.quickBtn}</span>
           </button>
         </div>
 
         {showQuickInput && (
-          <div className="rounded-xl bg-[#F6F3EC] border border-[#E2DACD] p-2.5 space-y-1.5">
+          <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-2.5 space-y-1.5">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -381,17 +381,17 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                   }
                 }}
                 placeholder={labels.quickPlaceholder}
-                className="flex-1 h-9 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#1E1D1B]"
+                className="flex-1 h-9 px-3 rounded-lg bg-white border border-[#DFD4BE] text-xs font-mono text-[#1A0F33] placeholder:text-[#635682] focus:outline-none focus:border-[#3B1973]"
               />
               <button
                 type="button"
                 onClick={handleQuickParse}
-                className="h-9 px-3.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#33312E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg bg-[#3B1973] text-[#FAF7F2] text-xs font-semibold hover:bg-[#4B238E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {labels.quickApply}
               </button>
             </div>
-            {quickError && <div className="text-[11px] text-[#B03126]">{quickError}</div>}
+            {quickError && <div className="text-[11px] text-[#D9483B] font-medium">{quickError}</div>}
           </div>
         )}
 
@@ -463,7 +463,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             disabled={unknownTime}
             onChange={(e) => update('hour', Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums col-span-2 sm:col-span-1 ${
-              unknownTime ? 'opacity-45 cursor-not-allowed bg-[#F1ECE2]' : ''
+              unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
             }`}
           >
             {HOURS.map((h) => (
@@ -481,7 +481,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             disabled={unknownTime}
             onChange={(e) => update('minute', Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums ${
-              unknownTime ? 'opacity-45 cursor-not-allowed bg-[#F1ECE2]' : ''
+              unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
             }`}
           >
             {MINUTES.map((m) => (
@@ -494,8 +494,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
         {/* Unknown Birth Time Toggle + Quiet live confirmation line */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="text-[11px] text-[#7C756A] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-sans text-[#B25749] font-medium">
+          <div className="text-[11px] text-[#4A3E66] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-sans text-[#D9483B] font-semibold">
               {value.calendar === 'lunar' ? labels.lunarTag : labels.solarTag}
             </span>
             <span>
@@ -507,43 +507,43 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 ? (LUNAR_DAYS[safeDay - 1] || `${safeDay}日`)
                 : `${String(safeDay).padStart(2, '0')}日`}
             </span>
-            <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+            <span aria-hidden="true" className="text-[#D9B468]">·</span>
             <span>
               {unknownTime
                 ? (lang === 'ja-JP' ? '時刻未定（三柱）' : lang === 'zh-TW' ? '時辰未知（三柱）' : '时辰未知（三柱）')
                 : `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}（${getShichenLabel(value.hour, lang)}）`}
             </span>
-            <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-            <span className="font-sans">{getYearGanZhi(year, lang)}</span>
+            <span aria-hidden="true" className="text-[#D9B468]">·</span>
+            <span className="font-sans font-semibold text-[#3B1973]">{getYearGanZhi(year, lang)}</span>
           </div>
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#5C564E] hover:text-[#1E1D1B] cursor-pointer select-none">
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A3E66] hover:text-[#1A0F33] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={unknownTime}
               onChange={(e) => update('unknownTime', e.target.checked)}
-              className="w-3.5 h-3.5 accent-[#B25749] rounded cursor-pointer"
+              className="w-3.5 h-3.5 accent-[#3B1973] rounded cursor-pointer"
             />
-            <Clock className="w-3.5 h-3.5 text-[#8C7A62]" />
+            <Clock className="w-3.5 h-3.5 text-[#D9483B]" />
             <span>{labels.unknownTimeLabel}</span>
           </label>
         </div>
 
         {unknownTime && (
-          <div className="rounded-xl bg-[#FAF4EA] border border-[#E5D4BA] px-3.5 py-2 text-[11px] text-[#7A542A] leading-relaxed">
+          <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] px-3.5 py-2 text-[11px] text-[#3B1973] leading-relaxed">
             {labels.unknownTimeHint}
           </div>
         )}
 
         {isInChinaDst && (
-          <div className="rounded-xl bg-[#FDECE9]/65 border border-[#E4B8B0] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E3529]">
+          <div className="rounded-xl bg-[#FBF0EC] border border-[#E7B8B0] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9E2B20]">
             <span>{labels.dstDetected}</span>
             <label className="inline-flex items-center gap-1.5 font-medium cursor-pointer select-none shrink-0">
               <input
                 type="checkbox"
                 checked={applyChinaDst}
                 onChange={(e) => update('applyChinaDst', e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#B25749] cursor-pointer"
+                className="w-3.5 h-3.5 accent-[#D9483B] cursor-pointer"
               />
               <span>{lang === 'ja-JP' ? '自動補正ON' : lang === 'zh-TW' ? '自動扣減 1 小時' : '自动扣减 1 小时'}</span>
             </label>
@@ -554,7 +554,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
       {/* Row 3: Structured Region Dropdown + Grouped Province/City Select Dropdown (Zero Typos) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <label className="block space-y-1.5">
-          <span className="block text-xs text-[#6A655D]">{t.form.region}</span>
+          <span className="block text-xs font-medium text-[#4A3E66]">{t.form.region}</span>
           <select
             id={`${idPrefix}-region`}
             value={activeRegion.id}
@@ -573,10 +573,10 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
         </label>
 
         <label className="block space-y-1.5">
-          <span className="flex items-center justify-between text-xs text-[#6A655D]">
+          <span className="flex items-center justify-between text-xs font-medium text-[#4A3E66]">
             <span>{labels.citySelectLabel}</span>
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#8C847A]">
-              <MapPin className="w-3 h-3 text-[#B25749]" />
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
+              <MapPin className="w-3 h-3 text-[#D9483B]" />
               {formatLonShort(matchedCity.lon)}
             </span>
           </span>
@@ -604,21 +604,21 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-[11px] text-[#7C756A] hover:text-[#1E1D1B] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4A3E66] hover:text-[#3B1973] transition-colors cursor-pointer"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#8C7A62]" />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#3B1973]" />
           <span>{labels.advToggle}</span>
           {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
 
         {showAdvanced && (
-          <div className="mt-2.5 rounded-xl bg-[#F6F3EC]/80 border border-[#E5DFD5] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="mt-2.5 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <label className="space-y-1">
-              <span className="block text-[11px] text-[#6A655D]">{labels.lateZiTitle}</span>
+              <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.lateZiTitle}</span>
               <select
                 value={lateZiRule}
                 onChange={(e) => update('lateZiRule', e.target.value as LateZiRule)}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="current">{labels.lateZiCurrent}</option>
                 <option value="forward">{labels.lateZiForward}</option>
@@ -626,11 +626,11 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             </label>
 
             <label className="space-y-1">
-              <span className="block text-[11px] text-[#6A655D]">{labels.ziweiSchoolTitle}</span>
+              <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.ziweiSchoolTitle}</span>
               <select
                 value={ziweiSchool}
                 onChange={(e) => update('ziweiSchool', e.target.value as ZiweiSchool)}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="default">{labels.ziweiDefault}</option>
                 <option value="zhongzhou">{labels.ziweiZhongzhou}</option>
@@ -638,11 +638,11 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             </label>
 
             <label className="space-y-1">
-              <span className="block text-[11px] text-[#6A655D]">{labels.leapRuleTitle}</span>
+              <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.leapRuleTitle}</span>
               <select
                 value={leapMonthRule}
                 onChange={(e) => update('leapMonthRule', e.target.value as LeapMonthRule)}
-                className="w-full h-9 px-2.5 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
+                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="split15">{labels.leapSplit}</option>
                 <option value="prev">{labels.leapPrev}</option>

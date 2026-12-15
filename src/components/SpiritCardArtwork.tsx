@@ -384,14 +384,16 @@ export function SpiritCardArtwork({
 
   if (spirit.image && !imgFailed) {
     return (
-      <img
-        src={spirit.image}
-        alt={alt}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setImgFailed(true)}
-        className={`w-full h-full object-contain mix-blend-multiply ${className}`}
-      />
+      <div className={`keep-light-media w-full h-full flex items-center justify-center overflow-hidden ${className}`}>
+        <img
+          src={spirit.image}
+          alt={alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain mix-blend-multiply"
+        />
+      </div>
     );
   }
 

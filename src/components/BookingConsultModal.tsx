@@ -363,11 +363,11 @@ export function BookingConsultModal({
               {/* Optional direct scan card for faster response */}
               <div className="rounded-xl border border-[#E5DFD5] bg-[#FCFBF8] p-4 flex flex-col sm:flex-row items-center gap-4">
                 {isSafeImageUrl(activeQrUrl) && (
-                  <div className="w-28 h-28 rounded-xl overflow-hidden border border-[#E5DFD5] shrink-0">
+                  <div className="keep-light-media w-28 h-28 rounded-xl p-1 overflow-hidden border border-[#DEC085]/55 shrink-0">
                     <img
                       src={activeQrUrl}
                       alt={preferLineQr ? 'LINE QR' : 'WeChat QR'}
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-contain rounded-lg"
                     />
                   </div>
                 )}

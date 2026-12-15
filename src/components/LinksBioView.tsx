@@ -639,8 +639,8 @@ export function LinksBioView({
   };
 
   return (
-    <div className="relative min-h-screen paper-canvas text-[#1E1D1B] flex flex-col overflow-x-hidden">
-      {/* Pure-Code Rotating Celestial Astrolabe, Bagua & Traditional Motifs Backdrop */}
+    <div className="relative min-h-screen ziwei-cosmic-canvas ziwei-theme text-[#FAF7F2] flex flex-col overflow-x-hidden">
+      {/* Shimmering Purple Cosmic Starfield & Ziwei Astrolabe Backdrop */}
       <CelestialBioBackdrop />
 
       {/* Minimal Bio-Page Top Utility Bar */}
@@ -648,7 +648,7 @@ export function LinksBioView({
         <button
           type="button"
           onClick={() => onEnterMainSite('single')}
-          className="min-h-[36px] text-[#5C574F] hover:text-[#1E1D1B] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[36px] text-[#DDD4F6] hover:text-[#F5C96B] font-medium transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span>← {ui.backMain}</span>
         </button>
@@ -657,7 +657,7 @@ export function LinksBioView({
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center p-0.5 rounded-lg bg-[#EDE8DF]/90 border border-[#DFD9CE]"
+            className="inline-flex items-center p-0.5 rounded-lg bg-[#180B36]/82 border border-[#A78BFA]/28 backdrop-blur-md"
           >
             {(
               [
@@ -673,8 +673,8 @@ export function LinksBioView({
                 onClick={() => onChangeLang(opt.code)}
                 className={`h-7 px-2.5 rounded-md text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   lang === opt.code
-                    ? 'bg-[#FCFBF8] text-[#B25749] font-semibold shadow-2xs'
-                    : 'text-[#5C574F] hover:text-[#1E1D1B]'
+                    ? 'bg-[#F0B94B] text-[#140828] font-semibold shadow-2xs'
+                    : 'text-[#CFC5EC] hover:text-[#FAF7F2]'
                 }`}
               >
                 {opt.label}
@@ -685,9 +685,9 @@ export function LinksBioView({
           <button
             type="button"
             onClick={handleCopyBioUrl}
-            className="h-8 px-2.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8]/92 backdrop-blur-xs hover:border-[#1E1D1B]/40 text-[11px] text-[#4A463F] inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-2.5 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/72 hover:border-[#E5C17B]/60 text-[11px] font-medium text-[#FAF7F2] inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {copiedUrl ? <Check className="w-3 h-3 text-[#6B8874]" /> : <Share2 className="w-3 h-3" />}
+            {copiedUrl ? <Check className="w-3 h-3 text-[#6EE7B7]" /> : <Share2 className="w-3 h-3 text-[#F5C96B]" />}
             <span>{copiedUrl ? ui.copiedBioUrl : ui.copyBioUrl}</span>
           </button>
         </div>
@@ -695,8 +695,8 @@ export function LinksBioView({
 
       {/* Centered Mobile-First Linksgood / Linktree Column */}
       <main className="relative z-10 flex-1 w-full max-w-[460px] mx-auto px-4 pt-3 pb-12 space-y-5">
-        {/* Creator Identity Header with Orbiting Celestial Halo + Portrait Avatar */}
-        <section className="text-center space-y-3">
+        {/* Translucent Velvet Purple Creator Identity Stage with Orbiting Gold Celestial Halo */}
+        <section className="velvet-card-elevated rounded-3xl text-[#FAF7F2] px-5 py-7 text-center space-y-3">
           <div className="relative w-36 h-36 sm:w-40 sm:h-40 mx-auto flex items-center justify-center">
             {/* Orbiting Pure-SVG Celestial Halo around Avatar */}
             <svg
@@ -705,8 +705,8 @@ export function LinksBioView({
               className="absolute inset-0 w-full h-full celestial-spin-halo pointer-events-none"
               aria-hidden="true"
             >
-              <circle cx="0" cy="0" r="71" stroke="#B6955E" strokeWidth="0.9" strokeDasharray="3 5" strokeOpacity="0.72" />
-              <circle cx="0" cy="0" r="65" stroke="#8F7E66" strokeWidth="0.75" strokeOpacity="0.45" />
+              <circle cx="0" cy="0" r="71" stroke="#E5C17B" strokeWidth="0.95" strokeDasharray="3 5" strokeOpacity="0.86" />
+              <circle cx="0" cy="0" r="65" stroke="#A78BFA" strokeWidth="0.75" strokeOpacity="0.48" />
               {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
                 <line
                   key={`halo-tick-${deg}`}
@@ -714,23 +714,23 @@ export function LinksBioView({
                   y1="-65"
                   x2="0"
                   y2={deg % 90 === 0 ? '-74' : '-70'}
-                  stroke={deg % 90 === 0 ? '#B25749' : '#9B8A72'}
+                  stroke={deg % 90 === 0 ? '#F5C96B' : '#A78BFA'}
                   strokeWidth={deg % 90 === 0 ? 1.15 : 0.8}
-                  strokeOpacity={deg % 90 === 0 ? 0.8 : 0.6}
+                  strokeOpacity={deg % 90 === 0 ? 0.92 : 0.58}
                   transform={`rotate(${deg})`}
                 />
               ))}
-              {/* Orbiting Four-Pointed Star & Cinnabar Moon Node */}
+              {/* Orbiting Four-Pointed Star & Vermilion Moon Node */}
               <path
                 d="M0 -75 L1.8 -71.8 L5 -70 L1.8 -68.2 L0 -65 L-1.8 -68.2 L-5 -70 L-1.8 -71.8 Z"
-                fill="#B25749"
-                fillOpacity="0.88"
+                fill="#F5C96B"
+                fillOpacity="0.96"
               />
-              <circle cx="0" cy="71" r="2.2" fill="#B6955E" fillOpacity="0.9" />
+              <circle cx="0" cy="71" r="2.4" fill="#D9483B" />
             </svg>
 
             {/* Circular Scholar Portrait Avatar */}
-            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-[#FCFBF8] border-2 border-[#DDD4C4] ring-4 ring-[#F6F3EC]/85 shadow-sm flex items-center justify-center">
+            <div className="keep-light-media relative w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-[#FAF6EE] border-2 border-[#E5C17B] ring-4 ring-[#2A1359]/80 shadow-[0_14px_30px_rgba(8,3,20,0.65)] flex items-center justify-center">
               {!avatarFailed ? (
                 <img
                   src={BIO_CREATOR_AVATAR_URL}
@@ -749,18 +749,18 @@ export function LinksBioView({
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl font-serif font-semibold tracking-[0.12em] text-[#1E1D1B]">
+            <h1 className="text-2xl font-serif font-semibold tracking-[0.12em] text-[#FAF7F2]">
               {localizedDisplayName}
             </h1>
-            <div className="text-xs font-mono text-[#8A8277]">{bioPage.handle}</div>
+            <div className="text-xs font-mono text-[#F5C96B]">{bioPage.handle}</div>
           </div>
 
-          <p className="text-xs sm:text-sm text-[#4A463F] leading-relaxed max-w-sm mx-auto">
+          <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed max-w-sm mx-auto">
             {localizedTagline}
           </p>
 
           {/* Subtle Live Daily GanZhi Line */}
-          <div className="pt-0.5 text-[11px] font-mono tabular-nums text-[#6A655D]">
+          <div className="pt-0.5 text-[11px] font-mono tabular-nums text-[#B8ACD8]">
             {almanac.ganZhiLine} · {almanac.lunarLabel}
           </div>
         </section>
@@ -768,10 +768,10 @@ export function LinksBioView({
         {/* Prominent Official Social Media Grid (Above-the-Fold High-Visibility Bar) */}
         {socialButtons.length > 0 && (
           <section className="space-y-2.5" aria-label={ui.socialHeading}>
-            <div className="flex items-center justify-center gap-2.5 text-[11px] text-[#7A7267]">
-              <span className="h-px w-8 bg-[#D8D0C2]" aria-hidden="true" />
-              <span className="tracking-wider font-medium">{ui.socialHeading}</span>
-              <span className="h-px w-8 bg-[#D8D0C2]" aria-hidden="true" />
+            <div className="flex items-center justify-center gap-2.5 text-[11px] text-[#F5C96B]">
+              <span className="h-px w-8 bg-[#A78BFA]/30" aria-hidden="true" />
+              <span className="tracking-wider font-semibold">{ui.socialHeading}</span>
+              <span className="h-px w-8 bg-[#A78BFA]/30" aria-hidden="true" />
             </div>
 
             <div
@@ -796,7 +796,7 @@ export function LinksBioView({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => sendTrackEvent({ event: 'social_click', social: item.id })}
-                    className={`group min-h-[54px] rounded-2xl bg-[#FCFBF8]/95 backdrop-blur-[6px] border border-[#CFC6B6] hover:border-[#1E1D1B] shadow-[0_3px_12px_rgba(30,29,27,0.06)] hover:shadow-[0_6px_18px_rgba(30,29,27,0.11)] hover:-translate-y-0.5 transition-all duration-150 px-3 py-2.5 flex items-center gap-2.5 ${
+                    className={`group min-h-[54px] rounded-2xl velvet-card hover:border-[#E5C17B]/55 hover:-translate-y-0.5 transition-all duration-150 px-3 py-2.5 flex items-center gap-2.5 ${
                       spanFull ? 'col-span-2 justify-center' : ''
                     } ${isCompactThree ? 'flex-col justify-center text-center py-3 gap-1.5' : ''}`}
                   >
@@ -807,16 +807,16 @@ export function LinksBioView({
                     </span>
 
                     <span className={`min-w-0 ${isCompactThree ? '' : 'flex-1 text-left'}`}>
-                      <span className="block text-[13px] font-semibold text-[#1E1D1B] leading-tight truncate">
+                      <span className="block text-[13px] font-semibold text-[#FAF7F2] leading-tight truncate">
                         {item.label}
                       </span>
-                      <span className="block text-[11px] text-[#7A7267] leading-tight truncate mt-0.5">
+                      <span className="block text-[11px] text-[#B8ACD8] leading-tight truncate mt-0.5">
                         {item.sublabel}
                       </span>
                     </span>
 
                     {!isCompactThree && (
-                      <ArrowUpRight className="w-4 h-4 text-[#8C8479] group-hover:text-[#B25749] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+                      <ArrowUpRight className="w-4 h-4 text-[#B8ACD8] group-hover:text-[#F5C96B] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
                     )}
                   </a>
                 );
@@ -827,21 +827,21 @@ export function LinksBioView({
 
         {/* Mini Daily Fortune Draw Hook (High-Retention Bio Teaser) */}
         {bioPage.showDailyFortune && (
-          <section className="rounded-2xl bg-[#FCFBF8]/88 backdrop-blur-[6px] border border-[#DFD9CE] p-4 shadow-[0_2px_14px_rgba(30,29,27,0.03)]">
+          <section className="velvet-card rounded-2xl p-4">
             {!activeStick || !activeCopy ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-serif font-semibold text-[#1E1D1B] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
+                  <div className="text-xs font-serif font-semibold text-[#FAF7F2] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#F5C96B] shrink-0" />
                     <span className="truncate">{ui.dailyPrompt}</span>
                   </div>
-                  <p className="text-[11px] text-[#6A655D] truncate">{ui.dailySub}</p>
+                  <p className="text-[11px] text-[#CFC5EC] truncate">{ui.dailySub}</p>
                 </div>
                 <button
                   type="button"
                   onClick={handleDrawStick}
                   disabled={shaking}
-                  className="h-9 px-3.5 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9C493C] disabled:opacity-70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="btn-imperial-gold h-9 px-3.5 rounded-xl text-xs disabled:opacity-70 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {shaking ? ui.shaking : ui.drawNow}
                 </button>
@@ -850,27 +850,27 @@ export function LinksBioView({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-2 py-0.5 rounded border border-[#B25749] text-[#B25749] font-serif text-[11px] font-semibold shrink-0">
+                    <span className="px-2 py-0.5 rounded bg-[#3B1973] border border-[#E5C17B]/45 text-[#F5C96B] font-serif text-[11px] font-semibold shrink-0">
                       {activeCopy.rankLabel}
                     </span>
-                    <span className="text-sm font-serif font-semibold text-[#1E1D1B] truncate">
+                    <span className="text-sm font-serif font-semibold text-[#FAF7F2] truncate">
                       {activeCopy.title}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleCopyStick}
-                    className="text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="text-[11px] text-[#CFC5EC] hover:text-[#F5C96B] inline-flex items-center gap-1 shrink-0 cursor-pointer"
                   >
-                    {copiedStick ? <Check className="w-3 h-3 text-[#6B8874]" /> : <Copy className="w-3 h-3" />}
+                    {copiedStick ? <Check className="w-3 h-3 text-[#6EE7B7]" /> : <Copy className="w-3 h-3" />}
                     <span>{copiedStick ? ui.sharedStick : ui.shareStick}</span>
                   </button>
                 </div>
-                <p className="text-xs text-[#4A463F] leading-relaxed">{activeCopy.overall}</p>
-                <div className="flex items-center justify-between text-[11px] text-[#6A655D] pt-1 border-t border-[#EDE8DF]">
+                <p className="text-xs text-[#DDD4F6] leading-relaxed">{activeCopy.overall}</p>
+                <div className="flex items-center justify-between text-[11px] text-[#B8ACD8] pt-1.5 border-t border-[#A78BFA]/22">
                   <span className="inline-flex items-center gap-1.5">
                     <span
-                      className="w-2 h-2 rounded-full inline-block"
+                      className="w-2 h-2 rounded-full inline-block ring-1 ring-white/25"
                       style={{ backgroundColor: activeStick.luckyColorHex }}
                     />
                     <span>{activeCopy.luckyColorName}</span>
@@ -880,7 +880,7 @@ export function LinksBioView({
                   <button
                     type="button"
                     onClick={() => onEnterMainSite('single')}
-                    className="text-[#B25749] hover:underline cursor-pointer"
+                    className="text-[#F5C96B] font-medium hover:underline cursor-pointer"
                   >
                     {ui.backMain} →
                   </button>
@@ -898,19 +898,19 @@ export function LinksBioView({
             const isExternal = item.target === 'external' && isSafeExternalUrl(item.url);
             const copy = localizeBioLink(item, lang);
 
-            const cardClass = `w-full text-left rounded-2xl border px-4 py-4 flex items-center gap-3.5 transition-all duration-150 group cursor-pointer ${
+            const cardClass = `w-full text-left rounded-2xl px-4 py-4 flex items-center gap-3.5 transition-all duration-150 group cursor-pointer ${
               isFeatured
-                ? 'bg-[#1E1D1B]/95 backdrop-blur-[6px] border-[#1E1D1B] text-[#FCFBF8] hover:bg-[#2F2D29] shadow-[0_6px_20px_rgba(30,29,27,0.12)]'
-                : 'bg-[#FCFBF8]/88 backdrop-blur-[6px] border-[#DFD9CE] text-[#1E1D1B] hover:border-[#1E1D1B]/45 hover:bg-[#FCFBF8]/96 hover:-translate-y-[1px] shadow-[0_2px_12px_rgba(30,29,27,0.03)]'
+                ? 'jade-scroll-card hover:-translate-y-0.5'
+                : 'velvet-card text-[#FAF7F2] hover:border-[#E5C17B]/55 hover:-translate-y-[1px]'
             }`;
 
             const innerContent = (
               <>
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                     isFeatured
-                      ? 'bg-[#B25749] text-[#FCFBF8]'
-                      : 'bg-[#F6F3EC] border border-[#E5DFD5] text-[#4A463F] group-hover:text-[#B25749]'
+                      ? 'bg-[#3B1973] text-[#F5C96B] shadow-xs'
+                      : 'bg-[#24114E]/80 border border-[#A78BFA]/30 text-[#F5C96B] group-hover:bg-[#F0B94B] group-hover:text-[#140828]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -918,11 +918,13 @@ export function LinksBioView({
 
                 <div className="flex-1 min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-serif font-semibold truncate">{copy.title}</span>
+                    <span className={`text-sm font-serif font-semibold truncate ${isFeatured ? 'text-[#1A0F33]' : 'text-[#FAF7F2]'}`}>
+                      {copy.title}
+                    </span>
                     {copy.badge && (
                       <span
-                        className={`text-[10px] font-medium shrink-0 ${
-                          isFeatured ? 'text-[#E3A99E]' : 'text-[#B25749]'
+                        className={`text-[10px] font-semibold shrink-0 ${
+                          isFeatured ? 'text-[#D9483B]' : 'text-[#F5C96B]'
                         }`}
                       >
                         {copy.badge}
@@ -932,7 +934,7 @@ export function LinksBioView({
                   {copy.subtitle && (
                     <p
                       className={`text-xs truncate ${
-                        isFeatured ? 'text-[#CFC7BA]' : 'text-[#6A655D]'
+                        isFeatured ? 'text-[#4A3E66]' : 'text-[#CFC5EC]'
                       }`}
                     >
                       {copy.subtitle}
@@ -942,7 +944,7 @@ export function LinksBioView({
 
                 <ArrowRight
                   className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
-                    isFeatured ? 'text-[#FCFBF8]/80' : 'text-[#9A9389] group-hover:text-[#1E1D1B]'
+                    isFeatured ? 'text-[#3B1973]' : 'text-[#B8ACD8] group-hover:text-[#F5C96B]'
                   }`}
                 />
               </>
@@ -978,37 +980,37 @@ export function LinksBioView({
 
         {/* Inline LINE / WeChat QR Drawer Card (when user taps QR link) */}
         {qrOpen && bioPage.showQrCard && (
-          <section className="rounded-2xl bg-[#FCFBF8]/94 backdrop-blur-sm border border-[#B25749]/60 p-5 space-y-4">
+          <section className="velvet-card rounded-2xl border-[#E5C17B]/40 p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <h2 className="text-base font-serif font-semibold text-[#1E1D1B]">
+                <h2 className="text-base font-serif font-semibold text-[#FAF7F2]">
                   {ui.qrModalTitle}
                 </h2>
-                <p className="text-xs text-[#6A655D]">{ui.qrModalSub}</p>
+                <p className="text-xs text-[#CFC5EC]">{ui.qrModalSub}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setQrOpen(false)}
                 aria-label="Close"
-                className="p-1 text-[#9A9389] hover:text-[#1E1D1B] cursor-pointer"
+                className="p-1 text-[#B8ACD8] hover:text-[#F5C96B] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Sliding Toggle: LINE ⇄ WeChat */}
-            <div className="relative grid grid-cols-2 p-1 rounded-full bg-[#EDE8DF] border border-[#DFD9CE]">
+            <div className="relative grid grid-cols-2 p-1 rounded-full bg-[#12072B]/85 border border-[#A78BFA]/28">
               <span
                 aria-hidden="true"
-                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-[#FCFBF8] shadow-xs transition-transform duration-200 ease-out ${
+                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-[#F0B94B] shadow-xs transition-transform duration-200 ease-out ${
                   qrChannel === 'line' ? 'translate-x-0' : 'translate-x-full'
                 }`}
               />
               <button
                 type="button"
                 onClick={() => setQrChannel('line')}
-                className={`relative z-10 h-9 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-                  qrChannel === 'line' ? 'text-[#1E1D1B]' : 'text-[#6A655D]'
+                className={`relative z-10 h-9 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
+                  qrChannel === 'line' ? 'text-[#140828]' : 'text-[#CFC5EC]'
                 }`}
               >
                 {ui.lineTab}
@@ -1016,8 +1018,8 @@ export function LinksBioView({
               <button
                 type="button"
                 onClick={() => setQrChannel('wechat')}
-                className={`relative z-10 h-9 text-xs font-medium rounded-full transition-colors cursor-pointer ${
-                  qrChannel === 'wechat' ? 'text-[#1E1D1B]' : 'text-[#6A655D]'
+                className={`relative z-10 h-9 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
+                  qrChannel === 'wechat' ? 'text-[#140828]' : 'text-[#CFC5EC]'
                 }`}
               >
                 {ui.wechatTab}
@@ -1026,17 +1028,19 @@ export function LinksBioView({
 
             <div className="text-center space-y-3 pt-1">
               {showRealQr && activeQrImgUrl ? (
-                <div className="w-44 h-44 mx-auto rounded-2xl overflow-hidden shadow-xs">
+                <div className="keep-light-media jade-scroll-card w-44 h-44 mx-auto rounded-2xl p-2.5 overflow-hidden">
                   <img
                     src={activeQrImgUrl}
                     alt={qrChannel === 'line' ? 'LINE QR' : 'WeChat QR'}
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed((prev) => ({ ...prev, [activeQrImgUrl]: true }))}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-contain rounded-xl bg-white"
                   />
                 </div>
               ) : (
-                <MiniQrMatrix accent={qrChannel === 'line' ? '#6B8874' : '#4E6174'} />
+                <div className="keep-light-media jade-scroll-card inline-block rounded-2xl p-2">
+                  <MiniQrMatrix accent={qrChannel === 'line' ? '#2D7A58' : '#3B1973'} />
+                </div>
               )}
 
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -1051,7 +1055,7 @@ export function LinksBioView({
                         social: qrChannel === 'line' ? 'line_direct' : 'wechat_direct',
                       })
                     }
-                    className="h-9 px-4 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] hover:bg-[#33312D] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                    className="btn-imperial-gold h-9 px-4 rounded-lg text-xs inline-flex items-center gap-1.5 transition-all"
                   >
                     <span>{ui.openDirectLink}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -1061,11 +1065,11 @@ export function LinksBioView({
                 <button
                   type="button"
                   onClick={handleCopyContactId}
-                  className="h-9 px-4 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] hover:bg-[#EDE8DF] text-xs font-mono text-[#1E1D1B] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  className="h-9 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/80 hover:border-[#E5C17B]/55 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>{activeHandle}</span>
-                  <Copy className="w-3.5 h-3.5 text-[#6A655D]" />
-                  <span className="font-sans text-[#B25749]">
+                  <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
+                  <span className="font-sans font-semibold text-[#F5C96B]">
                     {copiedId ? ui.copied : ui.copyId}
                   </span>
                 </button>
@@ -1079,11 +1083,11 @@ export function LinksBioView({
           <button
             type="button"
             onClick={() => onEnterMainSite('single')}
-            className="text-xs text-[#6A655D] hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
+            className="text-xs font-medium text-[#F5C96B] hover:text-[#F9D685] underline underline-offset-4 transition-colors cursor-pointer"
           >
             {ui.enterFullSite}
           </button>
-          <div className="text-[11px] text-[#9A9389] font-serif">
+          <div className="text-[11px] text-[#B8ACD8] font-serif">
             {t.brandName} TOKINEKO · {t.brandSub}
           </div>
         </footer>

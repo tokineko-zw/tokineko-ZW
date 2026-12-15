@@ -192,41 +192,45 @@ export function CatConcierge({
 
   return (
     <div className="no-print">
-      {/* Floating Song Cinnabar Red Cat Concierge Button */}
+      {/* Floating Ziwei Royal Deep Purple Cat Concierge Button with Flowing Gold Rim */}
       {!open && (
         <button
           type="button"
           onClick={() => onToggle(true)}
           aria-label={drawerTitle}
-          className="fixed right-4 bottom-20 md:bottom-6 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-[#C46353] via-[#B25749] to-[#944135] text-[#FCFBF8] border border-[#FCFBF8]/80 shadow-[0_10px_26px_-6px_rgba(178,87,73,0.48)] hover:from-[#BD5A4A] hover:to-[#883A2F] hover:scale-105 active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5"
+          className="fixed right-4 bottom-20 md:bottom-6 z-40 w-14 h-14 rounded-full bg-gradient-to-b from-[#3B1973] to-[#240E4B] hover:from-[#4B2391] hover:to-[#301362] text-[#FAF7F2] border border-[#E5C17B]/75 shadow-[0_14px_34px_-8px_rgba(8,3,20,0.82),0_0_20px_-4px_rgba(240,185,75,0.38)] hover:scale-105 active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer"
         >
-          <GoldCatIcon className="w-6 h-6 text-[#FCFBF8]" />
-          <span className="text-[9px] font-medium leading-none tracking-tight text-[#FCFBF8]">
+          <span
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#F0B94B] border-2 border-[#160A33] shadow-xs"
+          />
+          <GoldCatIcon className="w-6 h-6 text-[#F5C96B]" />
+          <span className="text-[9px] font-medium leading-none tracking-tight text-[#FAF7F2]">
             {badgeLabel}
           </span>
         </button>
       )}
 
-      {/* Slide-up / Floating Song Cinnabar Private-Order Handoff Drawer */}
+      {/* Slide-up / Floating Private-Order Handoff Drawer */}
       {open && (
-        <div className="fixed inset-x-3 bottom-20 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] z-50 bg-[#FCFBF8] border border-[#D8CFC3] rounded-2xl shadow-xl flex flex-col overflow-hidden max-h-[78vh]">
-          {/* Drawer Header */}
-          <div className="px-4 py-3.5 bg-[#F6F3EC] border-b border-[#E5DFD5] flex items-center justify-between">
+        <div className="fixed inset-x-3 bottom-20 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] z-50 bg-[#FAF6EE] border-[1.5px] border-[#D9B468] rounded-2xl shadow-[0_24px_60px_-18px_rgba(8,3,20,0.86)] flex flex-col overflow-hidden max-h-[78vh]">
+          {/* Drawer Header — Ziwei Royal Deep Purple Bar */}
+          <div className="px-4 py-3.5 bg-gradient-to-r from-[#240E4B] via-[#341668] to-[#240E4B] text-[#FAF7F2] border-b border-[#E5C17B]/35 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C46353] to-[#984437] flex items-center justify-center shrink-0 shadow-xs">
-                <GoldCatIcon className="w-5 h-5 text-[#FCFBF8]" />
+              <div className="w-8 h-8 rounded-full bg-[#F0B94B] flex items-center justify-center shrink-0 shadow-xs">
+                <GoldCatIcon className="w-5 h-5 text-[#140828]" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-serif font-semibold text-[#1E1D1B] truncate">
+                <div className="text-sm font-serif font-semibold text-[#FAF7F2] truncate">
                   {drawerTitle}
                 </div>
-                <div className="text-[11px] text-[#6A655D] truncate">{drawerSubtitle}</div>
+                <div className="text-[11px] text-[#DDD4F6] truncate">{drawerSubtitle}</div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => onToggle(false)}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-[#6A655D] hover:bg-[#EDE8DF] hover:text-[#1E1D1B] transition-colors"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-[#DDD4F6] hover:bg-[#3B1973] hover:text-[#F5C96B] transition-colors cursor-pointer"
               aria-label="Close"
             >
               <X className="w-4 h-4" />
@@ -234,14 +238,14 @@ export function CatConcierge({
           </div>
 
           {/* Messages */}
-          <div ref={listRef} className="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs sm:text-[13px]">
+          <div ref={listRef} className="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs sm:text-[13px] bg-[#FAF6EE]">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[88%] rounded-xl px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap ${
                     m.role === 'user'
-                      ? 'bg-[#B25749] text-[#FCFBF8]'
-                      : 'bg-[#F6F3EC] text-[#1E1D1B] border border-[#E5DFD5]'
+                      ? 'bg-[#3B1973] text-[#FAF7F2]'
+                      : 'bg-white text-[#1A0F33] border border-[#DFD4BE]'
                   }`}
                 >
                   {m.text}
@@ -251,16 +255,16 @@ export function CatConcierge({
           </div>
 
           {/* Direct LINE / WeChat Private-Order Handoff Card */}
-          <div className="mx-3.5 mb-2.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] p-3 space-y-2.5">
+          <div className="mx-3.5 mb-2.5 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex p-0.5 rounded-lg bg-[#EAE4D9] text-[11px]">
+              <div className="inline-flex p-0.5 rounded-lg bg-white border border-[#DFD4BE] text-[11px]">
                 <button
                   type="button"
                   onClick={() => setContactTab('line')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                     contactTab === 'line'
-                      ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                      : 'text-[#4A3E66] hover:text-[#1A0F33]'
                   }`}
                 >
                   LINE
@@ -268,10 +272,10 @@ export function CatConcierge({
                 <button
                   type="button"
                   onClick={() => setContactTab('wechat')}
-                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                     contactTab === 'wechat'
-                      ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-xs'
-                      : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      ? 'bg-[#3B1973] text-[#FAF7F2] shadow-xs'
+                      : 'text-[#4A3E66] hover:text-[#1A0F33]'
                   }`}
                 >
                   {lang === 'zh-CN' ? '微信' : lang === 'ja-JP' ? 'WeChat' : '微信'}
@@ -281,7 +285,7 @@ export function CatConcierge({
               <button
                 type="button"
                 onClick={() => setShowQr((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] text-[#B25749] hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#3B1973] hover:text-[#D9483B] hover:underline cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5" />
                 <span>
@@ -300,9 +304,9 @@ export function CatConcierge({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2 bg-[#FCFBF8] border border-[#E5DFD5] rounded-lg px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2 bg-white border border-[#DFD4BE] rounded-lg px-2.5 py-2">
               <div className="min-w-0">
-                <div className="text-[10px] text-[#8C847A]">
+                <div className="text-[10px] text-[#635682]">
                   {contactTab === 'line'
                     ? 'LINE ID'
                     : lang === 'ja-JP'
@@ -311,14 +315,14 @@ export function CatConcierge({
                         ? '微信号'
                         : '微信號'}
                 </div>
-                <div className="text-xs font-mono font-medium text-[#1E1D1B] truncate">
+                <div className="text-xs font-mono font-medium text-[#1A0F33] truncate">
                   {activeHandle}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy(activeHandle)}
-                className="shrink-0 h-8 px-2.5 rounded-md bg-[#B25749] text-[#FCFBF8] hover:bg-[#9B483B] text-[11px] font-medium inline-flex items-center gap-1 transition-colors"
+                className="btn-imperial-gold shrink-0 h-8 px-2.5 rounded-md text-[11px] inline-flex items-center gap-1 transition-all cursor-pointer"
               >
                 {copiedId === activeHandle ? (
                   <>
@@ -337,19 +341,19 @@ export function CatConcierge({
             {showQr && (
               <div className="flex flex-col items-center pt-1 pb-0.5 space-y-1.5">
                 {hasValidQr && activeQrUrl ? (
-                  <div className="w-36 h-36 rounded-xl overflow-hidden shadow-xs">
+                  <div className="keep-light-media w-36 h-36 rounded-xl p-1.5 bg-white overflow-hidden border border-[#D9B468] shadow-xs">
                     <img
                       src={activeQrUrl}
                       alt={`${contactTab === 'line' ? 'LINE' : 'WeChat'} QR`}
                       referrerPolicy="no-referrer"
                       onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-contain rounded-lg"
                     />
                   </div>
                 ) : (
-                  <div className="w-32 h-32 rounded-lg bg-[#FCFBF8] border border-dashed border-[#CFC7BA] flex flex-col items-center justify-center p-2 text-center gap-1.5">
+                  <div className="w-32 h-32 rounded-lg bg-white border border-dashed border-[#D9B468] flex flex-col items-center justify-center p-2 text-center gap-1.5">
                     <CatSealSquare className="w-6 h-6" />
-                    <span className="text-[10px] text-[#6A655D] leading-snug">
+                    <span className="text-[10px] text-[#4A3E66] leading-snug">
                       {lang === 'ja-JP'
                         ? 'IDをコピーしてご追加ください'
                         : lang === 'zh-CN'
@@ -359,7 +363,7 @@ export function CatConcierge({
                   </div>
                 )}
                 {settings?.hoursNote && (
-                  <div className="text-[10px] text-[#8C847A] text-center leading-snug">
+                  <div className="text-[10px] text-[#635682] text-center leading-snug">
                     {settings.hoursNote}
                   </div>
                 )}
@@ -368,13 +372,13 @@ export function CatConcierge({
           </div>
 
           {/* Quick Prompt Suggestions */}
-          <div className="px-3.5 pb-2 flex gap-1.5 overflow-x-auto">
+          <div className="px-3.5 pb-2 flex gap-1.5 overflow-x-auto bg-[#FAF6EE]">
             {quickPrompts.map((qp, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => sendText(qp)}
-                className="shrink-0 px-2.5 py-1.5 rounded-lg border border-[#DFD9CE] bg-[#FCFBF8] text-[11px] text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap"
+                className="shrink-0 px-2.5 py-1.5 rounded-lg border border-[#DFD4BE] bg-white text-[11px] text-[#4A3E66] hover:border-[#3B1973] hover:text-[#3B1973] transition-colors whitespace-nowrap cursor-pointer"
               >
                 {qp}
               </button>
@@ -387,7 +391,7 @@ export function CatConcierge({
               e.preventDefault();
               sendText(draft);
             }}
-            className="p-3 border-t border-[#EDE8DF] flex items-center gap-2 bg-[#FCFBF8]"
+            className="p-3 border-t border-[#E3D8C2] flex items-center gap-2 bg-[#F1ECE1]"
           >
             <input
               type="text"
@@ -400,12 +404,12 @@ export function CatConcierge({
                     ? '想问问怎么约盘，或某个星曜的含义…'
                     : '想問問怎麼約盤，或某個星曜的含義…'
               }
-              className="flex-1 h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs sm:text-sm text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#B25749]"
+              className="flex-1 h-10 px-3 rounded-lg bg-white border border-[#DFD4BE] text-xs sm:text-sm text-[#1A0F33] placeholder:text-[#635682] focus:outline-none focus:border-[#3B1973]"
             />
             <button
               type="submit"
               disabled={!draft.trim()}
-              className="h-10 px-3.5 rounded-lg bg-[#B25749] text-[#FCFBF8] hover:bg-[#9B483B] disabled:opacity-50 transition-colors flex items-center justify-center shrink-0"
+              className="h-10 px-3.5 rounded-lg bg-[#3B1973] text-[#FAF7F2] hover:bg-[#4B2391] disabled:opacity-45 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
               aria-label={t.concierge.send}
             >
               <Send className="w-4 h-4" />

@@ -202,19 +202,19 @@ export function ZiweiPageView({
   if (!hasGeneratedChart) {
     return (
       <div className="space-y-8 pt-2 max-w-4xl mx-auto">
-        <header className="space-y-2 border-b border-[#E0D9E5] pb-5">
-          <div className="text-xs font-mono tracking-[0.18em] text-[#6B5A78]">{ui.kicker}</div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+        <header className="space-y-2 border-b border-[#A78BFA]/22 pb-5">
+          <div className="text-xs font-mono tracking-[0.18em] text-[#F5C96B] font-semibold">{ui.kicker}</div>
+          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
             {ui.intakeTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6A655D] leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed max-w-2xl">
             {ui.intakeSubtitle}
           </p>
         </header>
 
         <form
           onSubmit={onSubmitBirth}
-          className="bg-[#FCFBF8] border border-[#DDD4E3] rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_12px_34px_-24px_rgba(70,55,83,0.14)]"
+          className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
         >
           <BirthInputFields
             value={draft}
@@ -224,34 +224,34 @@ export function ZiweiPageView({
             idPrefix="ziwei-intake"
           />
 
-          <div className="pt-3 border-t border-[#EAE3EF] space-y-2.5">
+          <div className="pt-4 border-t border-[#E3D8C2] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="text-xs text-[#6B5A78] hover:text-[#463753] underline underline-offset-4 transition-colors text-left cursor-pointer"
+                className="text-xs font-medium text-[#3B1973] hover:text-[#D9483B] underline decoration-[#D9B468] underline-offset-4 transition-colors text-left cursor-pointer"
               >
                 {ui.sampleBtn}
               </button>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto h-12 px-8 rounded-xl bg-[#463753] text-[#FCFBF8] text-sm font-medium hover:bg-[#5E4C6C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl text-sm active:scale-[0.99] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <span>{ui.submitBtn}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#847A8C]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#635682]">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#6B8874] shrink-0" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
                 <span>{ui.privacyNote}</span>
               </span>
               <button
                 type="button"
                 onClick={onOpenPrivacy}
-                className="underline underline-offset-2 hover:text-[#1E1D1B] transition-colors cursor-pointer"
+                className="underline underline-offset-2 text-[#3B1973] hover:text-[#D9483B] transition-colors cursor-pointer"
               >
                 {ui.privacyLink}
               </button>
@@ -260,8 +260,8 @@ export function ZiweiPageView({
         </form>
 
         {/* Quiet Link to BaZi Page */}
-        <div className="rounded-2xl bg-[#F3EFF6]/65 border border-[#DDD4E3] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <span className="text-[#544A5C]">
+        <div className="velvet-card rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <span className="text-[#DDD4F6]">
             {lang === 'ja-JP'
               ? '四柱推命（八字細盤・120 神煞・稀世格局ランキング）をご覧になりたい場合は八字専頁へ。'
               : lang === 'zh-CN'
@@ -271,9 +271,9 @@ export function ZiweiPageView({
           <button
             type="button"
             onClick={onGoBazi}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4CADB] bg-[#FCFBF8] text-[#1E1D1B] hover:border-[#5E4C6C] hover:text-[#5E4C6C] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/38 bg-[#24114E]/75 text-[#FAF7F2] hover:bg-[#3B1973] hover:border-[#E5C17B]/55 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5 text-[#5E4C6C]" />
+            <Compass className="w-3.5 h-3.5 text-[#F5C96B]" />
             <span>{ui.goBaziBtn}</span>
           </button>
         </div>
@@ -284,29 +284,29 @@ export function ZiweiPageView({
   return (
     <div className="space-y-6 pt-1">
       {/* Standalone Ziwei Results Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DFD9CE] pb-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
         <div className="space-y-2">
           <button
             type="button"
             onClick={onResetToForm}
-            className="inline-flex items-center gap-1.5 text-xs text-[#6A655D] hover:text-[#B25749] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{ui.backForm}</span>
           </button>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#1E1D1B]">
+          <h1 className="text-2xl sm:text-3xl font-serif font-semibold tracking-wide text-[#FAF7F2]">
             {ui.resultTitle}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6A655D]">{ui.resultSubtitle}</p>
+          <p className="text-xs sm:text-sm text-[#CFC5EC]">{ui.resultSubtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
-          <div className="text-xs text-[#6A655D] font-mono tabular-nums">
+          <div className="text-xs text-[#B8ACD8] font-mono tabular-nums">
             {chart.input.name || '命主'} ·{' '}
             <button
               type="button"
               onClick={() => openTerm(chart.ziwei.fiveElementsClass)}
-              className="hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
+              className="text-[#F5C96B] font-semibold hover:text-[#F9D685] underline decoration-dotted underline-offset-2 cursor-pointer"
             >
               {chart.ziwei.fiveElementsClass}
             </button>{' '}
@@ -316,9 +316,9 @@ export function ZiweiPageView({
           <button
             type="button"
             onClick={onGoBazi}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium hover:border-[#B25749] hover:text-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:border-[#E5C17B]/60 hover:bg-[#2B165C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5 text-[#B25749]" />
+            <Compass className="w-3.5 h-3.5 text-[#F5C96B]" />
             <span>{ui.switchBazi}</span>
           </button>
 
@@ -326,9 +326,9 @@ export function ZiweiPageView({
             <button
               type="button"
               onClick={onOpenCompatInvite}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B25749] bg-[#FDECE9]/55 text-[#9A3327] text-xs font-medium hover:bg-[#B25749] hover:text-[#FCFBF8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:border-[#E5C17B]/60 hover:bg-[#2B165C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <HeartHandshake className="w-3.5 h-3.5" />
+              <HeartHandshake className="w-3.5 h-3.5 text-[#F5C96B]" />
               <span>
                 {lang === 'ja-JP' ? '友だちと相性合盤' : lang === 'zh-TW' ? '邀好友合盤' : '邀好友合盘'}
               </span>
@@ -338,7 +338,7 @@ export function ZiweiPageView({
           <button
             type="button"
             onClick={() => onOpenBooking('master_report')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B25749] text-[#FCFBF8] text-xs font-medium hover:bg-[#9B483B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-imperial-gold inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             <CalendarCheck2 className="w-3.5 h-3.5" />
             <span>{ui.bookingBtn}</span>
@@ -347,7 +347,7 @@ export function ZiweiPageView({
           <button
             type="button"
             onClick={() => setEditDrawerOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#3B1973] border border-[#E5C17B]/45 text-[#FAF7F2] text-xs font-medium hover:bg-[#4B2391] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{editDrawerOpen ? t.form.collapseToggle : t.form.editToggle}</span>
             {editDrawerOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -362,7 +362,7 @@ export function ZiweiPageView({
             onSubmitBirth(e);
             setEditDrawerOpen(false);
           }}
-          className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5"
+          className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5"
         >
           <BirthInputFields
             value={draft}
@@ -374,7 +374,7 @@ export function ZiweiPageView({
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="w-full sm:w-auto px-7 py-2.5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-sm font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
+              className="btn-imperial-gold w-full sm:w-auto px-7 py-2.5 rounded-xl text-sm transition-all cursor-pointer"
             >
               {ui.submitBtn}
             </button>
@@ -640,23 +640,23 @@ export function ZiweiPageView({
       </section>
 
       {/* Calm Cross-Link Card to BaZi Page & Compatibility */}
-      <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="velvet-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="font-serif text-base font-semibold text-[#1E1D1B]">{ui.crossTitle}</div>
-          <div className="text-xs text-[#6A655D] leading-relaxed">{ui.crossSub}</div>
+          <div className="font-serif text-base font-semibold text-[#FAF7F2]">{ui.crossTitle}</div>
+          <div className="text-xs text-[#CFC5EC] leading-relaxed">{ui.crossSub}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onGoBazi}
-            className="h-10 px-5 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors whitespace-nowrap cursor-pointer"
+            className="btn-imperial-gold h-10 px-5 rounded-xl text-xs transition-all whitespace-nowrap cursor-pointer"
           >
             {ui.goBaziBtn}
           </button>
           <button
             type="button"
             onClick={onGoCompat}
-            className="h-10 px-5 rounded-xl border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium hover:bg-[#F6F3EC] transition-colors whitespace-nowrap cursor-pointer"
+            className="h-10 px-5 rounded-xl border border-[#A78BFA]/38 bg-[#24114E]/75 text-[#FAF7F2] text-xs font-medium hover:bg-[#3B1973] hover:border-[#E5C17B]/55 transition-colors whitespace-nowrap cursor-pointer"
           >
             {ui.goCompatBtn}
           </button>

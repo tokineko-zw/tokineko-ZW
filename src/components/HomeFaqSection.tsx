@@ -89,39 +89,39 @@ export function HomeFaqSection({ lang }: HomeFaqSectionProps) {
 
   return (
     <section aria-labelledby="home-faq-heading" className="space-y-5 pt-4">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E0D9E5] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#A78BFA]/22 pb-4">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-3 text-xs text-[#6B5A78]">
-            <span className="font-mono tracking-widest">04</span>
-            <span className="w-8 h-px bg-[#C3B5CE]" aria-hidden="true" />
+          <div className="flex items-center gap-3 text-xs text-[#E5C17B] font-medium">
+            <span className="font-mono tracking-widest text-[#F5C96B] font-semibold">04</span>
+            <span className="w-8 h-px bg-[#E5C17B]/45" aria-hidden="true" />
             <span>{data.eyebrow.replace(/^04\s*·\s*/, '')}</span>
           </div>
-          <h2 id="home-faq-heading" className="text-2xl sm:text-3xl font-serif font-semibold text-[#1E1D1B]">
+          <h2 id="home-faq-heading" className="text-2xl sm:text-3xl font-serif font-semibold text-[#FAF7F2]">
             {data.title}
           </h2>
         </div>
-        <p className="text-xs sm:text-sm text-[#6A655D] max-w-md leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#CFC5EC] max-w-md leading-relaxed">
           {data.subtitle}
         </p>
       </div>
 
-      <div className="divide-y divide-[#EAE4EE] bg-[#FCFBF8] border border-[#DDD4E3] rounded-2xl overflow-hidden">
+      <div className="velvet-card divide-y divide-[#A78BFA]/20 rounded-2xl overflow-hidden">
         {data.items.map((item, idx) => {
           const isOpen = openIdx === idx;
           return (
-            <div key={idx} className={`px-5 sm:px-6 py-4 transition-colors ${isOpen ? 'bg-[#F3EFF6]/45' : ''}`}>
+            <div key={idx} className={`px-5 sm:px-6 py-4 transition-colors ${isOpen ? 'bg-[#24114E]/60' : 'bg-transparent'}`}>
               <button
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
                 className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
               >
-                <h3 className="text-sm sm:text-base font-serif font-semibold text-[#1E1D1B]">
+                <h3 className={`text-sm sm:text-base font-serif font-semibold transition-colors ${isOpen ? 'text-[#F5C96B]' : 'text-[#FAF7F2]'}`}>
                   {item.q}
                 </h3>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#7A6A87] shrink-0 transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-[#5E4C6C]' : ''
+                  className={`w-4 h-4 text-[#B8ACD8] shrink-0 transition-transform duration-200 ${
+                    isOpen ? 'rotate-180 text-[#F5C96B]' : ''
                   }`}
                 />
               </button>
@@ -130,7 +130,7 @@ export function HomeFaqSection({ lang }: HomeFaqSectionProps) {
                   isOpen ? 'max-h-96 pt-3 opacity-100' : 'max-h-0 opacity-0'
                 }`}
               >
-                <p className="text-xs sm:text-sm text-[#4A463F] leading-[1.85]">{item.a}</p>
+                <p className="text-xs sm:text-sm text-[#DDD4F6] leading-[1.85]">{item.a}</p>
               </div>
             </div>
           );
