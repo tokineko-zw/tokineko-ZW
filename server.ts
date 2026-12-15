@@ -3360,19 +3360,25 @@ ${itemsXml}
     if (msg === 'GEMINI_API_KEY_MISSING') {
       return {
         status: 503,
-        error: '尚未在伺服器環境（Settings > Secrets）偵測到有效的 GEMINI_API_KEY，請先設定金鑰後再執行即時社媒掃描。',
+        error: '尚未在伺服器環境（.env 或 Settings > Secrets）偵測到有效的 GEMINI_API_KEY，請先設定金鑰後再試。',
       };
     }
-    if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+    if (msg.includes('free tier is not available') || msg.includes('billing')) {
       return {
         status: 403,
-        error: 'Gemini API 金鑰無效或權限不足，請在 Settings > Secrets 檢查您的 API 金鑰設定。',
+        error: '目前的 Gemini API 專案未開通計費方案（Free tier 不可用），請至 Google AI Studio 綁定計費或於 Settings > Secrets 更換可用的 GEMINI_API_KEY。',
+      };
+    }
+    if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID') || msg.includes('API key not valid')) {
+      return {
+        status: 403,
+        error: 'Gemini API 金鑰無效或權限不足，請在伺服器 .env 或 Settings > Secrets 檢查 GEMINI_API_KEY 設定。',
       };
     }
     if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
       return {
         status: 429,
-        error: '目前 Gemini API 請求配額已達上限，請稍候片刻再試，或於 Settings > Secrets 升級配額。',
+        error: '目前 Gemini API 請求配額已達上限，請稍候片刻再試，或升級金鑰配額。',
       };
     }
     if (msg === 'AI_JSON_PARSE_FAILED' || msg === 'AI_EMPTY_TRENDS' || msg === 'AI_DRAFT_INCOMPLETE') {
@@ -3383,7 +3389,7 @@ ${itemsXml}
     }
     return {
       status: 502,
-      error: '連線至即時趨勢搜尋服務時發生異常，請稍後再試。',
+      error: `連線至即時趨勢搜尋服務時發生異常（${msg.slice(0, 120) || '未知錯誤'}），請稍後再試。`,
     };
   };
 

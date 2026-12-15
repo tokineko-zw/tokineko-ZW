@@ -113,6 +113,176 @@ export function sanitizeScanInput(body: Record<string, unknown>): {
   };
 }
 
+interface LiveRssItem {
+  title: string;
+  link: string;
+  source: string;
+  pubDate: string;
+}
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseRssItems(xml: string, fallbackSource: string): LiveRssItem[] {
+  const items: LiveRssItem[] = [];
+  const itemMatches = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  for (const block of itemMatches) {
+    const titleMatch = block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    const linkMatch = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
+    const sourceMatch = block.match(/<source\b[^>]*>([\s\S]*?)<\/source>/i);
+    const pubDateMatch = block.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
+
+    const title = decodeXmlEntities(titleMatch?.[1] || '').slice(0, 140);
+    const link = decodeXmlEntities(linkMatch?.[1] || '').trim();
+    const source = decodeXmlEntities(sourceMatch?.[1] || fallbackSource).slice(0, 48);
+    const pubDate = decodeXmlEntities(pubDateMatch?.[1] || '').slice(0, 40);
+
+    if (title && isSafeHttpUrl(link)) {
+      items.push({ title, link, source, pubDate });
+    }
+    if (items.length >= 12) break;
+  }
+  return items;
+}
+
+async function fetchLiveWebTrendItems(params: {
+  domains: TrendDomainKey[];
+  platforms: TrendPlatformKey[];
+  lang: Lang;
+  focusKeyword: string;
+}): Promise<LiveRssItem[]> {
+  const domainQueryMap: Record<TrendDomainKey, string> = {
+    bazi: params.lang === 'ja-JP' ? '四柱推命 運勢' : '八字 命理 神煞',
+    ziwei: params.lang === 'ja-JP' ? '紫微斗数 占い' : '紫微斗數 命盤',
+    xiangshu: params.lang === 'ja-JP' ? '手相 人相 占い' : '手相 面相 掌紋',
+    annual: params.lang === 'ja-JP' ? '2026年 運勢 開運' : '2026 流年 離火九運 運勢',
+  };
+
+  const queries: string[] = [];
+  if (params.focusKeyword) {
+    queries.push(params.focusKeyword);
+  }
+  for (const d of params.domains.slice(0, 3)) {
+    const base = domainQueryMap[d];
+    queries.push(params.focusKeyword ? `${params.focusKeyword} ${base}` : base);
+  }
+  if (queries.length === 0) {
+    queries.push('八字 紫微斗數 運勢');
+  }
+
+  const localeParams =
+    params.lang === 'ja-JP'
+      ? 'hl=ja&gl=JP&ceid=JP:ja'
+      : params.lang === 'zh-CN'
+        ? 'hl=zh-CN&gl=CN&ceid=CN:zh-Hans'
+        : 'hl=zh-TW&gl=TW&ceid=TW:zh-Hant';
+
+  const fetchTasks: Promise<LiveRssItem[]>[] = [];
+  for (const q of queries.slice(0, 3)) {
+    const googleUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${localeParams}`;
+    fetchTasks.push(
+      fetch(googleUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TokinekoTrendRadar/1.0)' },
+        signal: AbortSignal.timeout(7000),
+      })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((xml) => (xml ? parseRssItems(xml, 'Google News') : []))
+        .catch(() => [])
+    );
+  }
+
+  const primaryQuery = params.focusKeyword || domainQueryMap[params.domains[0] || 'bazi'];
+  const bingUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(primaryQuery)}&format=rss`;
+  fetchTasks.push(
+    fetch(bingUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TokinekoTrendRadar/1.0)' },
+      signal: AbortSignal.timeout(7000),
+    })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((xml) => (xml ? parseRssItems(xml, 'Bing News') : []))
+      .catch(() => [])
+  );
+
+  const settled = await Promise.all(fetchTasks);
+  const seen = new Set<string>();
+  const merged: LiveRssItem[] = [];
+  for (const list of settled) {
+    for (const item of list) {
+      const key = item.title.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+        if (merged.length >= 24) return merged;
+      }
+    }
+  }
+  return merged;
+}
+
+const TREND_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    executiveSummary: {
+      type: Type.STRING,
+      description: '2-3 sentences summarizing current social metaphysics & fortune trends and audience pain points.',
+    },
+    platformPulses: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          platform: { type: Type.STRING },
+          highlight: { type: Type.STRING },
+          bestFormat: { type: Type.STRING },
+        },
+        required: ['platform', 'highlight', 'bestFormat'],
+      },
+    },
+    topics: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          domain: { type: Type.STRING },
+          platform: { type: Type.STRING },
+          heatScore: { type: Type.NUMBER },
+          viralHook: { type: Type.STRING },
+          contentAngle: { type: Type.STRING },
+          targetKeywords: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          sampleTitle: { type: Type.STRING },
+          sourceNote: { type: Type.STRING },
+        },
+        required: [
+          'title',
+          'domain',
+          'platform',
+          'heatScore',
+          'viralHook',
+          'contentAngle',
+          'targetKeywords',
+          'sampleTitle',
+          'sourceNote',
+        ],
+      },
+    },
+  },
+  required: ['executiveSummary', 'platformPulses', 'topics'],
+};
+
 export async function scanSocialMetaphysicsTrends(params: {
   domains: TrendDomainKey[];
   platforms: TrendPlatformKey[];
@@ -135,14 +305,14 @@ export async function scanSocialMetaphysicsTrends(params: {
     ? `\n特別聚焦關鍵詞：「${params.focusKeyword}」（優先檢索與此關鍵詞直接相關的最新爆款與熱議延伸話題）。`
     : '';
 
-  const prompt = `你是「時猫觀象 TOKINEKO」的新媒體內容總編兼東亞玄學命理趨勢分析師。今天日期為 ${todayIso}。
-請運用 Google Search 實時檢索目前社交媒體（${platformText}）上討論度最高、互動最火的東方命理與相術熱門文章、貼文、短影音與話題，涵蓋領域：${domainText}。${focusClause}
+  const basePrompt = `你是「時猫觀象 TOKINEKO」的新媒體內容總編兼東亞玄學命理趨勢分析師。今天日期為 ${todayIso}。
+請檢索並分析目前社交媒體（${platformText}）上討論度最高、互動最火的東方命理與相術熱門文章、貼文、短影音與話題，涵蓋領域：${domainText}。${focusClause}
 
 請整理出 **8 個最具傳播力與 SEO 轉化潛力的實時爆款選題**（務必涵蓋用戶勾選的各個領域，例如八字、紫微斗數、面相手相相術、流年運勢），並提煉出各平台的內容風向。
 ${langDirective}
 
 嚴格要求：
-1. 所有選題必須基於即時搜尋觀察到的真實熱議方向（例如：小紅書爆火的八字神煞/日柱自查、Threads/Dcard 熱議的紫微夫妻宮/四化、YouTube 與社群高點擊的面相/手相特徵拆解、離火九運/丙午流年趨勢等），絕不憑空捏造假數據。
+1. 所有選題必須基於即時檢索觀察到的真實熱議方向（例如：小紅書爆火的八字神煞/日柱自查、Threads/Dcard 熱議的紫微夫妻宮/四化、YouTube 與社群高點擊的面相/手相特徵拆解、離火九運/丙午流年趨勢等），絕不憑空捏造假數據。
 2. 每個選題的 contentAngle 要體現「時猫觀象」宋式極簡、理性克制、白話易懂、不恐嚇製造焦慮的品牌調性，並建議適合搭配哪種對照表格（例如「五大特徵速查表」或「三柱／四化對照表」）。
 3. 請僅輸出一個合法的 JSON 物件（可包裹於 \`\`\`json 區塊中），Schema 如下：
 {
@@ -169,30 +339,85 @@ ${langDirective}
   ]
 }`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      tools: [{ googleSearch: {} }],
-    },
-  });
-
-  const rawText = response.text || '';
-  const parsed = extractJsonObject(rawText);
-
-  // Extract verified Google Search grounding citations
-  const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+  let parsed: Record<string, unknown> | null = null;
   const seenUris = new Set<string>();
   const sources: TrendSourceCitation[] = [];
-  for (const chunk of rawChunks) {
-    const web = chunk?.web;
-    if (web && isSafeHttpUrl(web.uri) && !seenUris.has(web.uri)) {
-      seenUris.add(web.uri);
-      sources.push({
-        title: String(web.title || web.uri).trim().slice(0, 120),
-        uri: web.uri.trim(),
-      });
-      if (sources.length >= 16) break;
+  let groundingErr: unknown = null;
+
+  // Stage 1: Try Gemini with built-in Google Search Grounding
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: basePrompt,
+      config: {
+        tools: [{ googleSearch: {} }],
+      },
+    });
+
+    const rawText = response.text || '';
+    parsed = extractJsonObject(rawText);
+
+    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    for (const chunk of rawChunks) {
+      const web = chunk?.web;
+      if (web && isSafeHttpUrl(web.uri) && !seenUris.has(web.uri)) {
+        seenUris.add(web.uri);
+        sources.push({
+          title: String(web.title || web.uri).trim().slice(0, 120),
+          uri: web.uri.trim(),
+        });
+        if (sources.length >= 16) break;
+      }
+    }
+  } catch (err) {
+    groundingErr = err;
+  }
+
+  // Stage 2: If Google Search Grounding is unavailable on the key/project or returned malformed JSON,
+  // fetch live real-time news/search headlines via Google News & Bing News RSS and analyze with standard Gemini JSON mode.
+  if (!parsed) {
+    const liveItems = await fetchLiveWebTrendItems(params);
+    const liveContextBlock =
+      liveItems.length > 0
+        ? `\n\n【即時全網檢索到的真實最新標題與討論動態（${liveItems.length} 筆，請優先參考歸納）】\n${liveItems
+            .slice(0, 18)
+            .map((item, idx) => `${idx + 1}. [${item.source}] ${item.title}${item.pubDate ? ` (${item.pubDate})` : ''}`)
+            .join('\n')}`
+        : '';
+
+    const fallbackModels = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+    let lastFallbackErr: unknown = groundingErr;
+
+    for (const modelName of fallbackModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: `${basePrompt}${liveContextBlock}`,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: TREND_RESPONSE_SCHEMA,
+          },
+        });
+        const rawText = (response.text || '').trim();
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+        for (const item of liveItems) {
+          if (!seenUris.has(item.link)) {
+            seenUris.add(item.link);
+            sources.push({
+              title: `${item.title} · ${item.source}`.slice(0, 120),
+              uri: item.link,
+            });
+            if (sources.length >= 16) break;
+          }
+        }
+        break;
+      } catch (err) {
+        lastFallbackErr = err;
+      }
+    }
+
+    if (!parsed) {
+      throw lastFallbackErr || new Error('AI_EMPTY_TRENDS');
     }
   }
 
@@ -332,36 +557,51 @@ export async function generateTrendArticleDraft(params: {
 3. slug 僅使用英文小寫字母、數字與短橫線（例如 \`2026-bazi-huagai-guide\`），長度 12–52 字元。
 4. seoTitle 控制在 26–38 字，seoDescription 控制在 110–150 字，keywords 提供 5–7 個精準長尾關鍵詞。`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING, description: 'Article display title' },
-          seoTitle: { type: Type.STRING, description: 'SEO meta title' },
-          seoDescription: { type: Type.STRING, description: 'SEO meta description (110-150 chars)' },
-          slug: { type: Type.STRING, description: 'URL-friendly lowercase ASCII slug' },
-          category: { type: Type.STRING, description: 'Article category label' },
-          excerpt: { type: Type.STRING, description: 'Concise 2-sentence article excerpt' },
-          keywords: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: '5-7 SEO long-tail keywords',
-          },
-          content: {
-            type: Type.STRING,
-            description: 'Full Markdown article body including ## headings, a Markdown table, blockquote, Q&A, and internal links',
-          },
-        },
-        required: ['title', 'seoTitle', 'seoDescription', 'slug', 'category', 'excerpt', 'keywords', 'content'],
+  const draftSchema = {
+    type: Type.OBJECT,
+    properties: {
+      title: { type: Type.STRING, description: 'Article display title' },
+      seoTitle: { type: Type.STRING, description: 'SEO meta title' },
+      seoDescription: { type: Type.STRING, description: 'SEO meta description (110-150 chars)' },
+      slug: { type: Type.STRING, description: 'URL-friendly lowercase ASCII slug' },
+      category: { type: Type.STRING, description: 'Article category label' },
+      excerpt: { type: Type.STRING, description: 'Concise 2-sentence article excerpt' },
+      keywords: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description: '5-7 SEO long-tail keywords',
+      },
+      content: {
+        type: Type.STRING,
+        description: 'Full Markdown article body including ## headings, a Markdown table, blockquote, Q&A, and internal links',
       },
     },
-  });
+    required: ['title', 'seoTitle', 'seoDescription', 'slug', 'category', 'excerpt', 'keywords', 'content'],
+  };
 
-  const parsed = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+  let responseText = '';
+  let lastDraftErr: unknown = null;
+  for (const modelName of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const) {
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: draftSchema,
+        },
+      });
+      responseText = (response.text || '').trim();
+      if (responseText) break;
+    } catch (err) {
+      lastDraftErr = err;
+    }
+  }
+  if (!responseText) {
+    throw lastDraftErr || new Error('AI_DRAFT_INCOMPLETE');
+  }
+
+  const parsed = JSON.parse(responseText) as Record<string, unknown>;
   const content = String(parsed.content || '').trim();
   const title = String(parsed.title || params.sampleTitle || params.title).trim().slice(0, 140);
   if (!title || content.length < 120) {

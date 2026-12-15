@@ -3,6 +3,7 @@ import { Check, Copy, ArrowRight } from 'lucide-react';
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 import { CatSealSquare } from './BrandMarks';
+import { useQrCodeSrc } from '../lib/qrGenerator';
 
 interface HomePricingAndQrSectionProps {
   lang: Lang;
@@ -96,11 +97,17 @@ export function HomePricingAndQrSection({
     channel === 'line'
       ? settings?.lineHandle || baseContact.handle
       : settings?.wechatHandle || baseContact.handle;
-  const activeQrUrl =
+  const rawQrConfig =
     channel === 'line'
       ? settings?.lineQrUrl || '/assets/qr-line-song.png'
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
-  const showRealQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
+  const fallbackQr = channel === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+  const { imgSrc: resolvedQrSrc, directLinkUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
+  const activeQrUrl = resolvedQrSrc;
+  const showRealQr =
+    Boolean(activeQrUrl) &&
+    (activeQrUrl!.startsWith('data:image/') || isSafeImageUrl(activeQrUrl || undefined)) &&
+    !imgFailed[activeQrUrl || ''];
   const accentColor = channel === 'line' ? '#2D7A58' : '#3B1973';
 
   const getTierPrice = (tierId: 'free' | 'compat' | 'master', fallback: string): string => {
@@ -375,19 +382,35 @@ export function HomePricingAndQrSection({
                 {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat} · {activeHandle}
               </div>
               <div className="text-[11px] text-[#4A3E66]">{baseContact.scanHint}</div>
-              {showRealQr && activeQrUrl && (
-                <a
-                  href={activeQrUrl}
-                  download={channel === 'line' ? 'tokineko-line-qr.png' : 'tokineko-wechat-qr.png'}
-                  className="inline-block pt-0.5 text-[11px] font-semibold text-[#3B1973] hover:text-[#D9483B] hover:underline underline-offset-4"
-                >
-                  {lang === 'ja-JP'
-                    ? 'QR画像を保存'
-                    : lang === 'zh-TW'
-                      ? '下載高清二維碼圖'
-                      : '保存高清二维码图'}
-                </a>
-              )}
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-0.5">
+                {directLinkUrl && (
+                  <a
+                    href={directLinkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-[11px] font-semibold text-[#D9483B] hover:underline underline-offset-4"
+                  >
+                    {lang === 'ja-JP'
+                      ? '直接リンクを開く'
+                      : lang === 'zh-TW'
+                        ? '點擊直接開啟加好友'
+                        : '点击直接打开加好友'}
+                  </a>
+                )}
+                {showRealQr && activeQrUrl && (
+                  <a
+                    href={activeQrUrl}
+                    download={channel === 'line' ? 'tokineko-line-qr.png' : 'tokineko-wechat-qr.png'}
+                    className="inline-block text-[11px] font-semibold text-[#3B1973] hover:text-[#D9483B] hover:underline underline-offset-4"
+                  >
+                    {lang === 'ja-JP'
+                      ? 'QR画像を保存'
+                      : lang === 'zh-TW'
+                        ? '下載高清二維碼圖'
+                        : '保存高清二维码图'}
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>

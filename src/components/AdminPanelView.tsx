@@ -56,6 +56,45 @@ import { UnlockCodesPanel } from './UnlockCodesPanel';
 import { BookingsAdminPanel } from './BookingsAdminPanel';
 import { TrendRadarPanel } from './TrendRadarPanel';
 import { MembersAdminPanel, type AdminMembersData } from './MembersAdminPanel';
+import { useQrCodeSrc } from '../lib/qrGenerator';
+
+function AdminLiveQrPreview({ url, label }: { url: string; label: string }) {
+  const { imgSrc, isGenerated, loading } = useQrCodeSrc(url, undefined, '#1A0F33');
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  return (
+    <div className="mt-2 flex items-center gap-3 p-2.5 rounded-xl bg-[#F6F3EC] border border-[#E5DFD5]">
+      <div className="w-20 h-20 rounded-lg bg-white border border-[#DFD9CE] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+        {loading ? (
+          <span className="text-[10px] text-[#8C847A]">生成中…</span>
+        ) : imgSrc ? (
+          <img
+            src={imgSrc}
+            alt={`${label} QR 預覽`}
+            className="w-full h-full object-contain"
+          />
+        ) : (
+          <span className="text-[10px] text-[#B25749] text-center leading-tight">請輸入有效網址</span>
+        )}
+      </div>
+      <div className="min-w-0 space-y-1 text-[11px]">
+        <div className="font-medium text-[#1E1D1B]">
+          {isGenerated ? `已依網址即時生成 ${label} 二維碼` : `${label} 二維碼圖片預覽`}
+        </div>
+        <div className="text-[#6A655D] break-all line-clamp-2 font-mono">{trimmed}</div>
+        {imgSrc && isGenerated && (
+          <a
+            href={imgSrc}
+            download={`tokineko-${label.toLowerCase()}-qr.png`}
+            className="inline-block text-[#B25749] hover:underline font-medium"
+          >
+            下載此二維碼 PNG
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface AdminPanelViewProps {
   onSettingsUpdated: (settings: SiteSettings) => void;
@@ -1709,9 +1748,14 @@ export function AdminPanelView({
 
               {/* Card D: LINE / WeChat Handles & QR Codes */}
               <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-4">
-                <h2 className="text-base font-serif font-semibold text-[#1E1D1B] border-b border-[#EDE8DF] pb-2.5">
-                  四、LINE / 微信聯絡帳號與真實二維碼
-                </h2>
+                <div className="border-b border-[#EDE8DF] pb-2.5 space-y-1">
+                  <h2 className="text-base font-serif font-semibold text-[#1E1D1B]">
+                    四、LINE / 微信聯絡帳號與二維碼網址（自動生成二維碼）
+                  </h2>
+                  <p className="text-xs text-[#6A655D]">
+                    直接貼入 LINE 加好友連結（如 <span className="font-mono">https://line.me/ti/p/...</span>）或微信二維碼連結（如 <span className="font-mono">https://u.wechat.com/...</span>），前台全站會自動即時生成高清可掃描二維碼（亦相容圖片網址）。
+                  </p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-[#3F3C36]">LINE ID / 官方帳號</span>
@@ -1722,16 +1766,19 @@ export function AdminPanelView({
                       className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono"
                     />
                   </label>
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3F3C36]">LINE 二維碼圖片網址（https://）</span>
-                    <input
-                      type="url"
-                      value={settingsForm.lineQrUrl}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, lineQrUrl: e.target.value })}
-                      placeholder="留空則顯示內建提示或視覺碼"
-                      className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs font-mono"
-                    />
-                  </label>
+                  <div className="space-y-1">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-[#3F3C36]">LINE 網址（自動生成二維碼）</span>
+                      <input
+                        type="url"
+                        value={settingsForm.lineQrUrl}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, lineQrUrl: e.target.value })}
+                        placeholder="https://line.me/ti/p/...（輸入網址即自動生成二維碼）"
+                        className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs font-mono"
+                      />
+                    </label>
+                    <AdminLiveQrPreview url={settingsForm.lineQrUrl} label="LINE" />
+                  </div>
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-[#3F3C36]">微信號 (WeChat ID)</span>
                     <input
@@ -1741,16 +1788,19 @@ export function AdminPanelView({
                       className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono"
                     />
                   </label>
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#3F3C36]">微信二維碼圖片網址（https://）</span>
-                    <input
-                      type="url"
-                      value={settingsForm.wechatQrUrl}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, wechatQrUrl: e.target.value })}
-                      placeholder="留空則顯示內建提示或視覺碼"
-                      className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs font-mono"
-                    />
-                  </label>
+                  <div className="space-y-1">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-[#3F3C36]">微信網址（自動生成二維碼）</span>
+                      <input
+                        type="url"
+                        value={settingsForm.wechatQrUrl}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, wechatQrUrl: e.target.value })}
+                        placeholder="https://u.wechat.com/...（輸入網址即自動生成二維碼）"
+                        className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs font-mono"
+                      />
+                    </label>
+                    <AdminLiveQrPreview url={settingsForm.wechatQrUrl} label="WeChat" />
+                  </div>
                 </div>
               </section>
 

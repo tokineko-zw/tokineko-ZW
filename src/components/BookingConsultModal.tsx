@@ -8,6 +8,7 @@ import type {
   SiteSettings,
 } from '../lib/cmsTypes';
 import { getStoredRef } from '../lib/memberClient';
+import { useQrCodeSrc } from '../lib/qrGenerator';
 
 interface BookingConsultModalProps {
   open: boolean;
@@ -289,9 +290,11 @@ export function BookingConsultModal({
   };
 
   const preferLineQr = contactChannel === 'line' || (contactChannel === 'email' && lang !== 'zh-CN');
-  const activeQrUrl = preferLineQr
+  const rawQrConfig = preferLineQr
     ? settings?.lineQrUrl || '/assets/qr-line-song.png'
     : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
+  const fallbackQr = preferLineQr ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+  const { imgSrc: activeQrUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
   const activeHandle = preferLineQr
     ? settings?.lineHandle || '@tokineko_ai'
     : settings?.wechatHandle || 'tokineko_ai';
@@ -362,8 +365,8 @@ export function BookingConsultModal({
 
               {/* Optional direct scan card for faster response */}
               <div className="rounded-xl border border-[#E5DFD5] bg-[#FCFBF8] p-4 flex flex-col sm:flex-row items-center gap-4">
-                {isSafeImageUrl(activeQrUrl) && (
-                  <div className="keep-light-media w-28 h-28 rounded-xl p-1 overflow-hidden border border-[#DEC085]/55 shrink-0">
+                {activeQrUrl && (activeQrUrl.startsWith('data:image/') || isSafeImageUrl(activeQrUrl)) && (
+                  <div className="keep-light-media w-28 h-28 rounded-xl p-1 overflow-hidden border border-[#DEC085]/55 shrink-0 bg-white">
                     <img
                       src={activeQrUrl}
                       alt={preferLineQr ? 'LINE QR' : 'WeChat QR'}

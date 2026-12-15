@@ -902,21 +902,65 @@ export function AgentIntegrationPanel({
         )}
 
         {postPushFeedback && (
-          <div className="p-3 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className={postPushFeedback.ok ? 'text-[#2E7D5B] font-medium' : 'text-[#8C6A3A]'}>
-              {postPushFeedback.ok
-                ? '已成功將推文推送至您的手機接收端！'
-                : postPushFeedback.anyConfigured
-                  ? `推播失敗：${postPushFeedback.channels.map((c) => c.error).filter(Boolean).join(' / ')}`
-                  : '尚未設定 Telegram 或 Webhook，無法推播（您仍可直接點擊下方一鍵複製）。'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPostPushFeedback(null)}
-              className="text-[#6A655D] hover:text-[#1E1D1B]"
-            >
-              關閉
-            </button>
+          <div className="p-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span
+                className={
+                  postPushFeedback.ok
+                    ? postPushFeedback.channels.some((c) => c.configured && !c.ok)
+                      ? 'text-[#8C6A3A] font-medium'
+                      : 'text-[#2E7D5B] font-medium'
+                    : 'text-[#B25749] font-medium'
+                }
+              >
+                {postPushFeedback.ok
+                  ? postPushFeedback.channels.some((c) => c.configured && !c.ok)
+                    ? '部分推播管道已送達，另有已設定管道發送失敗（請看下方詳情）：'
+                    : '已成功將推文推送至您的手機接收端！'
+                  : postPushFeedback.anyConfigured
+                    ? `推播失敗：${postPushFeedback.channels.filter((c) => c.configured).map((c) => `${c.label}: ${c.error || '未知錯誤'}`).join(' / ')}`
+                    : '尚未設定 Telegram 或 Webhook，無法推播（您仍可直接點擊下方一鍵複製）。'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPostPushFeedback(null)}
+                className="text-[#6A655D] hover:text-[#1E1D1B] cursor-pointer"
+              >
+                關閉
+              </button>
+            </div>
+            {postPushFeedback.channels.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {postPushFeedback.channels.map((ch) => (
+                  <div
+                    key={ch.channel}
+                    className="px-3 py-2 rounded-lg bg-[#FCFBF8] border border-[#E5DFD5] flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[11px] font-medium text-[#1E1D1B]">{ch.label}</div>
+                      {ch.error ? (
+                        <div className="text-[11px] text-[#9A3327] break-all">{ch.error}</div>
+                      ) : (
+                        <div className="text-[11px] text-[#2E7D5B]">
+                          HTTP {ch.statusCode} · {ch.latencyMs}ms 送達
+                        </div>
+                      )}
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                        ch.ok
+                          ? 'bg-[#EAF4EE] text-[#2E7D5B]'
+                          : ch.configured
+                            ? 'bg-[#FDF2F0] text-[#B25749]'
+                            : 'bg-[#EDE8DF] text-[#6A655D]'
+                      }`}
+                    >
+                      {ch.ok ? '成功' : ch.configured ? '失敗' : '未設定'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

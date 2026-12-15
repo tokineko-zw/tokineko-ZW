@@ -32,6 +32,7 @@ import {
   XSocialIcon,
 } from './BrandMarks';
 import { CelestialBioBackdrop } from './CelestialBioBackdrop';
+import { useQrCodeSrc } from '../lib/qrGenerator';
 
 const BIO_CREATOR_AVATAR_URL = '/assets/aistudio/image_87706088.png';
 
@@ -562,14 +563,17 @@ export function LinksBioView({
     qrChannel === 'line'
       ? settings?.lineQrUrl || '/assets/qr-line-song.png'
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
+  const fallbackQr =
+    qrChannel === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+  const { imgSrc: activeQrImgUrl, directLinkUrl: generatedDirectUrl } = useQrCodeSrc(
+    rawQrConfig,
+    fallbackQr,
+    '#1A0F33'
+  );
   const directInviteUrl =
-    isSafeExternalUrl(rawQrConfig) && !isLikelyImageUrl(rawQrConfig) ? rawQrConfig : null;
-  const activeQrImgUrl = isLikelyImageUrl(rawQrConfig)
-    ? rawQrConfig
-    : qrChannel === 'line'
-      ? '/assets/qr-line-song.png'
-      : '/assets/qr-wechat-song.png';
-  const showRealQr = Boolean(activeQrImgUrl) && !imgFailed[activeQrImgUrl];
+    generatedDirectUrl ||
+    (isSafeExternalUrl(rawQrConfig) && !isLikelyImageUrl(rawQrConfig) ? rawQrConfig : null);
+  const showRealQr = Boolean(activeQrImgUrl) && !imgFailed[activeQrImgUrl || ''];
 
   const handleCopyBioUrl = async () => {
     const slug = bioPage.slug || 'tokineko';

@@ -4,6 +4,7 @@ import type { FullChartResult } from '../lib/astroEngine';
 import type { SiteSettings } from '../lib/cmsTypes';
 import type { Lang, UIStrings } from '../lib/i18n';
 import { CatSealSquare, GoldCatIcon } from './BrandMarks';
+import { useQrCodeSrc } from '../lib/qrGenerator';
 
 interface Message {
   id: string;
@@ -167,11 +168,17 @@ export function CatConcierge({
   }, [open, initialPrompt]);
 
   const activeHandle = contactTab === 'line' ? lineHandle : wechatHandle;
-  const activeQrUrl =
+  const rawQrConfig =
     contactTab === 'line'
       ? settings?.lineQrUrl || '/assets/qr-line-song.png'
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
-  const hasValidQr = isSafeImageUrl(activeQrUrl) && !imgFailed[activeQrUrl || ''];
+  const fallbackQr =
+    contactTab === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+  const { imgSrc: activeQrUrl, directLinkUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
+  const hasValidQr =
+    Boolean(activeQrUrl) &&
+    (activeQrUrl!.startsWith('data:image/') || isSafeImageUrl(activeQrUrl || undefined)) &&
+    !imgFailed[activeQrUrl || ''];
 
   const handleCopy = async (value: string) => {
     try {
@@ -341,15 +348,31 @@ export function CatConcierge({
             {showQr && (
               <div className="flex flex-col items-center pt-1 pb-0.5 space-y-1.5">
                 {hasValidQr && activeQrUrl ? (
-                  <div className="keep-light-media w-36 h-36 rounded-xl p-1.5 bg-white overflow-hidden border border-[#D9B468] shadow-xs">
-                    <img
-                      src={activeQrUrl}
-                      alt={`${contactTab === 'line' ? 'LINE' : 'WeChat'} QR`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
-                      className="w-full h-full object-contain rounded-lg"
-                    />
-                  </div>
+                  <>
+                    <div className="keep-light-media w-36 h-36 rounded-xl p-1.5 bg-white overflow-hidden border border-[#D9B468] shadow-xs">
+                      <img
+                        src={activeQrUrl}
+                        alt={`${contactTab === 'line' ? 'LINE' : 'WeChat'} QR`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed((prev) => ({ ...prev, [activeQrUrl]: true }))}
+                        className="w-full h-full object-contain rounded-lg"
+                      />
+                    </div>
+                    {directLinkUrl && (
+                      <a
+                        href={directLinkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-medium text-[#3B1973] hover:text-[#D9483B] hover:underline"
+                      >
+                        {lang === 'ja-JP'
+                          ? '直接リンクを開く →'
+                          : lang === 'zh-CN'
+                            ? '点击直接打开加好友 →'
+                            : '點擊直接開啟加好友 →'}
+                      </a>
+                    )}
+                  </>
                 ) : (
                   <div className="w-32 h-32 rounded-lg bg-white border border-dashed border-[#D9B468] flex flex-col items-center justify-center p-2 text-center gap-1.5">
                     <CatSealSquare className="w-6 h-6" />

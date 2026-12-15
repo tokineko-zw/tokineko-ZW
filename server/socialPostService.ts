@@ -549,6 +549,179 @@ export function formatSocialBatchForPush(batch: SocialPostBatchRecord): string {
   ].join('\n');
 }
 
+function splitMessageByChars(text: string, maxChars: number): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (clean.length <= maxChars) return [clean];
+
+  const sections = clean.split(/\n{2,}──────────\n{2,}|\n──────────\n/);
+  const chunks: string[] = [];
+  let current = '';
+
+  const pushCurrent = () => {
+    if (current.trim()) {
+      chunks.push(current.trim());
+      current = '';
+    }
+  };
+
+  for (const sec of sections) {
+    const piece = sec.trim();
+    if (!piece) continue;
+    const sep = current ? '\n\n──────────\n\n' : '';
+    if (current.length + sep.length + piece.length <= maxChars) {
+      current += sep + piece;
+      continue;
+    }
+    pushCurrent();
+    if (piece.length <= maxChars) {
+      current = piece;
+    } else {
+      // Split oversized single section on line breaks or hard boundary
+      let rest = piece;
+      while (rest.length > maxChars) {
+        let cut = rest.lastIndexOf('\n', maxChars);
+        if (cut < Math.floor(maxChars * 0.5)) cut = maxChars;
+        chunks.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) current = rest;
+    }
+  }
+  pushCurrent();
+  return chunks.length > 0 ? chunks : [clean.slice(0, maxChars)];
+}
+
+function splitMessageByUtf8Bytes(text: string, maxBytes: number): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (Buffer.byteLength(clean, 'utf8') <= maxBytes) return [clean];
+
+  const lines = clean.split('\n');
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const line of lines) {
+    const next = current ? `${current}\n${line}` : line;
+    if (Buffer.byteLength(next, 'utf8') <= maxBytes) {
+      current = next;
+      continue;
+    }
+    if (current) {
+      chunks.push(current);
+      current = '';
+    }
+    if (Buffer.byteLength(line, 'utf8') <= maxBytes) {
+      current = line;
+    } else {
+      let buf = '';
+      for (const ch of Array.from(line)) {
+        if (Buffer.byteLength(buf + ch, 'utf8') > maxBytes) {
+          if (buf) chunks.push(buf);
+          buf = ch;
+        } else {
+          buf += ch;
+        }
+      }
+      if (buf) current = buf;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+type WebhookVendor =
+  | 'feishu'
+  | 'wecom'
+  | 'dingtalk'
+  | 'discord'
+  | 'bark'
+  | 'serverchan'
+  | 'pushplus'
+  | 'generic';
+
+function detectWebhookVendor(urlStr: string): { vendor: WebhookVendor; label: string } {
+  try {
+    const u = new URL(urlStr);
+    const host = u.hostname.toLowerCase();
+    if (host.includes('feishu.cn') || host.includes('larksuite.com') || host.includes('larkoffice.com')) {
+      return { vendor: 'feishu', label: '飛書 / Lark 機器人' };
+    }
+    if (host.includes('qyapi.weixin.qq.com')) {
+      return { vendor: 'wecom', label: '企業微信機器人' };
+    }
+    if (host.includes('oapi.dingtalk.com')) {
+      return { vendor: 'dingtalk', label: '釘釘機器人' };
+    }
+    if (host.includes('discord.com') || host.includes('discordapp.com')) {
+      return { vendor: 'discord', label: 'Discord Webhook' };
+    }
+    if (host.includes('api.day.app') || u.pathname.toLowerCase().includes('/bark')) {
+      return { vendor: 'bark', label: 'Bark 推播' };
+    }
+    if (host.includes('ftqq.com') || host.includes('ft07.com')) {
+      return { vendor: 'serverchan', label: 'Server醬 推播' };
+    }
+    if (host.includes('pushplus.plus')) {
+      return { vendor: 'pushplus', label: 'PushPlus 推播' };
+    }
+  } catch {
+    // ignore URL parse error
+  }
+  return { vendor: 'generic', label: 'Webhook / n8n 推播' };
+}
+
+function inspectVendorResponseError(vendor: WebhookVendor, rawBody: string): string | null {
+  const trimmed = rawBody.trim();
+  if (!trimmed) return null;
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const val = JSON.parse(trimmed) as unknown;
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      parsed = val as Record<string, unknown>;
+    }
+  } catch {
+    return null;
+  }
+  if (!parsed) return null;
+
+  if (vendor === 'feishu') {
+    const code = typeof parsed.code === 'number' ? parsed.code : typeof parsed.StatusCode === 'number' ? parsed.StatusCode : 0;
+    if (code !== 0) {
+      return `飛書拒收 (code ${code}): ${String(parsed.msg || parsed.StatusMessage || '格式或權限異常')}`.slice(0, 180);
+    }
+    return null;
+  }
+  if (vendor === 'wecom' || vendor === 'dingtalk') {
+    const errcode = typeof parsed.errcode === 'number' ? parsed.errcode : 0;
+    if (errcode !== 0) {
+      return `機器人拒收 (errcode ${errcode}): ${String(parsed.errmsg || '參數或關鍵字校驗未通過')}`.slice(0, 180);
+    }
+    return null;
+  }
+  if (vendor === 'bark' || vendor === 'pushplus') {
+    const code = typeof parsed.code === 'number' ? parsed.code : 200;
+    if (code !== 200) {
+      return `推播服務拒收 (code ${code}): ${String(parsed.message || parsed.msg || '請求被拒')}`.slice(0, 180);
+    }
+    return null;
+  }
+  if (vendor === 'serverchan') {
+    const code = typeof parsed.code === 'number' ? parsed.code : 0;
+    if (code !== 0) {
+      return `Server醬拒收 (code ${code}): ${String(parsed.message || parsed.info || '推送失敗')}`.slice(0, 180);
+    }
+    return null;
+  }
+  if (parsed.ok === false) {
+    return String(parsed.error || parsed.message || parsed.description || 'Webhook 回傳 ok: false').slice(0, 180);
+  }
+  if (typeof parsed.errcode === 'number' && parsed.errcode !== 0) {
+    return `Webhook errcode ${parsed.errcode}: ${String(parsed.errmsg || '')}`.slice(0, 180);
+  }
+  return null;
+}
+
 export async function dispatchPushNotification(params: {
   title: string;
   text: string;
@@ -560,54 +733,76 @@ export async function dispatchPushNotification(params: {
   const channels: PushChannelResult[] = [];
   const fullMessage = `${params.title}\n\n${params.text}`.trim();
 
-  // 1. Direct Telegram Bot Push (zero n8n required)
+  // 1. Direct Telegram Bot Push (zero n8n required; supports automatic multi-chunk sending)
   const tgToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
   const tgChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
   if (tgToken && tgChatId && tgToken.includes(':')) {
     const started = Date.now();
-    try {
-      const tgText = fullMessage.length > 3900 ? `${fullMessage.slice(0, 3890)}…` : fullMessage;
-      const resp = await fetch(`https://api.telegram.org/bot${encodeURIComponent(tgToken)}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: tgChatId,
-          text: tgText,
-          disable_web_page_preview: true,
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
-      const latencyMs = Date.now() - started;
-      if (resp.ok) {
-        channels.push({
-          channel: 'telegram',
-          label: 'Telegram Bot 直推',
-          configured: true,
-          ok: true,
-          statusCode: resp.status,
-          latencyMs,
-        });
-      } else {
-        const errBody = await resp.text().catch(() => '');
-        channels.push({
-          channel: 'telegram',
-          label: 'Telegram Bot 直推',
-          configured: true,
-          ok: false,
-          statusCode: resp.status,
-          latencyMs,
-          error: errBody.slice(0, 180) || `HTTP ${resp.status}`,
-        });
-      }
-    } catch (err) {
+    // Validate strict Telegram Bot Token format so ':' is NOT percent-encoded into '%3A'
+    if (!/^\d{5,16}:[A-Za-z0-9_-]{20,120}$/.test(tgToken)) {
       channels.push({
         channel: 'telegram',
         label: 'Telegram Bot 直推',
         configured: true,
         ok: false,
-        latencyMs: Date.now() - started,
-        error: err instanceof Error ? err.message : 'Telegram 連線逾時',
+        latencyMs: 0,
+        error: 'TELEGRAM_BOT_TOKEN 格式不正確（應為 數字:密鑰，不可含空格或引號）',
       });
+    } else {
+      try {
+        const chunks = splitMessageByChars(fullMessage, 3800);
+        let lastStatus = 200;
+        let tgError: string | undefined;
+
+        for (let i = 0; i < chunks.length; i += 1) {
+          const chunkText = chunks.length > 1 ? `(${i + 1}/${chunks.length})\n${chunks[i]}` : chunks[i];
+          const resp = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: tgChatId,
+              text: chunkText,
+              disable_web_page_preview: true,
+            }),
+            signal: AbortSignal.timeout(15000),
+          });
+          lastStatus = resp.status;
+          const rawBody = await resp.text().catch(() => '');
+          let parsed: { ok?: boolean; description?: string; error_code?: number } | null = null;
+          try {
+            parsed = JSON.parse(rawBody) as { ok?: boolean; description?: string; error_code?: number };
+          } catch {
+            parsed = null;
+          }
+          if (!resp.ok || parsed?.ok === false) {
+            tgError =
+              parsed?.description ||
+              rawBody.slice(0, 180) ||
+              `Telegram HTTP ${resp.status}`;
+            break;
+          }
+        }
+
+        const latencyMs = Date.now() - started;
+        channels.push({
+          channel: 'telegram',
+          label: chunks.length > 1 ? `Telegram Bot 直推（分 ${chunks.length} 則）` : 'Telegram Bot 直推',
+          configured: true,
+          ok: !tgError,
+          statusCode: lastStatus,
+          latencyMs,
+          error: tgError,
+        });
+      } catch (err) {
+        channels.push({
+          channel: 'telegram',
+          label: 'Telegram Bot 直推',
+          configured: true,
+          ok: false,
+          latencyMs: Date.now() - started,
+          error: err instanceof Error ? err.message : 'Telegram 連線逾時（請確認 VPS 可連通 api.telegram.org）',
+        });
+      }
     }
   } else {
     channels.push({
@@ -619,40 +814,86 @@ export async function dispatchPushNotification(params: {
     });
   }
 
-  // 2. Webhook Push (n8n / Discord / Feishu / WeCom compatible)
+  // 2. Webhook Push (auto-adapts payload for Feishu / WeCom / DingTalk / Discord / Bark / ServerChan / PushPlus / n8n)
   if (params.safeWebhookUrl) {
     const started = Date.now();
+    const { vendor, label } = detectWebhookVendor(params.safeWebhookUrl);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (params.webhookToken) {
+      if (params.webhookToken && vendor === 'generic') {
         headers.Authorization = `Bearer ${params.webhookToken}`;
       }
-      const resp = await fetch(params.safeWebhookUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          event: params.event,
-          title: params.title,
-          text: fullMessage,
-          content: fullMessage.slice(0, 1900),
-          ...(params.payload || {}),
-        }),
-        signal: AbortSignal.timeout(8000),
-      });
+
+      const chunks =
+        vendor === 'wecom'
+          ? splitMessageByUtf8Bytes(fullMessage, 1900)
+          : vendor === 'discord'
+            ? splitMessageByChars(fullMessage, 1900)
+            : vendor === 'feishu' || vendor === 'dingtalk'
+              ? splitMessageByChars(fullMessage, 3500)
+              : [fullMessage];
+
+      let lastStatus = 200;
+      let webhookError: string | undefined;
+
+      for (let i = 0; i < chunks.length; i += 1) {
+        const part = chunks.length > 1 ? `(${i + 1}/${chunks.length})\n${chunks[i]}` : chunks[i];
+        let bodyObj: Record<string, unknown>;
+        if (vendor === 'feishu') {
+          bodyObj = { msg_type: 'text', content: { text: part } };
+        } else if (vendor === 'wecom' || vendor === 'dingtalk') {
+          bodyObj = { msgtype: 'text', text: { content: part } };
+        } else if (vendor === 'discord') {
+          bodyObj = { content: part };
+        } else if (vendor === 'bark') {
+          bodyObj = { title: params.title, body: part, group: '時猫觀象' };
+        } else if (vendor === 'serverchan') {
+          bodyObj = { title: params.title, desp: part };
+        } else if (vendor === 'pushplus') {
+          bodyObj = { title: params.title, content: part, template: 'txt' };
+        } else {
+          bodyObj = {
+            event: params.event,
+            title: params.title,
+            text: part,
+            content: part,
+            ...(params.payload || {}),
+          };
+        }
+
+        const resp = await fetch(params.safeWebhookUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(bodyObj),
+          signal: AbortSignal.timeout(15000),
+        });
+        lastStatus = resp.status;
+        const rawBody = await resp.text().catch(() => '');
+        if (!resp.ok) {
+          webhookError = `Webhook 回傳 HTTP ${resp.status}${rawBody ? ` · ${rawBody.slice(0, 120)}` : ''}`;
+          break;
+        }
+        const vendorErr = inspectVendorResponseError(vendor, rawBody);
+        if (vendorErr) {
+          webhookError = vendorErr;
+          break;
+        }
+      }
+
       const latencyMs = Date.now() - started;
       channels.push({
         channel: 'webhook',
-        label: 'Webhook / n8n 推播',
+        label: chunks.length > 1 ? `${label}（分 ${chunks.length} 則）` : label,
         configured: true,
-        ok: resp.ok,
-        statusCode: resp.status,
+        ok: !webhookError,
+        statusCode: lastStatus,
         latencyMs,
-        error: resp.ok ? undefined : `Webhook 回傳 HTTP ${resp.status}`,
+        error: webhookError,
       });
     } catch (err) {
       channels.push({
         channel: 'webhook',
-        label: 'Webhook / n8n 推播',
+        label,
         configured: true,
         ok: false,
         latencyMs: Date.now() - started,
@@ -669,8 +910,9 @@ export async function dispatchPushNotification(params: {
     });
   }
 
-  const anyConfigured = channels.some((c) => c.configured);
-  const anySucceeded = channels.some((c) => c.ok);
+  const configuredChannels = channels.filter((c) => c.configured);
+  const anyConfigured = configuredChannels.length > 0;
+  const anySucceeded = configuredChannels.some((c) => c.ok);
 
   return {
     ok: anySucceeded,
@@ -680,3 +922,4 @@ export async function dispatchPushNotification(params: {
     channels,
   };
 }
+
