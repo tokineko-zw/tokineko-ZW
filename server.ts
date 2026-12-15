@@ -965,7 +965,10 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
   }
   const baiduVerify = (process.env.BAIDU_SITE_VERIFICATION || '').trim();
   if (/^[a-z0-9_-]{6,64}$/i.test(baiduVerify)) {
-    analyticsSnippets.push(`<meta name="baidu-site-verification" content="${escapeHtml(baiduVerify)}" />`);
+    const safeVerify = escapeHtml(baiduVerify);
+    if (!html.includes(`content="${safeVerify}"`)) {
+      analyticsSnippets.push(`<meta name="baidu-site-verification" content="${safeVerify}" />`);
+    }
   }
   if (opts.robots !== 'noindex, nofollow') {
     analyticsSnippets.push(
