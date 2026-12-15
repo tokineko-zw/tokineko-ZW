@@ -1928,10 +1928,32 @@ ${itemsXml}
     next();
   });
 
-  // Baidu Webmaster file verification route (works alongside <meta name="baidu-site-verification">)
-  app.get('/baidu_verify_:code.html', (req, res) => {
+  // Baidu Webmaster file verification route (serves exact public/dist baidu_verify_*.html first, with env fallback)
+  const hasStaticBaiduVerifyFile = (): boolean => {
+    for (const dir of [path.resolve(process.cwd(), 'dist'), path.resolve(process.cwd(), 'public')]) {
+      try {
+        if (fs.existsSync(dir) && fs.readdirSync(dir).some((f) => /^baidu_verify_[A-Za-z0-9_-]+\.html$/.test(f))) {
+          return true;
+        }
+      } catch {
+        // ignore missing directory
+      }
+    }
+    return false;
+  };
+
+  app.get(/^\/baidu_verify_([A-Za-z0-9_-]{4,80})\.html$/, (req, res) => {
+    const rawCode = String(req.params[0] || '').trim();
+    const fileName = `baidu_verify_${rawCode}.html`;
+    for (const dir of [path.resolve(process.cwd(), 'dist'), path.resolve(process.cwd(), 'public')]) {
+      const candidate = path.join(dir, fileName);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const content = fs.readFileSync(candidate, 'utf8').trim();
+        res.set('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(content);
+        return;
+      }
+    }
     const envVerify = (process.env.BAIDU_SITE_VERIFICATION || '').trim();
-    const rawCode = String(req.params.code || '').trim();
     if (envVerify && (rawCode === envVerify || rawCode === `codeva-${envVerify}` || `codeva-${rawCode}` === envVerify)) {
       res.type('text/plain').send(envVerify);
       return;
@@ -2016,7 +2038,7 @@ ${itemsXml}
     const store = ensureStore();
     const cnCount = store.articles.filter((a) => a.status === 'published' && a.lang === 'zh-CN').length;
     res.json({
-      verifyConfigured: Boolean((process.env.BAIDU_SITE_VERIFICATION || '').trim()),
+      verifyConfigured: Boolean((process.env.BAIDU_SITE_VERIFICATION || '').trim()) || hasStaticBaiduVerifyFile(),
       pushConfigured: Boolean((process.env.BAIDU_PUSH_TOKEN || '').trim()),
       tongjiConfigured: Boolean((process.env.BAIDU_TONGJI_ID || '').trim()),
       sitemapUrl: `${baseUrl}/sitemap-baidu.xml`,

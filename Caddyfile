@@ -11,7 +11,13 @@
 }
 
 {$WWW_DOMAIN:www.shimaolab.com} {
-	redir https://{$APP_DOMAIN:shimaolab.com}{uri} permanent
+	@baidu_verify path /baidu_verify_*.html
+	handle @baidu_verify {
+		reverse_proxy tokineko:3000
+	}
+	handle {
+		redir https://{$APP_DOMAIN:shimaolab.com}{uri} permanent
+	}
 }
 
 {$N8N_DOMAIN:n8n.shimaolab.com} {
