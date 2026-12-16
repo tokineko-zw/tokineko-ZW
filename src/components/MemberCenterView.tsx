@@ -17,22 +17,28 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { SiteSettings } from '../lib/cmsTypes';
-import type { RelationType } from '../lib/astroEngine';
-import type { Lang } from '../lib/i18n';
+import type { BirthInput, RelationType } from '../lib/astroEngine';
+import type { Lang, UIStrings } from '../lib/i18n';
 import {
   authErrorMessage,
   pick,
   type AuthProviders,
   type MemberProfile,
+  type ProfileRelationTag,
   type SavedChartItem,
+  type SavedProfileItem,
 } from '../lib/memberClient';
 import type { AuthPromptReason } from './MemberAuthModal';
+import { PersonalDailyCard } from './PersonalDailyCard';
+import { SavedProfilesVault } from './SavedProfilesVault';
 
 interface MemberCenterViewProps {
   lang: Lang;
+  t: UIStrings;
   user: MemberProfile | null;
   providers: AuthProviders;
   settings: SiteSettings | null;
+  defaultNewInput: BirthInput;
   onOpenAuth: (reason?: AuthPromptReason, mode?: 'login' | 'register') => void;
   onLogout: () => Promise<void>;
   onRefresh: () => Promise<MemberProfile | null>;
@@ -44,6 +50,26 @@ interface MemberCenterViewProps {
   onRestoreChart: (item: SavedChartItem) => void;
   onDeleteChart: (id: string) => Promise<void>;
   onSavePayout: (method: string, account: string, requestWithdraw?: boolean) => Promise<MemberProfile>;
+  onSaveProfile: (payload: {
+    label: string;
+    relationTag: ProfileRelationTag;
+    isSelf?: boolean;
+    note?: string;
+    input: BirthInput;
+  }) => Promise<MemberProfile>;
+  onUpdateProfile: (
+    id: string,
+    payload: {
+      label?: string;
+      relationTag?: ProfileRelationTag;
+      isSelf?: boolean;
+      note?: string;
+      input?: BirthInput;
+    }
+  ) => Promise<MemberProfile>;
+  onDeleteProfile: (id: string) => Promise<MemberProfile>;
+  onRunSingleProfile: (profile: SavedProfileItem) => void;
+  onRunCompatPair: (a: SavedProfileItem, b: SavedProfileItem, relationType: RelationType) => void;
 }
 
 const REL_TAG: Record<RelationType, { cn: string; tw: string; ja: string }> = {
@@ -57,9 +83,11 @@ const REL_TAG: Record<RelationType, { cn: string; tw: string; ja: string }> = {
 
 export function MemberCenterView({
   lang,
+  t,
   user,
   providers,
   settings,
+  defaultNewInput,
   onOpenAuth,
   onLogout,
   onRefresh,
@@ -71,6 +99,11 @@ export function MemberCenterView({
   onRestoreChart,
   onDeleteChart,
   onSavePayout,
+  onSaveProfile,
+  onUpdateProfile,
+  onDeleteProfile,
+  onRunSingleProfile,
+  onRunCompatPair,
 }: MemberCenterViewProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -79,6 +112,7 @@ export function MemberCenterView({
   const [savingPayout, setSavingPayout] = useState(false);
   const [payoutMsg, setPayoutMsg] = useState<string>('');
   const [payoutErr, setPayoutErr] = useState<string>('');
+  const [selectedDailyProfileId, setSelectedDailyProfileId] = useState<string | null>(null);
 
   useEffect(() => {
     setPayoutMethod(user?.payoutMethod || (lang === 'zh-CN' ? 'wechat' : 'line'));
@@ -144,6 +178,14 @@ export function MemberCenterView({
   }
 
   const { referral, rebates, recentCharts } = user;
+  const savedProfiles = user.savedProfiles || [];
+  const activeDailyProfile =
+    savedProfiles.find((p) => p.id === selectedDailyProfileId) ||
+    savedProfiles.find((p) => p.isSelf) ||
+    savedProfiles[0] ||
+    null;
+  const fallbackDailyInput = activeDailyProfile?.input || recentCharts[0]?.inputA || null;
+  const fallbackDailyLabel = activeDailyProfile?.label || recentCharts[0]?.inputA.name || user.displayName;
   const maxReached = referral.maxRewards > 0 && referral.rewards.length >= referral.maxRewards;
   const remainingToNext = Math.max(0, referral.threshold - referral.progress);
   const progressPct = Math.min(100, Math.round((referral.progress / referral.threshold) * 100));
@@ -246,6 +288,30 @@ export function MemberCenterView({
           </button>
         </div>
       </section>
+
+      {/* 0. Personal Daily Transit Fortune tied to Saved Primary Self Profile */}
+      <PersonalDailyCard
+        lang={lang}
+        primaryInput={fallbackDailyInput}
+        primaryLabel={fallbackDailyLabel}
+        profiles={savedProfiles}
+        selectedProfileId={activeDailyProfile?.id || null}
+        onSelectProfile={(pf) => setSelectedDailyProfileId(pf.id)}
+        onBindChart={onGoSingle}
+      />
+
+      {/* 0.5 Permanent Multi-Person Saved Chart Vault + 1-Click Dual Compatibility */}
+      <SavedProfilesVault
+        lang={lang}
+        t={t}
+        profiles={savedProfiles}
+        defaultNewInput={defaultNewInput}
+        onSaveProfile={onSaveProfile}
+        onUpdateProfile={onUpdateProfile}
+        onDeleteProfile={onDeleteProfile}
+        onRunSingleProfile={onRunSingleProfile}
+        onRunCompatPair={onRunCompatPair}
+      />
 
       {/* 1. 7-Day Saved Chart History Section */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-4">

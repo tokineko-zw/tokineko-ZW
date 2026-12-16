@@ -12,6 +12,7 @@ import {
   Calendar,
   ArrowUpRight,
   BookOpen,
+  Eye,
 } from 'lucide-react';
 import type { CompatibilityResult, RelationType } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
@@ -30,7 +31,9 @@ interface CompatPaywallCardProps {
   t: UIStrings;
   settings?: SiteSettings | null;
   unlocked?: boolean;
+  isSampleMode?: boolean;
   onUnlockedChange?: (next: boolean) => void;
+  onOpenSampleReport?: () => void;
   onOpenConcierge: (prompt?: string) => void;
   onOpenBooking?: (serviceType?: BookingServiceType) => void;
 }
@@ -328,7 +331,9 @@ export function CompatPaywallCard({
   lang,
   settings,
   unlocked: controlledUnlocked,
+  isSampleMode = false,
   onUnlockedChange,
+  onOpenSampleReport,
   onOpenConcierge,
   onOpenBooking,
 }: CompatPaywallCardProps) {
@@ -844,6 +849,23 @@ export function CompatPaywallCard({
               <span>{ui.primaryCta}</span>
             </button>
 
+            {onOpenSampleReport && (
+              <button
+                type="button"
+                onClick={onOpenSampleReport}
+                className="w-full h-9 px-3.5 rounded-xl border border-[#D9B468] bg-[#FAF4EA] hover:bg-[#F3E9D6] text-[#3B1973] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-[#D9483B]" />
+                <span>
+                  {lang === 'ja-JP'
+                    ? '解鎖前に「完全合盤サンプル書」を試読する'
+                    : lang === 'zh-CN'
+                      ? '解锁前先试阅《完整合盘样本报告》'
+                      : '解鎖前先試閱《完整合盤樣本報告》'}
+                </span>
+              </button>
+            )}
+
             {!showCodeBox ? (
               <div className="flex items-center justify-center gap-4 text-[11px] text-[#7A6A55] pt-0.5">
                 <button
@@ -918,22 +940,30 @@ export function CompatPaywallCard({
           </div>
 
           <div className="flex items-center gap-2.5 no-print">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] hover:bg-[#EDE8DF] text-xs text-[#1E1D1B] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#6A655D]" />
-              <span>{ui.printAllBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setUnlocked(false)}
-              className="h-8 px-2.5 rounded-lg text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Unlock className="w-3.5 h-3.5 text-[#2E7D5B]" />
-              <span>{ui.relock}</span>
-            </button>
+            {isSampleMode ? (
+              <span className="px-2.5 py-1 rounded-lg bg-[#FAF2EE] border border-[#E5C1B5] text-[11px] font-semibold text-[#B25749]">
+                {lang === 'ja-JP' ? '公開サンプル試読中' : lang === 'zh-CN' ? '公开样本试阅中' : '公開樣本試閱中'}
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] hover:bg-[#EDE8DF] text-xs text-[#1E1D1B] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#6A655D]" />
+                  <span>{ui.printAllBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUnlocked(false)}
+                  className="h-8 px-2.5 rounded-lg text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Unlock className="w-3.5 h-3.5 text-[#2E7D5B]" />
+                  <span>{ui.relock}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 

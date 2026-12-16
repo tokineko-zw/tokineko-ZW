@@ -3,9 +3,9 @@
  * + 7-day chart history + Master Reading affiliate rebate (大師詳批邀請返利).
  */
 import crypto from 'crypto';
-import fs from 'fs';
 import path from 'path';
 import type { Express, Request, Response, NextFunction } from 'express';
+import { atomicWriteJson, readJsonWithBackup } from './storeUtils';
 
 // ========================
 // Config
@@ -109,6 +109,26 @@ export interface SavedChartRecord {
   expiresAt: string;
 }
 
+export type ProfileRelationTag =
+  | 'self'
+  | 'partner'
+  | 'family'
+  | 'friend'
+  | 'business'
+  | 'other';
+
+export interface SavedProfileRecord {
+  id: string;
+  ownerId: string;
+  label: string;
+  relationTag: ProfileRelationTag;
+  isSelf: boolean;
+  note: string;
+  input: BirthInputLike;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type RebateStatus = 'pending' | 'withdraw_requested' | 'settled' | 'cancelled';
 
 export interface MasterRebateRecord {
@@ -131,6 +151,7 @@ interface MemberStore {
   users: MemberUser[];
   invites: CompatInvite[];
   charts: SavedChartRecord[];
+  profiles: SavedProfileRecord[];
   rebates: MasterRebateRecord[];
 }
 
@@ -164,7 +185,7 @@ export interface MemberRouteHooks {
 // Store
 // ========================
 function emptyStore(): MemberStore {
-  return { version: 2, users: [], invites: [], charts: [], rebates: [] };
+  return { version: 2, users: [], invites: [], charts: [], profiles: [], rebates: [] };
 }
 
 function pruneExpiredCharts(charts: SavedChartRecord[]): { list: SavedChartRecord[]; changed: boolean } {
@@ -178,8 +199,9 @@ function pruneExpiredCharts(charts: SavedChartRecord[]): { list: SavedChartRecor
 
 function readStore(): MemberStore {
   try {
-    if (!fs.existsSync(MEMBER_STORE_PATH)) return emptyStore();
-    const parsed = JSON.parse(fs.readFileSync(MEMBER_STORE_PATH, 'utf8')) as Partial<MemberStore>;
+    const readRes = readJsonWithBackup<Partial<MemberStore>>(MEMBER_STORE_PATH);
+    if (!readRes.data) return emptyStore();
+    const parsed = readRes.data;
     const rawCharts = Array.isArray(parsed.charts) ? parsed.charts : [];
     const pruned = pruneExpiredCharts(rawCharts);
     const store: MemberStore = {
@@ -187,9 +209,10 @@ function readStore(): MemberStore {
       users: Array.isArray(parsed.users) ? parsed.users : [],
       invites: Array.isArray(parsed.invites) ? parsed.invites : [],
       charts: pruned.list,
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
       rebates: Array.isArray(parsed.rebates) ? parsed.rebates : [],
     };
-    if (pruned.changed) writeStore(store);
+    if (pruned.changed || readRes.recoveredFromBackup) writeStore(store);
     return store;
   } catch {
     return emptyStore();
@@ -197,10 +220,7 @@ function readStore(): MemberStore {
 }
 
 function writeStore(data: MemberStore): void {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = path.resolve(DATA_DIR, `members-store.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, MEMBER_STORE_PATH);
+  atomicWriteJson(MEMBER_STORE_PATH, data);
 }
 
 // ========================
@@ -309,6 +329,20 @@ const RELATIONS = new Set<CompatRelation>([
   'marriage',
   'business',
 ]);
+
+const PROFILE_TAGS = new Set<ProfileRelationTag>([
+  'self',
+  'partner',
+  'family',
+  'friend',
+  'business',
+  'other',
+]);
+
+function normalizeProfileTag(raw: unknown, fallback: ProfileRelationTag = 'other'): ProfileRelationTag {
+  const s = String(raw || '').trim() as ProfileRelationTag;
+  return PROFILE_TAGS.has(s) ? s : fallback;
+}
 
 function normalizeRelation(raw: unknown, fallback: CompatRelation = 'friendship'): CompatRelation {
   const s = String(raw || '').trim() as CompatRelation;
@@ -467,6 +501,12 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     const myCharts = store.charts
       .filter((c) => c.ownerId === user.id && Date.parse(c.expiresAt) > now)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const myProfiles = store.profiles
+      .filter((p) => p.ownerId === user.id)
+      .sort((a, b) => {
+        if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
     const myRebates = store.rebates
       .filter((r) => r.referrerId === user.id)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -503,6 +543,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         items: myRebates.slice(0, 30),
       },
       recentCharts: myCharts.slice(0, 30),
+      savedProfiles: myProfiles.slice(0, 30),
       invites: {
         total: myInvites.length,
         completions: myInvites.reduce((s, i) => s + i.completions, 0),
@@ -782,6 +823,124 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     const idx = ctx.store.charts.findIndex((c) => c.id === req.params.id && c.ownerId === ctx.user.id);
     if (idx >= 0) {
       ctx.store.charts.splice(idx, 1);
+      writeStore(ctx.store);
+    }
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  // ---------- Permanent Multi-Person Saved Chart Vault (命盤檔案庫) ----------
+  app.post('/api/member/profiles', (req, res) => {
+    if (!inviteLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_REQUESTS' });
+      return;
+    }
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const input = sanitizeBirthInput(body.input);
+    if (!input) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
+    }
+    const relationTag = normalizeProfileTag(body.relationTag, body.isSelf === true ? 'self' : 'other');
+    const mine = ctx.store.profiles.filter((p) => p.ownerId === ctx.user.id);
+    const isSelf = body.isSelf === true || (relationTag === 'self' && !mine.some((p) => p.isSelf));
+    const label = sanitizeName(body.label || input.name, isSelf ? ctx.user.displayName : '親友命盤', 32);
+    const note = sanitizeName(body.note, '', 80);
+    const nowIso = new Date().toISOString();
+
+    if (isSelf) {
+      for (const p of ctx.store.profiles) {
+        if (p.ownerId === ctx.user.id) p.isSelf = false;
+      }
+    }
+
+    // Deduplicate same birth date + hour + minute + gender + calendar + label
+    const existing = ctx.store.profiles.find(
+      (p) =>
+        p.ownerId === ctx.user.id &&
+        p.input.date === input.date &&
+        p.input.hour === input.hour &&
+        p.input.minute === input.minute &&
+        p.input.gender === input.gender &&
+        p.input.calendar === input.calendar &&
+        p.label === label
+    );
+
+    if (existing) {
+      existing.relationTag = relationTag;
+      existing.isSelf = isSelf || existing.isSelf;
+      existing.note = note || existing.note;
+      existing.input = { ...input, name: input.name || label };
+      existing.updatedAt = nowIso;
+    } else {
+      if (mine.length >= 30) {
+        res.status(400).json({ error: 'PROFILE_LIMIT_REACHED' });
+        return;
+      }
+      ctx.store.profiles.push({
+        id: `pf-${crypto.randomBytes(6).toString('hex')}`,
+        ownerId: ctx.user.id,
+        label,
+        relationTag,
+        isSelf,
+        note,
+        input: { ...input, name: input.name || label },
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    writeStore(ctx.store);
+    res.status(existing ? 200 : 201).json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  app.put('/api/member/profiles/:id', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const target = ctx.store.profiles.find((p) => p.id === req.params.id && p.ownerId === ctx.user.id);
+    if (!target) {
+      res.status(404).json({ error: 'PROFILE_NOT_FOUND' });
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (body.label !== undefined) {
+      target.label = sanitizeName(body.label, target.label, 32);
+    }
+    if (body.relationTag !== undefined) {
+      target.relationTag = normalizeProfileTag(body.relationTag, target.relationTag);
+    }
+    if (body.note !== undefined) {
+      target.note = sanitizeName(body.note, '', 80);
+    }
+    if (body.input !== undefined) {
+      const nextInput = sanitizeBirthInput(body.input);
+      if (!nextInput) {
+        res.status(400).json({ error: 'INVALID_INPUT' });
+        return;
+      }
+      target.input = { ...nextInput, name: nextInput.name || target.label };
+    }
+    if (body.isSelf === true) {
+      for (const p of ctx.store.profiles) {
+        if (p.ownerId === ctx.user.id) p.isSelf = false;
+      }
+      target.isSelf = true;
+      target.relationTag = 'self';
+    } else if (body.isSelf === false) {
+      target.isSelf = false;
+    }
+    target.updatedAt = new Date().toISOString();
+    writeStore(ctx.store);
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
+  });
+
+  app.delete('/api/member/profiles/:id', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const idx = ctx.store.profiles.findIndex((p) => p.id === req.params.id && p.ownerId === ctx.user.id);
+    if (idx >= 0) {
+      ctx.store.profiles.splice(idx, 1);
       writeStore(ctx.store);
     }
     res.json({ user: publicUser(ctx.store, ctx.user, req) });

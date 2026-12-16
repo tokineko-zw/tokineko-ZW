@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, ArrowRight } from 'lucide-react';
+import { Check, Copy, ArrowRight, Eye } from 'lucide-react';
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 import { CatSealSquare } from './BrandMarks';
 import { useQrCodeSrc } from '../lib/qrGenerator';
+import type { SampleReportTab } from './SampleReportModal';
 
 interface HomePricingAndQrSectionProps {
   lang: Lang;
@@ -12,6 +13,7 @@ interface HomePricingAndQrSectionProps {
   onNavigate: (tab: 'single' | 'compatibility' | 'master') => void;
   onOpenConcierge: (prompt?: string) => void;
   onOpenBooking?: (serviceType?: BookingServiceType) => void;
+  onOpenSampleReport?: (tab: SampleReportTab) => void;
 }
 
 function isSafeImageUrl(url: string | undefined): boolean {
@@ -83,6 +85,7 @@ export function HomePricingAndQrSection({
   onNavigate,
   onOpenConcierge,
   onOpenBooking,
+  onOpenSampleReport,
 }: HomePricingAndQrSectionProps) {
   const [channel, setChannel] = useState<'line' | 'wechat'>(lang === 'zh-CN' ? 'wechat' : 'line');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -225,22 +228,51 @@ export function HomePricingAndQrSection({
                 </ul>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (tier.id === 'compat') onNavigate('compatibility');
-                  else if (tier.id === 'master') onNavigate('master');
-                  else onNavigate('single');
-                }}
-                className={`w-full h-11 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  tier.featured
-                    ? 'btn-imperial-gold bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] font-bold'
-                    : 'border border-[#A78BFA]/40 bg-[#24114E]/70 text-[#FAF7F2] hover:bg-[#3B1973] hover:border-[#F5C96B]/60'
-                }`}
-              >
-                <span>{tier.cta}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (tier.id === 'compat') onNavigate('compatibility');
+                    else if (tier.id === 'master') onNavigate('master');
+                    else onNavigate('single');
+                  }}
+                  className={`w-full h-11 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    tier.featured
+                      ? 'btn-imperial-gold bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] font-bold'
+                      : 'border border-[#A78BFA]/40 bg-[#24114E]/70 text-[#FAF7F2] hover:bg-[#3B1973] hover:border-[#F5C96B]/60'
+                  }`}
+                >
+                  <span>{tier.cta}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+
+                {onOpenSampleReport && (tier.id === 'master' || tier.id === 'compat') && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSampleReport(tier.id === 'compat' ? 'compat' : 'master')}
+                    className={`w-full h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      tier.featured
+                        ? 'text-[#3B1973] hover:text-[#D9483B] hover:bg-[#F1ECE1]'
+                        : 'text-[#F5C96B] hover:text-[#FAF7F2] hover:bg-[#24114E]/80'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>
+                      {tier.id === 'compat'
+                        ? lang === 'ja-JP'
+                          ? '完全合盤サンプルを試読 →'
+                          : lang === 'zh-CN'
+                            ? '先试阅完整合盘样本 →'
+                            : '先試閱完整合盤樣本 →'
+                        : lang === 'ja-JP'
+                          ? '八巻本サンプル鑑定書を試読 →'
+                          : lang === 'zh-CN'
+                            ? '先试阅八卷本样本报告 →'
+                            : '先試閱八卷本樣本報告 →'}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

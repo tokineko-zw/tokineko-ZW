@@ -8,6 +8,7 @@ interface ArticlesViewProps {
   initialSlug?: string | null;
   onSlugChange?: (slug: string | null) => void;
   onNavigate: (tab: 'single' | 'compatibility' | 'master' | 'about' | 'links') => void;
+  onOpenWiki?: () => void;
 }
 
 const COPY: Record<
@@ -492,6 +493,7 @@ export function ArticlesView({
   initialSlug,
   onSlugChange,
   onNavigate,
+  onOpenWiki,
 }: ArticlesViewProps) {
   const [articles, setArticles] = useState<CmsArticle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -718,13 +720,31 @@ export function ArticlesView({
           <p className="text-xs sm:text-sm text-[#DDD4F6] max-w-2xl">{c.subtitle}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('about')}
-          className="text-xs font-medium text-[#F5C96B] hover:text-[#F9D685] underline underline-offset-4 whitespace-nowrap self-start md:self-end cursor-pointer"
-        >
-          {c.aboutLink}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start md:self-end">
+          {onOpenWiki && (
+            <button
+              type="button"
+              onClick={onOpenWiki}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#24114E] border border-[#E5C17B]/45 text-xs font-medium text-[#F5C96B] hover:bg-[#34196D] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'ja-JP'
+                  ? '命理百科図鑑（24選）→'
+                  : lang === 'zh-TW'
+                    ? '命理百科圖鑑（24 篇）→'
+                    : '命理百科图鉴（24 篇）→'}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('about')}
+            className="text-xs font-medium text-[#F5C96B] hover:text-[#F9D685] underline underline-offset-4 whitespace-nowrap cursor-pointer"
+          >
+            {c.aboutLink}
+          </button>
+        </div>
       </div>
 
       {/* Locale Scope Label & Search Toolbar */}

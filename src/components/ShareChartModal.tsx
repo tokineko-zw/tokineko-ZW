@@ -18,7 +18,12 @@ import {
   type SpiritId,
   type SpiritProfile,
 } from '../lib/spiritPersonas';
-import { renderSharePoster, type PosterRatio } from '../lib/posterRenderer';
+import {
+  renderSharePoster,
+  type PosterRatio,
+  type PosterTheme,
+} from '../lib/posterRenderer';
+import { evaluateChartRarity } from '../lib/rarePatterns';
 import { InstagramIcon, ThreadsIcon, XSocialIcon } from './BrandMarks';
 
 type SocialPlatform = 'xiaohongshu' | 'instagram' | 'threads' | 'x' | 'douyin';
@@ -135,7 +140,8 @@ export function ShareChartModal({
   const [selectedSpiritId, setSelectedSpiritId] = useState<SpiritId>(
     initialSpiritId || persona.primarySpirit.id
   );
-  const [ratio, setRatio] = useState<PosterRatio>('3:4');
+  const [ratio, setRatio] = useState<PosterRatio>('9:16');
+  const [theme, setTheme] = useState<PosterTheme>('cosmic');
   const [hidePrivacy, setHidePrivacy] = useState<boolean>(true);
   const [selectedPlatform, setSelectedPlatform] = useState<SocialPlatform>('xiaohongshu');
   const [posterUrl, setPosterUrl] = useState<string>('');
@@ -186,6 +192,28 @@ export function ShareChartModal({
 
   const shareTargetUrl = overrideShareUrl || siteUrl;
 
+  const rarityTag = useMemo(() => {
+    try {
+      const rarity = evaluateChartRarity(chart, chart.bazi.shenShaFull || [], lang);
+      if (rarity.overallPercentileTop <= 15) {
+        return lang === 'ja-JP'
+          ? `希少度 TOP ${rarity.overallPercentileTop}%`
+          : `稀有度 TOP ${rarity.overallPercentileTop}%`;
+      }
+    } catch {
+      // Ignore rarity tag if unavailable
+    }
+    return undefined;
+  }, [chart, lang]);
+
+  const qrCaption = overrideShareUrl
+    ? lang === 'ja-JP'
+      ? 'QR読取で相性合盤に参加'
+      : lang === 'zh-TW'
+        ? '掃碼接受雙人合盤邀請'
+        : '扫码接受双人合盘邀请'
+    : undefined;
+
   // Sync curated caption when platform, spirit, or lang changes
   useEffect(() => {
     setCustomCaption(
@@ -193,7 +221,7 @@ export function ShareChartModal({
     );
   }, [selectedPlatform, chart, activeSpirit, unlockedNames, lang, shareTargetUrl]);
 
-  // Render HD Song-Editorial Poster whenever inputs change
+  // Render HD Song-Editorial / Cosmic Starfield Poster whenever inputs change
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -204,8 +232,12 @@ export function ShareChartModal({
       spirit: activeSpirit,
       lang,
       ratio,
+      theme,
       hidePrivacy,
       siteUrl,
+      qrUrl: shareTargetUrl,
+      qrCaption,
+      rarityTag,
     })
       .then((url) => {
         if (!cancelled) {
@@ -219,7 +251,7 @@ export function ShareChartModal({
     return () => {
       cancelled = true;
     };
-  }, [open, chart, persona, activeSpirit, lang, ratio, hidePrivacy, siteUrl]);
+  }, [open, chart, persona, activeSpirit, lang, ratio, theme, hidePrivacy, siteUrl, shareTargetUrl, qrCaption, rarityTag]);
 
   if (!open) return null;
 
@@ -228,11 +260,16 @@ export function ShareChartModal({
       ? {
           kicker: 'SHARE POSTER STUDIO',
           title: '命盤 × 核心星霊シェアポスター',
-          subtitle: 'IG・Threads・X・小紅書・抖音向けの宋式宣紙レイアウトを自動生成します',
+          subtitle: 'IG・Threads・X・小紅書・抖音向けのQRコード付き高画質ポスターを自動生成します',
           ratioLabel: 'ポスター比率',
+          themeLabel: 'デザイン',
+          themes: [
+            { id: 'cosmic' as const, label: '星夜紫金' },
+            { id: 'xuanzhi' as const, label: '宋式宣紙' },
+          ],
           ratios: [
-            { id: '3:4' as const, label: '3:4 フィード / 小紅書' },
             { id: '9:16' as const, label: '9:16 Story / 抖音' },
+            { id: '3:4' as const, label: '3:4 フィード / 小紅書' },
             { id: '1:1' as const, label: '1:1 Threads / X' },
           ],
           spiritLabel: 'ポスターに載せる核心神煞カード',
@@ -253,11 +290,16 @@ export function ShareChartModal({
         ? {
             kicker: 'SHARE POSTER STUDIO',
             title: '一鍵生成命盤 × 核心神煞分享海報',
-            subtitle: '自動排版宋式宣紙高畫質長圖，適配 IG、Threads、X、小紅書與抖音',
-            ratioLabel: '選擇海報比例',
+            subtitle: '內建實掃 QR Code 與雙風格畫布，適配 IG 限動、小紅書、Threads、X 與抖音',
+            ratioLabel: '海報比例',
+            themeLabel: '畫布風格',
+            themes: [
+              { id: 'cosmic' as const, label: '星夜紫金' },
+              { id: 'xuanzhi' as const, label: '宋式宣紙' },
+            ],
             ratios: [
+              { id: '9:16' as const, label: '9:16 限動 / 抖音' },
               { id: '3:4' as const, label: '3:4 小紅書 / IG' },
-              { id: '9:16' as const, label: '9:16 抖音 / 限動' },
               { id: '1:1' as const, label: '1:1 Threads / X' },
             ],
             spiritLabel: '海報主推核心神煞卡片',
@@ -269,7 +311,7 @@ export function ShareChartModal({
             copiedBtn: '已複製',
             downloadBtn: '下載高清海報 PNG',
             nativeShareBtn: '喚起系統分享（直接發給 App）',
-            rendering: '正在繪製高清宣紙海報…',
+            rendering: '正在繪製高清分享海報…',
             savedToast: (p: string) => `已下載高清海報並複製「${p}」專屬文案，直接貼上發布即可！`,
             xIntentLabel: '前往 X 發文並貼圖',
             threadsIntentLabel: '前往 Threads 發文並貼圖',
@@ -277,11 +319,16 @@ export function ShareChartModal({
         : {
             kicker: 'SHARE POSTER STUDIO',
             title: '一键生成命盘 × 核心神煞分享海报',
-            subtitle: '自动排版宋式宣纸高清图，适配小红书、IG、Threads、X 与抖音',
-            ratioLabel: '选择海报比例',
+            subtitle: '内置实扫二维码与双风格画布，适配小红书、IG Story、Threads、X 与抖音',
+            ratioLabel: '海报比例',
+            themeLabel: '画布风格',
+            themes: [
+              { id: 'cosmic' as const, label: '星夜紫金' },
+              { id: 'xuanzhi' as const, label: '宋式宣纸' },
+            ],
             ratios: [
-              { id: '3:4' as const, label: '3:4 小红书 / IG' },
               { id: '9:16' as const, label: '9:16 抖音 / Story' },
+              { id: '3:4' as const, label: '3:4 小红书 / IG' },
               { id: '1:1' as const, label: '1:1 Threads / X' },
             ],
             spiritLabel: '海报主推核心神煞卡片',
@@ -293,7 +340,7 @@ export function ShareChartModal({
             copiedBtn: '已复制',
             downloadBtn: '保存高清海报 PNG',
             nativeShareBtn: '调用系统分享（手机直发）',
-            rendering: '正在绘制高清宣纸海报…',
+            rendering: '正在绘制高清分享海报…',
             savedToast: (p: string) => `已保存高清海报并复制「${p}」专属文案，打开 App 直接选图粘贴发布！`,
             xIntentLabel: '打开 X 发帖（已备好文案）',
             threadsIntentLabel: '打开 Threads 发帖（已备好文案）',
@@ -347,8 +394,12 @@ export function ShareChartModal({
           spirit: activeSpirit,
           lang,
           ratio: recommendedRatio,
+          theme,
           hidePrivacy,
           siteUrl,
+          qrUrl: shareTargetUrl,
+          qrCaption,
+          rarityTag,
         });
         setPosterUrl(finalUrl);
       } finally {
@@ -427,29 +478,59 @@ export function ShareChartModal({
         <div className="overflow-y-auto p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT 6 COLS: Live High-DPI Poster Canvas Preview */}
           <div className="lg:col-span-6 space-y-4">
-            {/* Aspect Ratio Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#5C564E]">{ui.ratioLabel}</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
-                {ui.ratios.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setRatio(r.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                      ratio === r.id
-                        ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
-                        : 'text-[#6A655D] hover:text-[#1E1D1B]'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
+            {/* Aspect Ratio & Theme Switchers */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#5C564E]">{ui.ratioLabel}</span>
+                <div className="inline-flex p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
+                  {ui.ratios.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRatio(r.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        ratio === r.id
+                          ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                          : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#5C564E]">{ui.themeLabel}</span>
+                <div className="inline-flex p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
+                  {ui.themes.map((th) => (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => setTheme(th.id)}
+                      className={`px-3 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        theme === th.id
+                          ? th.id === 'cosmic'
+                            ? 'bg-[#25104A] text-[#F5C96B] shadow-2xs'
+                            : 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
+                          : 'text-[#6A655D] hover:text-[#1E1D1B]'
+                      }`}
+                    >
+                      {th.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* Rendered Poster Stage */}
-            <div className="relative rounded-2xl bg-[#EFEAE0] border border-[#DFD9CE] p-4 flex items-center justify-center min-h-[360px] max-h-[540px] overflow-hidden">
+            <div
+              className={`relative rounded-2xl border p-4 flex items-center justify-center min-h-[360px] max-h-[540px] overflow-hidden transition-colors ${
+                theme === 'cosmic'
+                  ? 'bg-[#120729] border-[#382268]'
+                  : 'bg-[#EFEAE0] border-[#DFD9CE]'
+              }`}
+            >
               {posterUrl ? (
                 <img
                   src={posterUrl}

@@ -549,6 +549,81 @@ export function formatSocialBatchForPush(batch: SocialPostBatchRecord): string {
   ].join('\n');
 }
 
+export interface SocialPublishEntry {
+  title: string;
+  body: string;
+  ctaLine: string;
+  hashtags: string[];
+  visualCue: string;
+  fullText: string;
+}
+
+function clampPostText(text: string, maxChars: number): string {
+  const chars = Array.from(text.trim());
+  if (chars.length <= maxChars) return text.trim();
+  return `${chars.slice(0, maxChars - 1).join('').trimEnd()}…`;
+}
+
+export function buildSocialPublishMap(batch: SocialPostBatchRecord): Record<string, SocialPublishEntry> {
+  const map: Record<string, SocialPublishEntry> = {};
+
+  for (const post of batch.posts) {
+    const tags = post.hashtags.map((h) => `#${h}`).join(' ');
+    const combined = [post.title, '', post.body, tags ? `\n${tags}` : '']
+      .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+      .join('\n')
+      .trim();
+
+    let fullText = combined;
+    if (post.platform === 'x') {
+      // Keep X/Twitter posts concise for standard API character limits
+      const xRaw = [post.body, tags].filter(Boolean).join('\n\n').trim();
+      fullText = clampPostText(xRaw, 260);
+    } else if (post.platform === 'threads') {
+      // Meta Threads API text post hard limit is 500 characters
+      fullText = clampPostText(combined, 480);
+    }
+
+    map[post.platform] = {
+      title: post.title,
+      body: post.body,
+      ctaLine: post.ctaLine,
+      hashtags: post.hashtags,
+      visualCue: post.visualCue,
+      fullText,
+    };
+  }
+
+  // Provide a ready-to-broadcast Telegram channel entry (prefers threads or first post)
+  const tgSource =
+    batch.posts.find((p) => p.platform === 'threads') ||
+    batch.posts.find((p) => p.platform === 'instagram') ||
+    batch.posts[0];
+  if (tgSource) {
+    const tags = tgSource.hashtags.map((h) => `#${h}`).join(' ');
+    map.telegram = {
+      title: tgSource.title,
+      body: tgSource.body,
+      ctaLine: tgSource.ctaLine,
+      hashtags: tgSource.hashtags,
+      visualCue: tgSource.visualCue,
+      fullText: [
+        `🐾 ${tgSource.title}`,
+        `📅 ${batch.date} · ${batch.dayGanZhi}`,
+        '',
+        tgSource.body,
+        tgSource.ctaLine ? `\n💬 ${tgSource.ctaLine}` : '',
+        tags ? `\n${tags}` : '',
+      ]
+        .filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''))
+        .join('\n')
+        .trim(),
+    };
+  }
+
+  return map;
+}
+
 function splitMessageByChars(text: string, maxChars: number): string[] {
   const clean = text.trim();
   if (!clean) return [];

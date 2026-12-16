@@ -33,6 +33,13 @@ import type {
   SocialPostThemeKey,
   SocialPostToneKey,
 } from '../lib/cmsTypes';
+import {
+  BOOKING_SHEET_HEADERS,
+  BOOKING_SHEET_HEADER_TSV,
+  buildBookingToSheetsWorkflowJson,
+  buildDailyBackupWorkflowJson,
+  buildSocialAutoPostWorkflowJson,
+} from '../lib/n8nWorkflowTemplates';
 
 interface AgentIntegrationPanelProps {
   adminToken: string;
@@ -92,7 +99,7 @@ export function AgentIntegrationPanel({
   onRefresh,
 }: AgentIntegrationPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [showAdvancedN8n, setShowAdvancedN8n] = useState(false);
+  const [showAdvancedN8n, setShowAdvancedN8n] = useState(true);
 
   // Live Push Test state
   const [pushMode, setPushMode] = useState<'booking_sample' | 'custom'>('booking_sample');
@@ -134,6 +141,8 @@ export function AgentIntegrationPanel({
   const [dailyRunMsg, setDailyRunMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pushingIndexNow, setPushingIndexNow] = useState(false);
   const [indexNowFeedback, setIndexNowFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<string>('');
 
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://shimaolab.com';
 
@@ -404,72 +413,65 @@ export function AgentIntegrationPanel({
       .trim();
   };
 
-  // Optional n8n daily cron workflow that calls our own server-side /api/automation/generate-posts
-  const n8nDailyPostWorkflowJson = JSON.stringify(
-    {
-      name: '時猫觀象 · 每日 08:30 自動生產自然風多平台推文並推送手機',
-      nodes: [
-        {
-          parameters: {
-            rule: {
-              interval: [{ field: 'cronExpression', expression: '30 8 * * *' }],
-            },
-          },
-          id: 'schedule-daily',
-          name: '每日 08:30 觸發',
-          type: 'n8n-nodes-base.scheduleTrigger',
-          typeVersion: 1.2,
-          position: [220, 300],
-        },
-        {
-          parameters: {
-            method: 'POST',
-            url: `${baseUrl}/api/automation/generate-posts`,
-            sendHeaders: true,
-            headerParameters: {
-              parameters: [
-                { name: 'X-API-Key', value: freshApiKey || 'YOUR_TOKINEKO_API_KEY' },
-                { name: 'Content-Type', value: 'application/json' },
-              ],
-            },
-            sendBody: true,
-            specifyBody: 'json',
-            jsonBody: JSON.stringify({
-              lang: 'zh-TW',
-              theme: 'daily_ganzhi',
-              tone: 'friend_casual',
-              platforms: ['threads', 'x', 'xiaohongshu', 'instagram'],
-              autoPush: true,
-            }),
-          },
-          id: 'generate-and-push',
-          name: '一鍵生成今日自然風推文並推送手機',
-          type: 'n8n-nodes-base.httpRequest',
-          typeVersion: 4.2,
-          position: [520, 300],
-        },
-      ],
-      connections: {
-        '每日 08:30 觸發': {
-          main: [[{ node: '一鍵生成今日自然風推文並推送手機', type: 'main', index: 0 }]],
-        },
-      },
-      settings: { timezone: 'Asia/Taipei' },
-    },
-    null,
-    2
-  );
-
-  const downloadN8nWorkflow = () => {
-    const blob = new Blob([n8nDailyPostWorkflowJson], { type: 'application/json;charset=utf-8' });
+  const triggerJsonDownload = (filename: string, content: string) => {
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'tokineko-daily-social-posts-n8n.json';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const downloadSocialAutoPostWorkflow = () => {
+    const json = buildSocialAutoPostWorkflowJson({
+      baseUrl,
+      apiKey: freshApiKey || 'YOUR_TOKINEKO_API_KEY',
+    });
+    triggerJsonDownload('tokineko-n8n-social-autopost.json', json);
+  };
+
+  const downloadBookingSheetsWorkflow = () => {
+    const json = buildBookingToSheetsWorkflowJson();
+    triggerJsonDownload('tokineko-n8n-booking-to-sheets.json', json);
+  };
+
+  const downloadDailyBackupWorkflow = () => {
+    const json = buildDailyBackupWorkflowJson({
+      baseUrl,
+      apiKey: freshApiKey || 'YOUR_TOKINEKO_API_KEY',
+    });
+    triggerJsonDownload('tokineko-n8n-daily-backup.json', json);
+  };
+
+  const handleManualBackupDownload = async () => {
+    if (!adminToken || downloadingBackup) return;
+    setDownloadingBackup(true);
+    setBackupFeedback('');
+    try {
+      const res = await fetch('/api/admin/backup', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) {
+        setBackupFeedback('下載備份失敗，請重新登入後台後再試。');
+        return;
+      }
+      const data = (await res.json()) as {
+        filename?: string;
+        stats?: { articles?: number; bookings?: number; members?: number; savedProfiles?: number };
+      };
+      const filename = data.filename || `tokineko-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      triggerJsonDownload(filename, JSON.stringify(data, null, 2));
+      setBackupFeedback(
+        `已下載安全備份檔（${data.stats?.articles ?? 0} 篇文章 · ${data.stats?.bookings ?? 0} 筆預約 · ${data.stats?.members ?? 0} 位會員 · ${data.stats?.savedProfiles ?? 0} 筆命盤檔案）。`
+      );
+    } catch {
+      setBackupFeedback('連線異常，無法下載備份。');
+    } finally {
+      setDownloadingBackup(false);
+    }
   };
 
   const rssFeeds = [
@@ -1575,33 +1577,146 @@ export function AgentIntegrationPanel({
               ))}
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F6F3EC]/65 border border-[#E5DFD5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-xs font-medium text-[#1E1D1B]">
-                  下載極簡版 n8n 每日定時推文工作流（只需 2 個節點）
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Workflow Card A: Multi-Platform Social Auto-Post */}
+              <div className="p-4 rounded-xl bg-[#F6F3EC]/75 border border-[#DFD9CE] flex flex-col justify-between space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1E1D1B]">
+                      工作流 A：多平台社媒自動發文（X / Threads / Telegram 頻道）
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FAF4EA] text-[#7A5D3A] border border-[#E5D7C1] shrink-0">
+                      每日 08:30
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6A655D] leading-relaxed">
+                    匯入 n8n 後，每天自動呼叫 <span className="font-mono">/api/automation/generate-posts</span>，並直接從 <span className="font-mono">publishMap</span> 取出已裁切好字數上限的文案，同步發到 X、Threads 官方 API 與 Telegram 頻道（不用的節點按 D 停用即可）。
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#6A655D]">
-                  直接排程呼叫本站接口生成朋友推薦風推文並推送手機。
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadSocialAutoPostWorkflow}
+                    className="h-8 px-3 rounded-lg bg-[#1E1D1B] hover:bg-[#B25749] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>下載多平台發文 JSON</span>
+                  </button>
+                  <a
+                    href="https://n8n.shimaolab.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-8 px-3 rounded-lg border border-[#B25749]/40 text-xs text-[#B25749] hover:bg-[#B25749]/8 inline-flex items-center gap-1"
+                  >
+                    <span>打開 n8n 匯入</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={downloadN8nWorkflow}
-                  className="h-8 px-3 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>下載工作流 JSON</span>
-                </button>
-                <a
-                  href="https://n8n.shimaolab.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-8 px-3 rounded-lg border border-[#B25749]/40 text-xs text-[#B25749] hover:bg-[#B25749]/8 inline-flex items-center gap-1"
-                >
-                  <span>打開 n8n</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+
+              {/* Workflow Card B: Booking -> Google Sheets CRM */}
+              <div className="p-4 rounded-xl bg-[#F6F3EC]/75 border border-[#DFD9CE] flex flex-col justify-between space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1E1D1B]">
+                      工作流 B：客戶預約自動寫入 Google Sheets（14 欄建檔）
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#EAF4EE] text-[#2E7D5B] shrink-0">
+                      即時觸發
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6A655D] leading-relaxed">
+                    客戶送出帶盤預約單（或點擊上方「模擬預約單推播」）時，自動把預約編號、聯繫方式、八字四柱、紫微命宮與問題寫入 Google 試算表。
+                  </p>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-[#FCFBF8] border border-[#E5DFD5] text-[10px] font-mono text-[#4A463F] break-all">
+                    N8N_BOOKING_WEBHOOK_URL=https://n8n.shimaolab.com/webhook/tokineko-booking
+                  </div>
+                  <div className="text-[10px] text-[#6A655D] leading-snug">
+                    表頭（14 欄）：{BOOKING_SHEET_HEADERS.join(' · ')}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadBookingSheetsWorkflow}
+                    className="h-8 px-3 rounded-lg bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>下載預約寫表 JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copyText('sheet-headers', BOOKING_SHEET_HEADER_TSV)}
+                    className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] hover:border-[#1E1D1B] text-xs text-[#1E1D1B] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedId === 'sheet-headers' ? (
+                      <Check className="w-3.5 h-3.5 text-[#2E7D5B]" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedId === 'sheet-headers' ? '已複製表頭（貼到 A1）' : '複製試算表表頭'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        'n8n-webhook-env',
+                        'N8N_BOOKING_WEBHOOK_URL=https://n8n.shimaolab.com/webhook/tokineko-booking'
+                      )
+                    }
+                    className="h-8 px-2.5 rounded-lg border border-[#DFD9CE] text-[11px] text-[#6A655D] hover:text-[#1E1D1B] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedId === 'n8n-webhook-env' ? (
+                      <Check className="w-3 h-3 text-[#2E7D5B]" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedId === 'n8n-webhook-env' ? '已複製 .env' : '複製 .env'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Workflow Card C: Automated Daily Data Backup (Google Drive + Telegram) */}
+              <div className="lg:col-span-2 p-4 rounded-xl bg-[#F6F3EC]/75 border border-[#DFD9CE] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[#1E1D1B]">
+                      工作流 C：每日全站資料自動備份（Google Drive ＋ Telegram 通知）
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#EAF4EE] text-[#2E7D5B]">
+                      原子寫入 ＋ .bak 防損保護已啟用
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6A655D] leading-relaxed">
+                    後端已升級為 fsync 原子寫入與自動 <span className="font-mono">.bak</span> 災難回滾保護；匯入此 n8n 流程後，每天 03:00 自動抓取 <span className="font-mono">GET /api/automation/backup</span>（已去敏、不含密碼雜湊）備份至雲端硬碟。
+                  </p>
+                  {backupFeedback && (
+                    <div className="text-[11px] text-[#2E7D5B] font-medium">{backupFeedback}</div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleManualBackupDownload}
+                    disabled={downloadingBackup}
+                    className="h-8 px-3 rounded-lg bg-[#1E1D1B] hover:bg-[#32302C] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {downloadingBackup ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>立即下載今日備份 JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadDailyBackupWorkflow}
+                    className="h-8 px-3 rounded-lg border border-[#B25749]/45 bg-[#FCFBF8] hover:bg-[#FAF2EE] text-[#B25749] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>下載 n8n 每日備份 JSON</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

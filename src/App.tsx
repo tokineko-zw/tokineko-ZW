@@ -1,9 +1,12 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
+  Check,
   ChevronDown,
   ChevronUp,
   Compass,
+  Eye,
   Hand,
   HeartHandshake,
   LayoutGrid,
@@ -14,6 +17,7 @@ import {
   Share2,
   ShieldCheck,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -38,10 +42,18 @@ import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { ChartPersonaCard } from './components/ChartPersonaCard';
 import { HomeFaqSection } from './components/HomeFaqSection';
 import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
-import { useMember, type SavedChartItem } from './lib/memberClient';
+import {
+  useMember,
+  loadLocalSelfInput,
+  saveLocalSelfInput,
+  type SavedChartItem,
+  type SavedProfileItem,
+} from './lib/memberClient';
 import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
 import { CompatInviteModal } from './components/CompatInviteModal';
 import { CelestialBioBackdrop } from './components/CelestialBioBackdrop';
+import { PersonalDailyCard } from './components/PersonalDailyCard';
+import type { SampleReportTab } from './components/SampleReportModal';
 
 function isChunkFetchError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err || '');
@@ -160,6 +172,12 @@ const CompatInviteLandingView = lazyWithRetry(() =>
     default: m.CompatInviteLandingView,
   }))
 );
+const SampleReportModal = lazyWithRetry(() =>
+  import('./components/SampleReportModal').then((m) => ({ default: m.SampleReportModal }))
+);
+const WikiHubView = lazyWithRetry(() =>
+  import('./components/WikiHubView').then((m) => ({ default: m.WikiHubView }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -177,6 +195,7 @@ type ActiveTab =
   | 'daily'
   | 'master'
   | 'articles'
+  | 'wiki'
   | 'admin'
   | 'about'
   | 'links'
@@ -263,6 +282,7 @@ const FALLBACK_BIO_PAGE: BioPageConfig = {
 function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   tab: ActiveTab;
   slug: string | null;
+  wikiSlug: string | null;
   inviteToken: string | null;
   urlLang: Lang | null;
 } {
@@ -277,47 +297,58 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   }
 
   if (p === '/admin') {
-    return { tab: 'admin', slug: null, inviteToken: null, urlLang };
+    return { tab: 'admin', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/me') {
-    return { tab: 'me', slug: null, inviteToken: null, urlLang };
+    return { tab: 'me', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   const invMatch = p.match(/^\/c\/([^/?#]+)/);
   if (invMatch) {
-    return { tab: 'invite', slug: null, inviteToken: decodeURIComponent(invMatch[1]), urlLang };
+    return { tab: 'invite', slug: null, wikiSlug: null, inviteToken: decodeURIComponent(invMatch[1]), urlLang };
   }
   if (p === '/ziwei') {
-    return { tab: 'ziwei', slug: null, inviteToken: null, urlLang };
+    return { tab: 'ziwei', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/palm') {
-    return { tab: 'palm', slug: null, inviteToken: null, urlLang };
+    return { tab: 'palm', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/compatibility') {
-    return { tab: 'compatibility', slug: null, inviteToken: null, urlLang };
+    return { tab: 'compatibility', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/daily') {
-    return { tab: 'daily', slug: null, inviteToken: null, urlLang };
+    return { tab: 'daily', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/articles') {
-    return { tab: 'articles', slug: null, inviteToken: null, urlLang };
+    return { tab: 'articles', slug: null, wikiSlug: null, inviteToken: null, urlLang };
+  }
+  if (p === '/wiki') {
+    return { tab: 'wiki', slug: null, wikiSlug: null, inviteToken: null, urlLang };
+  }
+  const wikiMatch = p.match(/^\/wiki\/([^/?#]+)/);
+  if (wikiMatch) {
+    return { tab: 'wiki', slug: null, wikiSlug: decodeURIComponent(wikiMatch[1]), inviteToken: null, urlLang };
   }
   if (p === '/about') {
-    return { tab: 'about', slug: null, inviteToken: null, urlLang };
+    return { tab: 'about', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   if (p === '/links' || p === '/tokineko' || p === `/${vanitySlug}`) {
-    return { tab: 'links', slug: null, inviteToken: null, urlLang };
+    return { tab: 'links', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
   const m = p.match(/^\/article\/([^/?#]+)/);
   if (m) {
-    return { tab: 'articles', slug: decodeURIComponent(m[1]), inviteToken: null, urlLang };
+    return { tab: 'articles', slug: decodeURIComponent(m[1]), wikiSlug: null, inviteToken: null, urlLang };
   }
-  return { tab: 'single', slug: null, inviteToken: null, urlLang };
+  return { tab: 'single', slug: null, wikiSlug: null, inviteToken: null, urlLang };
 }
 
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
 
 // Paths that have per-language URLs (/zh-TW/..., /ja/...) rendered server-side for SEO
-const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/daily', '/articles', '/about'];
+const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/daily', '/articles', '/wiki', '/about'];
+
+function isLocalizablePath(path: string): boolean {
+  return LOCALIZABLE_PATHS.includes(path) || path.startsWith('/wiki/');
+}
 
 function stripLangPrefix(pathname: string): string {
   const raw = pathname.replace(/\/+$/, '') || '/';
@@ -327,7 +358,7 @@ function stripLangPrefix(pathname: string): string {
 }
 
 function withLangPrefix(path: string, lang: Lang): string {
-  if (!LOCALIZABLE_PATHS.includes(path)) return path;
+  if (!isLocalizablePath(path)) return path;
   const prefix = lang === 'zh-TW' ? '/zh-TW' : lang === 'ja-JP' ? '/ja' : '';
   if (path === '/') return prefix || '/';
   return `${prefix}${path}`;
@@ -354,6 +385,7 @@ export default function App() {
   const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
+  const [wikiSlug, setWikiSlug] = useState<string | null>(initialRoute.wikiSlug);
   const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [bioPage, setBioPage] = useState<BioPageConfig>(FALLBACK_BIO_PAGE);
@@ -375,7 +407,7 @@ export default function App() {
       lang === 'ja-JP' ? 'ja' : lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
     // Keep the address bar on the language-specific URL so shared links open in the same language
     const logicalPath = stripLangPrefix(window.location.pathname);
-    if (LOCALIZABLE_PATHS.includes(logicalPath)) {
+    if (isLocalizablePath(logicalPath)) {
       const target = withLangPrefix(logicalPath, lang);
       if (window.location.pathname !== target) {
         window.history.replaceState(window.history.state, '', `${target}${window.location.search}${window.location.hash}`);
@@ -390,7 +422,8 @@ export default function App() {
   useEffect(() => {
     if (activeTab === 'links') return; // Handled by LinksBioView with localized bioPage.displayName
     if (activeTab === 'articles' && articleSlug) return; // Handled by ArticlesView per article
-    const titles: Record<Exclude<ActiveTab, 'links'>, Record<Lang, string>> = {
+    if (activeTab === 'wiki') return; // Handled by WikiHubView per topic/hub
+    const titles: Record<Exclude<ActiveTab, 'links' | 'wiki'>, Record<Lang, string>> = {
       single: {
         'zh-CN': '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 120 神煞与稀有命格',
         'zh-TW': '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 120 神煞與稀有命格',
@@ -467,6 +500,14 @@ export default function App() {
   const [bookingService, setBookingService] = useState<BookingServiceType>('master_report');
   const [bookingPresetQuestion, setBookingPresetQuestion] = useState<string | undefined>(undefined);
   const [masterUnlocked, setMasterUnlocked] = useState<boolean>(false);
+  const [sampleReportModal, setSampleReportModal] = useState<{
+    open: boolean;
+    tab: SampleReportTab;
+  }>({ open: false, tab: 'master' });
+  const [localSelfInput, setLocalSelfInput] = useState<BirthInput | null>(() => loadLocalSelfInput());
+  const [selectedDailyProfileId, setSelectedDailyProfileId] = useState<string | null>(null);
+  const [savingToVault, setSavingToVault] = useState<boolean>(false);
+  const [vaultSavedToast, setVaultSavedToast] = useState<boolean>(false);
   const [ssrReveal, setSsrReveal] = useState<(SsrRevealPayload & { open: boolean })>({
     open: false,
     patterns: [],
@@ -606,6 +647,7 @@ export default function App() {
       const next = parseRouteFromUrl(bioPage.slug);
       setActiveTab(next.tab);
       setArticleSlug(next.slug);
+      setWikiSlug(next.wikiSlug);
       setInviteToken(next.inviteToken);
       if (next.urlLang) {
         setLang(next.urlLang);
@@ -635,6 +677,7 @@ export default function App() {
       // Master detailed report is only revealed as a paywall beside the user's generated chart
       setActiveTab('single');
       setArticleSlug(null);
+      setWikiSlug(null);
       syncUrlPath('/');
       setTimeout(() => {
         const targetId = hasGeneratedChart ? 'master-unlock-panel' : 'birth-intake-section';
@@ -647,6 +690,9 @@ export default function App() {
       setSingleFormOpen(false);
     }
     setActiveTab(tab);
+    if (tab !== 'wiki') {
+      setWikiSlug(null);
+    }
     if (tab === 'admin') {
       setArticleSlug(null);
       syncUrlPath('/admin');
@@ -668,6 +714,10 @@ export default function App() {
     } else if (tab === 'articles') {
       setArticleSlug(null);
       syncUrlPath('/articles');
+    } else if (tab === 'wiki') {
+      setArticleSlug(null);
+      setWikiSlug(null);
+      syncUrlPath('/wiki');
     } else if (tab === 'about') {
       setArticleSlug(null);
       syncUrlPath('/about');
@@ -686,9 +736,15 @@ export default function App() {
     syncUrlPath(slug ? `/article/${encodeURIComponent(slug)}` : '/articles');
   };
 
+  const handleWikiSlugChange = (slug: string | null) => {
+    setWikiSlug(slug);
+    syncUrlPath(slug ? `/wiki/${encodeURIComponent(slug)}` : '/wiki');
+  };
+
   const handlePreviewArticle = (slug: string) => {
     setActiveTab('articles');
     setArticleSlug(slug);
+    setWikiSlug(null);
     syncUrlPath(`/article/${encodeURIComponent(slug)}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -781,10 +837,112 @@ export default function App() {
     maybeTriggerSsrReveal(item.inputA);
   };
 
+  const savedProfiles = member.user?.savedProfiles || [];
+  const primaryDailyProfile = useMemo(() => {
+    if (savedProfiles.length === 0) return null;
+    if (selectedDailyProfileId) {
+      const picked = savedProfiles.find((p) => p.id === selectedDailyProfileId);
+      if (picked) return picked;
+    }
+    return savedProfiles.find((p) => p.isSelf) || savedProfiles[0];
+  }, [savedProfiles, selectedDailyProfileId]);
+
+  const primaryDailyInput: BirthInput | null = useMemo(() => {
+    if (primaryDailyProfile) return primaryDailyProfile.input;
+    const latestSingle = member.user?.recentCharts.find((c) => c.kind === 'single')?.inputA;
+    if (latestSingle) return latestSingle;
+    if (hasGeneratedChart) return singleInput;
+    return localSelfInput;
+  }, [primaryDailyProfile, member.user?.recentCharts, hasGeneratedChart, singleInput, localSelfInput]);
+
+  const primaryDailyLabel =
+    primaryDailyProfile?.label || primaryDailyInput?.name?.trim() || undefined;
+
+  const handleOpenSampleReport = (tab: SampleReportTab) => {
+    setSampleReportModal({ open: true, tab });
+  };
+
+  const handleSaveCurrentChartToVault = async () => {
+    if (!member.user) {
+      openAuthModal('general', 'register');
+      return;
+    }
+    if (savingToVault) return;
+    setSavingToVault(true);
+    try {
+      const fallbackLabel =
+        singleInput.name?.trim() ||
+        (savedProfiles.length === 0
+          ? lang === 'ja-JP'
+            ? '自分（本命）'
+            : lang === 'zh-CN'
+              ? '本人主档'
+              : '本人主檔'
+          : `${singleInput.date}`);
+      await member.saveProfile({
+        label: fallbackLabel,
+        relationTag: savedProfiles.length === 0 ? 'self' : 'other',
+        isSelf: savedProfiles.length === 0,
+        input: singleInput,
+      });
+      setVaultSavedToast(true);
+      setTimeout(() => setVaultSavedToast(false), 2600);
+    } catch {
+      // Errors like profile limit are manageable inside Member Center
+    } finally {
+      setSavingToVault(false);
+    }
+  };
+
+  const handleRunSingleProfile = (profile: SavedProfileItem) => {
+    const nextInput: BirthInput = {
+      ...profile.input,
+      name: profile.input.name?.trim() || profile.label,
+    };
+    setSingleInput(nextInput);
+    setSingleDraft(nextInput);
+    setCompatA(nextInput);
+    if (profile.isSelf) {
+      saveLocalSelfInput(nextInput);
+      setLocalSelfInput(nextInput);
+    }
+    setHasGeneratedChart(true);
+    setSingleFormOpen(false);
+    persistSingleChartToHistory(nextInput);
+    navigateTab('single');
+    maybeTriggerSsrReveal(nextInput);
+  };
+
+  const handleRunCompatPair = (
+    a: SavedProfileItem,
+    b: SavedProfileItem,
+    rel: RelationType
+  ) => {
+    const inputA: BirthInput = { ...a.input, name: a.input.name?.trim() || a.label };
+    const inputB: BirthInput = { ...b.input, name: b.input.name?.trim() || b.label };
+    setCompatA(inputA);
+    setCompatB(inputB);
+    setRelationType(rel);
+    setAutoCompatGenerated(true);
+    persistCompatChartToHistory(inputA, inputB, rel);
+    navigateTab('compatibility');
+  };
+
+  const handleOpenDailyFullChart = (input: BirthInput) => {
+    setSingleInput(input);
+    setSingleDraft(input);
+    setCompatA(input);
+    setHasGeneratedChart(true);
+    setSingleFormOpen(false);
+    navigateTab('single');
+  };
+
   const handleSingleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
+    saveLocalSelfInput(singleDraft);
+    setLocalSelfInput(singleDraft);
     setShareOverrideUrl(undefined);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
@@ -1021,6 +1179,18 @@ export default function App() {
               onGoCompat={() => navigateTab('compatibility')}
             />
 
+            {/* Returning-User Personal Daily Transit Strip (only renders when user has a saved/local chart) */}
+            <PersonalDailyCard
+              lang={lang}
+              variant="compact"
+              primaryInput={primaryDailyInput}
+              primaryLabel={primaryDailyLabel}
+              profiles={savedProfiles}
+              selectedProfileId={primaryDailyProfile?.id || null}
+              onSelectProfile={(p) => setSelectedDailyProfileId(p.id)}
+              onOpenFullChart={handleOpenDailyFullChart}
+            />
+
             {/* Layer 2 (30% Focal Zone): 01 · 靜心起盤 — 月華暖玉實色撞色卷軸 */}
             <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
@@ -1043,6 +1213,33 @@ export default function App() {
                 onSubmit={handleSingleSubmit}
                 className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
               >
+                {savedProfiles.length > 0 && (
+                  <div className="rounded-xl bg-[#F4EEE1] border border-[#E2D6BF] px-3.5 py-2.5 flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5C4B32] mr-1">
+                      <Users className="w-3.5 h-3.5 text-[#8E6520]" />
+                      {lang === 'ja-JP'
+                        ? '保存済み命盤から1タップ入力:'
+                        : lang === 'zh-CN'
+                          ? '从档案库一键带入:'
+                          : '從檔案庫一鍵帶入：'}
+                    </span>
+                    {savedProfiles.slice(0, 8).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          formTouchedRef.current = true;
+                          setSingleDraft({ ...p.input, name: p.input.name?.trim() || p.label });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#FCFBF8] border border-[#D8CBB3] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#2A1F3D] transition-colors cursor-pointer"
+                      >
+                        {p.isSelf ? '★ ' : ''}
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <BirthInputFields
                   value={singleDraft}
                   onChange={(next) => {
@@ -1055,14 +1252,32 @@ export default function App() {
                 />
 
                 <div className="pt-4 border-t border-[#DFD4BE] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <button
-                      type="button"
-                      onClick={handleOpenSampleChart}
-                      className="text-xs font-medium text-[#3B1973] hover:text-[#D9483B] underline decoration-[#D9B468] underline-offset-4 transition-colors text-left cursor-pointer"
-                    >
-                      {t.singleHero.samplePreview} →
-                    </button>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleOpenSampleChart}
+                        className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#C7B38B] bg-[#FBF6EB] hover:bg-[#F5EBD6] text-xs font-semibold text-[#3B1973] transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#B87D20]" />
+                        <span>{t.singleHero.samplePreview} →</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSampleReport('master')}
+                        className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border border-[#DFD4BE] bg-white/75 hover:border-[#B25749] hover:text-[#B25749] text-xs font-medium text-[#55476E] transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#B25749]" />
+                        <span>
+                          {lang === 'ja-JP'
+                            ? '本格鑑定サンプルを見る'
+                            : lang === 'zh-CN'
+                              ? '试阅完整大师样本报告'
+                              : '試閱完整大師樣本報告'}
+                        </span>
+                      </button>
+                    </div>
 
                     <button
                       type="submit"
@@ -1122,6 +1337,7 @@ export default function App() {
               }}
               onOpenConcierge={handleOpenConcierge}
               onOpenBooking={handleOpenBooking}
+              onOpenSampleReport={handleOpenSampleReport}
             />
 
             {/* 04 · 觀象解惑（對應 FAQPage 結構化資料，提升 Google 搜尋摘要收錄） */}
@@ -1185,6 +1401,31 @@ export default function App() {
                       : lang === 'zh-TW'
                         ? '分享邀好友合盤'
                         : '分享邀好友合盘'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveCurrentChartToVault}
+                  disabled={savingToVault}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:bg-[#2B165C] hover:border-[#F5C96B]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  {vaultSavedToast ? (
+                    <Check className="w-3.5 h-3.5 text-[#6BD3A7]" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5 text-[#F5C96B]" />
+                  )}
+                  <span>
+                    {vaultSavedToast
+                      ? lang === 'ja-JP'
+                        ? '命盤庫に保存済'
+                        : lang === 'zh-CN'
+                          ? '已存入档案库'
+                          : '已存入檔案庫'
+                      : lang === 'ja-JP'
+                        ? '命盤庫に保存'
+                        : lang === 'zh-CN'
+                          ? '存入档案库'
+                          : '存入檔案庫'}
                   </span>
                 </button>
                 <button
@@ -1407,6 +1648,7 @@ export default function App() {
                   onUnlockedChange={setMasterUnlocked}
                   onOpenConcierge={handleOpenConcierge}
                   onOpenBooking={handleOpenBooking}
+                  onOpenSampleReport={() => handleOpenSampleReport('master')}
                 />
               </div>
             </div>
@@ -1506,15 +1748,19 @@ export default function App() {
             memberRefCode={member.user?.referral.code || null}
             settings={siteSettings}
             onOpenBooking={handleOpenBooking}
+            savedProfiles={savedProfiles}
+            onOpenSampleReport={() => handleOpenSampleReport('compat')}
           />
         )}
 
         {activeTab === 'me' && (
           <MemberCenterView
             lang={lang}
+            t={t}
             user={member.user}
             providers={member.providers}
             settings={siteSettings}
+            defaultNewInput={DEFAULT_PERSON_A}
             onOpenAuth={openAuthModal}
             onLogout={member.logout}
             onRefresh={member.refresh}
@@ -1529,6 +1775,11 @@ export default function App() {
             onRestoreChart={handleRestoreSavedChart}
             onDeleteChart={member.deleteChartHistory}
             onSavePayout={member.savePayout}
+            onSaveProfile={member.saveProfile}
+            onUpdateProfile={member.updateProfile}
+            onDeleteProfile={member.deleteProfile}
+            onRunSingleProfile={handleRunSingleProfile}
+            onRunCompatPair={handleRunCompatPair}
           />
         )}
 
@@ -1572,6 +1823,23 @@ export default function App() {
                     : '依當日真實干支曆法與宋式竹籤，每天一抽，為當下的心情與行動校準溫柔的節奏。'}
               </p>
             </header>
+
+            <PersonalDailyCard
+              lang={lang}
+              variant="full"
+              primaryInput={primaryDailyInput}
+              primaryLabel={primaryDailyLabel}
+              profiles={savedProfiles}
+              selectedProfileId={primaryDailyProfile?.id || null}
+              onSelectProfile={(p) => setSelectedDailyProfileId(p.id)}
+              onBindChart={() => {
+                navigateTab('single', { resetChart: true });
+                setTimeout(() => {
+                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }}
+              onOpenFullChart={handleOpenDailyFullChart}
+            />
 
             <DailyFortuneSection lang={lang} onAskAi={handleOpenConcierge} />
 
@@ -1635,6 +1903,28 @@ export default function App() {
             initialSlug={articleSlug}
             onSlugChange={handleArticleSlugChange}
             onNavigate={(tab) => navigateTab(tab)}
+            onOpenWiki={() => navigateTab('wiki')}
+          />
+        )}
+
+        {activeTab === 'wiki' && (
+          <WikiHubView
+            lang={lang}
+            initialSlug={wikiSlug}
+            onSlugChange={handleWikiSlugChange}
+            primaryInput={primaryDailyInput}
+            savedProfiles={savedProfiles}
+            onStartChartTool={(tool, presetInput) => {
+              if (presetInput) {
+                setSingleInput(presetInput);
+                setSingleDraft(presetInput);
+                setCompatA(presetInput);
+                setHasGeneratedChart(true);
+                setSingleFormOpen(false);
+              }
+              navigateTab(tool);
+            }}
+            onOpenArticles={() => navigateTab('articles')}
           />
         )}
 
@@ -1659,6 +1949,18 @@ export default function App() {
               <span className="font-serif font-semibold text-[#FAF7F2]">{brandLabel}</span>
               <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <span className="text-[#B8ACD8]">{brandSubLabel}</span>
+              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
+              <button
+                type="button"
+                onClick={() => navigateTab('wiki')}
+                className="text-[#DDD4F6] hover:text-[#F5C96B] underline underline-offset-2 transition-colors cursor-pointer"
+              >
+                {lang === 'ja-JP'
+                  ? '命理百科図鑑'
+                  : lang === 'zh-TW'
+                    ? '命理百科圖鑑'
+                    : '命理百科图鉴'}
+              </button>
               <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
@@ -1907,6 +2209,40 @@ export default function App() {
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }}
       />
+
+      {/* Complete Public Sample Master / Compatibility Report Modal */}
+      {sampleReportModal.open && (
+        <Suspense fallback={null}>
+          <SampleReportModal
+            open={sampleReportModal.open}
+            initialTab={sampleReportModal.tab}
+            lang={lang}
+            t={t}
+            settings={siteSettings}
+            onClose={() => setSampleReportModal((prev) => ({ ...prev, open: false }))}
+            onStartOwnChart={() => {
+              const wasCompat = sampleReportModal.tab === 'compat';
+              setSampleReportModal((prev) => ({ ...prev, open: false }));
+              if (wasCompat) {
+                navigateTab('compatibility');
+              } else {
+                navigateTab('single', { resetChart: true });
+                setTimeout(() => {
+                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }
+            }}
+            onOpenBooking={(serviceType) => {
+              setSampleReportModal((prev) => ({ ...prev, open: false }));
+              handleOpenBooking(serviceType);
+            }}
+            onOpenConcierge={(prompt) => {
+              setSampleReportModal((prev) => ({ ...prev, open: false }));
+              handleOpenConcierge(prompt);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Privacy Policy & Rational Cultural Reference Modal */}
       {privacyModalOpen && (

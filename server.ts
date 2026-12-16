@@ -21,6 +21,11 @@ import {
   TOOL_PATHS,
   SEO_LANGS,
 } from './server/seoPages';
+import {
+  WIKI_TOPICS,
+  getWikiTopicBySlug,
+  type WikiTopicEntry,
+} from './src/lib/seoWikiTopics';
 import type {
   AutoSchedulerConfig,
   AutomationStatus,
@@ -50,6 +55,7 @@ import {
 } from './server/trendRadarService';
 import {
   buildDailyAstronomicalContext,
+  buildSocialPublishMap,
   dispatchPushNotification,
   formatSocialBatchForPush,
   generateDailySeoArticle,
@@ -62,11 +68,17 @@ import {
   validatePalmImagePayload,
 } from './server/palmReadingService';
 import { registerMemberRoutes } from './server/memberService';
+import {
+  atomicWriteJson,
+  buildSanitizedBackupSnapshot,
+  readJsonWithBackup,
+} from './server/storeUtils';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.resolve(DATA_DIR, 'cms-store.json');
+const MEMBER_STORE_PATH = path.resolve(DATA_DIR, 'members-store.json');
 
 // Session signing key stays strictly in server memory / env (never written to files)
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -172,6 +184,7 @@ const RESERVED_SLUGS = new Set([
   'admin',
   'me',
   'c',
+  'wiki',
   'sitemap.xml',
   'robots.txt',
   'favicon.ico',
@@ -487,7 +500,7 @@ function ensureStore(): CmsStoreData {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  if (!fs.existsSync(STORE_PATH)) {
+  if (!fs.existsSync(STORE_PATH) && !fs.existsSync(`${STORE_PATH}.bak`)) {
     const initial: CmsStoreData = {
       seedVersion: CURRENT_SEED_VERSION,
       adminHash: null,
@@ -503,15 +516,18 @@ function ensureStore(): CmsStoreData {
       seoAuto: createDefaultSeoAuto(),
       scheduler: createDefaultScheduler(),
     };
-    fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
+    atomicWriteJson(STORE_PATH, initial);
     return initial;
   }
   try {
-    const raw = fs.readFileSync(STORE_PATH, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<CmsStoreData>;
+    const readRes = readJsonWithBackup<Partial<CmsStoreData>>(STORE_PATH);
+    if (!readRes.data) {
+      throw new Error('STORE_UNREADABLE');
+    }
+    const parsed = readRes.data;
     let articles = Array.isArray(parsed.articles) ? parsed.articles : SEED_ARTICLES;
     const prevVersion = typeof parsed.seedVersion === 'number' ? parsed.seedVersion : 1;
-    let shouldPersistMigration = false;
+    let shouldPersistMigration = readRes.recoveredFromBackup;
 
     if (prevVersion < CURRENT_SEED_VERSION) {
       const existingIds = new Set(articles.map((a) => a.id));
@@ -566,7 +582,7 @@ function ensureStore(): CmsStoreData {
     };
 
     if (shouldPersistMigration) {
-      fs.writeFileSync(STORE_PATH, JSON.stringify(hydrated, null, 2), 'utf8');
+      writeStore(hydrated);
     }
     return hydrated;
   } catch {
@@ -589,12 +605,7 @@ function ensureStore(): CmsStoreData {
 }
 
 function writeStore(data: CmsStoreData): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tmp = path.resolve(DATA_DIR, `cms-store.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, STORE_PATH);
+  atomicWriteJson(STORE_PATH, data);
 }
 
 // Password hashing & timing-safe comparison
@@ -709,6 +720,50 @@ function isSafeOutboundAgentUrl(rawUrl: string): string | null {
     }
   }
   return parsed.toString().replace(/\/+$/, '');
+}
+
+const BOOKING_SERVICE_LABELS: Record<BookingServiceType, string> = {
+  master_report: '大師八卷精批全書',
+  rectify_hour: '不確定時辰 · 反推定盤',
+  annual_consult: '1 對 1 事業感情諮詢',
+  compat_deep: '完整合盤六卷全書',
+};
+
+const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  new: '待聯繫',
+  contacted: '已聯繫',
+  completed: '已完成',
+  archived: '已封存',
+};
+
+function formatUtc8DateTime(iso: string): string {
+  const ts = Date.parse(iso);
+  const d = Number.isFinite(ts) ? new Date(ts + 8 * 60 * 60 * 1000) : new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+function buildBookingSheetRow(
+  booking: ConsultationBooking,
+  referredByCode = '',
+  isTest = false
+): Record<string, string> {
+  return {
+    預約時間: formatUtc8DateTime(booking.createdAt),
+    預約編號: booking.referenceCode,
+    服務項目: BOOKING_SERVICE_LABELS[booking.serviceType] || booking.serviceType,
+    客戶稱呼: booking.name,
+    聯繫管道: booking.contactChannel.toUpperCase(),
+    聯繫帳號: booking.contactValue,
+    語系: booking.lang,
+    出生陽曆: booking.chartSnapshot?.solarDate || '',
+    八字四柱: booking.chartSnapshot?.pillarsText || '',
+    紫微命宮: booking.chartSnapshot?.ziweiMing || '',
+    諮詢問題: booking.question || '',
+    推廣來源: referredByCode || '',
+    狀態: BOOKING_STATUS_LABELS[booking.status] || booking.status,
+    是否測試: isTest ? '測試單' : '正式單',
+  };
 }
 
 const chatRateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -1179,6 +1234,181 @@ function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: str
       },
     },
     rootHtml: `<main style="max-width:640px;margin:0 auto;padding:32px 20px"><h1>${escapeHtml(bio.displayName)}</h1><p>${escapeHtml(pageDesc)}</p><ul>${linksListHtml}</ul><p><a href="${escapeHtml(baseUrl)}/">进入免费八字 × 紫微排盘主页</a></p></main>`,
+  });
+}
+
+function injectWikiHubSeoHtml(templateHtml: string, routeLang: Lang, baseUrl: string): string {
+  const meta = LOCALE_META[routeLang];
+  const canonicalUrl = `${baseUrl}${localizedPath(routeLang, '/wiki')}`;
+  const hubCopy =
+    routeLang === 'ja-JP'
+      ? {
+          title: '四柱推命・紫微斗数 命理百科図鑑（神煞・通変星・十四主星）｜時猫観象',
+          description:
+            '華蓋星・天乙貴人・魁罡・桃花・七殺・紫微星・貪狼星・真太陽時など24の重要星と格局を古籍出典付きで徹底解説。生年月日から無料命盤で自分の原局に該当するか即判定できます。',
+          keywords: '四柱推命 百科,神煞 一覧,紫微斗数 主星,華蓋,天乙貴人,魁罡,真太陽時,時猫観象',
+          h1: '四柱推命 × 紫微斗数 命理百科図鑑',
+          lead: '古籍の原典と現代のキャリア・恋愛・財運の視点を結び、各星があなたの命盤に宿っているかを即時に確認できます。',
+          wikiName: '命理百科図鑑',
+        }
+      : routeLang === 'zh-TW'
+        ? {
+            title: '八字神煞 × 紫微主星命理百科圖鑑（古籍出處＋白話解析）｜時猫觀象',
+            description:
+              '完整收錄華蓋星、天乙貴人、魁罡格、咸池桃花、紅鸞天喜、七殺格、傷官配印、紫微星、貪狼星、真太陽時與2026丙午流年等核心命理專題，附免費即時排盤命中檢測。',
+            keywords: '八字神煞百科,紫微主星解析,華蓋星,天乙貴人,魁罡格,傷官配印,七殺格,真太陽時,時猫觀象',
+            h1: '八字神煞 × 紫微主星 命理百科圖鑑',
+            lead: '結合古籍原典與現代職場、感情、財富視角，點擊任一條目即可查閱完整解讀，並一鍵檢測自己的命盤是否帶有此星。',
+            wikiName: '命理百科圖鑑',
+          }
+        : {
+            title: '八字神煞 × 紫微主星命理百科图鉴（古籍出处＋白话解析）｜时猫观象',
+            description:
+              '完整收录华盖星、天乙贵人、魁罡格、咸池桃花、红鸾天喜、七杀格、伤官配印、紫微星、贪狼星、真太阳时与2026丙午流年等核心命理专题，附免费即时排盘命中检测。',
+            keywords: '八字神煞百科,紫微主星解析,华盖星,天乙贵人,魁罡格,伤官配印,七杀格,真太阳时,时猫观象',
+            h1: '八字神煞 × 紫微主星 命理百科图鉴',
+            lead: '结合古籍原典与现代职场、感情、财富视角，点击任一条目即可查阅完整解读，并一键检测自己的命盘是否带有此星。',
+            wikiName: '命理百科图鉴',
+          };
+
+  const listHtml = WIKI_TOPICS.map((item) => {
+    const c = item.copy[routeLang];
+    const href = `${baseUrl}${localizedPath(routeLang, `/wiki/${encodeURIComponent(item.slug)}`)}`;
+    return `<li><a href="${escapeHtml(href)}"><strong>${escapeHtml(c.name)}</strong></a> — ${escapeHtml(c.subtitle)}：${escapeHtml(c.plainSummary.slice(0, 80))}…</li>`;
+  }).join('');
+
+  return applySeoToHtml(templateHtml, {
+    title: hubCopy.title,
+    description: hubCopy.description,
+    keywords: hubCopy.keywords,
+    canonicalUrl,
+    htmlLang: meta.htmlLang,
+    ogLocale: meta.ogLocale,
+    ogSiteName: meta.siteName,
+    hreflangs: hreflangCluster(baseUrl, '/wiki'),
+    rssFeed: rssAlternateLink(baseUrl, routeLang),
+    ogImage: `${baseUrl}/og-cover.png`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: hubCopy.h1,
+          description: hubCopy.description,
+          url: canonicalUrl,
+          inLanguage: meta.contentLang,
+          mainEntity: {
+            '@type': 'ItemList',
+            itemListElement: WIKI_TOPICS.map((item, idx) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              url: `${baseUrl}${localizedPath(routeLang, `/wiki/${encodeURIComponent(item.slug)}`)}`,
+              name: item.copy[routeLang].name,
+            })),
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: meta.homeLabel, item: `${baseUrl}${localizedPath(routeLang, '/')}` },
+            { '@type': 'ListItem', position: 2, name: hubCopy.wikiName, item: canonicalUrl },
+          ],
+        },
+      ],
+    },
+    rootHtml: `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(hubCopy.h1)}</h1><p>${escapeHtml(hubCopy.lead)}</p><ul>${listHtml}</ul></main>`,
+  });
+}
+
+function injectWikiTopicSeoHtml(
+  templateHtml: string,
+  topic: WikiTopicEntry,
+  routeLang: Lang,
+  baseUrl: string
+): string {
+  const meta = LOCALE_META[routeLang];
+  const copy = topic.copy[routeLang];
+  const wikiPath = `/wiki/${encodeURIComponent(topic.slug)}`;
+  const canonicalUrl = `${baseUrl}${localizedPath(routeLang, wikiPath)}`;
+  const wikiHubUrl = `${baseUrl}${localizedPath(routeLang, '/wiki')}`;
+  const wikiHubLabel =
+    routeLang === 'ja-JP' ? '命理百科図鑑' : routeLang === 'zh-TW' ? '命理百科圖鑑' : '命理百科图鉴';
+  const labels =
+    routeLang === 'ja-JP'
+      ? { source: '古典出典', career: '仕事・適職', love: '恋愛・結婚', wealth: '財運傾向', faq: 'よくある質問', related: '関連トピック', cta: '無料命盤でこの星があるか判定する' }
+      : routeLang === 'zh-TW'
+        ? { source: '古籍出處', career: '事業發展', love: '感情關係', wealth: '財富脈絡', faq: '常見問答', related: '延伸閱讀條目', cta: '免費排盤檢測我的命盤有沒有此星' }
+        : { source: '古籍出处', career: '事业发展', love: '感情关系', wealth: '财富脉络', faq: '常见问答', related: '延伸阅读条目', cta: '免费排盘检测我的命盘有没有此星' };
+
+  const relatedHtml = topic.relatedSlugs
+    .map((s) => getWikiTopicBySlug(s))
+    .filter((x): x is WikiTopicEntry => Boolean(x))
+    .map((rel) => {
+      const href = `${baseUrl}${localizedPath(routeLang, `/wiki/${encodeURIComponent(rel.slug)}`)}`;
+      return `<li><a href="${escapeHtml(href)}">${escapeHtml(rel.copy[routeLang].name)}</a> — ${escapeHtml(rel.copy[routeLang].subtitle)}</li>`;
+    })
+    .join('');
+
+  const faqHtml = copy.faqs
+    .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
+    .join('');
+
+  const rootHtml = `<main style="max-width:780px;margin:0 auto;padding:32px 20px;font-family:serif;color:#1E1D1B"><nav><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, '/'))}">${escapeHtml(meta.homeLabel)}</a> / <a href="${escapeHtml(wikiHubUrl)}">${escapeHtml(wikiHubLabel)}</a></nav><article><h1>${escapeHtml(copy.name)} — ${escapeHtml(copy.subtitle)}</h1><p>${escapeHtml(copy.plainSummary)}</p><blockquote><strong>${escapeHtml(labels.source)}：</strong>${escapeHtml(copy.classicSource)}</blockquote><h2>${escapeHtml(labels.career)}</h2><p>${escapeHtml(copy.career)}</p><h2>${escapeHtml(labels.love)}</h2><p>${escapeHtml(copy.love)}</p><h2>${escapeHtml(labels.wealth)}</h2><p>${escapeHtml(copy.wealth)}</p>${faqHtml ? `<section><h2>${escapeHtml(labels.faq)}</h2>${faqHtml}</section>` : ''}<p><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, topic.recommendedTool === 'ziwei' ? '/ziwei' : topic.recommendedTool === 'compatibility' ? '/compatibility' : '/'))}">${escapeHtml(labels.cta)}</a></p></article>${relatedHtml ? `<section><h2>${escapeHtml(labels.related)}</h2><ul>${relatedHtml}</ul></section>` : ''}</main>`;
+
+  const graphNodes: Record<string, unknown>[] = [
+    {
+      '@type': 'DefinedTerm',
+      name: copy.name,
+      description: copy.plainSummary,
+      inDefinedTermSet: wikiHubUrl,
+      url: canonicalUrl,
+    },
+    {
+      '@type': 'Article',
+      headline: copy.seoTitle,
+      description: copy.seoDescription,
+      image: [`${baseUrl}/og-cover.png`],
+      inLanguage: meta.contentLang,
+      keywords: copy.keywords.join(', '),
+      author: { '@type': 'Organization', name: meta.siteName, url: `${baseUrl}/` },
+      publisher: { '@type': 'Organization', name: meta.siteName, logo: { '@type': 'ImageObject', url: `${baseUrl}/favicon.svg` } },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: meta.homeLabel, item: `${baseUrl}${localizedPath(routeLang, '/')}` },
+        { '@type': 'ListItem', position: 2, name: wikiHubLabel, item: wikiHubUrl },
+        { '@type': 'ListItem', position: 3, name: copy.name, item: canonicalUrl },
+      ],
+    },
+  ];
+
+  if (copy.faqs.length > 0) {
+    graphNodes.push({
+      '@type': 'FAQPage',
+      mainEntity: copy.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    });
+  }
+
+  return applySeoToHtml(templateHtml, {
+    title: copy.seoTitle,
+    description: copy.seoDescription,
+    keywords: copy.keywords.join(','),
+    canonicalUrl,
+    htmlLang: meta.htmlLang,
+    ogLocale: meta.ogLocale,
+    ogSiteName: meta.siteName,
+    hreflangs: hreflangCluster(baseUrl, wikiPath),
+    rssFeed: rssAlternateLink(baseUrl, routeLang),
+    ogType: 'article',
+    ogImage: `${baseUrl}/og-cover.png`,
+    jsonLd: { '@context': 'https://schema.org', '@graph': graphNodes },
+    rootHtml,
   });
 }
 
@@ -1747,6 +1977,10 @@ async function startServer() {
         localizedEntries(p, today, p === '/daily' ? 'daily' : p === '/about' ? 'monthly' : 'weekly', toolPriority[p])
       ),
       ...localizedEntries('/articles', latestArticleDate, 'daily', ['0.9', '0.85', '0.85']),
+      ...localizedEntries('/wiki', today, 'weekly', ['0.9', '0.85', '0.85']),
+      ...WIKI_TOPICS.flatMap((topic) =>
+        localizedEntries(`/wiki/${encodeURIComponent(topic.slug)}`, today, 'monthly', ['0.85', '0.8', '0.8'])
+      ),
       `<url><loc>${escapeXml(baseUrl)}/${escapeXml(bioSlug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       ...published.map(
         (a) =>
@@ -1778,6 +2012,7 @@ async function startServer() {
       { path: '/compatibility', lastmod: today, freq: 'weekly', prio: '0.9' },
       { path: '/daily', lastmod: today, freq: 'daily', prio: '0.9' },
       { path: '/articles', lastmod: latestArticleDate, freq: 'daily', prio: '0.9' },
+      { path: '/wiki', lastmod: today, freq: 'weekly', prio: '0.9' },
       { path: '/about', lastmod: today, freq: 'monthly', prio: '0.6' },
       { path: `/${bioSlug}`, lastmod: today, freq: 'weekly', prio: '0.8' },
     ];
@@ -1785,6 +2020,10 @@ async function startServer() {
       ...corePaths.map(
         (u) =>
           `<url><loc>${escapeXml(baseUrl)}${escapeXml(u.path)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.prio}</priority></url>`
+      ),
+      ...WIKI_TOPICS.map(
+        (topic) =>
+          `<url><loc>${escapeXml(baseUrl)}/wiki/${escapeXml(encodeURIComponent(topic.slug))}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.85</priority></url>`
       ),
       ...publishedCn.map(
         (a) =>
@@ -2063,8 +2302,10 @@ ${itemsXml}
       `${baseUrl}/compatibility`,
       `${baseUrl}/daily`,
       `${baseUrl}/articles`,
+      `${baseUrl}/wiki`,
       `${baseUrl}/about`,
       `${baseUrl}/${bioSlug}`,
+      ...WIKI_TOPICS.map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
       ...cnArticles,
     ];
     const result = await pushUrlsToBaidu(baseUrl, allUrls);
@@ -2476,20 +2717,47 @@ ${itemsXml}
     const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
     const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
 
+    const sampleCreatedIso = new Date().toISOString();
+    const sampleBooking: ConsultationBooking = {
+      id: `bk-test-${crypto.randomBytes(3).toString('hex')}`,
+      referenceCode: sampleRef,
+      name: '林小姐（測試）',
+      contactChannel: 'line',
+      contactValue: '@tokineko_test',
+      serviceType: 'master_report',
+      question:
+        mode === 'custom' && customMessage
+          ? customMessage
+          : '這是一則由後台發出的即時推播測試訊息，確認 Google Sheets 與手機端皆能正常接收。',
+      lang: 'zh-TW',
+      status: 'new',
+      adminNote: '',
+      chartSnapshot: {
+        solarDate: '1995-08-16 14:30',
+        lunarDate: '乙亥年 七月 廿一日',
+        cityLabel: '台北市',
+        gender: 'female',
+        pillarsText: '乙亥 甲申 丙午 乙未',
+        dayMaster: '丙火',
+        strengthLabel: '身旺',
+        ziweiMing: '天機、太陰',
+        fiveElementsClass: '水二局',
+        shenSha: ['天乙貴人', '文昌'],
+        promptSummary: '1995-08-16 14:30｜乙亥 甲申 丙午 乙未｜紫微命宮：天機、太陰',
+      },
+      webhookDispatched: false,
+      createdAt: sampleCreatedIso,
+      updatedAt: sampleCreatedIso,
+    };
+
     const result = await dispatchPushNotification({
       title,
       text,
       event: mode === 'custom' ? 'tokineko.push.test_custom' : 'tokineko.booking.test',
       payload: {
         isTest: true,
-        booking: {
-          referenceCode: sampleRef,
-          name: '林小姐（測試）',
-          contactChannel: 'line',
-          contactValue: '@tokineko_test',
-          serviceType: 'master_report',
-          question: text,
-        },
+        booking: sampleBooking,
+        sheetRow: buildBookingSheetRow(sampleBooking, '', true),
       },
       safeWebhookUrl,
       webhookToken,
@@ -2586,7 +2854,12 @@ ${itemsXml}
         : `🐾 時猫觀象 · 自動推文包（${batch.date}）`,
       text,
       event: 'tokineko.social_posts.pushed',
-      payload: { batchId: batch.id, platform: singlePost?.platform || 'all', batch },
+      payload: {
+        batchId: batch.id,
+        platform: singlePost?.platform || 'all',
+        batch,
+        publishMap: buildSocialPublishMap(batch),
+      },
       safeWebhookUrl,
       webhookToken,
     });
@@ -2625,7 +2898,11 @@ ${itemsXml}
       `${baseUrl}/compatibility`,
       `${baseUrl}/daily`,
       `${baseUrl}/articles`,
+      `${baseUrl}/wiki`,
+      `${baseUrl}/zh-TW/wiki`,
+      `${baseUrl}/ja/wiki`,
       `${baseUrl}/${bioSlug}`,
+      ...WIKI_TOPICS.slice(0, 24).map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
       ...store.articles
         .filter((a) => a.status === 'published')
         .slice(0, 60)
@@ -3253,44 +3530,6 @@ ${itemsXml}
       updatedAt: now,
     };
 
-    // Optional instant push notification to owner via Telegram Bot and/or n8n/Webhook (env-only, SSRF-checked)
-    const bookingWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
-    const bookingWebhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
-    if (bookingWebhookUrl || isTelegramConfigured()) {
-      const serviceLabels: Record<BookingServiceType, string> = {
-        master_report: '大師八卷精批全書',
-        rectify_hour: '不確定時辰 · 反推定盤',
-        annual_consult: '1 對 1 事業感情諮詢',
-        compat_deep: '完整合盤六卷全書',
-      };
-      const pushBody = [
-        `預約編號：${booking.referenceCode}`,
-        `服務項目：${serviceLabels[booking.serviceType] || booking.serviceType}`,
-        `客戶稱呼：${booking.name}`,
-        `聯繫方式：${booking.contactChannel.toUpperCase()} / ${booking.contactValue}`,
-        booking.chartSnapshot
-          ? `附帶命盤：${booking.chartSnapshot.solarDate}｜${booking.chartSnapshot.pillarsText}｜紫微命宮：${booking.chartSnapshot.ziweiMing}`
-          : '附帶命盤：未附單盤（請見下方備註）',
-        booking.question ? `諮詢內容：${booking.question}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      try {
-        const pushRes = await dispatchPushNotification({
-          title: `🐾 時猫觀象 · 新預約（${booking.referenceCode}）`,
-          text: pushBody,
-          event: 'tokineko.booking.created',
-          payload: { booking },
-          safeWebhookUrl: bookingWebhookUrl,
-          webhookToken: bookingWebhookToken,
-        });
-        booking.webhookDispatched = pushRes.ok;
-      } catch {
-        booking.webhookDispatched = false;
-      }
-    }
-
     const store = ensureStore();
     const referredByCode = memberHooks.recordMasterBookingRebate({
       req,
@@ -3302,6 +3541,41 @@ ${itemsXml}
     if (referredByCode) {
       booking.adminNote = `[好友推廣邀請碼: ${referredByCode}] ${booking.adminNote || ''}`.trim();
     }
+
+    // Optional instant push notification to owner via Telegram Bot and/or n8n/Webhook (env-only, SSRF-checked)
+    const bookingWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
+    const bookingWebhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
+    if (bookingWebhookUrl || isTelegramConfigured()) {
+      const sheetRow = buildBookingSheetRow(booking, referredByCode || '', false);
+      const pushBody = [
+        `預約編號：${booking.referenceCode}`,
+        `服務項目：${sheetRow['服務項目']}`,
+        `客戶稱呼：${booking.name}`,
+        `聯繫方式：${booking.contactChannel.toUpperCase()} / ${booking.contactValue}`,
+        booking.chartSnapshot
+          ? `附帶命盤：${booking.chartSnapshot.solarDate}｜${booking.chartSnapshot.pillarsText}｜紫微命宮：${booking.chartSnapshot.ziweiMing}`
+          : '附帶命盤：未附單盤（請見下方備註）',
+        booking.question ? `諮詢內容：${booking.question}` : '',
+        referredByCode ? `推廣邀請碼：${referredByCode}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      try {
+        const pushRes = await dispatchPushNotification({
+          title: `🐾 時猫觀象 · 新預約（${booking.referenceCode}）`,
+          text: pushBody,
+          event: 'tokineko.booking.created',
+          payload: { booking, sheetRow, referredByCode: referredByCode || '' },
+          safeWebhookUrl: bookingWebhookUrl,
+          webhookToken: bookingWebhookToken,
+        });
+        booking.webhookDispatched = pushRes.ok;
+      } catch {
+        booking.webhookDispatched = false;
+      }
+    }
+
     store.bookings.unshift(booking);
     if (store.bookings.length > 500) {
       store.bookings = store.bookings.slice(0, 500);
@@ -3691,6 +3965,8 @@ ${itemsXml}
         bioSlug: sanitizeVanitySlug(store.bioPage.slug),
       });
 
+      const publishMap = buildSocialPublishMap(batch);
+
       let pushResult = null;
       if (input.autoPush) {
         const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
@@ -3699,7 +3975,7 @@ ${itemsXml}
           title: `🐾 時猫觀象 · 每日自動推文包（${batch.date}）`,
           text: formatSocialBatchForPush(batch),
           event: 'tokineko.social_posts.generated',
-          payload: { batch },
+          payload: { batch, publishMap },
           safeWebhookUrl,
           webhookToken,
         });
@@ -3715,11 +3991,43 @@ ${itemsXml}
       store.automation.lastUsedAt = new Date().toISOString();
       writeStore(store);
 
-      res.status(201).json({ ok: true, batch, pushResult });
+      res.status(201).json({ ok: true, batch, publishMap, pushResult });
     } catch (err) {
       const mapped = formatTrendApiError(err);
       res.status(mapped.status).json({ error: mapped.error });
     }
+  });
+
+  app.get('/api/automation/bookings', requireAutomationKey, (req, res) => {
+    const store = ensureStore();
+    const limitRaw = Number(req.query.limit);
+    const limit = Number.isFinite(limitRaw) ? Math.min(200, Math.max(1, Math.round(limitRaw))) : 50;
+    const rows = store.bookings.slice(0, limit).map((b) => ({
+      booking: b,
+      sheetRow: buildBookingSheetRow(b, '', false),
+    }));
+    store.automation.lastUsedAt = new Date().toISOString();
+    writeStore(store);
+    res.json({ ok: true, count: rows.length, rows });
+  });
+
+  // Credential-safe daily backup snapshot (n8n via X-API-Key & Admin via Bearer token)
+  app.get('/api/automation/backup', requireAutomationKey, (_req, res) => {
+    const store = ensureStore();
+    store.automation.lastUsedAt = new Date().toISOString();
+    writeStore(store);
+    const snapshot = buildSanitizedBackupSnapshot(STORE_PATH, MEMBER_STORE_PATH);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, ...snapshot });
+  });
+
+  app.get('/api/admin/backup', requireAdmin, (req, res) => {
+    const snapshot = buildSanitizedBackupSnapshot(STORE_PATH, MEMBER_STORE_PATH);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.query.download === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="${snapshot.filename}"`);
+    }
+    res.json({ ok: true, ...snapshot });
   });
 
   app.post('/api/automation/articles', requireAutomationKey, (req, res) => {
@@ -3903,6 +4211,37 @@ ${itemsXml}
       };
     }
 
+    if (cleanPath === '/wiki') {
+      return {
+        status: 200,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
+        html: injectWikiHubSeoHtml(template, routeLang, baseUrl),
+      };
+    }
+
+    const wikiMatch = cleanPath.match(/^\/wiki\/([^/]+)$/);
+    if (wikiMatch) {
+      const slug = decodeURIComponent(wikiMatch[1]);
+      const topic = getWikiTopicBySlug(slug);
+      if (topic) {
+        return {
+          status: 200,
+          contentLanguage: LOCALE_META[routeLang].contentLang,
+          html: injectWikiTopicSeoHtml(template, topic, routeLang, baseUrl),
+        };
+      }
+      return {
+        status: 404,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
+        html: applySeoToHtml(template, {
+          title: '未找到該命理百科條目｜時猫觀象 TOKINEKO',
+          description: '您訪問的百科條目不存在，請返回命理百科圖鑑瀏覽全部八字神煞與紫微主星解析。',
+          canonicalUrl: `${baseUrl}${localizedPath(routeLang, '/wiki')}`,
+          robots: 'noindex, follow',
+        }),
+      };
+    }
+
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
     if (cleanPath === `/${bioSlug}` || cleanPath === '/links') {
       return {
@@ -4073,7 +4412,13 @@ ${itemsXml}
             };
 
     const homeHref = (p: string) => escapeHtml(`${baseUrl}${localizedPath(routeLang, p)}`);
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/daily')}">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
+    const wikiNavLabel =
+      routeLang === 'ja-JP'
+        ? '命理百科図鑑 · 神煞・通変星・紫微主星 24選'
+        : routeLang === 'zh-TW'
+          ? '命理百科圖鑑 · 八字神煞、十神格局與紫微主星詳解'
+          : '命理百科图鉴 · 八字神煞、十神格局与紫微主星详解';
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/daily')}">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li><li><a href="${homeHref('/wiki')}">${escapeHtml(wikiNavLabel)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
 
     return {
       status: 200,

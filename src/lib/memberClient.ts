@@ -50,6 +50,25 @@ export interface MemberRebateSummary {
   items: MasterRebateItem[];
 }
 
+export type ProfileRelationTag =
+  | 'self'
+  | 'partner'
+  | 'family'
+  | 'friend'
+  | 'business'
+  | 'other';
+
+export interface SavedProfileItem {
+  id: string;
+  label: string;
+  relationTag: ProfileRelationTag;
+  isSelf: boolean;
+  note: string;
+  input: BirthInput;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MemberProfile {
   id: string;
   email: string | null;
@@ -63,6 +82,7 @@ export interface MemberProfile {
   referral: MemberReferral;
   rebates: MemberRebateSummary;
   recentCharts: SavedChartItem[];
+  savedProfiles: SavedProfileItem[];
   invites: { total: number; completions: number };
 }
 
@@ -156,6 +176,49 @@ export function hasLocalChartDone(): boolean {
   return safeGet(CHART_DONE_KEY) === '1';
 }
 
+const LOCAL_SELF_INPUT_KEY = 'tk_local_self_birth_v1';
+
+export function saveLocalSelfInput(input: BirthInput): void {
+  try {
+    safeSet(LOCAL_SELF_INPUT_KEY, JSON.stringify(input));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLocalSelfInput(): BirthInput | null {
+  const raw = safeGet(LOCAL_SELF_INPUT_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<BirthInput>;
+    if (
+      typeof parsed.date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) &&
+      typeof parsed.hour === 'number' &&
+      typeof parsed.minute === 'number'
+    ) {
+      return {
+        name: String(parsed.name || ''),
+        gender: parsed.gender === 'male' ? 'male' : 'female',
+        calendar: parsed.calendar === 'lunar' ? 'lunar' : 'solar',
+        date: parsed.date,
+        hour: parsed.hour,
+        minute: parsed.minute,
+        regionId: String(parsed.regionId || 'tw'),
+        city: String(parsed.city || ''),
+        unknownTime: Boolean(parsed.unknownTime),
+        lateZiRule: parsed.lateZiRule,
+        ziweiSchool: parsed.ziweiSchool,
+        leapMonthRule: parsed.leapMonthRule,
+        applyChinaDst: parsed.applyChinaDst,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // ========================
 // API
 // ========================
@@ -213,6 +276,8 @@ export function authErrorMessage(code: string, lang: Lang): string {
     LOGIN_REQUIRED: { cn: '请先登录会员', tw: '請先登入會員', ja: 'ログインが必要です' },
     INVITE_NOT_FOUND: { cn: '邀请链接不存在或已失效', tw: '邀請連結不存在或已失效', ja: '招待リンクが見つかりません' },
     INVALID_PAYOUT: { cn: '请填写收款账号或联络方式', tw: '請填寫收款帳號或聯絡方式', ja: '受取アカウントを入力してください' },
+    PROFILE_LIMIT_REACHED: { cn: '档案库最多可保存 30 份命盘，请先删除旧档案', tw: '檔案庫最多可保存 30 份命盤，請先刪除舊檔案', ja: '保存できる命盤は最大30件です。不要なものを削除してください' },
+    PROFILE_NOT_FOUND: { cn: '找不到该命盘档案', tw: '找不到該命盤檔案', ja: '指定された命盤が見つかりません' },
   };
   const hit = map[code];
   if (hit) return pick(lang, hit);
@@ -345,6 +410,53 @@ export function useMember() {
     []
   );
 
+  const saveProfile = useCallback(
+    async (payload: {
+      label: string;
+      relationTag: ProfileRelationTag;
+      isSelf?: boolean;
+      note?: string;
+      input: BirthInput;
+    }) => {
+      const data = await api<{ user: MemberProfile }>('/api/member/profiles', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setUser(data.user);
+      return data.user;
+    },
+    []
+  );
+
+  const updateProfile = useCallback(
+    async (
+      id: string,
+      payload: {
+        label?: string;
+        relationTag?: ProfileRelationTag;
+        isSelf?: boolean;
+        note?: string;
+        input?: BirthInput;
+      }
+    ) => {
+      const data = await api<{ user: MemberProfile }>(`/api/member/profiles/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      setUser(data.user);
+      return data.user;
+    },
+    []
+  );
+
+  const deleteProfile = useCallback(async (id: string) => {
+    const data = await api<{ user: MemberProfile }>(`/api/member/profiles/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   return {
     user,
     loading,
@@ -357,6 +469,9 @@ export function useMember() {
     saveChartHistory,
     deleteChartHistory,
     savePayout,
+    saveProfile,
+    updateProfile,
+    deleteProfile,
   };
 }
 
