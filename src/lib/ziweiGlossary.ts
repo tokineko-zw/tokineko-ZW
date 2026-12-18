@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import { ZIWEI_GLOSSARY_JA } from './jaZiweiGlossary';
 
 export interface ZiweiTermExplanation {
   title: string;
@@ -122,6 +123,7 @@ const ALIAS_TO_CANONICAL: Record<string, string> = {
   奴僕宮: '僕役',
   官禄: '官祿',
   官禄宫: '官祿',
+  官禄宮: '官祿',
   官祿宮: '官祿',
   事业: '官祿',
   事業: '官祿',
@@ -131,6 +133,8 @@ const ALIAS_TO_CANONICAL: Record<string, string> = {
   田宅宮: '田宅',
   福德宫: '福德',
   福德宮: '福德',
+  福徳: '福德',
+  福徳宮: '福德',
   父母宫: '父母',
   父母宮: '父母',
   // Mutagens
@@ -139,16 +143,23 @@ const ALIAS_TO_CANONICAL: Record<string, string> = {
   化禄: '化祿',
   权: '化權',
   權: '化權',
+  権: '化權',
   化权: '化權',
+  化権: '化權',
   科: '化科',
   忌: '化忌',
   // Brightness
   庙: '廟',
   陥: '陷',
+  // Japanese shinjitai star aliases
+  天徳: '天德',
+  月徳: '月德',
+  龍徳: '龍德',
   // Structural concepts
   身: '身宮',
   身宫: '身宮',
   来因宫: '來因宮',
+  来因宮: '來因宮',
   来因: '來因宮',
   來因: '來因宮',
   空宫: '空宮借星',
@@ -1367,7 +1378,7 @@ function normalizeLookupKey(raw: string): string {
   if (cleaned.startsWith('化') && cleaned.length === 2) {
     const m = cleaned[1];
     if (m === '祿' || m === '禄') return '化祿';
-    if (m === '權' || m === '权') return '化權';
+    if (m === '權' || m === '权' || m === '権') return '化權';
     if (m === '科') return '化科';
     if (m === '忌') return '化忌';
   }
@@ -1422,6 +1433,19 @@ export function lookupZiweiTerm(
 
   if (entry) {
     if (lang === 'ja-JP') {
+      const ja = ZIWEI_GLOSSARY_JA[canonical];
+      if (ja) {
+        return {
+          title: trimmed,
+          category: ja.category,
+          elementBadge: ja.elementBadge,
+          summary: ja.summary,
+          classicalSource: ja.source,
+          classicalQuote: ja.quote,
+          readingRule: ja.rule,
+          contextNote: mergedContext,
+        };
+      }
       return {
         title: trimmed,
         category: entry.category,
@@ -1450,9 +1474,9 @@ export function lookupZiweiTerm(
   if (lang === 'ja-JP') {
     return {
       title: trimmed,
-      category: '紫微斗数・輔助星曜',
+      category: '紫微斗数 · 補助星曜',
       summary: `「${trimmed}」は紫微斗数における丙級・歳建系の補助星曜です。単独で吉凶を決めるものではなく、同宮の十四主星・六吉六煞・四化飛星と併せて細部の象意を読み解きます。`,
-      classicalSource: '《紫微斗數全書》·《紫微斗數全集》',
+      classicalSource: '『紫微斗数全書』・『紫微斗数全集』',
       readingRule: '主星と四化を骨格とし、補助星曜はニュアンスや時期の補強として参照するのが正統な見方です。',
       contextNote: mergedContext,
     };

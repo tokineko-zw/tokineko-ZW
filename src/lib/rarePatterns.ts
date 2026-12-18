@@ -1,6 +1,11 @@
 import type { FullChartResult } from './astroEngine';
 import type { Lang } from './i18n';
 import type { ChartShenShaSummaryItem } from './shenShaEngine';
+import {
+  JA_BENCHMARK_NAMES,
+  JA_SHOWCASE_SSR,
+  localizePatternItemToJa,
+} from './jaRarePatterns';
 
 export type RarityTier = 'legendary' | 'rare' | 'scarce' | 'notable';
 
@@ -1242,12 +1247,30 @@ export function evaluateChartRarity(
   const benchmarks: RareBenchmarkEntry[] = benchmarkSpecs.map((b, idx) => ({
     id: b.id,
     rank: idx + 1,
-    name: loc(b.cn, lang),
+    name: lang === 'ja-JP' ? (JA_BENCHMARK_NAMES[b.id] || loc(b.cn, lang)) : loc(b.cn, lang),
     tier: b.tier,
     occurrencePct: b.pct,
     oneInN: Math.round(100 / b.pct),
     matched: b.matchKeys.some((k) => matchedIds.has(k)),
   }));
+
+  const topStarForJa = shenShaSummary.find((s) => s.polarity === 'ji') || shenShaSummary[0];
+  const localizedPatterns =
+    lang === 'ja-JP'
+      ? patterns.map((p) =>
+          localizePatternItemToJa(p, {
+            fullGzs,
+            gans,
+            zhis,
+            dmEl: chart.bazi.dayMasterElement,
+            samePartyPct: chart.bazi.strength.samePartyPct,
+            otherPartyPct: chart.bazi.strength.otherPartyPct,
+            presentElsCount: presentEls.length,
+            majorNames,
+            topStarJaName: topStarForJa?.name,
+          })
+        )
+      : patterns;
 
   return {
     overallPercentileTop,
@@ -1256,7 +1279,7 @@ export function evaluateChartRarity(
     tier,
     tierTitle: tierMeta.title,
     tierSubtitle: tierMeta.subtitle,
-    patterns,
+    patterns: localizedPatterns,
     stackedHighlightsCount,
     benchmarks,
   };
@@ -1267,6 +1290,12 @@ export function evaluateChartRarity(
  * (when a visitor wants to preview the Song-style SSR summon ritual directly).
  */
 export function getShowcaseSsrPatterns(lang: Lang): RarePatternItem[] {
+  if (lang === 'ja-JP') {
+    return JA_SHOWCASE_SSR.map((it) => ({
+      ...it,
+      oneInN: Math.max(2, Math.round(100 / it.occurrencePct)),
+    }));
+  }
   const items: Omit<RarePatternItem, 'oneInN'>[] = [
     {
       id: 'hudie_shuangfei',

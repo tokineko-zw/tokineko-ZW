@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import { SHENSHA_JA_MAP } from './jaShenShaCatalog';
 
 export type ShenShaCategory = 'noble' | 'talent' | 'charm' | 'special' | 'trial';
 export type ShenShaPolarity = 'ji' | 'neutral' | 'sha';
@@ -1538,9 +1539,18 @@ export function getShenShaLocalizedDesc(meta: ShenShaMeta, lang: Lang): {
     };
   }
   if (lang === 'ja-JP') {
+    const ja = SHENSHA_JA_MAP[meta.id];
+    if (ja) {
+      return {
+        name: meta.ja,
+        summary: ja.summary,
+        source: ja.source,
+        formula: ja.formula,
+      };
+    }
     return {
       name: meta.ja,
-      summary: `${toTW(meta.summary)}`,
+      summary: toTW(meta.summary),
       source: toTW(meta.source),
       formula: toTW(meta.formula),
     };

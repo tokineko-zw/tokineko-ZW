@@ -1,6 +1,7 @@
 import type { Lang } from './i18n';
 import type { SpiritId } from './spiritPersonas';
 import { SHENSHA_BY_NAME, getShenShaLocalizedDesc } from './shenShaEngine';
+import { BAZI_GLOSSARY_JA, NAYIN_DESC_JA, SHENSHA_CAT_JA } from './jaBaziGlossary';
 
 export interface TermExplanation {
   title: string;
@@ -524,16 +525,16 @@ const NAYIN_DESC: Record<string, string> = {
 
 const T2S_KEY_NORM: Record<string, string> = {
   年柱: '年柱', 月柱: '月柱', 日柱: '日柱', 时柱: '時柱',
-  胎元: '胎元', 命宫: '命宮', 身宫: '身宮', 大运: '大運', 流年: '流年', 流月: '流月',
-  主星: '主星', 天干: '天干', 地支: '地支', 藏干副星: '藏干副星', '蔵干・副星': '藏干副星',
+  胎元: '胎元', 命宫: '命宮', 身宫: '身宮', 大运: '大運', 流年: '流年', 年運: '流年', 流月: '流月', 月運: '流月',
+  主星: '主星', 天干: '天干', 地支: '地支', 藏干副星: '藏干副星', '蔵干・副星': '藏干副星', '蔵干副星': '藏干副星',
   星运: '星運', 星運: '星運', 自坐: '自坐', 空亡: '空亡', 纳音: '納音', 納音: '納音', 神煞: '神煞',
   劫财: '劫財', 伤官: '傷官', 偏财: '偏財', 正财: '正財', 七杀: '七殺',
   长生: '長生', 冠带: '冠帶', 冠帯: '冠帶', 临官: '臨官', 建禄: '建祿', 绝: '絕', 絶: '絕', 养: '養',
   天乙贵人: '天乙貴人', 天官贵人: '天官貴人', 太极贵人: '太極貴人', 十干学堂: '十干學堂',
   福星贵人: '福星貴人', 三奇贵人: '三奇貴人', 文昌贵人: '文昌貴人', 驿马: '驛馬', 駅馬: '驛馬',
   华盖: '華蓋', 将星: '將星', 禄神: '祿神', 红鸾: '紅鸞', 天德贵人: '天德貴人', 天徳貴人: '天德貴人',
-  月德贵人: '月德貴人', 月徳貴人: '月德貴人', 国印贵人: '國印貴人', 金舆: '金輿',
-  '元男(日干)': '元男', '元女(日干)': '元女', 日主: '元男',
+  月德贵人: '月德貴人', 月徳貴人: '月德貴人', 国印贵人: '國印貴人', 国印貴人: '國印貴人', 金舆: '金輿',
+  '元男(日干)': '元男', '元女(日干)': '元女', 日主: '元男', 日干: '元男',
   頭: '頭',
 };
 
@@ -542,6 +543,40 @@ function normalizeLookupKey(raw: string): string {
   if (CORE_GLOSSARY[trimmed]) return trimmed;
   if (T2S_KEY_NORM[trimmed]) return T2S_KEY_NORM[trimmed];
   return trimmed;
+}
+
+function buildCoreTermExplanation(
+  rawTerm: string,
+  canonicalKey: string,
+  entry: RawEntry,
+  lang: Lang,
+  contextNote?: string
+): TermExplanation {
+  if (lang === 'ja-JP') {
+    const ja = BAZI_GLOSSARY_JA[canonicalKey];
+    if (ja) {
+      return {
+        title: rawTerm,
+        category: ja.category,
+        summary: ja.summary,
+        classicalSource: ja.source,
+        classicalQuote: ja.quote,
+        formula: ja.formula,
+        contextNote,
+        spiritId: entry.spiritId,
+      };
+    }
+  }
+  return {
+    title: rawTerm,
+    category: adaptZh(entry.category, lang),
+    summary: adaptZh(entry.summary, lang),
+    classicalSource: adaptZh(entry.source, lang),
+    classicalQuote: entry.quote ? adaptZh(entry.quote, lang) : undefined,
+    formula: entry.formula ? adaptZh(entry.formula, lang) : undefined,
+    contextNote,
+    spiritId: entry.spiritId,
+  };
 }
 
 /**
@@ -553,16 +588,7 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
   const exact = CORE_GLOSSARY[key];
 
   if (exact) {
-    return {
-      title: rawTerm,
-      category: adaptZh(exact.category, lang),
-      summary: adaptZh(exact.summary, lang),
-      classicalSource: adaptZh(exact.source, lang),
-      classicalQuote: exact.quote ? adaptZh(exact.quote, lang) : undefined,
-      formula: exact.formula ? adaptZh(exact.formula, lang) : undefined,
-      contextNote,
-      spiritId: exact.spiritId,
-    };
+    return buildCoreTermExplanation(rawTerm, key, exact, lang, contextNote);
   }
 
   // Dynamic match for GanZhi Notice phrases (e.g., "子午六沖", "甲己合化土", "歲運並臨（...）")
@@ -585,55 +611,46 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
   for (const [re, targetKey] of relationMatchers) {
     if (re.test(rawTerm)) {
       const entry = CORE_GLOSSARY[targetKey];
-      return {
-        title: rawTerm,
-        category: adaptZh(entry.category, lang),
-        summary: adaptZh(entry.summary, lang),
-        classicalSource: adaptZh(entry.source, lang),
-        classicalQuote: entry.quote ? adaptZh(entry.quote, lang) : undefined,
-        formula: entry.formula ? adaptZh(entry.formula, lang) : undefined,
-        contextNote,
-      };
+      return buildCoreTermExplanation(rawTerm, targetKey, entry, lang, contextNote);
     }
   }
 
-  // Dynamic match for 30 NaYin (convert TW chars back to simplified key lookup)
-  const naYinKey = rawTerm
-    .replace(/頭/g, '头')
-    .replace(/劍/g, '剑')
-    .replace(/鋒/g, '锋')
-    .replace(/澗/g, '涧')
-    .replace(/長/g, '长')
-    .replace(/楊/g, '杨')
-    .replace(/爐/g, '炉')
-    .replace(/燈/g, '灯')
-    .replace(/靂/g, '雳')
-    .replace(/驛/g, '驿')
-    .replace(/蠟/g, '蜡')
-    .replace(/釵/g, '钗')
-    .replace(/釧/g, '钏');
+  // Dynamic match for 30 NaYin (convert TW/JP chars back to normalized key lookup)
+  const normNaYin = (s: string) =>
+    s
+      .replace(/頭/g, '头')
+      .replace(/劍|剣/g, '剑')
+      .replace(/鋒/g, '锋')
+      .replace(/澗/g, '涧')
+      .replace(/長/g, '长')
+      .replace(/楊/g, '杨')
+      .replace(/爐|炉/g, '炉')
+      .replace(/燈|灯/g, '灯')
+      .replace(/靂/g, '雳')
+      .replace(/驛|駅/g, '驿')
+      .replace(/蠟|蝋/g, '蜡')
+      .replace(/釵/g, '钗')
+      .replace(/釧/g, '钏')
+      .replace(/溪|渓/g, '溪');
+
+  const naYinKey = normNaYin(rawTerm);
 
   // Match against NAYIN_DESC (keys are traditional except 钗钏金)
   const naYinFoundKey = Object.keys(NAYIN_DESC).find(
-    (k) =>
-      k === rawTerm ||
-      k
-        .replace(/頭/g, '头')
-        .replace(/劍/g, '剑')
-        .replace(/鋒/g, '锋')
-        .replace(/澗/g, '涧')
-        .replace(/長/g, '长')
-        .replace(/楊/g, '杨')
-        .replace(/爐/g, '炉')
-        .replace(/燈/g, '灯')
-        .replace(/靂/g, '雳')
-        .replace(/驛/g, '驿')
-        .replace(/蠟/g, '蜡')
-        .replace(/釵/g, '钗')
-        .replace(/釧/g, '钏') === naYinKey
+    (k) => k === rawTerm || normNaYin(k) === naYinKey
   );
 
   if (naYinFoundKey) {
+    if (lang === 'ja-JP') {
+      return {
+        title: rawTerm,
+        category: '六十甲子納音',
+        summary: NAYIN_DESC_JA[naYinFoundKey] || NAYIN_DESC[naYinFoundKey],
+        classicalSource: '『三命通会・論六十甲子納音』',
+        classicalQuote: '「納音は自然万象に象を取り、気質の趣と五行の性情を補助的に観る。」',
+        contextNote,
+      };
+    }
     return {
       title: rawTerm,
       category: adaptZh('六十甲子納音', lang),
@@ -647,6 +664,16 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
   // Graceful fallback for XunKong values (e.g. "申酉", "午未")
   if (/^[子丑寅卯辰巳午未申酉戌亥]{2}$/.test(rawTerm)) {
     const entry = CORE_GLOSSARY['空亡'];
+    if (lang === 'ja-JP') {
+      return {
+        title: `${rawTerm}（空亡）`,
+        category: '旬空（空亡）詳解',
+        summary: `この柱が属する甲子旬では「${rawTerm}」の二支が空亡となります。命式や大運・年運に「${rawTerm[0]}」または「${rawTerm[1]}」が現れる領域は、物質面より精神性・直感の働きが強まりやすく、六冲や合の巡る年に空が解けて現実化します。`,
+        classicalSource: BAZI_GLOSSARY_JA['空亡'].source,
+        classicalQuote: BAZI_GLOSSARY_JA['空亡'].quote,
+        contextNote,
+      };
+    }
     return {
       title: `${rawTerm}（${adaptZh('空亡', lang)}）`,
       category: adaptZh('旬空詳解', lang),
@@ -736,12 +763,26 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
     };
     return {
       title: loc.name,
-      category: adaptZh(`120 神煞 · ${catName}`, lang),
+      category:
+        lang === 'ja-JP'
+          ? `120 神煞 · ${SHENSHA_CAT_JA[ssMeta.category] || '伝統神煞'}`
+          : adaptZh(`120 神煞 · ${catName}`, lang),
       summary: loc.summary,
       classicalSource: loc.source,
       formula: loc.formula,
       contextNote,
       spiritId: spiritLinkMap[ssMeta.id],
+    };
+  }
+
+  if (lang === 'ja-JP') {
+    return {
+      title: rawTerm,
+      category: '四柱推命用語',
+      summary:
+        '伝統的な四柱推命（子平八字）の専門用語です。命式全体の五行バランスや大運・年運の流れと併せて総合的に読み解くのが基本です。',
+      classicalSource: '『三命通会』・『子平真詮』',
+      contextNote,
     };
   }
 

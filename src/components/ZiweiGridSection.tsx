@@ -202,7 +202,12 @@ export function ZiweiGridSection({
   const pTri1 = getAnchor(tri1Idx);
   const pTri2 = getAnchor(tri2Idx);
 
-  const siHuaLabels = resolvedLang === 'zh-CN' ? ['禄', '权', '科', '忌'] : ['祿', '權', '科', '忌'];
+  const siHuaLabels =
+    resolvedLang === 'ja-JP'
+      ? ['禄', '権', '科', '忌']
+      : resolvedLang === 'zh-CN'
+        ? ['禄', '权', '科', '忌']
+        : ['祿', '權', '科', '忌'];
   const activeLayerMutagens =
     layer === 'decadal'
       ? ziwei.decadalMutagens
@@ -585,7 +590,10 @@ export function ZiweiGridSection({
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedIdx(palace.index);
-                          openTerm('身宮', `${palaceContext}為後天身宮`);
+                          openTerm(
+                            '身宮',
+                            resolvedLang === 'ja-JP' ? `${palaceContext}は後天の身宮` : `${palaceContext}為後天身宮`
+                          );
                         }}
                         className="text-[9px] px-1 py-0.2 rounded-[3px] bg-[#B25749]/12 text-[#B25749] font-serif leading-tight hover:bg-[#B25749]/20 cursor-pointer"
                       >
@@ -598,7 +606,10 @@ export function ZiweiGridSection({
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedIdx(palace.index);
-                          openTerm('來因宮', `${palaceContext}為生年來因宮`);
+                          openTerm(
+                            '來因宮',
+                            resolvedLang === 'ja-JP' ? `${palaceContext}は生年来因宮` : `${palaceContext}為生年來因宮`
+                          );
                         }}
                         className="text-[9px] px-1 py-0.2 rounded-[3px] bg-[#8C7A62]/14 text-[#7A6244] font-serif leading-tight hover:bg-[#8C7A62]/25 cursor-pointer"
                       >
@@ -710,14 +721,24 @@ export function ZiweiGridSection({
               <span>
                 <button
                   type="button"
-                  onClick={() => openTerm('命主', `本盤命主星為「${ziwei.soul}」`)}
+                  onClick={() =>
+                    openTerm(
+                      '命主',
+                      resolvedLang === 'ja-JP' ? `本盤の命主星は「${ziwei.soul}」` : `本盤命主星為「${ziwei.soul}」`
+                    )
+                  }
                   className="hover:text-[#B25749] cursor-pointer"
                 >
                   {t.ziwei.soulMaster}
                 </button>{' '}
                 <button
                   type="button"
-                  onClick={() => openTerm(ziwei.soul, `本盤命主星 · 依命宮地支起星`)}
+                  onClick={() =>
+                    openTerm(
+                      ziwei.soul,
+                      resolvedLang === 'ja-JP' ? '本盤の命主星 · 命宮の地支より起星' : `本盤命主星 · 依命宮地支起星`
+                    )
+                  }
                   className="font-medium text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
                 >
                   {ziwei.soul}
@@ -727,14 +748,24 @@ export function ZiweiGridSection({
               <span>
                 <button
                   type="button"
-                  onClick={() => openTerm('身主', `本盤身主星為「${ziwei.body}」`)}
+                  onClick={() =>
+                    openTerm(
+                      '身主',
+                      resolvedLang === 'ja-JP' ? `本盤の身主星は「${ziwei.body}」` : `本盤身主星為「${ziwei.body}」`
+                    )
+                  }
                   className="hover:text-[#B25749] cursor-pointer"
                 >
                   {t.ziwei.bodyMaster}
                 </button>{' '}
                 <button
                   type="button"
-                  onClick={() => openTerm(ziwei.body, `本盤身主星 · 依生年地支起星`)}
+                  onClick={() =>
+                    openTerm(
+                      ziwei.body,
+                      resolvedLang === 'ja-JP' ? '本盤の身主星 · 生年の地支より起星' : `本盤身主星 · 依生年地支起星`
+                    )
+                  }
                   className="font-medium text-[#1E1D1B] hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
                 >
                   {ziwei.body}
@@ -755,7 +786,9 @@ export function ZiweiGridSection({
                 onClick={() =>
                   openTerm(
                     '三方四正',
-                    `當前立極：${activePalace.name} · 對宮${oppPalace.name} · 三合${ziwei.palaces[tri1Idx].name}/${ziwei.palaces[tri2Idx].name}`
+                    resolvedLang === 'ja-JP'
+                      ? `現在の基準宮：${activePalace.name} · 対宮 ${oppPalace.name} · 三合 ${ziwei.palaces[tri1Idx].name}/${ziwei.palaces[tri2Idx].name}`
+                      : `當前立極：${activePalace.name} · 對宮${oppPalace.name} · 三合${ziwei.palaces[tri1Idx].name}/${ziwei.palaces[tri2Idx].name}`
                   )
                 }
                 className="text-[10px] sm:text-[11px] text-[#B25749] hover:text-[#8E3F33] font-medium underline decoration-dotted underline-offset-2 cursor-pointer"
@@ -789,7 +822,14 @@ export function ZiweiGridSection({
             {activePalace.isBodyPalace && (
               <button
                 type="button"
-                onClick={() => openTerm('身宮', `本盤身宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`)}
+                onClick={() =>
+                  openTerm(
+                    '身宮',
+                    resolvedLang === 'ja-JP'
+                      ? `本盤の身宮は${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`
+                      : `本盤身宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`
+                  )
+                }
                 className="px-2 py-0.5 rounded-md bg-[#B25749]/12 border border-[#B25749]/30 text-[#B25749] text-[11px] font-medium hover:bg-[#B25749]/20 cursor-pointer"
               >
                 {t.ziwei.bodyPalace}
@@ -799,7 +839,14 @@ export function ZiweiGridSection({
             {activePalace.isOriginalPalace && (
               <button
                 type="button"
-                onClick={() => openTerm('來因宮', `本盤生年來因宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`)}
+                onClick={() =>
+                  openTerm(
+                    '來因宮',
+                    resolvedLang === 'ja-JP'
+                      ? `本盤の生年来因宮は${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`
+                      : `本盤生年來因宮落於${activePalace.name}（${activePalace.heavenlyStem}${activePalace.earthlyBranch}）`
+                  )
+                }
                 className="px-2 py-0.5 rounded-md bg-[#8C7A62]/14 border border-[#8C7A62]/30 text-[#6F583D] text-[11px] font-medium hover:bg-[#8C7A62]/24 cursor-pointer"
               >
                 {ui.originFull}
@@ -829,7 +876,14 @@ export function ZiweiGridSection({
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <button
               type="button"
-              onClick={() => openTerm('三方四正', `以${activePalace.name}立極之三方四正`)}
+              onClick={() =>
+                openTerm(
+                  '三方四正',
+                  resolvedLang === 'ja-JP'
+                    ? `${activePalace.name}を基準とした三方四正`
+                    : `以${activePalace.name}立極之三方四正`
+                )
+              }
               className="text-[#8C7A62] hover:text-[#B25749] cursor-pointer"
             >
               {t.ziwei.sanFangHint}：
@@ -885,7 +939,14 @@ export function ZiweiGridSection({
                     {s.brightness && (
                       <button
                         type="button"
-                        onClick={() => openTerm(s.brightness!, `${s.name}落${activePalace.name} · ${s.brightness}`)}
+                        onClick={() =>
+                          openTerm(
+                            s.brightness!,
+                            resolvedLang === 'ja-JP'
+                              ? `${s.name}（${activePalace.name}） · 輝度「${s.brightness}」`
+                              : `${s.name}落${activePalace.name} · ${s.brightness}`
+                          )
+                        }
                         className="text-[10px] text-[#8C847A] hover:text-[#B25749] cursor-pointer"
                       >
                         [{s.brightness}]
@@ -894,7 +955,14 @@ export function ZiweiGridSection({
                     {s.mutagen && (
                       <button
                         type="button"
-                        onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${activePalace.name}`)}
+                        onClick={() =>
+                          openTerm(
+                            `化${s.mutagen}`,
+                            resolvedLang === 'ja-JP'
+                              ? `${s.name}化${s.mutagen} · ${activePalace.name}`
+                              : `${s.name}化${s.mutagen} · 落${activePalace.name}`
+                          )
+                        }
                         className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
                       >
                         化{s.mutagen}
@@ -907,7 +975,14 @@ export function ZiweiGridSection({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => openTerm('空宮借星', `${activePalace.name}無主星，借對宮${oppPalace.name}主星合參`)}
+                  onClick={() =>
+                    openTerm(
+                      '空宮借星',
+                      resolvedLang === 'ja-JP'
+                        ? `${activePalace.name}は空宮のため、対宮の${oppPalace.name}の主星を借りて合参`
+                        : `${activePalace.name}無主星，借對宮${oppPalace.name}主星合參`
+                    )
+                  }
                   className="px-2 py-1 rounded-lg bg-[#FCFBF8] border border-dashed border-[#CFC7BA] text-[#7A6A55] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
                 >
                   {ui.borrowedPrefix}
@@ -918,7 +993,14 @@ export function ZiweiGridSection({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => openTerm(s.name, `對宮${oppPalace.name}借入${activePalace.name}合參`)}
+                    onClick={() =>
+                      openTerm(
+                        s.name,
+                        resolvedLang === 'ja-JP'
+                          ? `対宮の${oppPalace.name}より${activePalace.name}へ借星合参`
+                          : `對宮${oppPalace.name}借入${activePalace.name}合參`
+                      )
+                    }
                     className="px-2 py-1 rounded-lg bg-[#FCFBF8]/70 border border-[#E5DFD5] font-serif text-[#4A463F] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
                   >
                     {s.name}
@@ -960,7 +1042,14 @@ export function ZiweiGridSection({
                     {s.brightness && (
                       <button
                         type="button"
-                        onClick={() => openTerm(s.brightness!, `${s.name}落${activePalace.name} · ${s.brightness}`)}
+                        onClick={() =>
+                          openTerm(
+                            s.brightness!,
+                            resolvedLang === 'ja-JP'
+                              ? `${s.name}（${activePalace.name}） · 輝度「${s.brightness}」`
+                              : `${s.name}落${activePalace.name} · ${s.brightness}`
+                          )
+                        }
                         className="text-[10px] text-[#9A9389] hover:text-[#B25749] cursor-pointer"
                       >
                         [{s.brightness}]
@@ -969,7 +1058,14 @@ export function ZiweiGridSection({
                     {s.mutagen && (
                       <button
                         type="button"
-                        onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${activePalace.name}`)}
+                        onClick={() =>
+                          openTerm(
+                            `化${s.mutagen}`,
+                            resolvedLang === 'ja-JP'
+                              ? `${s.name}化${s.mutagen} · ${activePalace.name}`
+                              : `${s.name}化${s.mutagen} · 落${activePalace.name}`
+                          )
+                        }
                         className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
                       >
                         化{s.mutagen}

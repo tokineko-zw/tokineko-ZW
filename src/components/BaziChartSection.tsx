@@ -869,7 +869,10 @@ export function BaziChartSection({
                               key={i}
                               type="button"
                               onClick={() =>
-                                openTerm(h.tenGod, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · 藏干 ${h.gan}（${h.tenGod}）`)
+                                openTerm(
+                                  h.tenGod,
+                                  `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${lang === 'ja-JP' ? '蔵干' : lang === 'zh-CN' ? '藏干' : '藏干'} ${h.gan}（${h.tenGod}）`
+                                )
                               }
                               className="text-[11px] whitespace-nowrap cursor-pointer hover:text-[#B25749] transition-colors"
                             >
@@ -1697,7 +1700,7 @@ export function BaziChartSection({
                           : lang === 'zh-CN'
                             ? '落柱位置'
                             : '落柱位置'
-                      }：${item.pillars.join(' · ')}${isStacked ? `（共 ${item.count} 重）` : ''}`
+                      }：${item.pillars.join(' · ')}${isStacked ? (lang === 'ja-JP' ? `（計 ${item.count} 重）` : `（共 ${item.count} 重）`) : ''}`
                     )
                   }
                   className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer group ${

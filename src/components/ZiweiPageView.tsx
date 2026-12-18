@@ -401,14 +401,14 @@ export function ZiweiPageView({
           <div className="text-[11px] font-mono tabular-nums text-[#7C756A] whitespace-nowrap flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => openTerm('命主', `本盤命主星：${chart.ziwei.soul}`)}
+              onClick={() => openTerm('命主', lang === 'ja-JP' ? `本盤の命主星：${chart.ziwei.soul}` : `本盤命主星：${chart.ziwei.soul}`)}
               className="hover:text-[#B25749] cursor-pointer"
             >
               {t.ziwei.soulMaster}
             </button>
             <button
               type="button"
-              onClick={() => openTerm(chart.ziwei.soul, '本盤命主星')}
+              onClick={() => openTerm(chart.ziwei.soul, lang === 'ja-JP' ? '本盤の命主星' : '本盤命主星')}
               className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
             >
               {chart.ziwei.soul}
@@ -416,14 +416,14 @@ export function ZiweiPageView({
             <span aria-hidden="true">·</span>
             <button
               type="button"
-              onClick={() => openTerm('身主', `本盤身主星：${chart.ziwei.body}`)}
+              onClick={() => openTerm('身主', lang === 'ja-JP' ? `本盤の身主星：${chart.ziwei.body}` : `本盤身主星：${chart.ziwei.body}`)}
               className="hover:text-[#B25749] cursor-pointer"
             >
               {t.ziwei.bodyMaster}
             </button>
             <button
               type="button"
-              onClick={() => openTerm(chart.ziwei.body, '本盤身主星')}
+              onClick={() => openTerm(chart.ziwei.body, lang === 'ja-JP' ? '本盤の身主星' : '本盤身主星')}
               className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
             >
               {chart.ziwei.body}
@@ -439,7 +439,7 @@ export function ZiweiPageView({
               const color =
                 item.mutagen.includes('祿') || item.mutagen.includes('禄')
                   ? 'text-[#2E7D5B]'
-                  : item.mutagen.includes('權') || item.mutagen.includes('权')
+                  : item.mutagen.includes('權') || item.mutagen.includes('权') || item.mutagen.includes('権')
                     ? 'text-[#9E6A32]'
                     : item.mutagen.includes('科')
                       ? 'text-[#2A6496]'
@@ -448,21 +448,42 @@ export function ZiweiPageView({
                 <span key={`${item.star}-${idx}`} className="inline-flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => openTerm(`化${item.mutagen}`, `生年${item.star}化${item.mutagen} · 落${item.palaceName}（${item.branch}）`)}
+                    onClick={() =>
+                      openTerm(
+                        `化${item.mutagen}`,
+                        lang === 'ja-JP'
+                          ? `生年 ${item.star}化${item.mutagen} · ${item.palaceName}（${item.branch}）`
+                          : `生年${item.star}化${item.mutagen} · 落${item.palaceName}（${item.branch}）`
+                      )
+                    }
                     className={`font-serif font-semibold hover:underline decoration-dotted underline-offset-2 cursor-pointer ${color}`}
                   >
                     化{item.mutagen}
                   </button>
                   <button
                     type="button"
-                    onClick={() => openTerm(item.star, `生年化${item.mutagen} · 落${item.palaceName}（${item.branch}）`)}
+                    onClick={() =>
+                      openTerm(
+                        item.star,
+                        lang === 'ja-JP'
+                          ? `生年 化${item.mutagen} · ${item.palaceName}（${item.branch}）`
+                          : `生年化${item.mutagen} · 落${item.palaceName}（${item.branch}）`
+                      )
+                    }
                     className="text-[#1E1D1B] font-medium hover:text-[#B25749] underline decoration-dotted underline-offset-2 cursor-pointer"
                   >
                     {item.star}
                   </button>
                   <button
                     type="button"
-                    onClick={() => openTerm(item.palaceName, `${item.palaceName}（${item.branch}）見${item.star}化${item.mutagen}`)}
+                    onClick={() =>
+                      openTerm(
+                        item.palaceName,
+                        lang === 'ja-JP'
+                          ? `${item.palaceName}（${item.branch}） · ${item.star}化${item.mutagen}`
+                          : `${item.palaceName}（${item.branch}）見${item.star}化${item.mutagen}`
+                      )
+                    }
                     className="text-[#8C847A] hover:text-[#B25749] font-mono text-[11px] cursor-pointer"
                   >
                     ({item.palaceName} · {item.branch})
@@ -521,7 +542,7 @@ export function ZiweiPageView({
                       {p.isBodyPalace && (
                         <button
                           type="button"
-                          onClick={() => openTerm('身宮', `本盤身宮落於${p.name}`)}
+                          onClick={() => openTerm('身宮', lang === 'ja-JP' ? `本盤の身宮は${p.name}` : `本盤身宮落於${p.name}`)}
                           className="text-[#B25749] hover:underline cursor-pointer"
                         >
                           · {t.ziwei.bodyPalace}
@@ -530,7 +551,7 @@ export function ZiweiPageView({
                       {p.isOriginalPalace && (
                         <button
                           type="button"
-                          onClick={() => openTerm('來因宮', `本盤生年來因宮落於${p.name}`)}
+                          onClick={() => openTerm('來因宮', lang === 'ja-JP' ? `本盤の生年来因宮は${p.name}` : `本盤生年來因宮落於${p.name}`)}
                           className="text-[#7A6244] hover:underline cursor-pointer"
                         >
                           · {ui.originLabel}
@@ -569,7 +590,14 @@ export function ZiweiPageView({
                         {s.brightness && (
                           <button
                             type="button"
-                            onClick={() => openTerm(s.brightness!, `${s.name}落${p.name} · ${s.brightness}`)}
+                            onClick={() =>
+                              openTerm(
+                                s.brightness!,
+                                lang === 'ja-JP'
+                                  ? `${s.name}（${p.name}） · 輝度「${s.brightness}」`
+                                  : `${s.name}落${p.name} · ${s.brightness}`
+                              )
+                            }
                             className="text-[10px] text-[#8C847A] hover:text-[#B25749] cursor-pointer"
                           >
                             ({s.brightness})
@@ -578,7 +606,14 @@ export function ZiweiPageView({
                         {s.mutagen && (
                           <button
                             type="button"
-                            onClick={() => openTerm(`化${s.mutagen}`, `${s.name}化${s.mutagen} · 落${p.name}`)}
+                            onClick={() =>
+                              openTerm(
+                                `化${s.mutagen}`,
+                                lang === 'ja-JP'
+                                  ? `${s.name}化${s.mutagen} · ${p.name}`
+                                  : `${s.name}化${s.mutagen} · 落${p.name}`
+                              )
+                            }
                             className={`text-[10px] px-1 rounded-[3px] leading-tight cursor-pointer ${mutagenColor(s.mutagen)}`}
                           >
                             化{s.mutagen}
@@ -590,7 +625,16 @@ export function ZiweiPageView({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => openTerm('空宮借星', p && oppPalace ? `${p.name}借對宮${oppPalace.name}主星` : undefined)}
+                        onClick={() =>
+                          openTerm(
+                            '空宮借星',
+                            p && oppPalace
+                              ? lang === 'ja-JP'
+                                ? `${p.name}は対宮の${oppPalace.name}の主星を借星`
+                                : `${p.name}借對宮${oppPalace.name}主星`
+                              : undefined
+                          )
+                        }
                         className="px-2 py-0.5 rounded-md bg-[#FCFBF8] border border-dashed border-[#CFC7BA] text-[#7A6A55] hover:border-[#B25749] hover:text-[#B25749] cursor-pointer"
                       >
                         {t.ziwei.emptyPalace}
@@ -599,7 +643,14 @@ export function ZiweiPageView({
                         <button
                           key={si}
                           type="button"
-                          onClick={() => openTerm(s.name, `對宮${oppPalace.name}借入${p?.name || ''}合參`)}
+                          onClick={() =>
+                            openTerm(
+                              s.name,
+                              lang === 'ja-JP'
+                                ? `対宮の${oppPalace.name}より${p?.name || ''}へ借星合参`
+                                : `對宮${oppPalace.name}借入${p?.name || ''}合參`
+                            )
+                          }
                           className="px-2 py-0.5 rounded-md bg-[#FCFBF8]/70 border border-[#E5DFD5] text-[#5C564E] hover:text-[#B25749] cursor-pointer"
                         >
                           {s.name}
