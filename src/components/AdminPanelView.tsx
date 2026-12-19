@@ -200,11 +200,12 @@ export function AdminPanelView({
     verifyConfigured: boolean;
     pushConfigured: boolean;
     tongjiConfigured: boolean;
+    site?: string;
     sitemapUrl: string;
     cnArticleCount: number;
   } | null>(null);
   const [baiduPushing, setBaiduPushing] = useState(false);
-  const [baiduPushResult, setBaiduPushResult] = useState<string>('');
+  const [baiduPushResult, setBaiduPushResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const loadMembers = async (activeToken: string) => {
     setLoadingMembers(true);
@@ -1216,22 +1217,87 @@ export function AdminPanelView({
                           /sitemap-baidu.xml
                         </a>
                       </div>
-                      <div className="text-[11px] text-[#5C5346]">
-                        站長驗證：{baiduStatus?.verifyConfigured ? '✅ 已配置' : '未配置 (BAIDU_SITE_VERIFICATION)'} ·
-                        主動推送：{baiduStatus?.pushConfigured ? '✅ 已配置' : '未配置 (BAIDU_PUSH_TOKEN)'}
+                      <div className="text-[11px] text-[#5C5346] space-y-0.5">
+                        <div>
+                          站長驗證：{baiduStatus?.verifyConfigured ? '✅ 已配置' : '未配置 (BAIDU_SITE_VERIFICATION)'} ·
+                          主動推送：{baiduStatus?.pushConfigured ? '✅ 已配置' : '未配置 (BAIDU_PUSH_TOKEN)'}
+                        </div>
+                        {baiduStatus?.site && (
+                          <div className="font-mono text-[10px] text-[#7A6F61]">
+                            推送站點：{baiduStatus.site}（須與百度站長平台登記的協議與域名完全一致）
+                          </div>
+                        )}
                       </div>
-                      <div className="flex items-center gap-2 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
                         <button
                           type="button"
                           disabled={baiduPushing || !baiduStatus?.pushConfigured}
                           onClick={async () => {
                             if (!token) return;
                             setBaiduPushing(true);
-                            setBaiduPushResult('');
+                            setBaiduPushResult(null);
                             try {
                               const r = await fetch('/api/admin/seo/baidu-push', {
                                 method: 'POST',
-                                headers: { Authorization: `Bearer ${token}` },
+                                headers: {
+                                  Authorization: `Bearer ${token}`,
+                                  'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({}),
+                              });
+                              const d = (await r.json()) as {
+                                ok?: boolean;
+                                success?: number;
+                                remain?: number;
+                                notSameSite?: string[];
+                                quotaFallbackUsed?: boolean;
+                                error?: string;
+                              };
+                              if (d.ok) {
+                                const extras = [
+                                  d.quotaFallbackUsed ? '已自動切換優先前 10 條' : '',
+                                  d.notSameSite?.length ? `略過非同站 ${d.notSameSite.length} 條` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ');
+                                setBaiduPushResult({
+                                  ok: (d.success ?? 0) > 0,
+                                  text: `推送成功 ${d.success ?? 0} 條（今日剩餘配額 ${d.remain ?? '-'}）${extras ? ` · ${extras}` : ''}`,
+                                });
+                              } else {
+                                setBaiduPushResult({
+                                  ok: false,
+                                  text: `推送失敗：${d.error || `HTTP ${r.status}`}`,
+                                });
+                              }
+                            } catch (e) {
+                              setBaiduPushResult({
+                                ok: false,
+                                text: `請求異常：${e instanceof Error ? e.message : '網路錯誤'}`,
+                              });
+                            } finally {
+                              setBaiduPushing(false);
+                            }
+                          }}
+                          className="h-8 px-3 rounded-lg bg-[#1E1D1B] hover:bg-[#B25749] disabled:opacity-45 text-[#FCFBF8] text-[11px] font-medium cursor-pointer"
+                        >
+                          {baiduPushing ? '推送中…' : '一鍵向百度推送全站 URL'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={baiduPushing || !baiduStatus?.pushConfigured}
+                          onClick={async () => {
+                            if (!token) return;
+                            setBaiduPushing(true);
+                            setBaiduPushResult(null);
+                            try {
+                              const r = await fetch('/api/admin/seo/baidu-push', {
+                                method: 'POST',
+                                headers: {
+                                  Authorization: `Bearer ${token}`,
+                                  'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({ limit: 10 }),
                               });
                               const d = (await r.json()) as {
                                 ok?: boolean;
@@ -1241,19 +1307,36 @@ export function AdminPanelView({
                               };
                               setBaiduPushResult(
                                 d.ok
-                                  ? `推送成功 ${d.success ?? 0} 條（今日剩餘配額 ${d.remain ?? '-'}）`
-                                  : `推送失敗：${d.error || '請檢查 Token'}`
+                                  ? {
+                                      ok: (d.success ?? 0) > 0,
+                                      text: `精選前 10 條推送成功 ${d.success ?? 0} 條（今日剩餘配額 ${d.remain ?? '-'}）`,
+                                    }
+                                  : {
+                                      ok: false,
+                                      text: `推送失敗：${d.error || `HTTP ${r.status}`}`,
+                                    }
                               );
+                            } catch (e) {
+                              setBaiduPushResult({
+                                ok: false,
+                                text: `請求異常：${e instanceof Error ? e.message : '網路錯誤'}`,
+                              });
                             } finally {
                               setBaiduPushing(false);
                             }
                           }}
-                          className="h-8 px-3 rounded-lg bg-[#1E1D1B] hover:bg-[#B25749] disabled:opacity-45 text-[#FCFBF8] text-[11px] font-medium cursor-pointer"
+                          className="h-8 px-3 rounded-lg bg-[#FCFBF8] border border-[#D8CFC0] hover:border-[#B25749] disabled:opacity-45 text-[#1E1D1B] text-[11px] font-medium cursor-pointer"
                         >
-                          {baiduPushing ? '推送中…' : '一鍵向百度推送全站 URL'}
+                          僅推核心前 10 條（新站配額）
                         </button>
                         {baiduPushResult && (
-                          <span className="text-[11px] text-[#2E6B49]">{baiduPushResult}</span>
+                          <div
+                            className={`w-full text-[11px] leading-relaxed ${
+                              baiduPushResult.ok ? 'text-[#2E6B49]' : 'text-[#B25749]'
+                            }`}
+                          >
+                            {baiduPushResult.text}
+                          </div>
                         )}
                       </div>
                     </div>

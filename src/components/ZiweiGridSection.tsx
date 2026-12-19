@@ -410,14 +410,14 @@ export function ZiweiGridSection({
                 }
               }}
               style={{ gridColumn: pos.col, gridRow: pos.row }}
-              className={`relative text-left p-1.5 sm:p-2.5 min-h-[116px] sm:min-h-[144px] border border-[#E5DFD5] flex flex-col justify-between transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#B25749] ${
+              className={`relative text-left p-1.5 sm:p-2.5 min-h-[116px] sm:min-h-[144px] border border-[#DFD4BE] flex flex-col justify-between transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D9483B] ${
                 isActive
-                  ? 'bg-[#B25749]/9 border-[#B25749]/75 z-10'
+                  ? 'bg-[#FDF1EC] border-[#D9483B] ring-1 ring-inset ring-[#D9483B]/70 z-10'
                   : isRelated
-                    ? 'bg-[#6B8874]/8'
+                    ? 'bg-[#EFF5F1]'
                     : isCurrentLayerLife
-                      ? 'bg-[#4E6174]/7'
-                      : 'bg-[#FCFBF8] hover:bg-[#F6F3EC]/80'
+                      ? 'bg-[#EEF2F7]'
+                      : 'bg-[#FAF6EE] hover:bg-[#F3EDE0]'
               }`}
             >
               {/* Stars Top Section */}

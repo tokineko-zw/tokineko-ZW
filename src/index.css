@@ -138,122 +138,122 @@
  * - Preserves /admin and @media print untouched.
  */
 @media screen {
-  .ziwei-theme [class*="bg-[#FCFBF8]"],
-  .ziwei-theme [class*="bg-[#FBF9F4]"],
-  .ziwei-theme [class*="bg-[#FDF9F4]"] {
+  .ziwei-theme [class~="bg-[#FCFBF8]"],
+  .ziwei-theme [class~="bg-[#FBF9F4]"],
+  .ziwei-theme [class~="bg-[#FDF9F4]"] {
     background-color: #FAF6EE;
     color: #1A0F33;
   }
 
-  .ziwei-theme [class*="bg-[#F6F3EC]"],
-  .ziwei-theme [class*="bg-[#F8F5EE]"],
-  .ziwei-theme [class*="bg-[#FAF8F2]"],
-  .ziwei-theme [class*="bg-[#FAF4EA]"],
-  .ziwei-theme [class*="bg-[#F3EFE6]"],
-  .ziwei-theme [class*="bg-[#F4EFE4]"],
-  .ziwei-theme [class*="bg-[#EDE8DF]"],
-  .ziwei-theme [class*="bg-[#ECE7DE]"],
-  .ziwei-theme [class*="bg-[#EAE4D9]"],
-  .ziwei-theme [class*="bg-[#F3EFF6]"],
-  .ziwei-theme [class*="bg-[#F5F1F8]"] {
+  .ziwei-theme [class~="bg-[#F6F3EC]"],
+  .ziwei-theme [class~="bg-[#F8F5EE]"],
+  .ziwei-theme [class~="bg-[#FAF8F2]"],
+  .ziwei-theme [class~="bg-[#FAF4EA]"],
+  .ziwei-theme [class~="bg-[#F3EFE6]"],
+  .ziwei-theme [class~="bg-[#F4EFE4]"],
+  .ziwei-theme [class~="bg-[#EDE8DF]"],
+  .ziwei-theme [class~="bg-[#ECE7DE]"],
+  .ziwei-theme [class~="bg-[#EAE4D9]"],
+  .ziwei-theme [class~="bg-[#F3EFF6]"],
+  .ziwei-theme [class~="bg-[#F5F1F8]"] {
     background-color: #F1ECE1;
   }
 
-  .ziwei-theme [class*="bg-[#FAF2EE]"],
-  .ziwei-theme [class*="bg-[#FDECE9]"] {
+  .ziwei-theme [class~="bg-[#FAF2EE]"],
+  .ziwei-theme [class~="bg-[#FDECE9]"] {
     background-color: #FBF0EC;
   }
 
-  .ziwei-theme [class*="border-[#DFD9CE]"],
-  .ziwei-theme [class*="border-[#DFD9E3]"],
-  .ziwei-theme [class*="border-[#DDD4E3]"],
-  .ziwei-theme [class*="border-[#DDD5C7]"],
-  .ziwei-theme [class*="border-[#DDD6CA]"],
-  .ziwei-theme [class*="border-[#D8CFC0]"],
-  .ziwei-theme [class*="border-[#D8CFC3]"],
-  .ziwei-theme [class*="border-[#CFC7BA]"],
-  .ziwei-theme [class*="border-[#E5DFD5]"],
-  .ziwei-theme [class*="border-[#E8E2D7]"],
-  .ziwei-theme [class*="border-[#EDE8DF]"],
-  .ziwei-theme [class*="border-[#EAE3EF]"],
-  .ziwei-theme [class*="border-[#EAE4EE]"],
-  .ziwei-theme [class*="border-[#E2DACD]"],
-  .ziwei-theme [class*="border-[#E5D4BA]"],
-  .ziwei-theme [class*="border-[#D4CADB]"] {
+  .ziwei-theme [class~="border-[#DFD9CE]"],
+  .ziwei-theme [class~="border-[#DFD9E3]"],
+  .ziwei-theme [class~="border-[#DDD4E3]"],
+  .ziwei-theme [class~="border-[#DDD5C7]"],
+  .ziwei-theme [class~="border-[#DDD6CA]"],
+  .ziwei-theme [class~="border-[#D8CFC0]"],
+  .ziwei-theme [class~="border-[#D8CFC3]"],
+  .ziwei-theme [class~="border-[#CFC7BA]"],
+  .ziwei-theme [class~="border-[#E5DFD5]"],
+  .ziwei-theme [class~="border-[#E8E2D7]"],
+  .ziwei-theme [class~="border-[#EDE8DF]"],
+  .ziwei-theme [class~="border-[#EAE3EF]"],
+  .ziwei-theme [class~="border-[#EAE4EE]"],
+  .ziwei-theme [class~="border-[#E2DACD]"],
+  .ziwei-theme [class~="border-[#E5D4BA]"],
+  .ziwei-theme [class~="border-[#D4CADB]"] {
     border-color: #DFD4BE;
   }
 
-  .ziwei-theme [class*="border-[#DFC5BD]"],
-  .ziwei-theme [class*="border-[#E5CFC9]"] {
+  .ziwei-theme [class~="border-[#DFC5BD]"],
+  .ziwei-theme [class~="border-[#E5CFC9]"] {
     border-color: #E7B8B0;
   }
 
-  .ziwei-theme [class*="divide-[#EDE8DF]"] > :not(:last-child),
-  .ziwei-theme [class*="divide-[#EAE4EE]"] > :not(:last-child),
-  .ziwei-theme [class*="divide-[#DFD9CE]"] > :not(:last-child) {
+  .ziwei-theme [class~="divide-[#EDE8DF]"] > :not(:last-child),
+  .ziwei-theme [class~="divide-[#EAE4EE]"] > :not(:last-child),
+  .ziwei-theme [class~="divide-[#DFD9CE]"] > :not(:last-child) {
     border-color: #DFD4BE;
   }
 
   /* High-Contrast Deep Purple-Ink Typography on Moonlit Warm Jade (WCAG AA ≥ 5.2:1) */
-  .ziwei-theme [class*="text-[#1E1D1B]"],
-  .ziwei-theme [class*="text-[#2B2926]"],
-  .ziwei-theme [class*="text-[#35322D]"] {
+  .ziwei-theme [class~="text-[#1E1D1B]"],
+  .ziwei-theme [class~="text-[#2B2926]"],
+  .ziwei-theme [class~="text-[#35322D]"] {
     color: #1A0F33;
   }
 
-  .ziwei-theme [class*="text-[#3F3C36]"],
-  .ziwei-theme [class*="text-[#4A463F]"],
-  .ziwei-theme [class*="text-[#5C564E]"],
-  .ziwei-theme [class*="text-[#5C574F]"],
-  .ziwei-theme [class*="text-[#5C544B]"],
-  .ziwei-theme [class*="text-[#6A655D]"],
-  .ziwei-theme [class*="text-[#6E685F]"] {
+  .ziwei-theme [class~="text-[#3F3C36]"],
+  .ziwei-theme [class~="text-[#4A463F]"],
+  .ziwei-theme [class~="text-[#5C564E]"],
+  .ziwei-theme [class~="text-[#5C574F]"],
+  .ziwei-theme [class~="text-[#5C544B]"],
+  .ziwei-theme [class~="text-[#6A655D]"],
+  .ziwei-theme [class~="text-[#6E685F]"] {
     color: #4A3E66;
   }
 
-  .ziwei-theme [class*="text-[#7C756A]"],
-  .ziwei-theme [class*="text-[#7A7267]"],
-  .ziwei-theme [class*="text-[#8C847A]"],
-  .ziwei-theme [class*="text-[#8A8277]"],
-  .ziwei-theme [class*="text-[#9A9389]"],
-  .ziwei-theme [class*="text-[#847A8C]"] {
+  .ziwei-theme [class~="text-[#7C756A]"],
+  .ziwei-theme [class~="text-[#7A7267]"],
+  .ziwei-theme [class~="text-[#8C847A]"],
+  .ziwei-theme [class~="text-[#8A8277]"],
+  .ziwei-theme [class~="text-[#9A9389]"],
+  .ziwei-theme [class~="text-[#847A8C]"] {
     color: #635682;
   }
 
   /* Legacy Dark Buttons & Purple Accents -> Ziwei Royal Deep Purple #3B1973 */
-  .ziwei-theme [class*="bg-[#1E1D1B]"],
-  .ziwei-theme [class*="bg-[#463753]"],
-  .ziwei-theme [class*="bg-[#6B645B]"] {
+  .ziwei-theme [class~="bg-[#1E1D1B]"],
+  .ziwei-theme [class~="bg-[#463753]"],
+  .ziwei-theme [class~="bg-[#6B645B]"] {
     background-color: #3B1973;
     color: #FAF7F2;
   }
 
-  .ziwei-theme [class*="text-[#5E4C6C]"],
-  .ziwei-theme [class*="text-[#6B5A78]"],
-  .ziwei-theme [class*="text-[#7A6A87]"] {
+  .ziwei-theme [class~="text-[#5E4C6C]"],
+  .ziwei-theme [class~="text-[#6B5A78]"],
+  .ziwei-theme [class~="text-[#7A6A87]"] {
     color: #3B1973;
   }
 
   /* Legacy Seal & Amber Accents -> Vermilion #D9483B & Amber Earth #B07828 */
-  .ziwei-theme [class*="bg-[#B25749]"],
-  .ziwei-theme [class*="bg-[#C46656]"] {
+  .ziwei-theme [class~="bg-[#B25749]"],
+  .ziwei-theme [class~="bg-[#C46656]"] {
     background-color: #D9483B;
     color: #FFFFFF;
   }
 
-  .ziwei-theme [class*="text-[#B25749]"],
-  .ziwei-theme [class*="text-[#9A3327]"] {
+  .ziwei-theme [class~="text-[#B25749]"],
+  .ziwei-theme [class~="text-[#9A3327]"] {
     color: #D9483B;
   }
 
-  .ziwei-theme [class*="text-[#8C7A62]"],
-  .ziwei-theme [class*="text-[#7A6A55]"] {
+  .ziwei-theme [class~="text-[#8C7A62]"],
+  .ziwei-theme [class~="text-[#7A6A55]"] {
     color: #B07828;
   }
 
   /* Mineral Wood Refinement */
-  .ziwei-theme [class*="text-[#6B8874]"],
-  .ziwei-theme [class*="text-[#2E5E44]"] {
+  .ziwei-theme [class~="text-[#6B8874]"],
+  .ziwei-theme [class~="text-[#2E5E44]"] {
     color: #2D7A58;
   }
 

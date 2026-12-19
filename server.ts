@@ -2464,50 +2464,134 @@ ${itemsXml}
   // ========================
   // Baidu Search Indexing Push Helper (http://data.zz.baidu.com/urls)
   // ========================
+  function resolveBaiduPushSite(baseUrl: string): string {
+    const rawSite = (process.env.BAIDU_PUSH_SITE || '').trim() || (process.env.APP_DOMAIN || '').trim();
+    if (rawSite) {
+      const cleaned = rawSite.replace(/\/+$/, '');
+      if (/^https?:\/\//i.test(cleaned)) return cleaned;
+      return `https://${cleaned}`;
+    }
+    try {
+      return new URL(baseUrl).origin;
+    } catch {
+      return baseUrl.replace(/\/+$/, '');
+    }
+  }
+
   async function pushUrlsToBaidu(baseUrl: string, urls: string[]): Promise<{
     ok: boolean;
     configured: boolean;
+    site?: string;
     pushedCount?: number;
     success?: number;
     remain?: number;
     notSameSite?: string[];
+    notValid?: string[];
+    quotaFallbackUsed?: boolean;
     error?: string;
   }> {
     const token = (process.env.BAIDU_PUSH_TOKEN || '').trim();
+    const siteParam = resolveBaiduPushSite(baseUrl);
     if (!token) {
-      return { ok: false, configured: false, error: 'BAIDU_PUSH_TOKEN not configured' };
+      return { ok: false, configured: false, site: siteParam, error: 'BAIDU_PUSH_TOKEN 未配置，請在 VPS 的 .env 加入後重建容器' };
     }
-    const siteHost = (process.env.APP_DOMAIN || '').trim() || new URL(baseUrl).origin;
-    const siteParam = siteHost.startsWith('http') ? siteHost : `https://${siteHost}`;
-    const endpoint = `http://data.zz.baidu.com/urls?site=${encodeURIComponent(siteParam)}&token=${encodeURIComponent(token)}`;
-    try {
+
+    // Rewrite every URL's origin to strictly match siteParam (prevents Baidu not_same_site errors)
+    const normalizedUrls = Array.from(
+      new Set(
+        urls
+          .map((u) => {
+            try {
+              const parsed = new URL(u);
+              return `${siteParam}${parsed.pathname}${parsed.search}`;
+            } catch {
+              return u.startsWith('/') ? `${siteParam}${u}` : u;
+            }
+          })
+          .filter((u) => /^https?:\/\//i.test(u))
+      )
+    );
+
+    if (normalizedUrls.length === 0) {
+      return { ok: false, configured: true, site: siteParam, error: '沒有可推送的有效 URL' };
+    }
+
+    // Baidu official endpoint expects raw site=https://domain.com (NOT percent-encoded https%3A%2F%2F...)
+    const endpoint = `http://data.zz.baidu.com/urls?site=${siteParam}&token=${encodeURIComponent(token)}`;
+
+    const sendBatch = async (batch: string[]) => {
       const resp = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: urls.join('\n'),
-        signal: AbortSignal.timeout(10000),
+        headers: {
+          'Content-Type': 'text/plain',
+          'User-Agent': 'curl/7.88.1',
+        },
+        body: batch.join('\n'),
+        signal: AbortSignal.timeout(12000),
       });
-      const json = (await resp.json()) as {
+      const rawText = await resp.text();
+      let json: {
         success?: number;
         remain?: number;
         not_same_site?: string[];
+        not_valid?: string[];
         message?: string;
-      };
-      if (!resp.ok) {
-        return { ok: false, configured: true, error: json.message || `HTTP_${resp.status}` };
+        error?: number;
+      } = {};
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        // Baidu occasionally returns non-JSON on gateway/network errors
       }
+      return { resp, rawText, json };
+    };
+
+    try {
+      let batch = normalizedUrls;
+      let quotaFallbackUsed = false;
+      let { resp, rawText, json } = await sendBatch(batch);
+
+      // New sites on Baidu Search Console often have a strict 10 URLs/day quota.
+      // If full-site push hits "over quota", automatically retry with top 10 priority URLs.
+      if (!resp.ok && /over quota/i.test(json.message || rawText) && batch.length > 10) {
+        batch = normalizedUrls.slice(0, 10);
+        quotaFallbackUsed = true;
+        ({ resp, rawText, json } = await sendBatch(batch));
+      }
+
+      if (!resp.ok) {
+        const msg = json.message || rawText.slice(0, 160) || `HTTP_${resp.status}`;
+        const friendlyHint = /site error/i.test(msg)
+          ? `（百度站點域名不符：目前送出 ${siteParam}，請確認與百度站長平台登記的 http/https 與 www 一致，可在 .env 設 BAIDU_PUSH_SITE）`
+          : /token is not valid/i.test(msg)
+            ? '（Token 無效，請核對百度「普通收錄 → API提交」中的 token）'
+            : /over quota/i.test(msg)
+              ? '（今日百度推送配額已用完，新站通常每日限 10 條，請明日再試）'
+              : '';
+        return {
+          ok: false,
+          configured: true,
+          site: siteParam,
+          error: `${msg}${friendlyHint}`,
+        };
+      }
+
       return {
         ok: true,
         configured: true,
-        pushedCount: urls.length,
+        site: siteParam,
+        pushedCount: batch.length,
         success: json.success ?? 0,
         remain: json.remain,
         notSameSite: json.not_same_site,
+        notValid: json.not_valid,
+        quotaFallbackUsed,
       };
     } catch (err) {
       return {
         ok: false,
         configured: true,
+        site: siteParam,
         error: err instanceof Error ? err.message : 'Network error',
       };
     }
@@ -2521,6 +2605,7 @@ ${itemsXml}
       verifyConfigured: Boolean((process.env.BAIDU_SITE_VERIFICATION || '').trim()) || hasStaticBaiduVerifyFile(),
       pushConfigured: Boolean((process.env.BAIDU_PUSH_TOKEN || '').trim()),
       tongjiConfigured: Boolean((process.env.BAIDU_TONGJI_ID || '').trim()),
+      site: resolveBaiduPushSite(baseUrl),
       sitemapUrl: `${baseUrl}/sitemap-baidu.xml`,
       cnArticleCount: cnCount,
     });
@@ -2532,21 +2617,25 @@ ${itemsXml}
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
     const cnArticles = store.articles
       .filter((a) => a.status === 'published' && a.lang === 'zh-CN')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((a) => `${baseUrl}/article/${encodeURIComponent(a.slug)}`);
+    // Put highest-priority core pages + latest CN articles first so a 10-URL new-site quota pushes the best pages
     const allUrls = [
       `${baseUrl}/`,
       `${baseUrl}/ziwei`,
       `${baseUrl}/palm`,
       `${baseUrl}/compatibility`,
-      `${baseUrl}/daily`,
       `${baseUrl}/articles`,
       `${baseUrl}/wiki`,
+      ...cnArticles.slice(0, 4),
+      `${baseUrl}/daily`,
       `${baseUrl}/about`,
       `${baseUrl}/${bioSlug}`,
+      ...cnArticles.slice(4),
       ...WIKI_TOPICS.map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
-      ...cnArticles,
     ];
-    const result = await pushUrlsToBaidu(baseUrl, allUrls);
+    const requestedLimit = typeof req.body?.limit === 'number' && req.body.limit > 0 ? Math.min(2000, Math.floor(req.body.limit)) : allUrls.length;
+    const result = await pushUrlsToBaidu(baseUrl, allUrls.slice(0, requestedLimit));
     res.status(result.ok ? 200 : result.configured ? 502 : 400).json(result);
   });
 
