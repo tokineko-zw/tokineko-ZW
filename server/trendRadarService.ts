@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { GoogleGenAI, Type } from '@google/genai';
+import { chatCompletionQwen, extractJsonObjectFromText } from './qwenClient';
 import type { Lang } from '../src/lib/i18n';
 import type {
   TrendDomainKey,
@@ -34,21 +34,6 @@ const PLATFORM_LABELS: Record<TrendPlatformKey, string> = {
   x: 'X (Twitter)',
 };
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY_MISSING');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
-
 function isSafeHttpUrl(url: unknown): url is string {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
@@ -68,16 +53,7 @@ function normalizeDomain(raw: unknown): TrendDomainKey {
 }
 
 function extractJsonObject(rawText: string): Record<string, unknown> {
-  const trimmed = rawText.trim();
-  // Try fenced ```json ... ``` first
-  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
-  const firstBrace = candidate.indexOf('{');
-  const lastBrace = candidate.lastIndexOf('}');
-  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-    throw new Error('AI_JSON_PARSE_FAILED');
-  }
-  return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+  return extractJsonObjectFromText(rawText);
 }
 
 export function sanitizeScanInput(body: Record<string, unknown>): {
@@ -229,42 +205,43 @@ async function fetchLiveWebTrendItems(params: {
   return merged;
 }
 
-const TREND_RESPONSE_SCHEMA = {
-  type: Type.OBJECT,
+const TREND_RESPONSE_SCHEMA: Record<string, unknown> = {
+  type: 'object',
   properties: {
     executiveSummary: {
-      type: Type.STRING,
+      type: 'string',
       description: '2-3 sentences summarizing current social metaphysics & fortune trends and audience pain points.',
     },
     platformPulses: {
-      type: Type.ARRAY,
+      type: 'array',
       items: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          platform: { type: Type.STRING },
-          highlight: { type: Type.STRING },
-          bestFormat: { type: Type.STRING },
+          platform: { type: 'string' },
+          highlight: { type: 'string' },
+          bestFormat: { type: 'string' },
         },
         required: ['platform', 'highlight', 'bestFormat'],
+        additionalProperties: false,
       },
     },
     topics: {
-      type: Type.ARRAY,
+      type: 'array',
       items: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          title: { type: Type.STRING },
-          domain: { type: Type.STRING },
-          platform: { type: Type.STRING },
-          heatScore: { type: Type.NUMBER },
-          viralHook: { type: Type.STRING },
-          contentAngle: { type: Type.STRING },
+          title: { type: 'string' },
+          domain: { type: 'string' },
+          platform: { type: 'string' },
+          heatScore: { type: 'number' },
+          viralHook: { type: 'string' },
+          contentAngle: { type: 'string' },
           targetKeywords: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
+            type: 'array',
+            items: { type: 'string' },
           },
-          sampleTitle: { type: Type.STRING },
-          sourceNote: { type: Type.STRING },
+          sampleTitle: { type: 'string' },
+          sourceNote: { type: 'string' },
         },
         required: [
           'title',
@@ -277,10 +254,12 @@ const TREND_RESPONSE_SCHEMA = {
           'sampleTitle',
           'sourceNote',
         ],
+        additionalProperties: false,
       },
     },
   },
   required: ['executiveSummary', 'platformPulses', 'topics'],
+  additionalProperties: false,
 };
 
 export async function scanSocialMetaphysicsTrends(params: {
@@ -289,8 +268,6 @@ export async function scanSocialMetaphysicsTrends(params: {
   lang: Lang;
   focusKeyword: string;
 }): Promise<TrendReportRecord> {
-  const ai = getGeminiClient();
-
   const langDirective =
     params.lang === 'zh-CN'
       ? '请全程使用自然流畅的简体中文输出所有分析与标题。'
@@ -344,37 +321,40 @@ ${langDirective}
   const sources: TrendSourceCitation[] = [];
   let groundingErr: unknown = null;
 
-  // Stage 1: Try Gemini with built-in Google Search Grounding
+  // Stage 1: Try Qwen4-Max with built-in DashScope web search grounding (enable_search: true)
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: basePrompt,
-      config: {
-        tools: [{ googleSearch: {} }],
-      },
+    const result = await chatCompletionQwen({
+      messages: [
+        { role: 'user', content: basePrompt },
+      ],
+      enableSearch: true,
+      enableThinking: false,
+      timeoutMs: 90_000,
     });
 
-    const rawText = response.text || '';
-    parsed = extractJsonObject(rawText);
+    parsed = extractJsonObject(result.text);
 
-    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    for (const chunk of rawChunks) {
-      const web = chunk?.web;
-      if (web && isSafeHttpUrl(web.uri) && !seenUris.has(web.uri)) {
-        seenUris.add(web.uri);
+    for (const citation of result.citations) {
+      if (isSafeHttpUrl(citation.uri) && !seenUris.has(citation.uri)) {
+        seenUris.add(citation.uri);
         sources.push({
-          title: String(web.title || web.uri).trim().slice(0, 120),
-          uri: web.uri.trim(),
+          title: citation.title,
+          uri: citation.uri,
         });
         if (sources.length >= 16) break;
       }
     }
   } catch (err) {
     groundingErr = err;
+    // Fail fast if API key itself is missing or invalid
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (msg === 'QWEN_API_KEY_MISSING') {
+      throw err;
+    }
   }
 
-  // Stage 2: If Google Search Grounding is unavailable on the key/project or returned malformed JSON,
-  // fetch live real-time news/search headlines via Google News & Bing News RSS and analyze with standard Gemini JSON mode.
+  // Stage 2: If web search grounding is unavailable on the region/plan or returned malformed JSON,
+  // fetch live real-time news/search headlines via Google News & Bing News RSS and analyze with Qwen4-Max JSON schema mode.
   if (!parsed) {
     const liveItems = await fetchLiveWebTrendItems(params);
     const liveContextBlock =
@@ -385,39 +365,32 @@ ${langDirective}
             .join('\n')}`
         : '';
 
-    const fallbackModels = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
-    let lastFallbackErr: unknown = groundingErr;
-
-    for (const modelName of fallbackModels) {
-      try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: `${basePrompt}${liveContextBlock}`,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: TREND_RESPONSE_SCHEMA,
-          },
-        });
-        const rawText = (response.text || '').trim();
-        parsed = JSON.parse(rawText) as Record<string, unknown>;
-        for (const item of liveItems) {
-          if (!seenUris.has(item.link)) {
-            seenUris.add(item.link);
-            sources.push({
-              title: `${item.title} · ${item.source}`.slice(0, 120),
-              uri: item.link,
-            });
-            if (sources.length >= 16) break;
-          }
+    try {
+      const result = await chatCompletionQwen({
+        messages: [
+          { role: 'user', content: `${basePrompt}${liveContextBlock}` },
+        ],
+        responseFormat: {
+          name: 'trend_radar_report',
+          schema: TREND_RESPONSE_SCHEMA,
+          strict: true,
+        },
+        enableThinking: false,
+        timeoutMs: 90_000,
+      });
+      parsed = extractJsonObject(result.text);
+      for (const item of liveItems) {
+        if (!seenUris.has(item.link)) {
+          seenUris.add(item.link);
+          sources.push({
+            title: `${item.title} · ${item.source}`.slice(0, 120),
+            uri: item.link,
+          });
+          if (sources.length >= 16) break;
         }
-        break;
-      } catch (err) {
-        lastFallbackErr = err;
       }
-    }
-
-    if (!parsed) {
-      throw lastFallbackErr || new Error('AI_EMPTY_TRENDS');
+    } catch (err) {
+      throw err || groundingErr || new Error('AI_EMPTY_TRENDS');
     }
   }
 
@@ -501,8 +474,6 @@ export async function generateTrendArticleDraft(params: {
   targetKeywords?: string[];
   lang: Lang;
 }): Promise<GeneratedTrendDraft> {
-  const ai = getGeminiClient();
-
   const langName =
     params.lang === 'zh-CN'
       ? '简体中文'
@@ -557,51 +528,46 @@ export async function generateTrendArticleDraft(params: {
 3. slug 僅使用英文小寫字母、數字與短橫線（例如 \`2026-bazi-huagai-guide\`），長度 12–52 字元。
 4. seoTitle 控制在 26–38 字，seoDescription 控制在 110–150 字，keywords 提供 5–7 個精準長尾關鍵詞。`;
 
-  const draftSchema = {
-    type: Type.OBJECT,
+  const draftSchema: Record<string, unknown> = {
+    type: 'object',
     properties: {
-      title: { type: Type.STRING, description: 'Article display title' },
-      seoTitle: { type: Type.STRING, description: 'SEO meta title' },
-      seoDescription: { type: Type.STRING, description: 'SEO meta description (110-150 chars)' },
-      slug: { type: Type.STRING, description: 'URL-friendly lowercase ASCII slug' },
-      category: { type: Type.STRING, description: 'Article category label' },
-      excerpt: { type: Type.STRING, description: 'Concise 2-sentence article excerpt' },
+      title: { type: 'string', description: 'Article display title' },
+      seoTitle: { type: 'string', description: 'SEO meta title' },
+      seoDescription: { type: 'string', description: 'SEO meta description (110-150 chars)' },
+      slug: { type: 'string', description: 'URL-friendly lowercase ASCII slug' },
+      category: { type: 'string', description: 'Article category label' },
+      excerpt: { type: 'string', description: 'Concise 2-sentence article excerpt' },
       keywords: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
+        type: 'array',
+        items: { type: 'string' },
         description: '5-7 SEO long-tail keywords',
       },
       content: {
-        type: Type.STRING,
+        type: 'string',
         description: 'Full Markdown article body including ## headings, a Markdown table, blockquote, Q&A, and internal links',
       },
     },
     required: ['title', 'seoTitle', 'seoDescription', 'slug', 'category', 'excerpt', 'keywords', 'content'],
+    additionalProperties: false,
   };
 
-  let responseText = '';
-  let lastDraftErr: unknown = null;
-  for (const modelName of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: draftSchema,
-        },
-      });
-      responseText = (response.text || '').trim();
-      if (responseText) break;
-    } catch (err) {
-      lastDraftErr = err;
-    }
-  }
+  const draftResult = await chatCompletionQwen({
+    messages: [{ role: 'user', content: prompt }],
+    responseFormat: {
+      name: 'trend_article_draft',
+      schema: draftSchema,
+      strict: true,
+    },
+    enableThinking: false,
+    timeoutMs: 90_000,
+  });
+
+  const responseText = draftResult.text.trim();
   if (!responseText) {
-    throw lastDraftErr || new Error('AI_DRAFT_INCOMPLETE');
+    throw new Error('AI_DRAFT_INCOMPLETE');
   }
 
-  const parsed = JSON.parse(responseText) as Record<string, unknown>;
+  const parsed = extractJsonObjectFromText(responseText);
   const content = String(parsed.content || '').trim();
   const title = String(parsed.title || params.sampleTitle || params.title).trim().slice(0, 140);
   if (!title || content.length < 120) {

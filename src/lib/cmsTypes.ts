@@ -117,6 +117,7 @@ export interface AutomationStatus {
   bookingWebhookConfigured?: boolean;
   telegramConfigured?: boolean;
   geminiConfigured?: boolean;
+  qwenConfigured?: boolean;
   indexNowKey?: string;
   lastIndexNowAt?: string | null;
   lastIndexNowStatus?: string;

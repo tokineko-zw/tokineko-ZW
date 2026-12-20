@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { chatCompletionQwen, extractJsonObjectFromText } from './qwenClient';
 import type { Lang } from '../src/lib/i18n';
 import type {
   PalmAgeMilestone,
@@ -14,21 +14,6 @@ import type {
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB decoded ceiling
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY_MISSING');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 export interface AnalyzePalmParams {
   imageBase64: string;
@@ -123,8 +108,6 @@ function normalizeMountKey(rawKey: unknown, rawName: unknown): PalmMountReading[
 }
 
 export async function analyzePalmImage(params: AnalyzePalmParams): Promise<AnalyzePalmOutcome> {
-  const ai = getGeminiClient();
-
   const langDirective =
     params.lang === 'zh-CN'
       ? '请全程使用自然优雅、具古典宋韵的简体中文输出所有字段，兼具相学专业深度与白话易懂感，温柔克制、绝不恐吓制造焦虑。'
@@ -184,143 +167,149 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
 3. 嚴禁任何恐嚇、斷言病災凶厄、醫療診斷或宿命論語句。
 4. ${langDirective}`;
 
-  const imagePart = {
-    inlineData: {
-      mimeType: params.mimeType,
-      data: params.imageBase64,
-    },
-  };
+  const imageDataUrl = `data:${params.mimeType};base64,${params.imageBase64}`;
 
-  const responseSchema = {
-    type: Type.OBJECT,
+  const responseSchema: Record<string, unknown> = {
+    type: 'object',
     properties: {
       isValidPalmPhoto: {
-        type: Type.BOOLEAN,
+        type: 'boolean',
         description: 'True only if image clearly shows an open human palm with visible lines.',
       },
       rejectionReason: {
-        type: Type.STRING,
+        type: 'string',
         description: 'Polite specific guidance if image is not a clear palm photo; empty string if valid.',
       },
-      handElementType: { type: Type.STRING },
-      handShapeTagline: { type: Type.STRING },
-      palmColorAndTexture: { type: Type.STRING },
-      overallSummary: { type: Type.STRING },
+      handElementType: { type: 'string' },
+      handShapeTagline: { type: 'string' },
+      palmColorAndTexture: { type: 'string' },
+      overallSummary: { type: 'string' },
       scores: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          vitality: { type: Type.INTEGER },
-          wisdom: { type: Type.INTEGER },
-          love: { type: Type.INTEGER },
-          wealth: { type: Type.INTEGER },
+          vitality: { type: 'integer' },
+          wisdom: { type: 'integer' },
+          love: { type: 'integer' },
+          wealth: { type: 'integer' },
         },
         required: ['vitality', 'wisdom', 'love', 'wealth'],
+        additionalProperties: false,
       },
       lines: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
           lifeLine: {
-            type: Type.OBJECT,
-            properties: { trait: { type: Type.STRING }, reading: { type: Type.STRING } },
+            type: 'object',
+            properties: { trait: { type: 'string' }, reading: { type: 'string' } },
             required: ['trait', 'reading'],
+            additionalProperties: false,
           },
           headLine: {
-            type: Type.OBJECT,
-            properties: { trait: { type: Type.STRING }, reading: { type: Type.STRING } },
+            type: 'object',
+            properties: { trait: { type: 'string' }, reading: { type: 'string' } },
             required: ['trait', 'reading'],
+            additionalProperties: false,
           },
           heartLine: {
-            type: Type.OBJECT,
-            properties: { trait: { type: Type.STRING }, reading: { type: Type.STRING } },
+            type: 'object',
+            properties: { trait: { type: 'string' }, reading: { type: 'string' } },
             required: ['trait', 'reading'],
+            additionalProperties: false,
           },
           fateLine: {
-            type: Type.OBJECT,
-            properties: { trait: { type: Type.STRING }, reading: { type: Type.STRING } },
+            type: 'object',
+            properties: { trait: { type: 'string' }, reading: { type: 'string' } },
             required: ['trait', 'reading'],
+            additionalProperties: false,
           },
         },
         required: ['lifeLine', 'headLine', 'heartLine', 'fateLine'],
+        additionalProperties: false,
       },
       auxiliaryLines: {
-        type: Type.ARRAY,
+        type: 'array',
         description: 'All 5 auxiliary lines (venusRing, sunLine, mercuryLine, marriageLine, braceletLine) when isValidPalmPhoto is true.',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
             key: {
-              type: Type.STRING,
+              type: 'string',
               enum: ['venusRing', 'sunLine', 'mercuryLine', 'marriageLine', 'braceletLine'],
             },
-            name: { type: Type.STRING },
+            name: { type: 'string' },
             presence: {
-              type: Type.STRING,
+              type: 'string',
               enum: ['clear', 'faint', 'absent'],
             },
-            trait: { type: Type.STRING },
-            reading: { type: Type.STRING },
+            trait: { type: 'string' },
+            reading: { type: 'string' },
           },
           required: ['key', 'name', 'presence', 'trait', 'reading'],
+          additionalProperties: false,
         },
       },
       mounts: {
-        type: Type.ARRAY,
+        type: 'array',
         description: 'All 6 planetary mounts (jupiter, saturn, apollo, mercury, venus, luna) when isValidPalmPhoto is true.',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
             key: {
-              type: Type.STRING,
+              type: 'string',
               enum: ['jupiter', 'saturn', 'apollo', 'mercury', 'venus', 'luna'],
             },
-            name: { type: Type.STRING },
-            level: { type: Type.INTEGER },
-            note: { type: Type.STRING },
+            name: { type: 'string' },
+            level: { type: 'integer' },
+            note: { type: 'string' },
           },
           required: ['key', 'name', 'level', 'note'],
+          additionalProperties: false,
         },
       },
       rareMarks: {
-        type: Type.ARRAY,
+        type: 'array',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
-            name: { type: Type.STRING },
-            location: { type: Type.STRING },
+            name: { type: 'string' },
+            location: { type: 'string' },
             rarity: {
-              type: Type.STRING,
+              type: 'string',
               enum: ['rare', 'uncommon', 'notable'],
             },
-            meaning: { type: Type.STRING },
+            meaning: { type: 'string' },
           },
           required: ['name', 'location', 'rarity', 'meaning'],
+          additionalProperties: false,
         },
       },
       ageMilestones: {
-        type: Type.ARRAY,
+        type: 'array',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
-            ageRange: { type: Type.STRING },
-            focus: { type: Type.STRING },
-            note: { type: Type.STRING },
+            ageRange: { type: 'string' },
+            focus: { type: 'string' },
+            note: { type: 'string' },
           },
           required: ['ageRange', 'focus', 'note'],
+          additionalProperties: false,
         },
       },
       specialMarks: {
-        type: Type.ARRAY,
+        type: 'array',
         items: {
-          type: Type.OBJECT,
+          type: 'object',
           properties: {
-            name: { type: Type.STRING },
-            meaning: { type: Type.STRING },
+            name: { type: 'string' },
+            meaning: { type: 'string' },
           },
           required: ['name', 'meaning'],
+          additionalProperties: false,
         },
       },
-      nearTermAdvice: { type: Type.STRING },
-      upsellHook: { type: Type.STRING },
+      nearTermAdvice: { type: 'string' },
+      upsellHook: { type: 'string' },
     },
     required: [
       'isValidPalmPhoto',
@@ -339,15 +328,18 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
       'nearTermAdvice',
       'upsellHook',
     ],
+    additionalProperties: false,
   };
 
   const isTransientError = (err: unknown): boolean => {
     const msg = err instanceof Error ? err.message : String(err || '');
     return (
       msg.includes('503') ||
-      msg.includes('UNAVAILABLE') ||
-      msg.includes('high demand') ||
-      msg.includes('DEADLINE_EXCEEDED') ||
+      msg.includes('502') ||
+      msg.includes('500') ||
+      msg.includes('Timeout') ||
+      msg.includes('timeout') ||
+      msg.includes('aborted') ||
       msg.includes('ECONNRESET') ||
       msg.includes('ETIMEDOUT') ||
       msg.includes('fetch failed')
@@ -356,41 +348,36 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  const callModelOnce = async (
-    model: 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite',
-    prompt: string
-  ): Promise<Record<string, unknown>> => {
-    const config =
-      model === 'gemini-4-hydrogen'
-        ? {
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: 'application/json',
-            responseSchema,
-          }
-        : {
-            responseMimeType: 'application/json',
-            responseSchema,
-          };
-    const response = await ai.models.generateContent({
-      model,
-      contents: { parts: [imagePart, { text: prompt }] },
-      config,
+  const callModelOnce = async (prompt: string): Promise<Record<string, unknown>> => {
+    const result = await chatCompletionQwen({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: imageDataUrl } },
+            { type: 'text', text: prompt },
+          ],
+        },
+      ],
+      responseFormat: {
+        name: 'palm_reading_report',
+        schema: responseSchema,
+        strict: true,
+      },
+      enableThinking: false,
+      timeoutMs: 120_000,
     });
-    return JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+    return extractJsonObjectFromText(result.text);
   };
 
   const runAttempt = async (extraReminder?: string): Promise<Record<string, unknown>> => {
     const prompt = extraReminder ? `${basePromptText}\n\n【重要補充校驗】${extraReminder}` : basePromptText;
-    const plan: Array<{ model: 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite'; delayMs: number }> = [
-      { model: 'gemini-4-hydrogen', delayMs: 0 },
-      { model: 'gemini-4-hydrogen', delayMs: 1200 },
-      { model: 'gemini-3.1-flash-lite', delayMs: 600 },
-    ];
+    const delays = [0, 1200];
     let lastErr: unknown;
-    for (const step of plan) {
-      if (step.delayMs > 0) await sleep(step.delayMs);
+    for (const delayMs of delays) {
+      if (delayMs > 0) await sleep(delayMs);
       try {
-        return await callModelOnce(step.model, prompt);
+        return await callModelOnce(prompt);
       } catch (err) {
         lastErr = err;
         if (!isTransientError(err)) throw err;

@@ -256,7 +256,7 @@ export function AgentIntegrationPanel({
         error?: string;
       };
       if (!res.ok || !data.batch) {
-        setGenError(data.error || '自動推文生成失敗，請確認 GEMINI_API_KEY 設定');
+        setGenError(data.error || '自動推文生成失敗，請確認 DASHSCOPE_API_KEY 設定');
       } else {
         if (Array.isArray(data.batches)) {
           setBatches(data.batches);
@@ -528,10 +528,10 @@ export function AgentIntegrationPanel({
             <span className="text-xs text-[#6A655D]">站內自動推文與專欄引擎</span>
             <span
               className={`text-xs font-medium ${
-                status?.geminiConfigured ? 'text-[#2E7D5B]' : 'text-[#B25749]'
+                (status?.qwenConfigured ?? status?.geminiConfigured) ? 'text-[#2E7D5B]' : 'text-[#B25749]'
               }`}
             >
-              {status?.geminiConfigured ? '已就緒' : '缺少 GEMINI_API_KEY'}
+              {(status?.qwenConfigured ?? status?.geminiConfigured) ? '已就緒（Qwen4-Max）' : '缺少 DASHSCOPE_API_KEY'}
             </span>
           </div>
           <div className="text-sm font-serif font-semibold text-[#1E1D1B]">

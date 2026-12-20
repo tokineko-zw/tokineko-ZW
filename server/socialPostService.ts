@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { GoogleGenAI, Type } from '@google/genai';
 import { Solar } from 'lunar-javascript';
+import { chatCompletionQwen, extractJsonObjectFromText } from './qwenClient';
 import type { Lang } from '../src/lib/i18n';
 import type {
   PushChannelResult,
@@ -78,21 +78,6 @@ export function buildDailyAstronomicalContext(now = new Date()): DailyAstronomic
     yi: lunar.getDayYi().slice(0, 6),
     ji: lunar.getDayJi().slice(0, 5),
   };
-}
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error('GEMINI_API_KEY_MISSING');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
 }
 
 export function sanitizeSocialPostInput(body: Record<string, unknown>): {
@@ -246,7 +231,6 @@ export async function generateDailySocialPosts(params: {
   baseUrl: string;
   bioSlug: string;
 }): Promise<SocialPostBatchRecord> {
-  const ai = getGeminiClient();
   const astro = buildDailyAstronomicalContext();
   const bioUrl = `${params.baseUrl.replace(/\/$/, '')}/${params.bioSlug || 'tokineko'}`;
   const tone: SocialPostToneKey = params.tone && ALLOWED_TONES.includes(params.tone) ? params.tone : 'friend_casual';
@@ -312,53 +296,64 @@ ${platformBlock}
 - visualCue: 簡單好做的日常配圖建議（例如咖啡桌＋手寫小紙條、節氣風景照等；小紅書避免出現二維碼或網址截圖）
 - ctaLine: 1 句自然互動句（小紅書嚴禁任何網址、微信、私訊、主頁引流，只寫純評論區交流問題）`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      systemInstruction:
-        'You write warm, funny, down-to-earth social posts from an ordinary person perspective—like casually recommending a cool free tool to a close friend. Never sound like a corporate ad or hard-sell marketer. Obey the exact Gan-Zhi provided and return strictly valid JSON.',
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          dailySummary: {
-            type: Type.STRING,
-            description: 'One friendly everyday sentence summarizing today Gan-Zhi vibe and topic angle.',
-          },
-          posts: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                platform: { type: Type.STRING },
-                title: { type: Type.STRING },
-                hook: { type: Type.STRING },
-                body: { type: Type.STRING },
-                hashtags: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                },
-                visualCue: { type: Type.STRING },
-                ctaLine: { type: Type.STRING },
-              },
-              required: ['platform', 'title', 'hook', 'body', 'hashtags', 'visualCue', 'ctaLine'],
+  const socialPostSchema = {
+    type: 'object',
+    properties: {
+      dailySummary: {
+        type: 'string',
+        description: 'One friendly everyday sentence summarizing today Gan-Zhi vibe and topic angle.',
+      },
+      posts: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            platform: { type: 'string' },
+            title: { type: 'string' },
+            hook: { type: 'string' },
+            body: { type: 'string' },
+            hashtags: {
+              type: 'array',
+              items: { type: 'string' },
             },
+            visualCue: { type: 'string' },
+            ctaLine: { type: 'string' },
           },
+          required: ['platform', 'title', 'hook', 'body', 'hashtags', 'visualCue', 'ctaLine'],
+          additionalProperties: false,
         },
-        required: ['dailySummary', 'posts'],
       },
     },
+    required: ['dailySummary', 'posts'],
+    additionalProperties: false,
+  };
+
+  const result = await chatCompletionQwen({
+    messages: [
+      {
+        role: 'system',
+        content:
+          'You write warm, funny, down-to-earth social posts from an ordinary person perspective—like casually recommending a cool free tool to a close friend. Never sound like a corporate ad or hard-sell marketer. Obey the exact Gan-Zhi provided and return strictly valid JSON.',
+      },
+      { role: 'user', content: prompt },
+    ],
+    responseFormat: {
+      name: 'social_post_batch',
+      schema: socialPostSchema,
+      strict: true,
+    },
+    enableThinking: false,
+    timeoutMs: 90_000,
   });
 
-  const rawText = (response.text ?? '').trim();
+  const rawText = result.text.trim();
   if (!rawText) {
     throw new Error('AI_DRAFT_INCOMPLETE');
   }
 
   let parsed: { dailySummary?: unknown; posts?: unknown };
   try {
-    parsed = JSON.parse(rawText) as { dailySummary?: unknown; posts?: unknown };
+    parsed = extractJsonObjectFromText(rawText) as { dailySummary?: unknown; posts?: unknown };
   } catch {
     throw new Error('AI_JSON_PARSE_FAILED');
   }
@@ -427,7 +422,6 @@ export async function generateDailySeoArticle(params: {
   baseUrl: string;
   bioSlug: string;
 }): Promise<GeneratedDailySeoArticle> {
-  const ai = getGeminiClient();
   const astro = buildDailyAstronomicalContext();
   const homeUrl = params.baseUrl.replace(/\/$/, '');
   const compatUrl = `${homeUrl}/compatibility`;
@@ -460,38 +454,48 @@ ${langRule}
 5. \`slug\` 僅用英文小寫字母、數字與短橫線，並包含日期 \`${astro.date}\`。
 6. \`seoTitle\` 控制在 28–38 字內，\`seoDescription\` 控制在 110–150 字內，自然包含今日干支（${astro.dayGanZhi}日）與八字／紫微長尾搜尋詞。`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      systemInstruction:
-        'You write approachable, warm, SEO-friendly daily Gan-Zhi & BaZi cultural essays grounded strictly in the provided calendar facts. Return strictly valid JSON.',
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          seoTitle: { type: Type.STRING },
-          seoDescription: { type: Type.STRING },
-          slug: { type: Type.STRING },
-          category: { type: Type.STRING },
-          excerpt: { type: Type.STRING },
-          keywords: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-          content: { type: Type.STRING },
-        },
-        required: ['title', 'seoTitle', 'seoDescription', 'slug', 'category', 'excerpt', 'keywords', 'content'],
+  const dailyArticleSchema = {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      seoTitle: { type: 'string' },
+      seoDescription: { type: 'string' },
+      slug: { type: 'string' },
+      category: { type: 'string' },
+      excerpt: { type: 'string' },
+      keywords: {
+        type: 'array',
+        items: { type: 'string' },
       },
+      content: { type: 'string' },
     },
+    required: ['title', 'seoTitle', 'seoDescription', 'slug', 'category', 'excerpt', 'keywords', 'content'],
+    additionalProperties: false,
+  };
+
+  const result = await chatCompletionQwen({
+    messages: [
+      {
+        role: 'system',
+        content:
+          'You write approachable, warm, SEO-friendly daily Gan-Zhi & BaZi cultural essays grounded strictly in the provided calendar facts. Return strictly valid JSON.',
+      },
+      { role: 'user', content: prompt },
+    ],
+    responseFormat: {
+      name: 'daily_seo_article',
+      schema: dailyArticleSchema,
+      strict: true,
+    },
+    enableThinking: false,
+    timeoutMs: 90_000,
   });
 
-  const rawText = (response.text ?? '').trim();
+  const rawText = result.text.trim();
   if (!rawText) throw new Error('AI_DRAFT_INCOMPLETE');
   let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(rawText) as Record<string, unknown>;
+    parsed = extractJsonObjectFromText(rawText);
   } catch {
     throw new Error('AI_JSON_PARSE_FAILED');
   }

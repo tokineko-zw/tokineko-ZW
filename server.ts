@@ -67,6 +67,7 @@ import {
   analyzePalmImage,
   validatePalmImagePayload,
 } from './server/palmReadingService';
+import { isQwenConfigured } from './server/qwenClient';
 import { registerMemberRoutes } from './server/memberService';
 import {
   atomicWriteJson,
@@ -2938,8 +2939,7 @@ ${itemsXml}
     const n8nChatConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_CHAT_WEBHOOK_URL || ''));
     const bookingWebhookConfigured = Boolean(isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || ''));
     const telegramConfigured = isTelegramConfigured();
-    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-    const geminiConfigured = Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY');
+    const qwenConfigured = isQwenConfigured();
 
     const baseStatus = {
       lastUsedAt: store.automation.lastUsedAt,
@@ -2948,7 +2948,8 @@ ${itemsXml}
       n8nChatConfigured,
       bookingWebhookConfigured,
       telegramConfigured,
-      geminiConfigured,
+      geminiConfigured: qwenConfigured,
+      qwenConfigured,
       indexNowKey: getEffectiveIndexNowKey(store),
       lastIndexNowAt: store.seoAuto.lastIndexNowAt,
       lastIndexNowStatus: store.seoAuto.lastIndexNowStatus,
@@ -3695,25 +3696,31 @@ ${itemsXml}
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err || '');
-      if (msg === 'GEMINI_API_KEY_MISSING') {
+      if (msg === 'QWEN_API_KEY_MISSING') {
         res.status(503).json({
-          error: '伺服器尚未設定 GEMINI_API_KEY（請於 Settings > Secrets 配置），本次未扣除解鎖次數。',
+          error: '伺服器尚未設定 DASHSCOPE_API_KEY（請於伺服器 .env 或 Settings > Secrets 配置），本次未扣除解鎖次數。',
         });
         return;
       }
-      if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID')) {
+      if (/Arrearage|billing|overdue|insufficient_quota/i.test(msg)) {
         res.status(403).json({
-          error: 'AI 視覺服務金鑰無效或權限不足，請聯絡站長檢查設定（本次未扣除解鎖次數）。',
+          error: 'Qwen API 帳戶餘額不足或未開通對應模型額度，請至阿里雲百鍊控制台檢查計費狀態（本次未扣除解鎖次數）。',
         });
         return;
       }
-      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+      if (/HTTP 401|HTTP 403|InvalidApiKey|AccessDenied|PERMISSION_DENIED/i.test(msg)) {
+        res.status(403).json({
+          error: 'Qwen API 金鑰無效或區域端點不符（請確認 DASHSCOPE_API_KEY 與 DASHSCOPE_BASE_URL），本次未扣除解鎖次數。',
+        });
+        return;
+      }
+      if (/HTTP 429|Throttling|rate.?limit|RESOURCE_EXHAUSTED/i.test(msg)) {
         res.status(429).json({
           error: '目前分析請求較多，請稍候片刻再試（本次未扣除解鎖次數）。',
         });
         return;
       }
-      if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+      if (/HTTP 503|HTTP 502|UNAVAILABLE|timeout|aborted/i.test(msg)) {
         res.status(503).json({
           error: 'AI 視覺辨識高峰忙碌中，請等待 5 秒後重新點擊分析（本次未扣除解鎖次數）。',
         });
@@ -3958,39 +3965,39 @@ ${itemsXml}
   // ========================
   const formatTrendApiError = (err: unknown): { status: number; error: string } => {
     const msg = err instanceof Error ? err.message : String(err || '');
-    if (msg === 'GEMINI_API_KEY_MISSING') {
+    if (msg === 'QWEN_API_KEY_MISSING') {
       return {
         status: 503,
-        error: '尚未在伺服器環境（.env 或 Settings > Secrets）偵測到有效的 GEMINI_API_KEY，請先設定金鑰後再試。',
+        error: '尚未在伺服器環境（.env 或 Settings > Secrets）偵測到有效的 DASHSCOPE_API_KEY，請先設定金鑰後再試。',
       };
     }
-    if (msg.includes('free tier is not available') || msg.includes('billing')) {
+    if (/Arrearage|billing|overdue|insufficient_quota/i.test(msg)) {
       return {
         status: 403,
-        error: '目前的 Gemini API 專案未開通計費方案（Free tier 不可用），請至 Google AI Studio 綁定計費或於 Settings > Secrets 更換可用的 GEMINI_API_KEY。',
+        error: '目前的阿里雲百鍊帳戶額度不足或未開通 qwen4-max 權限，請至百鍊控制台確認帳戶與計費狀態。',
       };
     }
-    if (msg.includes('403') || msg.includes('PERMISSION_DENIED') || msg.includes('API_KEY_INVALID') || msg.includes('API key not valid')) {
+    if (/HTTP 401|HTTP 403|InvalidApiKey|AccessDenied|PERMISSION_DENIED/i.test(msg)) {
       return {
         status: 403,
-        error: 'Gemini API 金鑰無效或權限不足，請在伺服器 .env 或 Settings > Secrets 檢查 GEMINI_API_KEY 設定。',
+        error: 'Qwen API 金鑰無效或區域端點不符，請檢查 DASHSCOPE_API_KEY 與 DASHSCOPE_BASE_URL（國際新加坡 / 中國北京端點需與金鑰區域一致）。',
       };
     }
-    if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+    if (/HTTP 429|Throttling|rate.?limit|RESOURCE_EXHAUSTED/i.test(msg)) {
       return {
         status: 429,
-        error: '目前 Gemini API 請求配額已達上限，請稍候片刻再試，或升級金鑰配額。',
+        error: '目前 Qwen API 請求配額已達上限，請稍候片刻再試，或調整呼叫頻率。',
       };
     }
     if (msg === 'AI_JSON_PARSE_FAILED' || msg === 'AI_EMPTY_TRENDS' || msg === 'AI_DRAFT_INCOMPLETE') {
       return {
         status: 502,
-        error: '模型回傳格式解析未完整，請點擊重試以重新取得最新社媒分析報告。',
+        error: '模型回傳格式解析未完整，請點擊重試以重新取得生成結果。',
       };
     }
     return {
       status: 502,
-      error: `連線至即時趨勢搜尋服務時發生異常（${msg.slice(0, 120) || '未知錯誤'}），請稍後再試。`,
+      error: `連線至 Qwen4-Max 服務時發生異常（${msg.slice(0, 140) || '未知錯誤'}），請稍後再試。`,
     };
   };
 

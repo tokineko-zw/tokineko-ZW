@@ -1,0 +1,315 @@
+export const DEFAULT_DASHSCOPE_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+export const DEFAULT_DASHSCOPE_CODING_BASE_URL = 'https://coding-intl.dashscope.aliyuncs.com/v1';
+export const DEFAULT_QWEN_MODEL = 'qwen4-max';
+
+export type QwenContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+export interface QwenMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string | QwenContentPart[];
+}
+
+export interface QwenSearchCitation {
+  title: string;
+  uri: string;
+}
+
+export interface QwenJsonSchemaSpec {
+  name: string;
+  schema: Record<string, unknown>;
+  strict?: boolean;
+}
+
+export interface QwenChatOptions {
+  messages: QwenMessage[];
+  model?: string;
+  responseFormat?: 'json_object' | QwenJsonSchemaSpec;
+  enableSearch?: boolean;
+  enableThinking?: boolean;
+  thinkingBudget?: number;
+  maxTokens?: number;
+  temperature?: number;
+  timeoutMs?: number;
+}
+
+export interface QwenChatResult {
+  text: string;
+  model: string;
+  citations: QwenSearchCitation[];
+  finishReason: string | null;
+}
+
+const PLACEHOLDER_KEYS = new Set([
+  'MY_DASHSCOPE_API_KEY',
+  'MY_QWEN_API_KEY',
+  'YOUR_DASHSCOPE_API_KEY',
+  'MY_GEMINI_API_KEY',
+]);
+
+export function getQwenApiKey(): string {
+  const raw = (process.env.DASHSCOPE_API_KEY || process.env.QWEN_API_KEY || '').trim();
+  if (!raw || PLACEHOLDER_KEYS.has(raw)) return '';
+  return raw;
+}
+
+export function isQwenConfigured(): boolean {
+  return Boolean(getQwenApiKey());
+}
+
+export function getQwenModel(): string {
+  const raw = (process.env.QWEN_MODEL || '').trim();
+  return raw || DEFAULT_QWEN_MODEL;
+}
+
+export function getQwenBaseUrl(): string {
+  const raw = (process.env.DASHSCOPE_BASE_URL || '').trim();
+  if (raw) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return raw.replace(/\/+$/, '');
+      }
+    } catch {
+      // fall through to smart default
+    }
+  }
+  // DashScope Coding Plan keys (sk-sp-*) require the dedicated /v1 Coding Plan endpoint
+  const apiKey = getQwenApiKey();
+  if (apiKey.startsWith('sk-sp-')) {
+    return DEFAULT_DASHSCOPE_CODING_BASE_URL;
+  }
+  return DEFAULT_DASHSCOPE_BASE_URL;
+}
+
+export function extractJsonObjectFromText(rawText: string): Record<string, unknown> {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    throw new Error('AI_JSON_PARSE_FAILED');
+  }
+  // 1. Direct parse first
+  try {
+    const direct = JSON.parse(trimmed) as unknown;
+    if (direct && typeof direct === 'object' && !Array.isArray(direct)) {
+      return direct as Record<string, unknown>;
+    }
+  } catch {
+    // Fall through to fenced / brace extraction
+  }
+  // 2. Try fenced ```json ... ``` block
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
+  try {
+    const fenced = JSON.parse(candidate) as unknown;
+    if (fenced && typeof fenced === 'object' && !Array.isArray(fenced)) {
+      return fenced as Record<string, unknown>;
+    }
+  } catch {
+    // Fall through to brace slicing
+  }
+  // 3. Slice outermost JSON object braces
+  const firstBrace = candidate.indexOf('{');
+  const lastBrace = candidate.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('AI_JSON_PARSE_FAILED');
+  }
+  const parsed = JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AI_JSON_PARSE_FAILED');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function isSafeHttpUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) && trimmed.length <= 600;
+}
+
+function extractMessageText(content: unknown): string {
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && (part as Record<string, unknown>).type === 'text') {
+          return String((part as Record<string, unknown>).text || '');
+        }
+        return '';
+      })
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+function ensureJsonKeyword(messages: QwenMessage[]): QwenMessage[] {
+  const hasJsonWord = messages.some((m) => {
+    if (typeof m.content === 'string') return /json/i.test(m.content);
+    return m.content.some((p) => p.type === 'text' && /json/i.test(p.text));
+  });
+  if (hasJsonWord) return messages;
+  return [
+    { role: 'system', content: 'Always respond with a valid JSON object.' },
+    ...messages,
+  ];
+}
+
+function extractSearchCitations(payload: Record<string, unknown>): QwenSearchCitation[] {
+  const out: QwenSearchCitation[] = [];
+  const seen = new Set<string>();
+  const candidates = [
+    (payload.search_info as Record<string, unknown> | undefined)?.search_results,
+    ((payload.choices as Array<Record<string, unknown>> | undefined)?.[0]?.message as Record<string, unknown> | undefined)
+      ?.search_results,
+  ];
+  for (const list of candidates) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const uri = rec.url || rec.uri || rec.link;
+      if (!isSafeHttpUrl(uri) || seen.has(uri.trim())) continue;
+      seen.add(uri.trim());
+      out.push({
+        title: String(rec.title || rec.site_name || uri).trim().slice(0, 120),
+        uri: uri.trim(),
+      });
+      if (out.length >= 16) return out;
+    }
+  }
+  return out;
+}
+
+async function performSingleRequest(
+  endpoint: string,
+  apiKey: string,
+  body: Record<string, unknown>,
+  timeoutMs: number
+): Promise<Record<string, unknown>> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  const rawText = await response.text().catch(() => '');
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const val = JSON.parse(rawText) as unknown;
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      parsed = val as Record<string, unknown>;
+    }
+  } catch {
+    parsed = null;
+  }
+
+  if (!response.ok) {
+    const errObj = (parsed?.error || {}) as Record<string, unknown>;
+    const errCode = String(errObj.code || errObj.type || parsed?.code || '').trim();
+    const errMsg = String(errObj.message || parsed?.message || rawText.slice(0, 260) || '').trim();
+    const combined = `HTTP ${response.status}${errCode ? ` [${errCode}]` : ''}: ${errMsg || 'Qwen API request failed'}`;
+    throw new Error(combined);
+  }
+
+  if (!parsed) {
+    throw new Error('AI_JSON_PARSE_FAILED');
+  }
+  return parsed;
+}
+
+export async function chatCompletionQwen(options: QwenChatOptions): Promise<QwenChatResult> {
+  const apiKey = getQwenApiKey();
+  if (!apiKey) {
+    throw new Error('QWEN_API_KEY_MISSING');
+  }
+
+  const baseUrl = getQwenBaseUrl();
+  const endpoint = `${baseUrl}/chat/completions`;
+  const model = options.model || getQwenModel();
+  const timeoutMs = options.timeoutMs ?? 90_000;
+
+  const baseBody: Record<string, unknown> = {
+    model,
+    messages:
+      options.responseFormat === 'json_object'
+        ? ensureJsonKeyword(options.messages)
+        : options.messages,
+    stream: false,
+  };
+
+  if (typeof options.temperature === 'number') {
+    baseBody.temperature = options.temperature;
+  }
+  if (typeof options.maxTokens === 'number') {
+    baseBody.max_tokens = options.maxTokens;
+  }
+  if (options.enableSearch) {
+    baseBody.enable_search = true;
+  }
+  if (typeof options.enableThinking === 'boolean') {
+    baseBody.enable_thinking = options.enableThinking;
+  }
+  if (typeof options.thinkingBudget === 'number' && options.enableThinking === true) {
+    baseBody.thinking_budget = options.thinkingBudget;
+  }
+
+  if (options.responseFormat === 'json_object') {
+    baseBody.response_format = { type: 'json_object' };
+  } else if (options.responseFormat && typeof options.responseFormat === 'object') {
+    baseBody.response_format = {
+      type: 'json_schema',
+      json_schema: {
+        name: options.responseFormat.name,
+        strict: options.responseFormat.strict ?? true,
+        schema: options.responseFormat.schema,
+      },
+    };
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = await performSingleRequest(endpoint, apiKey, baseBody, timeoutMs);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    // Fallback cleanly if endpoint rejects json_schema, enable_thinking, or strict schema subset
+    const canRetryAsJsonObject =
+      options.responseFormat &&
+      typeof options.responseFormat === 'object' &&
+      /HTTP 400|json_schema|response_format|schema/i.test(msg);
+
+    if (canRetryAsJsonObject) {
+      const retryBody: Record<string, unknown> = {
+        ...baseBody,
+        messages: ensureJsonKeyword(options.messages),
+        response_format: { type: 'json_object' },
+      };
+      data = await performSingleRequest(endpoint, apiKey, retryBody, timeoutMs);
+    } else if (/HTTP 400/i.test(msg) && /enable_thinking|thinking_budget/i.test(msg)) {
+      const retryBody = { ...baseBody };
+      delete retryBody.enable_thinking;
+      delete retryBody.thinking_budget;
+      data = await performSingleRequest(endpoint, apiKey, retryBody, timeoutMs);
+    } else {
+      throw err;
+    }
+  }
+
+  const choice = ((data.choices as Array<Record<string, unknown>> | undefined)?.[0] || {}) as Record<string, unknown>;
+  const message = (choice.message || {}) as Record<string, unknown>;
+  const text = extractMessageText(message.content);
+  const finishReason = typeof choice.finish_reason === 'string' ? choice.finish_reason : null;
+  const citations = extractSearchCitations(data);
+
+  return {
+    text,
+    model: typeof data.model === 'string' ? data.model : model,
+    citations,
+    finishReason,
+  };
+}
