@@ -555,10 +555,11 @@ export function LinksBioView({
     return list;
   }, [settings, ui.douyinName, ui.socialVisit, ui.xiaohongshuName]);
 
-  const activeHandle =
+  const activeHandle = (
     qrChannel === 'line'
       ? settings?.lineHandle || t.contactQr.lineInfo.handle
-      : settings?.wechatHandle || t.contactQr.wechatInfo.handle;
+      : settings?.wechatHandle || t.contactQr.wechatInfo.handle
+  ).trim();
   const rawQrConfig =
     qrChannel === 'line'
       ? settings?.lineQrUrl || '/assets/qr-line-song.png'
@@ -1066,17 +1067,19 @@ export function LinksBioView({
                   </a>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleCopyContactId}
-                  className="h-9 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/80 hover:border-[#E5C17B]/55 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>{activeHandle}</span>
-                  <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
-                  <span className="font-sans font-semibold text-[#F5C96B]">
-                    {copiedId ? ui.copied : ui.copyId}
-                  </span>
-                </button>
+                {activeHandle && (
+                  <button
+                    type="button"
+                    onClick={handleCopyContactId}
+                    className="h-9 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/80 hover:border-[#E5C17B]/55 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>{activeHandle}</span>
+                    <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
+                    <span className="font-sans font-semibold text-[#F5C96B]">
+                      {copiedId ? ui.copied : ui.copyId}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </section>

@@ -529,7 +529,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </label>
         </div>
 
-        {unknownTime && (
+        {!unknownTime ? (
+          <p className="text-[11px] text-[#635682] leading-relaxed">
+            {lang === 'ja-JP'
+              ? 'おおよその時刻しか分からない場合は「時刻不明（三柱）」を選択できます。出生時刻により時柱と紫微命宮は変わります。'
+              : lang === 'zh-CN'
+                ? '若只知道大概时间，可先勾选「时辰未知」查看年、月、日三柱。出生时间不同，时柱和紫微命宫可能改变。'
+                : '若只知道大概時間，可先勾選「時辰未知」查看年、月、日三柱。出生時間不同，時柱和紫微命宮可能改變。'}
+          </p>
+        ) : (
           <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] px-3.5 py-2 text-[11px] text-[#3B1973] leading-relaxed">
             {labels.unknownTimeHint}
           </div>
@@ -597,6 +605,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             ))}
           </select>
         </label>
+        <p className="sm:col-span-2 text-[11px] text-[#635682] leading-relaxed -mt-1">
+          {lang === 'ja-JP'
+            ? '出生地の経度から真太陽時を換算します。時辰の境界に近い場合、補正前後で時辰が異なることがあります。'
+            : lang === 'zh-CN'
+              ? '我们会依出生城市换算真太阳时。若接近时辰交界，校正前后的时辰可能不同。'
+              : '我們會依出生城市換算真太陽時。若接近時辰交界，校正前後的時辰可能不同。'}
+        </p>
       </div>
 
       {/* Collapsible Advanced Astrology Rules (Late-Zi, Ziwei School/Sihua, Leap Month) */}

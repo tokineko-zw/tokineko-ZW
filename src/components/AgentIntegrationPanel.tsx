@@ -249,14 +249,21 @@ export function AgentIntegrationPanel({
           autoPush: autoPushAfterGen,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         batch?: SocialPostBatchRecord;
         batches?: SocialPostBatchRecord[];
         pushResult?: PushTestResult | null;
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        setGenError(`伺服器回應異常或逾時（HTTP ${res.status || '網路錯誤'}），請稍後重試`);
+        return;
+      }
       if (!res.ok || !data.batch) {
-        setGenError(data.error || '自動推文生成失敗，請確認 DASHSCOPE_API_KEY 設定');
+        setGenError(data.error || `自動推文生成失敗（HTTP ${res.status}），請確認 DASHSCOPE_API_KEY 設定`);
       } else {
         if (Array.isArray(data.batches)) {
           setBatches(data.batches);
@@ -268,8 +275,9 @@ export function AgentIntegrationPanel({
           setPostPushFeedback(data.pushResult);
         }
       }
-    } catch {
-      setGenError('連線逾時，請稍後再試');
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? `（${err.message.slice(0, 80)}）` : '';
+      setGenError(`連線逾時或網路異常${detail}，請稍後再試`);
     } finally {
       setGeneratingPosts(false);
     }

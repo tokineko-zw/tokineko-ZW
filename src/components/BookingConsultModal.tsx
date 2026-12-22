@@ -295,9 +295,9 @@ export function BookingConsultModal({
     : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const fallbackQr = preferLineQr ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
   const { imgSrc: activeQrUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
-  const activeHandle = preferLineQr
-    ? settings?.lineHandle || '@tokineko_ai'
-    : settings?.wechatHandle || 'tokineko_ai';
+  const activeHandle = (
+    preferLineQr ? settings?.lineHandle || '' : settings?.wechatHandle || ''
+  ).trim();
 
   return (
     <div
@@ -377,16 +377,24 @@ export function BookingConsultModal({
                 <div className="space-y-2 text-center sm:text-left min-w-0">
                   <div className="text-xs font-medium text-[#1E1D1B]">{ui.addDirectly}</div>
                   <div className="text-xs text-[#6A655D]">
-                    {preferLineQr ? 'LINE' : 'WeChat'} · <span className="font-mono text-[#1E1D1B]">{activeHandle}</span>
+                    {preferLineQr ? 'LINE' : 'WeChat'}
+                    {activeHandle && (
+                      <>
+                        {' · '}
+                        <span className="font-mono text-[#1E1D1B]">{activeHandle}</span>
+                      </>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('handle', activeHandle)}
-                    className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] text-[11px] text-[#1E1D1B] hover:bg-[#EDE8DF] inline-flex items-center gap-1.5"
-                  >
-                    {copiedKey === 'handle' ? <Check className="w-3 h-3 text-[#2E7D5B]" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedKey === 'handle' ? ui.copied : `${ui.copy} ${preferLineQr ? 'LINE' : 'ID'}`}</span>
-                  </button>
+                  {activeHandle && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('handle', activeHandle)}
+                      className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#F6F3EC] text-[11px] text-[#1E1D1B] hover:bg-[#EDE8DF] inline-flex items-center gap-1.5"
+                    >
+                      {copiedKey === 'handle' ? <Check className="w-3 h-3 text-[#2E7D5B]" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedKey === 'handle' ? ui.copied : `${ui.copy} ${preferLineQr ? 'LINE' : 'ID'}`}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 

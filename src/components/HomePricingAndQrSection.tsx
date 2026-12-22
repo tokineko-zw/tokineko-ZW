@@ -96,10 +96,11 @@ export function HomePricingAndQrSection({
   }, [lang]);
 
   const baseContact = channel === 'line' ? t.contactQr.lineInfo : t.contactQr.wechatInfo;
-  const activeHandle =
+  const activeHandle = (
     channel === 'line'
       ? settings?.lineHandle || baseContact.handle
-      : settings?.wechatHandle || baseContact.handle;
+      : settings?.wechatHandle || baseContact.handle
+  ).trim();
   const rawQrConfig =
     channel === 'line'
       ? settings?.lineQrUrl || '/assets/qr-line-song.png'
@@ -361,17 +362,19 @@ export function HomePricingAndQrSection({
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => handleCopy(activeHandle)}
-                  className="h-10 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 hover:border-[#F5C96B]/60 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <span>{activeHandle}</span>
-                  <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
-                  <span className="font-sans font-semibold text-[#F5C96B]">
-                    {copiedKey === activeHandle ? t.contactQr.copied : baseContact.copyLabel}
-                  </span>
-                </button>
+                {activeHandle && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(activeHandle)}
+                    className="h-10 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 hover:border-[#F5C96B]/60 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <span>{activeHandle}</span>
+                    <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
+                    <span className="font-sans font-semibold text-[#F5C96B]">
+                      {copiedKey === activeHandle ? t.contactQr.copied : baseContact.copyLabel}
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -411,9 +414,24 @@ export function HomePricingAndQrSection({
             )}
             <div className="space-y-1">
               <div className="text-xs font-semibold text-[#1A0F33]">
-                {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat} · {activeHandle}
+                {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat}
+                {activeHandle ? ` · ${activeHandle}` : ''}
               </div>
-              <div className="text-[11px] text-[#4A3E66]">{baseContact.scanHint}</div>
+              <div className="text-[11px] text-[#4A3E66]">
+                {activeHandle
+                  ? baseContact.scanHint
+                  : channel === 'line'
+                    ? lang === 'ja-JP'
+                      ? 'LINEでQRコードを読み取って友だち追加'
+                      : lang === 'zh-CN'
+                        ? '打开 LINE 扫描二维码添加好友'
+                        : '打開 LINE 掃描二維碼加入好友'
+                    : lang === 'ja-JP'
+                      ? 'WeChatのスキャン機能でQRコードを読み取って追加'
+                      : lang === 'zh-CN'
+                        ? '微信扫一扫或长按识别二维码添加'
+                        : '微信掃一掃或長按識別二維碼添加'}
+              </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-0.5">
                 {directLinkUrl && (
                   <a

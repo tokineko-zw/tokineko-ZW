@@ -232,7 +232,7 @@ export async function chatCompletionQwen(options: QwenChatOptions): Promise<Qwen
   const baseUrl = getQwenBaseUrl();
   const endpoint = `${baseUrl}/chat/completions`;
   const model = options.model || getQwenModel();
-  const timeoutMs = options.timeoutMs ?? 90_000;
+  const timeoutMs = options.timeoutMs ?? 60_000;
 
   const baseBody: Record<string, unknown> = {
     model,
@@ -272,29 +272,42 @@ export async function chatCompletionQwen(options: QwenChatOptions): Promise<Qwen
     };
   }
 
+  const callWithReadableError = async (body: Record<string, unknown>, budgetMs: number) => {
+    try {
+      return await performSingleRequest(endpoint, apiKey, body, budgetMs);
+    } catch (err) {
+      if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(err.message))) {
+        throw new Error(`HTTP 504 [Timeout]: Qwen API 回應逾時（${Math.round(budgetMs / 1000)} 秒）`);
+      }
+      throw err;
+    }
+  };
+
+  const startedAt = Date.now();
   let data: Record<string, unknown>;
   try {
-    data = await performSingleRequest(endpoint, apiKey, baseBody, timeoutMs);
+    data = await callWithReadableError(baseBody, timeoutMs);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || '');
-    // Fallback cleanly if endpoint rejects json_schema, enable_thinking, or strict schema subset
-    const canRetryAsJsonObject =
+    const remainingMs = Math.max(20_000, timeoutMs - (Date.now() - startedAt));
+    const isHttp400 = /HTTP 400/i.test(msg);
+    const isSchemaErr =
       options.responseFormat &&
       typeof options.responseFormat === 'object' &&
-      /HTTP 400|json_schema|response_format|schema/i.test(msg);
+      (isHttp400 || /json_schema|response_format|schema/i.test(msg));
+    const isThinkingErr = isHttp400 && /enable_thinking|thinking_budget/i.test(msg);
 
-    if (canRetryAsJsonObject) {
-      const retryBody: Record<string, unknown> = {
-        ...baseBody,
-        messages: ensureJsonKeyword(options.messages),
-        response_format: { type: 'json_object' },
-      };
-      data = await performSingleRequest(endpoint, apiKey, retryBody, timeoutMs);
-    } else if (/HTTP 400/i.test(msg) && /enable_thinking|thinking_budget/i.test(msg)) {
-      const retryBody = { ...baseBody };
-      delete retryBody.enable_thinking;
-      delete retryBody.thinking_budget;
-      data = await performSingleRequest(endpoint, apiKey, retryBody, timeoutMs);
+    if (isSchemaErr || isThinkingErr) {
+      const retryBody: Record<string, unknown> = { ...baseBody };
+      if (isSchemaErr) {
+        retryBody.messages = ensureJsonKeyword(options.messages);
+        retryBody.response_format = { type: 'json_object' };
+      }
+      if (isThinkingErr || isHttp400) {
+        delete retryBody.enable_thinking;
+        delete retryBody.thinking_budget;
+      }
+      data = await callWithReadableError(retryBody, remainingMs);
     } else {
       throw err;
     }

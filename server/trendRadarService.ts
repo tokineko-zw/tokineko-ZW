@@ -169,7 +169,7 @@ async function fetchLiveWebTrendItems(params: {
     fetchTasks.push(
       fetch(googleUrl, {
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TokinekoTrendRadar/1.0)' },
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(5000),
       })
         .then((r) => (r.ok ? r.text() : ''))
         .then((xml) => (xml ? parseRssItems(xml, 'Google News') : []))
@@ -182,7 +182,7 @@ async function fetchLiveWebTrendItems(params: {
   fetchTasks.push(
     fetch(bingUrl, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TokinekoTrendRadar/1.0)' },
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(5000),
     })
       .then((r) => (r.ok ? r.text() : ''))
       .then((xml) => (xml ? parseRssItems(xml, 'Bing News') : []))
@@ -329,7 +329,7 @@ ${langDirective}
       ],
       enableSearch: true,
       enableThinking: false,
-      timeoutMs: 90_000,
+      timeoutMs: 25_000,
     });
 
     parsed = extractJsonObject(result.text);
@@ -346,9 +346,12 @@ ${langDirective}
     }
   } catch (err) {
     groundingErr = err;
-    // Fail fast if API key itself is missing or invalid
+    // Fail fast if API key itself is missing, invalid, unpaid, or rate-limited
     const msg = err instanceof Error ? err.message : String(err || '');
-    if (msg === 'QWEN_API_KEY_MISSING') {
+    if (
+      msg === 'QWEN_API_KEY_MISSING' ||
+      /HTTP 401|HTTP 403|HTTP 429|InvalidApiKey|AccessDenied|Arrearage|Throttling|insufficient_quota/i.test(msg)
+    ) {
       throw err;
     }
   }
@@ -376,7 +379,7 @@ ${langDirective}
           strict: true,
         },
         enableThinking: false,
-        timeoutMs: 90_000,
+        timeoutMs: 55_000,
       });
       parsed = extractJsonObject(result.text);
       for (const item of liveItems) {
@@ -559,7 +562,7 @@ export async function generateTrendArticleDraft(params: {
       strict: true,
     },
     enableThinking: false,
-    timeoutMs: 90_000,
+    timeoutMs: 65_000,
   });
 
   const responseText = draftResult.text.trim();

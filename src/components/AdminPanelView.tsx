@@ -501,16 +501,25 @@ export function AdminPanelView({
         },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         report?: TrendReportRecord;
         reports?: TrendReportRecord[];
         error?: string;
-      };
-      if (!res.ok) return { error: data.error || '社媒趨勢掃描失敗，請稍後再試' };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        return {
+          error: `伺服器回應異常或逾時（HTTP ${res.status || '網路錯誤'}），請稍後重試`,
+        };
+      }
+      if (!res.ok) return { error: data.error || `社媒趨勢掃描失敗（HTTP ${res.status}）` };
       if (Array.isArray(data.reports)) setTrendReports(data.reports);
       return { report: data.report };
-    } catch {
-      return { error: '網路連線異常，請稍後重試' };
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? `（${err.message.slice(0, 80)}）` : '';
+      return { error: `網路連線異常${detail}，請稍後重試` };
     }
   };
 
@@ -540,18 +549,27 @@ export function AdminPanelView({
           lang: payload.lang,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         article?: CmsArticle;
         articles?: CmsArticle[];
         reports?: TrendReportRecord[];
         error?: string;
-      };
-      if (!res.ok) return { error: data.error || '生成草稿失敗，請稍後再試' };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        return {
+          error: `伺服器回應異常或逾時（HTTP ${res.status || '網路錯誤'}），請稍後重試`,
+        };
+      }
+      if (!res.ok) return { error: data.error || `生成草稿失敗（HTTP ${res.status}）` };
       if (Array.isArray(data.articles)) setArticles(data.articles);
       if (Array.isArray(data.reports)) setTrendReports(data.reports);
       return { article: data.article };
-    } catch {
-      return { error: '網路連線異常，請稍後重試' };
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? `（${err.message.slice(0, 80)}）` : '';
+      return { error: `網路連線異常${detail}，請稍後重試` };
     }
   };
 
@@ -1846,6 +1864,7 @@ export function AdminPanelView({
                       type="text"
                       value={settingsForm.lineHandle}
                       onChange={(e) => setSettingsForm({ ...settingsForm, lineHandle: e.target.value })}
+                      placeholder="留空則僅顯示二維碼（填入真實 LINE ID 後才會顯示複製按鈕）"
                       className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono"
                     />
                   </label>
@@ -1868,6 +1887,7 @@ export function AdminPanelView({
                       type="text"
                       value={settingsForm.wechatHandle}
                       onChange={(e) => setSettingsForm({ ...settingsForm, wechatHandle: e.target.value })}
+                      placeholder="留空則僅顯示二維碼（填入真實微信號後才會顯示複製按鈕）"
                       className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm font-mono"
                     />
                   </label>

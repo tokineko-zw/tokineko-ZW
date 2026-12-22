@@ -376,12 +376,60 @@ function readSavedLang(): Lang | null {
   return null;
 }
 
+function detectBrowserLang(): Lang | null {
+  try {
+    const candidates =
+      Array.isArray(navigator.languages) && navigator.languages.length > 0
+        ? navigator.languages
+        : navigator.language
+          ? [navigator.language]
+          : [];
+    for (const raw of candidates) {
+      const code = String(raw || '').toLowerCase();
+      if (code.startsWith('ja')) return 'ja-JP';
+      if (
+        code.startsWith('zh-tw') ||
+        code.startsWith('zh-hk') ||
+        code.startsWith('zh-mo') ||
+        code.includes('hant')
+      ) {
+        return 'zh-TW';
+      }
+      if (code.startsWith('zh')) return 'zh-CN';
+    }
+  } catch {
+    // Ignore navigator access errors
+  }
+  return null;
+}
+
+function hasRealSocialUrl(raw?: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    // Hide bare platform homepage links (e.g. https://x.com or https://www.threads.net/)
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    if (!cleanPath && !parsed.search) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const initialRoute = useMemo(() => parseRouteFromUrl(), []);
   const initialSavedLang = useMemo(() => readSavedLang(), []);
+  const initialBrowserLang = useMemo(() => detectBrowserLang(), []);
 
-  const [lang, setLang] = useState<Lang>(initialRoute.urlLang ?? initialSavedLang ?? 'zh-CN');
-  const manualLangRef = useRef<boolean>(initialRoute.urlLang !== null || initialSavedLang !== null);
+  const [lang, setLang] = useState<Lang>(
+    initialRoute.urlLang ?? initialSavedLang ?? initialBrowserLang ?? 'zh-CN'
+  );
+  const manualLangRef = useRef<boolean>(
+    initialRoute.urlLang !== null || initialSavedLang !== null
+  );
+  const browserLangDetectedRef = useRef<boolean>(initialBrowserLang !== null);
   const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
@@ -570,9 +618,12 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { lang?: string; country?: string } | null) => {
         if (!data || manualLangRef.current) return;
-        const detected = data.lang;
-        if (detected === 'zh-CN' || detected === 'zh-TW' || detected === 'ja-JP') {
-          setLang(detected);
+        // Only fall back to IP-detected language when neither URL, saved choice, nor browser preference matched
+        if (!browserLangDetectedRef.current) {
+          const detected = data.lang;
+          if (detected === 'zh-CN' || detected === 'zh-TW' || detected === 'ja-JP') {
+            setLang(detected);
+          }
         }
 
         // Gently align default birth region/city to visitor's region before user edits the form
@@ -582,12 +633,12 @@ export default function App() {
             setSingleDraft((prev) => ({
               ...prev,
               regionId: 'jp',
-              city: '东京都（涩谷 / 新宿 / 港区）',
+              city: '東京都（渋谷 / 新宿 / 港区）',
             }));
             setSingleInput((prev) => ({
               ...prev,
               regionId: 'jp',
-              city: '东京都（涩谷 / 新宿 / 港区）',
+              city: '東京都（渋谷 / 新宿 / 港区）',
             }));
           } else if (cc === 'TW') {
             setSingleDraft((prev) => ({ ...prev, regionId: 'tw', city: '台北市' }));
@@ -596,23 +647,23 @@ export default function App() {
             setSingleDraft((prev) => ({
               ...prev,
               regionId: 'hkmo',
-              city: '香港岛（中环 / 铜锣湾）',
+              city: '香港岛（中环 / 铜锣湾 / 湾仔）',
             }));
             setSingleInput((prev) => ({
               ...prev,
               regionId: 'hkmo',
-              city: '香港岛（中环 / 铜锣湾）',
+              city: '香港岛（中环 / 铜锣湾 / 湾仔）',
             }));
           } else if (cc === 'MO') {
             setSingleDraft((prev) => ({
               ...prev,
               regionId: 'hkmo',
-              city: '澳门（半岛 / 氹仔）',
+              city: '澳门半岛',
             }));
             setSingleInput((prev) => ({
               ...prev,
               regionId: 'hkmo',
-              city: '澳门（半岛 / 氹仔）',
+              city: '澳门半岛',
             }));
           }
         }
@@ -1294,10 +1345,10 @@ export default function App() {
                       <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
                       <span>
                         {lang === 'ja-JP'
-                          ? 'ブラウザ内で即時演算し、生年月日データは一切保存しません · 伝統文化参考'
+                          ? '性別・生年月日・出生地は必須（お名前は任意）· ブラウザ内で即時演算し保存しません'
                           : lang === 'zh-TW'
-                            ? '純本地即時演算，不儲存您的個人生辰資料 · 僅供傳統文化參考'
-                            : '纯本地实时演算，不储存您的个人生辰资料 · 仅供参考与自我探索'}
+                            ? '性別、出生日期與城市必填（姓名選填）· 純本地演算不儲存生辰'
+                            : '性别、出生日期与城市必填（姓名选填）· 纯本地演算不储存生辰'}
                       </span>
                     </span>
                     <button
@@ -1305,7 +1356,7 @@ export default function App() {
                       onClick={() => setPrivacyModalOpen(true)}
                       className="underline underline-offset-2 text-[#4A3E66] hover:text-[#1A0F33] transition-colors cursor-pointer"
                     >
-                      {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私與理性聲明' : '隐私与理性声明'}
+                      {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私政策與刪除說明' : '隐私政策与删除说明'}
                     </button>
                   </div>
                 </div>
@@ -1993,79 +2044,70 @@ export default function App() {
                     ? `社群傳送門 (/${bioPage.slug || 'tokineko'})`
                     : `社媒传送门 (/${bioPage.slug || 'tokineko'})`}
               </button>
-              <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
-              <button
-                type="button"
-                onClick={() => navigateTab('admin')}
-                className="text-[#B8ACD8] hover:text-[#FAF7F2] transition-colors cursor-pointer"
-              >
-                {lang === 'ja-JP' ? '管理画面' : lang === 'zh-TW' ? '站長入口' : '站长入口'}
-              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-[#DDD4F6]">
-              {siteSettings?.xiaohongshuUrl && (
-                <a
-                  href={siteSettings.xiaohongshuUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#F5C96B] transition-colors"
-                >
-                  {lang === 'zh-CN' ? '小红书' : '小紅書'}
-                </a>
-              )}
-              {siteSettings?.douyinUrl && (
-                <a
-                  href={siteSettings.douyinUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#F5C96B] transition-colors"
-                >
-                  抖音
-                </a>
-              )}
-              <a
-                href={siteSettings?.threadsUrl || '#'}
-                target={siteSettings?.threadsUrl ? '_blank' : undefined}
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  if (!siteSettings?.threadsUrl) {
-                    e.preventDefault();
-                    navigateTab('links');
-                  }
-                }}
-                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
-              >
-                <ThreadsIcon className="w-3.5 h-3.5" /> Threads
-              </a>
-              <a
-                href={siteSettings?.instagramUrl || '#'}
-                target={siteSettings?.instagramUrl ? '_blank' : undefined}
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  if (!siteSettings?.instagramUrl) {
-                    e.preventDefault();
-                    navigateTab('links');
-                  }
-                }}
-                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
-              >
-                <InstagramIcon className="w-3.5 h-3.5" /> Instagram
-              </a>
-              <a
-                href={siteSettings?.xUrl || '#'}
-                target={siteSettings?.xUrl ? '_blank' : undefined}
-                rel="noopener noreferrer"
-                onClick={(e) => {
-                  if (!siteSettings?.xUrl) {
-                    e.preventDefault();
-                    navigateTab('links');
-                  }
-                }}
-                className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
-              >
-                <XSocialIcon className="w-3 h-3" /> X
-              </a>
+              {(() => {
+                const xhs = hasRealSocialUrl(siteSettings?.xiaohongshuUrl);
+                const douyin = hasRealSocialUrl(siteSettings?.douyinUrl);
+                const threads = hasRealSocialUrl(siteSettings?.threadsUrl);
+                const instagram = hasRealSocialUrl(siteSettings?.instagramUrl);
+                const x = hasRealSocialUrl(siteSettings?.xUrl);
+                return (
+                  <>
+                    {xhs && (
+                      <a
+                        href={xhs}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-[#F5C96B] transition-colors"
+                      >
+                        {lang === 'zh-CN' ? '小红书' : '小紅書'}
+                      </a>
+                    )}
+                    {douyin && (
+                      <a
+                        href={douyin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-[#F5C96B] transition-colors"
+                      >
+                        抖音
+                      </a>
+                    )}
+                    {threads && (
+                      <a
+                        href={threads}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
+                      >
+                        <ThreadsIcon className="w-3.5 h-3.5" /> Threads
+                      </a>
+                    )}
+                    {instagram && (
+                      <a
+                        href={instagram}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
+                      >
+                        <InstagramIcon className="w-3.5 h-3.5" /> Instagram
+                      </a>
+                    )}
+                    {x && (
+                      <a
+                        href={x}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-[#F5C96B] transition-colors"
+                      >
+                        <XSocialIcon className="w-3 h-3" /> X
+                      </a>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
 

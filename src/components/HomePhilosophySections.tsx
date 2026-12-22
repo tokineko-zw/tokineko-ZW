@@ -18,6 +18,7 @@ interface HeroCopy {
   brandEn: string;
   headlineLine1: string;
   headlineLine2: string;
+  tagline: string;
   lead: string;
   ctaPrimary: string;
   ctaPrimarySub: string;
@@ -49,13 +50,14 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
   'zh-TW': {
     eyebrow: '時猫觀象 · 子平八字 × 紫微斗數 · 真太陽時校準',
     brandEn: 'TOKINEKO · STAR & TIME ATELIER',
-    headlineLine1: '借星辰一盞燈，',
-    headlineLine2: '緩步讀懂歲月的章法',
-    lead: '光陰從不急著給答案，更像一卷隨四時徐徐展開的素箋。時猫觀象將子平八字與紫微十二宮合參對讀，不以吉凶相驚，只陪你在起落之間，照見順風與留白的所在。',
-    ctaPrimary: '落筆起盤',
+    headlineLine1: '八字排盤與紫微斗數，',
+    headlineLine2: '一次看懂兩張命盤',
+    tagline: '借星辰一盞燈，緩步讀懂歲月的章法。',
+    lead: '輸入出生日期、時間與城市，即可查看八字與紫微命盤。系統會依出生地校正真太陽時，無須註冊。',
+    ctaPrimary: '開始排盤',
     ctaPrimarySub: '無須註冊 · 寫下生辰即可展開星圖',
-    ctaSecondary: '觀二人合盤',
-    ctaSecondarySub: '借星圖看看彼此的相處溫度',
+    ctaSecondary: '查看雙人合盤',
+    ctaSecondarySub: '比較彼此五行與相處節奏',
     cardTitle: '時猫星曆 · 觀象劄記',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '觀象',
@@ -92,13 +94,14 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
   'zh-CN': {
     eyebrow: '時猫观象 · 子平八字 × 紫微斗数 · 真太阳时校准',
     brandEn: 'TOKINEKO · STAR & TIME ATELIER',
-    headlineLine1: '借星辰一盏灯，',
-    headlineLine2: '缓步读懂岁月的章法',
-    lead: '光阴从不急着给答案，更像一卷随四时徐徐展开的素笺。時猫观象将子平八字与紫微十二宫合参对读，不以吉凶相惊，只陪你在起落之间，照见顺风与留白的所在。',
-    ctaPrimary: '落笔起盘',
+    headlineLine1: '八字排盘与紫微斗数，',
+    headlineLine2: '一次看懂两张命盘',
+    tagline: '借星辰一盏灯，缓步读懂岁月的章法。',
+    lead: '输入出生日期、时间与城市，即可查看八字与紫微命盘。系统会依出生地校正真太阳时，无需注册。',
+    ctaPrimary: '开始排盘',
     ctaPrimarySub: '无需注册 · 写下生辰即可展开星图',
-    ctaSecondary: '观二人合盘',
-    ctaSecondarySub: '借星图看看彼此的相处温度',
+    ctaSecondary: '查看双人合盘',
+    ctaSecondarySub: '比较彼此五行与相处节奏',
     cardTitle: '時猫星历 · 观象札记',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '观象',
@@ -135,13 +138,14 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
   'ja-JP': {
     eyebrow: '時猫観象 · 四柱推命 × 紫微斗数 · 真太陽時補正',
     brandEn: 'TOKINEKO · STAR & TIME ATELIER',
-    headlineLine1: '星々の灯りを借りて、',
-    headlineLine2: '歳月の緩急を静かに読む',
-    lead: '歳月は急いで答えを迫るものではなく、季節の移ろいのようにゆっくり紐解く一巻の手紙のようです。四柱推命と紫微斗数を重ね合わせ、追い風の時と休むべき余白を穏やかに映し出します。',
-    ctaPrimary: '生辰を記して開く',
-    ctaPrimarySub: '登録不要 · 生年月日を入力して命盤を作成',
+    headlineLine1: '四柱推命と紫微斗数、',
+    headlineLine2: 'ふたつの命盤を一度に',
+    tagline: '星々の灯りを借りて、歳月の緩急を静かに読む。',
+    lead: '生年月日・時刻・出生地を入力するだけで、四柱推命と紫微斗数の命盤を作成できます。真太陽時を自動補正、登録不要です。',
+    ctaPrimary: '命盤を作成する',
+    ctaPrimarySub: '登録不要 · 入力するだけで即座に鑑定',
     ctaSecondary: '二人の相性を観る',
-    ctaSecondarySub: 'ふたりの心地よい距離と温度を映す',
+    ctaSecondarySub: '五行とコミュニケーションの調和を比較',
     cardTitle: '時猫星暦 · 観象覚書',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '観象',
@@ -217,7 +221,11 @@ export function HomeHeroPhilosophy({
             <span className="block mt-1.5 text-[#F5C96B]">{headlineLine2}</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-[#DDD4F6] leading-[1.95] max-w-xl">
+          <p className="font-serif text-base sm:text-lg text-[#F5E9CE] tracking-wide leading-relaxed">
+            {c.tagline}
+          </p>
+
+          <p className="text-sm sm:text-base text-[#DDD4F6] leading-[1.9] max-w-xl">
             {leadText}
           </p>
 
@@ -269,10 +277,10 @@ export function HomeHeroPhilosophy({
             </div>
             <div className="text-xs text-[#DDD4F6] leading-snug">
               {lang === 'ja-JP'
-                ? `排盤すると全${SPIRIT_PROFILES.length}種の古風神煞星霊カード（三奇・華蓋・天乙・天赦等）が自動解放されます`
+                ? `全${SPIRIT_PROFILES.length}種の古風星霊カードを収録 · 命盤に応じて該当する星霊が点灯します`
                 : lang === 'zh-CN'
-                  ? `起盘自动点亮 ${SPIRIT_PROFILES.length} 张古风神煞星灵画卡（含天乙、华盖、三奇、天赦等稀世罕格）`
-                  : `起盤自動點亮 ${SPIRIT_PROFILES.length} 張古風神煞星靈畫卡（含天乙、華蓋、三奇、天赦等稀世罕格）`}
+                  ? `全套收录 ${SPIRIT_PROFILES.length} 张古风星灵画卡 · 依个人命盘点亮专属星灵`
+                  : `全套收錄 ${SPIRIT_PROFILES.length} 張古風星靈畫卡 · 依個人命盤點亮專屬星靈`}
             </div>
           </div>
         </div>

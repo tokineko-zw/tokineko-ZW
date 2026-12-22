@@ -2476,30 +2476,37 @@ export function PalmReadingPageView({
                             : `付款 ${priceLabel} 後即可領取專屬解鎖碼（站長也可於後台「外觀文案與設定」填入微店／麵包多／Stripe 自動發卡連結，實現全程免人工自動發碼）：`}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyContact(settings?.wechatHandle || 'tokineko_bazi')
-                            }
-                            className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <span>WeChat: {settings?.wechatHandle || 'tokineko_bazi'}</span>
-                            {copiedContact ? (
-                              <Check className="w-3 h-3 text-[#2D7A58]" />
-                            ) : (
+                          {settings?.wechatHandle?.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyContact(settings.wechatHandle.trim())}
+                              className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <span>WeChat: {settings.wechatHandle.trim()}</span>
+                              {copiedContact ? (
+                                <Check className="w-3 h-3 text-[#2D7A58]" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-[#635682]" />
+                              )}
+                            </button>
+                          )}
+                          {settings?.lineHandle?.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyContact(settings.lineHandle.trim())}
+                              className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <span>LINE: {settings.lineHandle.trim()}</span>
                               <Copy className="w-3 h-3 text-[#635682]" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyContact(settings?.lineHandle || '@tokineko_ai')
-                            }
-                            className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <span>LINE: {settings?.lineHandle || '@tokineko_ai'}</span>
-                            <Copy className="w-3 h-3 text-[#635682]" />
-                          </button>
+                            </button>
+                          )}
+                          {!settings?.wechatHandle?.trim() && !settings?.lineHandle?.trim() && (
+                            <span className="text-[11px] text-[#635682]">
+                              {lang === 'zh-CN'
+                                ? '请前往首页底部扫描 LINE / 微信二维码联系领取'
+                                : '請前往首頁底部掃描 LINE／微信二維碼聯繫領取'}
+                            </span>
+                          )}
                         </div>
                       </div>
                     )}
