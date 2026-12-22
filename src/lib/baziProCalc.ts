@@ -523,6 +523,23 @@ export function analyzeDayMasterStrength(
   const samePartyPct = Math.round((sameParty / total) * 100);
   const otherPartyPct = 100 - samePartyPct;
 
+  // Round within each group so both the five bars and the strength breakdown agree.
+  const weightedScores = { ...scores };
+  const keys = Object.keys(scores) as ElementKey[];
+  const allies = [dmEl, resourceEl];
+  function allocate(group: ElementKey[], target: number) {
+    const fractions = group.map(el => {
+      const exact = scores[el] * 100 / total;
+      weightedScores[el] = Math.floor(exact);
+      target -= weightedScores[el];
+      return { el, remainder: exact - weightedScores[el] };
+    });
+    fractions.sort((a, b) => b.remainder - a.remainder);
+    for (const { el } of fractions.slice(0, target)) weightedScores[el]++;
+  }
+  allocate(allies, samePartyPct);
+  allocate(keys.filter(el => !allies.includes(el)), otherPartyPct);
+
   let level: DayMasterStrengthResult['level'] = 'balanced';
   if (samePartyPct >= 75) level = 'very_strong';
   else if (samePartyPct >= 55) level = 'strong';
@@ -622,13 +639,7 @@ export function analyzeDayMasterStrength(
     levelLabel,
     samePartyPct,
     otherPartyPct,
-    weightedScores: {
-      wood: Math.round((scores.wood / total) * 100),
-      fire: Math.round((scores.fire / total) * 100),
-      earth: Math.round((scores.earth / total) * 100),
-      metal: Math.round((scores.metal / total) * 100),
-      water: Math.round((scores.water / total) * 100),
-    },
+    weightedScores,
     favorableElements,
     tiaoHouHint,
     scopeNote,

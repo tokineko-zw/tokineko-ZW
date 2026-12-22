@@ -136,8 +136,8 @@ function NatalWheel({
     pillars[3].zhi,
   ];
 
-  const topElements = (Object.keys(chart.bazi.elementCounts) as ElementKey[])
-    .sort((a, b) => chart.bazi.elementCounts[b] - chart.bazi.elementCounts[a])
+  const topElements = (Object.keys(chart.bazi.elementPercents) as ElementKey[])
+    .sort((a, b) => chart.bazi.elementPercents[b] - chart.bazi.elementPercents[a])
     .slice(0, 3);
 
   return (
@@ -418,7 +418,7 @@ function DualBaziSideBySideCard({
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden flex justify-end">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, ...elementBar(el) }}
+                      style={{ width: `${pctA}%`, ...elementBar(el) }}
                     />
                   </div>
                 </div>
@@ -427,7 +427,7 @@ function DualBaziSideBySideCard({
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, ...elementBar(el) }}
+                      style={{ width: `${pctB}%`, ...elementBar(el) }}
                     />
                   </div>
                   <span className="font-mono tabular-nums text-[10px] text-[#6A655D] w-7">
@@ -1345,14 +1345,14 @@ export function CompatibilityView({
 
           {/* Five Elements Complementarity Bar */}
           <div className="w-full max-w-md space-y-2 pt-1">
-            <div className="text-center text-xs text-[#6A655D]">{t.compat.complementTitle}</div>
+            <div className="text-center text-xs text-[#6A655D]">{lang === 'ja-JP' ? '二人の五行の平均割合' : lang === 'zh-CN' ? '两人五行加权占比的平均值' : '兩人五行加權占比的平均值'}</div>
             <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#EDE8DF]">
               {ELEMENT_ORDER.map((el) => {
                 const val = result.elementComplement[el];
                 return (
                   <div
                     key={el}
-                    style={{ width: `${Math.max(8, val)}%`, ...elementBar(el) }}
+                    style={{ width: `${val}%`, ...elementBar(el) }}
                     title={`${t.bazi.elements[el]} ${val}%`}
                     className="h-full"
                   />

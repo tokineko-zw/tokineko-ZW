@@ -466,57 +466,29 @@ export function buildCompatDossier(
   // =========================================================================
   const favA = chartA.bazi.strength.favorableElements;
   const favB = chartB.bazi.strength.favorableElements;
-  const domA = chartA.bazi.dominantElement;
-  const domB = chartB.bazi.dominantElement;
-  const bFeedsA = favA.includes(domB) || favA.includes(chartB.bazi.dayMasterElement);
-  const aFeedsB = favB.includes(domA) || favB.includes(chartA.bazi.dayMasterElement);
+  // Explain exactly which elements matched, including ties and day-master-only matches.
+  const matches = (source: typeof chartA, preferred: ElementKey[]) => {
+    const { elementPercents, dayMasterElement } = source.bazi;
+    const highest = Math.max(...Object.values(elementPercents));
+    return preferred.filter(el => el === dayMasterElement || elementPercents[el] === highest)
+      .map(el => elNames[el]).join('、');
+  };
+  const bFeedsA = matches(chartB, favA);
+  const aFeedsB = matches(chartA, favB);
 
   const favTextA = favA.map((e) => elNames[e]).join('、');
   const favTextB = favB.map((e) => elNames[e]).join('、');
 
-  const xiyongVerdictTitle =
-    bFeedsA && aFeedsB
-      ? isJP
-        ? '【最高評価】双方の喜用神が噛み合う「相互滋養」構造'
-        : isCN
-          ? '【上等合局】双向喜用互补 · 彼此天然旺运'
-          : '【上等合局】雙向喜用互補 · 彼此天然旺運'
-      : bFeedsA || aFeedsB
-        ? isJP
-          ? '【良縁補完】片方の気場がもう一方を力強く支える構造'
-          : isCN
-            ? '【单向滋养】一方气场精准托底另一方喜用神'
-            : '【單向滋養】一方氣場精準托底另一方喜用神'
-        : isJP
-          ? '【同頻共振】同じ五行テーマを共有し、第三の五行で整える構造'
-          : isCN
-            ? '【同频共鸣】五行底色接近 · 宜引入通关喜用调节'
-            : '【同頻共鳴】五行底色接近 · 宜引入通關喜用調節';
-
-  const xiyongDeep =
-    bFeedsA && aFeedsB
-      ? isJP
-        ? `${nameA}の喜用神は「${favTextA}」で、${nameB}の優勢五行「${elNames[domB]}」・日干「${elNames[chartB.bazi.dayMasterElement]}」と響き合います。同時に${nameB}の喜用神「${favTextB}」も${nameA}の気場から補給されるため、一緒に過ごすだけで運気の土台が底上げされる極めて希少な相互補完です。`
-        : isCN
-          ? `${nameA}原局喜用「${favTextA}」，恰好被${nameB}最旺的「${elNames[domB]}」气与日主「${elNames[chartB.bazi.dayMasterElement]}」精准补足；而${nameB}喜用的「${favTextB}」，又同样能从${nameA}原局的「${elNames[domA]}」气场中获得源源不断的滋养。这在子平合婚／合伙体系中属于极难得的「双向旺运盘」，相处越久越能感受到彼此带旺状态与机会。`
-          : `${nameA}原局喜用「${favTextA}」，恰好被${nameB}最旺的「${elNames[domB]}」氣與日主「${elNames[chartB.bazi.dayMasterElement]}」精準補足；而${nameB}喜用的「${favTextB}」，又同樣能從${nameA}原局的「${elNames[domA]}」氣場中獲得源源不斷的滋養。這在子平合婚／合夥體系中屬於極難得的「雙向旺運盤」，相處越久越能感受到彼此帶旺狀態與機會。`
-      : bFeedsA
-        ? isJP
-          ? `${nameB}の優勢五行「${elNames[domB]}」は${nameA}の喜用神「${favTextA}」に直結しており、${nameA}にとって${nameB}は心身の安心と運気の追い風を運んでくれる存在です。その分、${nameA}は${nameB}の喜用神「${favTextB}」を意識して環境や言葉で返すことで、与える・受け取るのバランスが盤石になります。`
-          : isCN
-            ? `${nameB}原局最旺的「${elNames[domB]}」气刚好切中${nameA}的喜用神「${favTextA}」，因此${nameA}靠近${nameB}时往往会觉得踏实、顺手、思绪更清晰。为了防止关系长期偏向单边付出，建议${nameA}在互动中有意识地多为${nameB}补充其喜用「${favTextB}」元素（见卷六共同开运方案），让能量形成闭环。`
-            : `${nameB}原局最旺的「${elNames[domB]}」氣剛好切中${nameA}的喜用神「${favTextA}」，因此${nameA}靠近${nameB}時往往會覺得踏實、順手、思緒更清晰。為了防止關係長期偏向單邊付出，建議${nameA}在互動中有意識地多為${nameB}補充其喜用「${favTextB}」元素（見卷六共同開運方案），讓能量形成閉環。`
-        : aFeedsB
-          ? isJP
-            ? `${nameA}の優勢五行「${elNames[domA]}」は${nameB}の喜用神「${favTextB}」を的確に補い、${nameB}の迷いを晴らす頼もしい追い風になります。一方${nameB}も${nameA}の喜用神「${favTextA}」を意識した気配りを添えることで、長期的に疲れにくい黄金バランスが完成します。`
-            : isCN
-              ? `${nameA}原局最旺的「${elNames[domA]}」气恰好命中${nameB}的喜用神「${favTextB}」，${nameA}的存在往往能帮${nameB}稳住局面或打开新思路。同时提醒${nameB}不要把这份托底视为理所当然，日常多从「${favTextA}」的角度给予${nameA}情绪或实务回馈，感情与合作才会越走越稳。`
-              : `${nameA}原局最旺的「${elNames[domA]}」氣恰好命中${nameB}的喜用神「${favTextB}」，${nameA}的存在往往能幫${nameB}穩住局面或打開新思路。同時提醒${nameB}不要把這份托底視為理所當然，日常多從「${favTextA}」的角度給予${nameA}情緒或實務回饋，感情與合作才會越走越穩。`
-          : isJP
-            ? `${nameA}（喜用：${favTextA}）と${nameB}（喜用：${favTextB}）は先天の五行偏りが似通いやすく、感覚が共鳴する一方で同じ場面で同時に疲れやすい傾向があります。巻六で提示する「共通の調整五行」を空間や習慣に取り入れることで、一気に風通しが良くなります。`
-            : isCN
-              ? `${nameA}（喜用 ${favTextA}）与${nameB}（喜用 ${favTextB}）的五行结构并非天然错位，而是更偏向「同频共振型」——你们容易在审美、判断或情绪反应上瞬间懂彼此，但在遇到共同短板时也容易同时焦虑。建议善用卷六给出的「通关调和五行」，用外部环境与节奏为两人补气。`
-              : `${nameA}（喜用 ${favTextA}）與${nameB}（喜用 ${favTextB}）的五行結構並非天然錯位，而是更偏向「同頻共振型」——你們容易在審美、判斷或情緒反應上瞬間懂彼此，但在遇到共同短板時也容易同時焦慮。建議善用卷六給出的「通關調和五行」，用外部環境與節奏為兩人補氣。`;
+  const xiyongVerdictTitle = bFeedsA && aFeedsB
+    ? isJP ? '双方に一致あり' : isCN ? '双方都有匹配的五行' : '雙方都有匹配的五行'
+    : bFeedsA || aFeedsB
+      ? isJP ? '片方に一致あり' : isCN ? '一方有匹配的五行' : '一方有匹配的五行'
+      : isJP ? '該当なし' : isCN ? '双方都没有直接匹配' : '雙方都沒有直接匹配';
+  const xiyongDeep = isJP
+    ? `相手の日干の五行と加重割合が最大の五行を、自分の喜用神と比べます。${nameA}の喜用神（${favTextA}）との一致は「${bFeedsA || 'なし'}」、${nameB}（${favTextB}）は「${aFeedsB || 'なし'}」です。`
+    : isCN
+      ? `把对方的日主五行和加权占比最高的五行，与你的喜用五行对照。${nameA}的喜用是${favTextA}，匹配项为「${bFeedsA || '无'}」。${nameB}的喜用是${favTextB}，匹配项为「${aFeedsB || '无'}」。`
+      : `把對方的日主五行和加權占比最高的五行，與你的喜用五行對照。${nameA}的喜用是${favTextA}，匹配項為「${bFeedsA || '無'}」。${nameB}的喜用是${favTextB}，匹配項為「${aFeedsB || '無'}」。`;
 
   const mingA = findPalace(chartA, /^(命[宫宮])/, chartA.ziwei.lifePalaceIndex);
   const mingB = findPalace(chartB, /^(命[宫宮])/, chartB.ziwei.lifePalaceIndex);
@@ -566,14 +538,10 @@ export function buildCompatDossier(
       tone: 'good',
     },
     {
-      dimension: isJP ? '喜用神（開運五行）' : isCN ? '喜用神药方' : '喜用神藥方',
+      dimension: isJP ? '喜用神（開運五行）' : isCN ? '喜用五行' : '喜用五行',
       valueA: favTextA,
       valueB: favTextB,
-      verdict: bFeedsA && aFeedsB
-        ? isJP ? '双方向で補完' : isCN ? '双向精准滋养' : '雙向精準滋養'
-        : bFeedsA || aFeedsB
-          ? isJP ? '片側補完あり' : isCN ? '单向旺运托底' : '單向旺運托底'
-          : isJP ? '共通の調整軸で開運' : isCN ? '宜用通关五行同调' : '宜用通關五行同調',
+      verdict: xiyongVerdictTitle,
       tone: bFeedsA || aFeedsB ? 'good' : 'neutral',
     },
     {
@@ -612,18 +580,18 @@ export function buildCompatDossier(
   const elementRows: CompatElementCompareRow[] = allElements.map((el) => {
     const pctA = chartA.bazi.elementPercents[el] ?? 0;
     const pctB = chartB.bazi.elementPercents[el] ?? 0;
-    const combined = result.elementComplement[el] ?? Math.round((pctA + pctB) / 2);
+    const combined = result.elementComplement[el] ?? (pctA + pctB) / 2;
     const isComplement = (pctA === 0 && pctB >= 20) || (pctB === 0 && pctA >= 20);
     const bothZero = pctA === 0 && pctB === 0;
     const bothHeavy = pctA >= 35 && pctB >= 35;
 
     const status = isComplement
-      ? isJP ? '完璧補完' : isCN ? '精准互补' : '精準互補'
+      ? isJP ? '片方のみ' : isCN ? '一方为零' : '一方為零'
       : bothZero
-        ? isJP ? '双方不足・要補強' : isCN ? '共同缺口 · 需共补' : '共同缺口 · 需共補'
+        ? isJP ? '双方ゼロ' : isCN ? '双方均为零' : '雙方均為零'
         : bothHeavy
-          ? isJP ? '双方過多・要疏通' : isCN ? '双旺叠加 · 宜疏导' : '雙旺疊加 · 宜疏導'
-          : isJP ? '均衡調和' : isCN ? '分布均衡' : '分布均衡';
+          ? isJP ? '双方35%以上' : isCN ? '双方均达35%' : '雙方均達35%'
+          : isJP ? 'その他' : isCN ? '其他' : '其他';
 
     return {
       element: el,

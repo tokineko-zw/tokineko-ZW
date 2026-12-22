@@ -187,6 +187,7 @@ export interface FullChartResult {
     dayMaster: string;
     dayMasterElement: ElementKey;
     elementCounts: Record<ElementKey, number>;
+    elementSummary: string;
     elementPercents: Record<ElementKey, number>;
     dominantElement: ElementKey;
     lackingElement: ElementKey;
@@ -617,16 +618,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     elementCounts[p.zhiElement] += 1;
   });
 
-  const totalEl = unknownTime ? 6 : 8;
-  const elementPercents: Record<ElementKey, number> = {
-    wood: Math.round((elementCounts.wood / totalEl) * 100),
-    fire: Math.round((elementCounts.fire / totalEl) * 100),
-    earth: Math.round((elementCounts.earth / totalEl) * 100),
-    metal: Math.round((elementCounts.metal / totalEl) * 100),
-    water: Math.round((elementCounts.water / totalEl) * 100),
-  };
-
-  const sortedEls = (Object.keys(elementCounts) as ElementKey[]).sort((a, b) => elementCounts[b] - elementCounts[a]);
+  const elementPercents = strength.weightedScores;
+  const sortedEls = (Object.keys(elementPercents) as ElementKey[]).sort((a, b) => elementPercents[b] - elementPercents[a]);
   const dominantElement = sortedEls[0];
   const lackingElement = sortedEls[sortedEls.length - 1];
 
@@ -860,16 +853,25 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
     'zh-CN': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
     'ja-JP': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
   };
-  const domName = elNameMap[lang][dominantElement];
-  const lackName = elNameMap[lang][lackingElement];
+  const tiedNames = (key: ElementKey) => sortedEls
+    .filter(el => elementPercents[el] === elementPercents[key])
+    .map(el => elNameMap[lang][el]).join('、');
+  const domName = tiedNames(dominantElement);
+  const high = domName + '（' + elementPercents[dominantElement] + '%）';
+  const low = tiedNames(lackingElement) + '（' + elementPercents[lackingElement] + '%）';
+  const elementSummary = lang === 'ja-JP'
+    ? `五行の加重割合は${high}が最も高く、${low}が最も低くなっています。割合が低くても、補う必要があるとは限りません。`
+    : lang === 'zh-CN'
+      ? `五行加权后，${high}占比最高，${low}占比最低。占比低不代表一定要补。`
+      : `五行加權後，${high}占比最高，${low}占比最低。占比低不代表一定要補。`;
   const dayNaYin = pillars[2].naYin;
   const monthTenGod = pillars[1].tenGod;
   const dayZhi = pillars[2].zhi;
-  const currentDaYun = daYun.find((d) => curYear >= d.startYear && curYear <= d.endYear) || daYun[2] || daYun[0];
+  const currentDaYun = daYun.find((d) => curYear >= d.startYear && curYear <= d.endYear);
   const daYunText = currentDaYun
     ? `${currentDaYun.ganZhi}（${currentDaYun.startYear}–${currentDaYun.endYear}）`
     : '—';
-  const hasQiSha = pillars.some((p) => p.tenGod.includes('殺') || p.tenGod.includes('杀') || p.tenGod.includes('偏官'));
+  const hasQiSha = activePillars.some((p) => p.tenGod.includes('殺') || p.tenGod.includes('杀') || p.tenGod.includes('偏官'));
 
   // Build plain-language ShenSha & Ten-God cultural gloss tailored to this specific chart
   const starGlosses: string[] = [];
@@ -937,7 +939,17 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
           ? '原局神煞布局清简平和，重在靠日常积累与稳定节奏走出自己的路。'
           : '原局神煞布局清簡平和，重在靠日常積累與穩定節奏走出自己的路。';
 
-  const curMutagensText = (curHoroscope.yearly?.mutagen || []).slice(0, 2).join('、') || lifeStarsText;
+  const yearlyHint = unknownTime
+    ? lang === 'ja-JP' ? '出生時刻が不明のため、年・月・日の三柱で計算しています。'
+      : lang === 'zh-CN' ? '出生时间不详，只按年、月、日三柱估算。' : '出生時間不詳，只按年、月、日三柱估算。'
+    : lang === 'ja-JP' ? '大運は約10年の区切り、流年はその中の1年です。下の表で期間を選べます。'
+      : lang === 'zh-CN' ? '大运通常看十年，流年看其中一年。可以在下方切换年份。' : '大運通常看十年，流年看其中一年。可以在下方切換年份。';
+  const annual = currentDaYun?.liuNian.find(item => item.year === curYear);
+  const timingRhythm = unknownTime ? yearlyHint : !annual
+    ? lang === 'ja-JP' ? `${curYear}年は表示範囲外です。` : lang === 'zh-CN' ? `${curYear} 年不在本表列出的大运范围内。` : `${curYear} 年不在本表列出的大運範圍內。`
+    : lang === 'ja-JP' ? `${curYear}年は大運「${daYunText}」の中の「${annual.ganZhi}」の年です。`
+      : lang === 'zh-CN' ? `${curYear} 年在${daYunText}大运内，这一年的干支是${annual.ganZhi}。大运看较长的阶段，流年只看这一年。`
+      : `${curYear} 年在${daYunText}大運內，這一年的干支是${annual.ganZhi}。大運看較長的階段，流年只看這一年。`;
 
   // Explicit BaZi × Ziwei role division & tension reconciliation so the two systems never contradict each other
   const ziweiAssertiveRegex = /(紫微|七殺|七杀|破軍|破军|貪狼|贪狼|武曲|太陽|太阳|廉貞|廉贞)/;
@@ -974,10 +986,16 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             ? `【八字 × 紫微合参分工】本盘以子平八字锚定「${strength.levelLabel}、五行喜忌与十年大运起伏」，以紫微斗数（${ruleMeta.ziweiSchoolLabel}）细察「命宫 ${lifeStarsText}、官禄 ${careerStarsText} 的性格动机与事件象意」，一观大势节律、一察人间眉目，互相印证。`
             : `【八字 × 紫微合參分工】本盤以子平八字錨定「${strength.levelLabel}、五行喜忌與十年大運起伏」，以紫微斗數（${ruleMeta.ziweiSchoolLabel}）細察「命宮 ${lifeStarsText}、官祿 ${careerStarsText} 的性格動機與事件象意」，一觀大勢節律、一察人間眉目，互相印證。`;
 
+  const dayLabel = ec.getDayGan() + elNameMap[lang][dayEl];
+  const overviewLead = lang === 'ja-JP'
+    ? `生まれた日の天干が日主です。あなたの日主は「${dayLabel}」。日柱の干支を組み合わせた納音は「${dayNaYin}」です。`
+    : lang === 'zh-CN'
+      ? `你的日主是「${dayLabel}」，看的是出生日的天干。日柱的纳音是「${dayNaYin}」，要把当天的天干和地支合起来看。两者的五行可以不同。`
+      : `你的日主是「${dayLabel}」，看的是出生日的天干。日柱的納音是「${dayNaYin}」，要把當天的天干和地支合起來看。兩者的五行可以不同。`;
   const juniorReading =
     lang === 'ja-JP'
       ? {
-          overviewLead: `日干「${ec.getDayGan()}（${dayNaYin}）」× 紫微命宮「${lifeStarsText}」・${astrolabe.fiveElementsClass}。まずはこの命盤の全体像を6つの視点から俯瞰します。`,
+          overviewLead,
           keywords: [
             `日干 ${ec.getDayGan()}（${elNameMap[lang][dayEl]}）`,
             `命宮 ${lifeStarsText}`,
@@ -985,18 +1003,18 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             `${astrolabe.fiveElementsClass}`,
             ...(shenSha.slice(0, 1)),
           ],
-          corePortrait: `日干「${ec.getDayGan()}」に月柱「${monthTenGod}」の気風が重なり、${traitInfo.trait}。紫微命宮は「${lifeStarsText}」、後天的な重心を示す身宮は「${bodyPalace.name}」にあるため、年齢を重ねるほど「${bodyPalace.name}」にまつわる領域が心の充実を左右します。`,
-          careerWealth: `仕事観を映す官禄宮は「${careerStarsText}」、財の流れを映す財帛宮は「${wealthStarsText}」。原局で最も力強い「${domName}」の性質を活かし、単発の勝負より専門性や信頼の積み上げで収入の柱を太くする進め方が合っています。`,
-          loveRelations: `夫妻宮「${spouseStarsText}」と日支「${dayZhi}」から見ると、表面的な盛り上がりよりも「安心して本音を置ける空気感」を重んじるタイプです。親しい相手ほど言葉数を省きすぎず、小さな感謝や境界線を穏やかに伝えることで良縁が育ちます。`,
-          elementAndStars: `五行は「${domName}」が際立ち「${lackName}」が控えめな配分です（${traitInfo.balance}）。${glossSentence}`,
-          timingRhythm: `現在の十年大運は「${daYunText}」、${curYear}年の流年は官禄・夫妻の軸と四化（${curMutagensText}）に光が当たります。春から夏にかけて優先順位を絞り、秋以降に手応えのある一手を打つと運気と歩幅が合いやすくなります。`,
-          bottleneck: `この命盤の最大の落とし穴は「頭の中で考えすぎて動き出しが遅れること」または「自分で抱え込みすぎること」。完璧を待たず7割で試す余白を持つと、本来の強みが一気に伸びます。`,
-          yearlyHint: `今歳は官禄宮「${careerStarsText}」と夫妻宮「${spouseStarsText}」に静かな転機の気配。焦らず土台を整えるほど秋以降が軽やかになります。`,
+          corePortrait: `日主「${dayLabel}」の特徴は、${traitInfo.trait}。月柱の天干を日主から見た通変星は「${monthTenGod}」です。`,
+          careerWealth: `仕事を見る官禄宮は「${careerStarsText}」、お金を見る財帛宮は「${wealthStarsText}」です。最近の仕事で、続けたいことと収入につながったことを分けて振り返ってみましょう。`,
+          loveRelations: `八字の日支は「${dayZhi}」、紫微の夫妻宮は「${spouseStarsText}」です。相手と過ごす時間と一人の時間をどのくらい取りたいか、話し合ってみましょう。`,
+          elementAndStars: elementSummary + glossSentence,
+          timingRhythm,
+          bottleneck: `最近迷ったことを一つ選び、今わかっていることと、まだ確認が必要なことを書き分けてみましょう。`,
+          yearlyHint,
           synergyNote,
         }
       : lang === 'zh-CN'
         ? {
-            overviewLead: `日主「${ec.getDayGan()}（${dayNaYin}）」合参紫微命宫「${lifeStarsText}」· ${astrolabe.fiveElementsClass}。以下从性格、事业财脉、感情、五行神煞与当下大运六个维度，替你先看清整张盘的轮廓。`,
+            overviewLead,
             keywords: [
               `日主 ${ec.getDayGan()}`,
               `命宫 ${lifeStarsText}`,
@@ -1004,17 +1022,17 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
               `${astrolabe.fiveElementsClass}`,
               ...(shenSha.slice(0, 1)),
             ],
-            corePortrait: `日主「${ec.getDayGan()}」坐落于「${dayNaYin}」，月令见「${monthTenGod}」，${traitInfo.trait}。紫微命宫坐「${lifeStarsText}」，后天重心「身宫」落在「${bodyPalace.name}」——外在给人温和有分寸的印象，随着阅历增加，你会越来越把心力投向与「${bodyPalace.name}」相关的真实满足感。`,
-            careerWealth: `紫微官禄宫见「${careerStarsText}」，财帛宫见「${wealthStarsText}」，配合八字原局最旺的「${domName}」气场来看：你不适合一味拼消耗的粗放路线，更适合把专业感、个人风格或稳定口碑做深，靠长期复利与精准合作放大财脉。`,
-            loveRelations: `紫微夫妻宫见「${spouseStarsText}」，对照八字日支「${dayZhi}」，你在感情与亲密关系里非常看重「精神同频」与相处的松弛感。容易在心里替对方设想很多，却未必全部说出口；挑伴侣时优先看对方是否情绪稳定、懂得接住你的节奏。`,
-            elementAndStars: `原局五行以「${domName}」气偏旺、「${lackName}」气较弱，${traitInfo.balance}。${glossSentence}`,
-            timingRhythm: `当前所行十年大运为「${daYunText}」，${curYear} 流年四化牵动「${curMutagensText}」并映照官禄与夫妻两宫。今年主基调是「做减法、守主线」：上半年适合梳理方向与蓄力，下半年再顺势推进重要决定，比盲目铺摊子更稳妥。`,
-            bottleneck: `这张盘最需要留意的盲点，是遇到重要抉择时容易思虑过深、或在心里默默给自己上发条。与其等百分百确定才出发，不如先迈出可控的小步子，并在生活里留足独处与放空的余白。`,
-            yearlyHint: `今年流年牵动官禄「${careerStarsText}」与夫妻「${spouseStarsText}」两宫，重在收束多余消耗、守住心里最在意的主线。`,
+            corePortrait: `按传统说法，${traitInfo.trait}。月柱天干旁的「${monthTenGod}」，说的是它和日主「${dayLabel}」的关系。`,
+            careerWealth: `看工作，可以先看官禄宫「${careerStarsText}」。看收入和用钱习惯，可以看财帛宫「${wealthStarsText}」。回想最近做过的事，哪些是你想继续做的？哪些带来了实际收入？`,
+            loveRelations: `传统上，八字看日支「${dayZhi}」，紫微看夫妻宫「${spouseStarsText}」。可以从一个具体问题聊起。你和对方各自希望有多少时间一起过，多少时间独处？`,
+            elementAndStars: elementSummary + glossSentence,
+            timingRhythm,
+            bottleneck: `挑一件最近拿不定主意的事，写下已经确定的事实，再列出还需要确认的问题。`,
+            yearlyHint,
             synergyNote,
           }
         : {
-            overviewLead: `日主「${ec.getDayGan()}（${dayNaYin}）」合參紫微命宮「${lifeStarsText}」· ${astrolabe.fiveElementsClass}。以下從性格、事業財脈、感情、五行神煞與當下大運六個維度，替你先看清整張盤的輪廓。`,
+            overviewLead,
             keywords: [
               `日主 ${ec.getDayGan()}`,
               `命宮 ${lifeStarsText}`,
@@ -1022,13 +1040,13 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
               `${astrolabe.fiveElementsClass}`,
               ...(shenSha.slice(0, 1)),
             ],
-            corePortrait: `日主「${ec.getDayGan()}」坐落於「${dayNaYin}」，月令見「${monthTenGod}」，${traitInfo.trait}。紫微命宮坐「${lifeStarsText}」，後天重心「身宮」落在「${bodyPalace.name}」——外在給人溫和有分寸的印象，隨著閱歷增加，你會越來越把心力投向與「${bodyPalace.name}」相關的真實滿足感。`,
-            careerWealth: `紫微官祿宮見「${careerStarsText}」，財帛宮見「${wealthStarsText}」，配合八字原局最旺的「${domName}」氣場來看：你不適合一味拚消耗的粗放路線，更適合把專業感、個人風格或穩定口碑做深，靠長期複利與精準合作放大財脈。`,
-            loveRelations: `紫微夫妻宮見「${spouseStarsText}」，對照八字日支「${dayZhi}」，你在感情與親密關係裡非常看重「精神同頻」與相處的鬆弛感。容易在心裡替對方設想很多，卻未必全部說出口；挑伴侶時優先看對方是否情緒穩定、懂得接住你的節奏。`,
-            elementAndStars: `原局五行以「${domName}」氣偏旺、「${lackName}」氣較弱，${traitInfo.balance}。${glossSentence}`,
-            timingRhythm: `當前所行十年大運為「${daYunText}」，${curYear} 流年四化牽動「${curMutagensText}」並映照官祿與夫妻兩宮。今年主基調是「做減法、守主線」：上半年適合梳理方向與蓄力，下半年再順勢推進重要決定，比盲目鋪攤子更穩妥。`,
-            bottleneck: `這張盤最需要留意的盲點，是遇到重要抉擇時容易思慮過深、或在心裡默默給自己上發條。與其等百分百確定才出發，不如先邁出可控的小步子，並在生活裡留足獨處與放空的餘白。`,
-            yearlyHint: `今年流年牽動官祿「${careerStarsText}」與夫妻「${spouseStarsText}」兩宮，重在收束多餘消耗、守住心裡最在意的主線。`,
+            corePortrait: `按傳統說法，${traitInfo.trait}。月柱天干旁的「${monthTenGod}」，說的是它和日主「${dayLabel}」的關係。`,
+            careerWealth: `看工作，可以先看官祿宮「${careerStarsText}」。看收入和用錢習慣，可以看財帛宮「${wealthStarsText}」。回想最近做過的事，哪些是你想繼續做的？哪些帶來了實際收入？`,
+            loveRelations: `傳統上，八字看日支「${dayZhi}」，紫微看夫妻宮「${spouseStarsText}」。可以從一個具體問題聊起。你和對方各自希望有多少時間一起過，多少時間獨處？`,
+            elementAndStars: elementSummary + glossSentence,
+            timingRhythm,
+            bottleneck: `挑一件最近拿不定主意的事，寫下已經確定的事實，再列出還需要確認的問題。`,
+            yearlyHint,
             synergyNote,
           };
 
@@ -1131,6 +1149,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       dayMaster: ec.getDayGan(),
       dayMasterElement: dayEl,
       elementCounts,
+      elementSummary,
       elementPercents,
       dominantElement,
       lackingElement,
@@ -1155,7 +1174,13 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       yearlyStemBranch: `${curHoroscope.yearly?.heavenlyStem || ''}${curHoroscope.yearly?.earthlyBranch || ''}`,
       yearlyMutagens: curHoroscope.yearly?.mutagen || [],
     },
-    juniorReading,
+    juniorReading: unknownTime ? {
+      ...juniorReading,
+      overviewLead: yearlyHint + overviewLead,
+      keywords: [dayLabel],
+      careerWealth: yearlyHint,
+      loveRelations: yearlyHint,
+    } : juniorReading,
     forecasts,
   };
 }
@@ -1258,8 +1283,7 @@ export function computeCompatibility(
   (Object.keys(elementComplement) as ElementKey[]).forEach((el) => {
     const cA = chartA.bazi.elementCounts[el];
     const cB = chartB.bazi.elementCounts[el];
-    const combined = cA + cB;
-    elementComplement[el] = Math.min(100, Math.round((combined / 16) * 260));
+    elementComplement[el] = (chartA.bazi.elementPercents[el] + chartB.bazi.elementPercents[el]) / 2;
     if ((cA === 0 && cB >= 2) || (cB === 0 && cA >= 2)) {
       compBonus += 6;
     } else if (cA === 0 && cB === 0) {
@@ -1269,12 +1293,17 @@ export function computeCompatibility(
   // Extra classical XiYong (喜用神) mutual nourishment bonus
   const favA = new Set(chartA.bazi.strength.favorableElements || []);
   const favB = new Set(chartB.bazi.strength.favorableElements || []);
-  if (favA.has(chartB.bazi.dominantElement)) compBonus += 5;
-  if (favB.has(chartA.bazi.dominantElement)) compBonus += 5;
+  // Compatibility points historically use visible counts. Keep them independent of display rounding.
+  const mostVisible = ({ bazi }: FullChartResult) =>
+    (Object.keys(bazi.elementCounts) as ElementKey[]).sort((a, b) => bazi.elementCounts[b] - bazi.elementCounts[a])[0];
+  const visibleA = mostVisible(chartA);
+  const visibleB = mostVisible(chartB);
+  if (favA.has(visibleB)) compBonus += 5;
+  if (favB.has(visibleA)) compBonus += 5;
   if (favA.has(elB)) compBonus += 3;
   if (favB.has(elA)) compBonus += 3;
   const imbalancePenalty =
-    (sharedLackingCount >= 1 && chartA.bazi.dominantElement === chartB.bazi.dominantElement ? 5 : 0) +
+    (sharedLackingCount >= 1 && visibleA === visibleB ? 5 : 0) +
     (sharedLackingCount >= 2 ? 4 : 0);
 
   // Day-Pillar NaYin element resonance (納音五行微調，讓分數分布細膩且具古典依據)

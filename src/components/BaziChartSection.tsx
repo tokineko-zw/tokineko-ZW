@@ -175,7 +175,7 @@ export function BaziChartSection({
     }));
   }, [catalogSearch, catalogFilter, lang, matchedShenShaById]);
 
-  const activeDaYun = bazi.daYun[selectedDaYunIdx] || null;
+  const activeDaYun = unknownTime ? null : bazi.daYun[selectedDaYunIdx] || null;
   const activeLiuNian = useMemo(() => {
     if (!activeDaYun || selectedLiuNianYear === null) return null;
     return activeDaYun.liuNian.find((ln) => ln.year === selectedLiuNianYear) || null;
@@ -251,8 +251,8 @@ export function BaziChartSection({
             transitAlert: '岁运重点引动',
             noNotice: '原局及所选岁运平稳，无明显刑冲',
             strengthTitle: '日主旺衰与五行加权能量',
-            sameParty: '同党（印比）',
-            otherParty: '异党（食伤财官）',
+            sameParty: '生助日主（印比）',
+            otherParty: '其余（食伤财官）',
             favorableLabel: '扶抑喜用参考',
             liuNianTitle: '流年（点选代入细盘对比）',
             liuYueTitle: '流月（点选代入细盘，再次点击取消）',
@@ -289,8 +289,8 @@ export function BaziChartSection({
             transitAlert: '歲運重點引動',
             noNotice: '原局與所選歲運平穩，無明顯刑沖',
             strengthTitle: '日主旺衰與五行加權能量',
-            sameParty: '同黨（印比）',
-            otherParty: '異黨（食傷財官）',
+            sameParty: '生助日主（印比）',
+            otherParty: '其餘（食傷財官）',
             favorableLabel: '扶抑喜用參考',
             liuNianTitle: '流年（點選代入細盤對照）',
             liuYueTitle: '流月（點選代入細盤，再點一次取消）',
@@ -310,7 +310,7 @@ export function BaziChartSection({
           kicker: '30秒・白話命格サマリー',
           dmLabel: '日干・旺衰',
           favLabel: 'バランス喜用',
-          luckLabel: '現在の大運・流年',
+          luckLabel: '選択中の大運・流年',
           unknownCol: '時刻未定',
           dstTag: '中国夏時間(-60m)補正済',
           scopeBtn: '算出基準',
@@ -320,7 +320,7 @@ export function BaziChartSection({
             kicker: '30 秒白话命格速览',
             dmLabel: '日主与旺衰',
             favLabel: '扶抑喜用参考',
-            luckLabel: '当下大运与流年',
+            luckLabel: '所选大运与流年',
             unknownCol: '时辰未知',
             dstTag: '已扣减历史夏令时 -60m',
             scopeBtn: '计算口径',
@@ -329,7 +329,7 @@ export function BaziChartSection({
             kicker: '30 秒白話命格速覽',
             dmLabel: '日主與旺衰',
             favLabel: '扶抑喜用參考',
-            luckLabel: '當下大運與流年',
+            luckLabel: '所選大運與流年',
             unknownCol: '時辰未知',
             dstTag: '已扣減歷史夏令時 -60m',
             scopeBtn: '計算口徑',
@@ -640,14 +640,14 @@ export function BaziChartSection({
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
                 {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
                 <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
-                  ({bazi.pillars[2].naYin})
+                  ({lang === 'ja-JP' ? '日柱の納音' : lang === 'zh-CN' ? '日柱纳音' : '日柱納音'} · {bazi.pillars[2].naYin})
                 </span>
               </div>
             </div>
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
               <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                {activeDaYun
+                {unknownTime ? quickCardUi.unknownCol : activeDaYun
                   ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
                   : '—'}
                 {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
@@ -1107,7 +1107,7 @@ export function BaziChartSection({
           </div>
 
           {/* 3-Tier Interactive DaYun → LiuNian → LiuYue Timeline (Signature Wenzhen UX) */}
-          <div className="space-y-4 pt-2 border-t border-[#EDE8DF]">
+          {!unknownTime && <div className="space-y-4 pt-2 border-t border-[#EDE8DF]">
             {/* Tier 1: 十年大運 */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1265,7 +1265,7 @@ export function BaziChartSection({
                 </div>
               </div>
             )}
-          </div>
+          </div>}
         </div>
       ) : (
         /* ======================== */
@@ -1456,13 +1456,21 @@ export function BaziChartSection({
               >
                 <div className="flex items-center flex-col sm:flex-row gap-1">
                   <ElementMark element={el} />
-                  <span className="font-semibold text-[#282B27]">{count}</span>
+                  <span className="font-semibold text-[#282B27]">{count}{lang === 'zh-CN' ? '个' : '個'}</span>
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#59574E]">{weightPct}%</span>
               </div>
             );
           })}
         </div>
+
+        <p className="text-xs leading-relaxed text-[#59574E]">
+          {lang === 'ja-JP'
+            ? '個数は表に見える天干と地支の数です。割合は日干を除き、地支に含まれる蔵干を数え、月支を重く見ます。表にない五行にも割合が付くことがあります。'
+            : lang === 'zh-CN'
+              ? '个数只数盘面上的天干和地支。算占比时，日主本身不计入，地支按里面的藏干分配，出生月份的地支权重更高。所以表面有 0 个，也可能占一定比例。'
+              : '個數只數盤面上的天干和地支。算占比時，日主本身不計入，地支按裡面的藏干分配，出生月份的地支權重更高。所以表面有 0 個，也可能占一定比例。'}
+        </p>
 
         <div className="text-[11px] text-[#5C564E] flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 leading-relaxed">
           <span>

@@ -777,8 +777,6 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
   const primaryRemedy = ELEMENT_REMEDIES[primaryFav][lang];
   const secondaryRemedy = ELEMENT_REMEDIES[secondaryFav][lang];
-  const lackingRemedy = ELEMENT_REMEDIES[chart.bazi.lackingElement][lang];
-  const dominantRemedy = ELEMENT_REMEDIES[chart.bazi.dominantElement][lang];
 
   const ownerLabel =
     chart.input.name?.trim() || (isJP ? '命主様' : isCN ? '命主本人' : '命主本人');
@@ -915,11 +913,9 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
   // Chapter 4: Health & Inner Mind
   const chapter4 = {
-    tcmOrganFocus: isJP
-      ? `五行バランスでは「${elMap[chart.bazi.dominantElement]}」が最も強く（${chart.bazi.elementPercents[chart.bazi.dominantElement]}%）、「${elMap[chart.bazi.lackingElement]}」が最も控えめ（${chart.bazi.elementPercents[chart.bazi.lackingElement]}%）。東洋の養生観では、不足しやすい「${lackingRemedy.organ}」のケアと、過剰になりやすい「${dominantRemedy.organ}」の緊張緩和を両立させるのが体調維持の要です。`
-      : isCN
-        ? `从原局五行能量分布来看，「${elMap[chart.bazi.dominantElement]}」偏旺（占比 ${chart.bazi.elementPercents[chart.bazi.dominantElement]}%），「${elMap[chart.bazi.lackingElement]}」最弱（占比 ${chart.bazi.elementPercents[chart.bazi.lackingElement]}%）。按传统五行脏腑对应，日常养护应重点补养偏弱的「${lackingRemedy.organ}」，同时为偏旺的「${dominantRemedy.organ}」适度泄压，做到寒暖平衡。`
-        : `從原局五行能量分佈來看，「${elMap[chart.bazi.dominantElement]}」偏旺（佔比 ${chart.bazi.elementPercents[chart.bazi.dominantElement]}%），「${elMap[chart.bazi.lackingElement]}」最弱（佔比 ${chart.bazi.elementPercents[chart.bazi.lackingElement]}%）。按傳統五行臟腑對應，日常養護應重點補養偏弱的「${lackingRemedy.organ}」，同時為偏旺的「${dominantRemedy.organ}」適度洩壓，做到寒暖平衡。`,
+    tcmOrganFocus: chart.bazi.elementSummary + (isJP
+      ? 'この割合から健康状態は判断できません。'
+      : isCN ? '这些比例不能用来判断身体状况。' : '這些比例不能用來判斷身體狀況。'),
     innerMindset: isJP
       ? `紫微福徳宮は【${fortuneStars}】、疾厄宮は【${healthStars}】。外からは落ち着いて見えても、頭の中では常に複数のシナリオを同時計算しやすく、知らず知らずのうちに脳疲労が溜まりやすい気質です。`
       : isCN
@@ -928,18 +924,18 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
     energyRecharge: `${primaryRemedy.habitTip} ${primaryRemedy.spaceTip}`,
     watchouts: isJP
       ? [
-          `ケア重点：${lackingRemedy.organ}（季節の変わり目は睡眠時間を優先確保）`,
+          `季節の変わり目も睡眠時間を確保しましょう。`,
           `気分転換：${primaryRemedy.direction}の方角への小旅行・散歩で気の流れを刷新`,
           '注意：深夜のスマホ・過度なカフェイン摂取は直感と決断力を鈍らせます',
         ]
       : isCN
         ? [
-            `重点留心：${lackingRemedy.organ}，换季与高压期务必优先守住睡眠质量`,
+            `换季与高压期务必优先守住睡眠质量`,
             `快速回血：往「${primaryRemedy.direction}」方向短途出行、或接触喜用色彩与自然环境`,
             '避坑提醒：熬夜叠加过量咖啡因会放大焦虑感，睡前 1 小时尽量远离高频信息流',
           ]
         : [
-            `重點留心：${lackingRemedy.organ}，換季與高壓期務必優先守住睡眠品質`,
+            `換季與高壓期務必優先守住睡眠品質`,
             `快速回血：往「${primaryRemedy.direction}」方向短途出行、或接觸喜用色彩與自然環境`,
             '避坑提醒：熬夜疊加過量咖啡因會放大焦慮感，睡前 1 小時盡量遠離高頻資訊流',
           ],
@@ -1376,7 +1372,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   );
 
   const zeroElements = (['wood', 'fire', 'earth', 'metal', 'water'] as ElementKey[]).filter(
-    (e) => (chart.bazi.elementPercents[e] ?? 0) <= 5
+    (e) => chart.bazi.elementCounts[e] === 0
   ).length;
   const strongStages = chart.bazi.pillars.filter((p) =>
     ['長生', '长生', '臨官', '临官', '建禄', '帝旺', '冠帶', '冠带'].includes(p.lifeStage)
