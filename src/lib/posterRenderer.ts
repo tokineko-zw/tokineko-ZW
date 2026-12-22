@@ -1,3 +1,4 @@
+import { elementArt, elements as ELEMENT_HEX, ELEMENT_ORDER } from './elementVisuals';
 import QRCode from 'qrcode';
 import type {
   CompatibilityResult,
@@ -37,18 +38,26 @@ export interface CompatPosterRenderOptions {
   relationLabel?: string;
 }
 
-const ELEMENT_HEX: Record<
-  ElementKey,
-  { solid: string; soft: string; border: string; text: string; char: string }
-> = {
-  wood: { solid: '#2E7D5B', soft: '#E3F3EB', border: '#6EA88C', text: '#1F6547', char: '木' },
-  fire: { solid: '#C83E32', soft: '#FDECE9', border: '#DC857C', text: '#B03126', char: '火' },
-  earth: { solid: '#9E6A32', soft: '#F6ECDF', border: '#C7A277', text: '#7F5220', char: '土' },
-  metal: { solid: '#C8941E', soft: '#FDF4D7', border: '#DABA69', text: '#966A08', char: '金' },
-  water: { solid: '#2A6496', soft: '#E4EFF8', border: '#759DC0', text: '#1E4F7A', char: '水' },
-};
+function paintElement(ctx: CanvasRenderingContext2D, el: ElementKey, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 32, size / 32);
+  ctx.lineCap = 'round';
+  for (const part of elementArt[el]) {
+    const path = new Path2D(part.d);
+    if (part.fill !== 'none') {
+      ctx.fillStyle = part.fill;
+      ctx.fill(path);
+    }
+    if (part.stroke) {
+      ctx.strokeStyle = part.stroke;
+      ctx.lineWidth = part.strokeWidth ?? 1;
+      ctx.stroke(path);
+    }
+  }
+  ctx.restore();
+}
 
-const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -261,15 +270,15 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
     : {
         frameOuter: '#DDD4C5',
         frameInner: '#EAE2D5',
-        cardBg: '#FCFBF8',
-        cardSoftBg: '#F6F2EA',
+        cardBg: '#F8F7FC',
+        cardSoftBg: '#EEECF4',
         cardBorder: '#E4DBCD',
         rule: '#E2D9CB',
-        inkPrimary: '#1E1D1B',
+        inkPrimary: '#2D263D',
         inkSecondary: '#3D3933',
-        inkMuted: '#7A7267',
-        accent: '#B25749',
-        dayHighlight: '#FAF3EC',
+        inkMuted: '#5C566C',
+        accent: '#51416E',
+        dayHighlight: '#E9E4F2',
       };
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
@@ -286,12 +295,6 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  const serif =
-    lang === 'ja-JP'
-      ? '"Noto Serif SC", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif'
-      : lang === 'zh-TW'
-        ? '"Noto Serif SC", "Songti TC", "PMingLiU", Georgia, serif'
-        : '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif';
   const sans =
     lang === 'ja-JP'
       ? '"Hiragino Kaku Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif'
@@ -418,7 +421,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
     ctx.arc(sealCx, sealCy, sealSize / 2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#EFE2C6';
-    ctx.font = `600 ${isSquare ? 22 : 25}px ${serif}`;
+    ctx.font = `600 ${isSquare ? 22 : 25}px ${sans}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(labels.seal, sealCx, sealCy + 1);
@@ -427,7 +430,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 ${isSquare ? 29 : 33}px ${serif}`;
+  ctx.font = `600 ${isSquare ? 29 : 33}px ${sans}`;
   ctx.fillText(labels.brand, innerX + sealSize + 18, cursorY + 1);
 
   ctx.fillStyle = pal.inkMuted;
@@ -445,7 +448,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
 
   ctx.textAlign = 'right';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 22px ${serif}`;
+  ctx.font = `600 22px ${sans}`;
   ctx.fillText(ownerDisplay, innerX + innerW, cursorY + 3);
   ctx.fillStyle = pal.inkMuted;
   ctx.font = `500 17px ${sans}`;
@@ -532,7 +535,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
     // Classical calligraphic seal character in center
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = spirit.accentColor;
-    ctx.font = `600 ${Math.round(imgW * 0.32)}px ${serif}`;
+    ctx.font = `600 ${Math.round(imgW * 0.32)}px ${sans}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(spirit.sealChar, cx, cy + 2);
@@ -565,7 +568,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
     // Classical title at bottom of emblem card
     ctx.globalAlpha = 0.86;
     ctx.fillStyle = '#35322D';
-    ctx.font = `600 ${Math.round(imgW * 0.088)}px ${serif}`;
+    ctx.font = `600 ${Math.round(imgW * 0.088)}px ${sans}`;
     ctx.fillText(copy.name, cx, imgY + imgH * 0.89);
 
     ctx.restore();
@@ -579,11 +582,11 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
 
   // Small cinnabar seal badge top-left of portrait
   const miniSeal = 40;
-  ctx.fillStyle = '#B25749';
+  ctx.fillStyle = '#51416E';
   roundRectPath(ctx, imgX + 14, imgY + 14, miniSeal, miniSeal, 8);
   ctx.fill();
-  ctx.fillStyle = '#FCFBF8';
-  ctx.font = `600 21px ${serif}`;
+  ctx.fillStyle = '#F8F7FC';
+  ctx.font = `600 21px ${sans}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(spirit.sealChar, imgX + 14 + miniSeal / 2, imgY + 14 + miniSeal / 2 + 1);
@@ -604,18 +607,18 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
   textY += isSquare ? 28 : 30;
 
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `700 ${isSquare ? 38 : 46}px ${serif}`;
+  ctx.font = `700 ${isSquare ? 38 : 46}px ${sans}`;
   ctx.fillText(copy.name, textX, textY);
   textY += isSquare ? 48 : 58;
 
   ctx.fillStyle = isCosmic ? '#E5C17B' : '#7A5B36';
-  ctx.font = `500 ${isSquare ? 19 : 22}px ${serif}`;
+  ctx.font = `500 ${isSquare ? 19 : 22}px ${sans}`;
   ctx.fillText(copy.archetype, textX, textY);
   textY += isSquare ? 32 : 38;
 
   // Poetic tagline
   ctx.fillStyle = pal.inkSecondary;
-  ctx.font = `400 ${isSquare ? 18 : 21}px ${serif}`;
+  ctx.font = `400 ${isSquare ? 18 : 21}px ${sans}`;
   const tagLineH = isSquare ? 26 : 30;
   const tagLines = wrapText(ctx, `「${copy.tagline}」`, textW, 2);
   tagLines.forEach((line) => {
@@ -721,11 +724,11 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
       ctx.stroke();
 
       ctx.fillStyle = '#8C8275';
-      ctx.font = `600 ${isSquare ? 30 : 36}px ${serif}`;
+      ctx.font = `600 ${isSquare ? 30 : 36}px ${sans}`;
       ctx.textBaseline = 'middle';
       ctx.fillText('？', cx, ganY + blockSize / 2 + 2);
 
-      ctx.fillStyle = '#F6F2EA';
+      ctx.fillStyle = '#EEECF4';
       roundRectPath(ctx, cx - blockSize / 2, zhiY, blockSize, blockSize, 16);
       ctx.fill();
       ctx.strokeStyle = '#DCD3C4';
@@ -733,7 +736,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
       ctx.stroke();
 
       ctx.fillStyle = '#9C9284';
-      ctx.font = `600 ${isSquare ? 30 : 36}px ${serif}`;
+      ctx.font = `600 ${isSquare ? 30 : 36}px ${sans}`;
       ctx.fillText('？', cx, zhiY + blockSize / 2 + 2);
 
       ctx.textBaseline = 'top';
@@ -743,36 +746,20 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
       return;
     }
 
-    // Heavenly Stem Solid Mineral Block
-    const ganSt = ELEMENT_HEX[p.ganElement];
-    ctx.fillStyle = ganSt.solid;
-    roundRectPath(ctx, cx - blockSize / 2, ganY, blockSize, blockSize, 16);
-    ctx.fill();
-
-    ctx.fillStyle = '#FCFBF8';
-    ctx.font = `600 ${isSquare ? 33 : 40}px ${serif}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(p.gan, cx, ganY + blockSize / 2 + 2);
-
-    ctx.font = `500 13px ${sans}`;
-    ctx.fillStyle = 'rgba(252,251,248,0.85)';
-    ctx.fillText(ganSt.char, cx + blockSize / 2 - 14, ganY + 14);
-
-    // Earthly Branch Soft Mineral Block
-    const zhiSt = ELEMENT_HEX[p.zhiElement];
-    ctx.fillStyle = zhiSt.soft;
-    roundRectPath(ctx, cx - blockSize / 2, zhiY, blockSize, blockSize, 16);
-    ctx.fill();
-    ctx.strokeStyle = zhiSt.border;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = zhiSt.text;
-    ctx.font = `600 ${isSquare ? 33 : 40}px ${serif}`;
-    ctx.fillText(p.zhi, cx, zhiY + blockSize / 2 + 2);
-
-    ctx.font = `600 13px ${sans}`;
-    ctx.fillText(zhiSt.char, cx + blockSize / 2 - 14, zhiY + 14);
+    const drawSymbol = (value: string, key: ElementKey, top: number) => {
+      const style = ELEMENT_HEX[key];
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pal.inkPrimary;
+      ctx.font = `700 ${isSquare ? 30 : 38}px ${sans}`;
+      ctx.fillText(value, cx, top + blockSize / 2 - 10);
+      const y = top + blockSize - 10;
+      paintElement(ctx, key, cx - 18, y - 10, 20);
+      ctx.fillStyle = isCosmic ? '#EFE9FF' : style.text;
+      ctx.font = `600 14px ${sans}`;
+      ctx.fillText(style.char, cx + 11, y);
+    };
+    drawSymbol(p.gan, p.ganElement, ganY);
+    drawSymbol(p.zhi, p.zhiElement, zhiY);
 
     // NaYin + 12 Life Stage at bottom
     ctx.textBaseline = 'top';
@@ -809,7 +796,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
 
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 19px ${serif}`;
+  ctx.font = `600 19px ${sans}`;
   const leftSummaryMaxW = Math.max(220, innerW - 56 - rightSummaryW - 24);
   const leftSummaryText = wrapText(ctx, `${labels.mingPalace}：${mingStars}`, leftSummaryMaxW, 1)[0] || '';
   ctx.fillText(leftSummaryText, innerX + 28, cursorY + 19);
@@ -828,7 +815,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
     const pct = chart.bazi.strength.weightedScores[el];
     if (pct <= 0) return;
     const segW = (barW * pct) / 100;
-    ctx.fillStyle = ELEMENT_HEX[el].solid;
+    ctx.fillStyle = el === 'metal' ? '#B9BDBB' : ELEMENT_HEX[el].solid;
     ctx.fillRect(accX, barY, segW + 1, barH);
     accX += segW;
   });
@@ -891,7 +878,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
       );
 
       ctx.fillStyle = pal.inkSecondary;
-      ctx.font = `400 ${isTall ? 23 : 19}px ${serif}`;
+      ctx.font = `400 ${isTall ? 23 : 19}px ${sans}`;
       const excerptSource = isTall
         ? `${chart.juniorReading.overviewLead}\n${chart.juniorReading.corePortrait}`
         : chart.juniorReading.overviewLead;
@@ -943,7 +930,7 @@ export async function renderSharePoster(options: PosterRenderOptions): Promise<s
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 ${isSquare ? 18 : 21}px ${serif}`;
+  ctx.font = `600 ${isSquare ? 18 : 21}px ${sans}`;
   ctx.fillText(
     wrapText(ctx, labels.footerQuote, textRightLimit, 1)[0] || labels.footerQuote,
     innerX,
@@ -1009,10 +996,6 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  const serif =
-    lang === 'ja-JP'
-      ? '"Noto Serif SC", "Hiragino Mincho ProN", Georgia, serif'
-      : '"Noto Serif SC", "Songti TC", "Songti SC", Georgia, serif';
   const sans =
     lang === 'ja-JP'
       ? '"Hiragino Kaku Gothic ProN", "Yu Gothic", -apple-system, sans-serif'
@@ -1036,15 +1019,15 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
     : {
         frameOuter: '#DDD4C5',
         frameInner: '#EAE2D5',
-        cardBg: '#FCFBF8',
-        cardSoftBg: '#F6F2EA',
+        cardBg: '#F8F7FC',
+        cardSoftBg: '#EEECF4',
         cardBorder: '#E4DBCD',
         rule: '#E2D9CB',
-        inkPrimary: '#1E1D1B',
+        inkPrimary: '#2D263D',
         inkSecondary: '#3D3933',
-        inkMuted: '#7A7267',
-        accent: '#B25749',
-        rose: '#B25749',
+        inkMuted: '#5C566C',
+        accent: '#51416E',
+        rose: '#51416E',
       };
 
   // Background
@@ -1093,7 +1076,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 32px ${serif}`;
+  ctx.font = `600 32px ${sans}`;
   ctx.fillText(brandName, innerX + sealSize + 18, cursorY + 2);
   ctx.fillStyle = pal.inkMuted;
   ctx.font = `500 15px ${mono}`;
@@ -1101,7 +1084,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
 
   ctx.textAlign = 'right';
   ctx.fillStyle = pal.accent;
-  ctx.font = `600 22px ${serif}`;
+  ctx.font = `600 22px ${sans}`;
   ctx.fillText(relText, innerX + innerW, cursorY + 14);
 
   cursorY += sealSize + 24;
@@ -1147,7 +1130,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `700 ${isTall ? 78 : 62}px ${serif}`;
+  ctx.font = `700 ${isTall ? 78 : 62}px ${sans}`;
   ctx.fillText(`${result.score}%`, scoreCx, ringCy - 6);
 
   ctx.fillStyle = pal.accent;
@@ -1166,7 +1149,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 ${isTall ? 30 : 25}px ${serif}`;
+  ctx.font = `600 ${isTall ? 30 : 25}px ${sans}`;
   ctx.fillText(`${nameA}  ×  ${nameB}`, scoreCx, ringCy + ringR + (isTall ? 34 : 22));
 
   const mingA =
@@ -1223,11 +1206,11 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
 
     // Person A gan+zhi
     const stA = ELEMENT_HEX[pA.ganElement];
-    ctx.fillStyle = stA.solid;
+    ctx.fillStyle = stA.soft;
     roundRectPath(ctx, cx - boxS - 4, rowAY, boxS, boxS, 12);
     ctx.fill();
-    ctx.fillStyle = '#FCFBF8';
-    ctx.font = `600 ${isTall ? 32 : 25}px ${serif}`;
+    ctx.fillStyle = stA.text;
+    ctx.font = `600 ${isTall ? 32 : 25}px ${sans}`;
     ctx.textBaseline = 'middle';
     ctx.fillText(pA.gan, cx - boxS / 2 - 4, rowAY + boxS / 2 + 1);
 
@@ -1245,11 +1228,11 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
 
     // Person B gan+zhi
     const stB = ELEMENT_HEX[pB.ganElement];
-    ctx.fillStyle = stB.solid;
+    ctx.fillStyle = stB.soft;
     roundRectPath(ctx, cx - boxS - 4, rowBY, boxS, boxS, 12);
     ctx.fill();
-    ctx.fillStyle = '#FCFBF8';
-    ctx.font = `600 ${isTall ? 32 : 25}px ${serif}`;
+    ctx.fillStyle = stB.text;
+    ctx.font = `600 ${isTall ? 32 : 25}px ${sans}`;
     ctx.fillText(pB.gan, cx - boxS / 2 - 4, rowBY + boxS / 2 + 1);
 
     const stBZ = ELEMENT_HEX[pB.zhiElement];
@@ -1308,7 +1291,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
     ty += 22;
 
     ctx.fillStyle = pal.inkSecondary;
-    ctx.font = `400 ${isTall ? 22 : 19}px ${serif}`;
+    ctx.font = `400 ${isTall ? 22 : 19}px ${sans}`;
     const maxSumLines = Math.max(1, Math.floor((cursorY + bodyH - 18 - ty) / (isTall ? 36 : 30)));
     const sumLines = wrapText(ctx, result.freeSummary, innerW - 56, maxSumLines);
     for (const sl of sumLines) {
@@ -1346,7 +1329,7 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = pal.inkPrimary;
-  ctx.font = `600 21px ${serif}`;
+  ctx.font = `600 21px ${sans}`;
   ctx.fillText(
     lang === 'ja-JP'
       ? '星が照らす、ふたりの心地よい距離感'

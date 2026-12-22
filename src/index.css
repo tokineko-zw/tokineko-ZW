@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "PingFang TC", "Hiragino Mincho ProN", Georgia, serif;
-  --font-sans: "PingFang SC", "PingFang TC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-display: var(--font-sans);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Ziwei Shimmering Purple Cosmic Starfield × Imperial Gold (180° Complementary) × Moonlit Warm Jade */
+  /* Ziwei Shimmering Purple Cosmic Starfield × Imperial Gold (180° Complementary) × Moon White */
   --color-cosmos-deep: #090416;
   --color-cosmos-mid: #160A33;
   --color-cosmos-violet: #271152;
   --color-velvet: #180B36;
   --color-velvet-elevated: #211046;
   --color-amethyst: #A78BFA;
-  --color-royal-purple: #3B1973;
+  --color-royal-purple: #51416E;
 
-  /* 30% Focal Interactive Moonlit Warm Jade Scroll Tokens */
-  --color-paper: #FAF6EE;
-  --color-paper-soft: #FAF6EE;
-  --color-paper-warm: #F1ECE1;
-  --color-jade-border: #D9B468;
-  --color-ink: #1A0F33;
-  --color-ink-muted: #4A3E66;
-  --color-ink-subtle: #635682;
-  --color-hairline: #DFD4BE;
+  /* 30% Focal Interactive Moon White Scroll Tokens */
+  --color-paper: #F8F7FC;
+  --color-paper-soft: #F8F7FC;
+  --color-paper-warm: #EEECF4;
+  --color-jade-border: #D9BE8D;
+  --color-ink: #2D263D;
+  --color-ink-muted: #494357;
+  --color-ink-subtle: #5C566C;
+  --color-hairline: #DED9E4;
 
   /* Starlight Typography on Deep Purple Cosmic Surfaces */
   --color-starlight: #FAF7F2;
@@ -31,22 +31,29 @@
   --color-starlight-subtle: #B8ACD8;
 
   /* 180° Complementary Imperial Flowing Gold & Traditional Cinnabar Seal */
-  --color-gold: #F5C96B;
-  --color-gold-cta: #F0B94B;
+  --color-gold: #E2C997;
+  --color-gold-cta: #D9BE8D;
   --color-gold-deep: #E5A737;
-  --color-gold-line: #E5C17B;
+  --color-gold-line: #C6AC7B;
   --color-seal: #D9483B;
   --color-seal-hover: #BD382C;
 
   /* Five Elements Mineral Semantics (High Contrast on Both Warm Jade & Deep Purple) */
-  --color-el-wood: #2D7A58;
-  --color-el-fire: #D9483B;
-  --color-el-earth: #B07828;
-  --color-el-metal: #7C6A96;
-  --color-el-water: #2B6CB0;
+  --color-el-wood: #235E50;
+  --color-el-fire: #A03B2F;
+  --color-el-earth: #795511;
+  --color-el-metal: #545F62;
+  --color-el-water: #1D282C;
 }
 
 @layer base {
+  html:lang(zh-Hant), html:lang(zh-TW) {
+    --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif;
+  }
+  html:lang(ja) {
+    --font-sans: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
+  }
+
   html {
     font-family: var(--font-sans);
     background-color: #090416;
@@ -55,6 +62,7 @@
   }
 
   h1, h2, h3, .font-editorial {
+    font-weight: 600;
     font-family: var(--font-serif);
     text-wrap: balance;
   }
@@ -87,24 +95,24 @@
   box-shadow: 0 20px 46px -20px rgba(6, 2, 16, 0.82);
 }
 
-/* 30% Focal Interactive Layer: Solid Moonlit Warm Jade Scroll with Gilded Rim */
+/* 30% Focal Interactive Layer: Solid Moon White Scroll with Gilded Rim */
 .jade-scroll-card {
-  background-color: #FAF6EE;
-  color: #1A0F33;
-  border: 1.5px solid #D9B468;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  border: 1.5px solid #D9BE8D;
   box-shadow: 0 20px 50px -18px rgba(8, 3, 20, 0.82);
 }
 
 /* 180° Complementary Primary CTA: Imperial Flowing Gold */
 .btn-imperial-gold {
-  background-image: linear-gradient(180deg, #F7CE72 0%, #E8AD3D 100%);
+  background-image: linear-gradient(180deg, #EAD4AC 0%, #D1AF77 100%);
   color: #140828;
   font-weight: 600;
-  box-shadow: 0 10px 30px -6px rgba(240, 185, 75, 0.52);
+  box-shadow: 0 10px 30px -6px rgba(217, 190, 141, 0.32);
   transition: filter 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease, box-shadow 160ms ease;
 }
 .btn-imperial-gold:hover {
-  background-image: linear-gradient(180deg, #F9D685 0%, #F0B94B 100%);
+  background-image: linear-gradient(180deg, #F4E3C4 0%, #D9BE8D 100%);
   box-shadow: 0 14px 34px -6px rgba(245, 201, 107, 0.62);
 }
 
@@ -130,21 +138,17 @@
   scrollbar-color: rgba(229, 193, 123, 0.48) rgba(24, 11, 54, 0.5);
 }
 
-/*
- * Scoped Screen-Only Normalization for Moonlit Warm Jade Focal Cards & Legacy Chart Components (.ziwei-theme)
- * - Maps legacy warm-cream chart/result/modal surfaces (#FCFBF8, #F6F3EC, #EDE8DF) cleanly to
- *   Moonlit Warm Jade (#FAF6EE) & Jade Well (#F1ECE1) with Deep Purple-Ink (#1A0F33 / #4A3E66 / #635682)
- *   and Ziwei Royal Purple (#3B1973) active states, while leaving all explicit .velvet-card surfaces untouched.
- * - Preserves /admin and @media print untouched.
- */
+/* Normalize legacy paper surfaces across tools, dialogs and account views. */
 @media screen {
+  .ziwei-theme :is([class~="bg-[#FAF6EE]"], [class~="bg-[#FAF8F4]"], [class~="bg-[#F9F6F0]"]),
   .ziwei-theme [class~="bg-[#FCFBF8]"],
   .ziwei-theme [class~="bg-[#FBF9F4]"],
   .ziwei-theme [class~="bg-[#FDF9F4]"] {
-    background-color: #FAF6EE;
-    color: #1A0F33;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
   }
 
+  .ziwei-theme :is([class~="bg-[#F1ECE1]"], [class~="bg-[#F1ECE1]/85"], [class~="bg-[#F4EFE6]"], [class~="bg-[#F2ECE2]"], [class~="bg-[#F6F3EC]/70"], [class~="bg-[#F6F3EC]/85"]),
   .ziwei-theme [class~="bg-[#F6F3EC]"],
   .ziwei-theme [class~="bg-[#F8F5EE]"],
   .ziwei-theme [class~="bg-[#FAF8F2]"],
@@ -156,7 +160,7 @@
   .ziwei-theme [class~="bg-[#EAE4D9]"],
   .ziwei-theme [class~="bg-[#F3EFF6]"],
   .ziwei-theme [class~="bg-[#F5F1F8]"] {
-    background-color: #F1ECE1;
+    background-color: var(--color-paper-warm);
   }
 
   .ziwei-theme [class~="bg-[#FAF2EE]"],
@@ -164,6 +168,8 @@
     background-color: #FBF0EC;
   }
 
+  .ziwei-theme [class~="border-[#DFD4BE]"],
+  .ziwei-theme [class~="border-[#E3D8C2]"],
   .ziwei-theme [class~="border-[#DFD9CE]"],
   .ziwei-theme [class~="border-[#DFD9E3]"],
   .ziwei-theme [class~="border-[#DDD4E3]"],
@@ -180,7 +186,7 @@
   .ziwei-theme [class~="border-[#E2DACD]"],
   .ziwei-theme [class~="border-[#E5D4BA]"],
   .ziwei-theme [class~="border-[#D4CADB]"] {
-    border-color: #DFD4BE;
+    border-color: var(--color-hairline);
   }
 
   .ziwei-theme [class~="border-[#DFC5BD]"],
@@ -191,16 +197,18 @@
   .ziwei-theme [class~="divide-[#EDE8DF]"] > :not(:last-child),
   .ziwei-theme [class~="divide-[#EAE4EE]"] > :not(:last-child),
   .ziwei-theme [class~="divide-[#DFD9CE]"] > :not(:last-child) {
-    border-color: #DFD4BE;
+    border-color: var(--color-hairline);
   }
 
-  /* High-Contrast Deep Purple-Ink Typography on Moonlit Warm Jade (WCAG AA ≥ 5.2:1) */
+  /* Primary and secondary text on light surfaces. */
+  .ziwei-theme [class~="text-[#1A0F33]"],
   .ziwei-theme [class~="text-[#1E1D1B]"],
   .ziwei-theme [class~="text-[#2B2926]"],
   .ziwei-theme [class~="text-[#35322D]"] {
-    color: #1A0F33;
+    color: var(--color-ink);
   }
 
+  .ziwei-theme [class~="text-[#4A3E66]"],
   .ziwei-theme [class~="text-[#3F3C36]"],
   .ziwei-theme [class~="text-[#4A463F]"],
   .ziwei-theme [class~="text-[#5C564E]"],
@@ -208,33 +216,36 @@
   .ziwei-theme [class~="text-[#5C544B]"],
   .ziwei-theme [class~="text-[#6A655D]"],
   .ziwei-theme [class~="text-[#6E685F]"] {
-    color: #4A3E66;
+    color: #494357;
   }
 
+  .ziwei-theme [class~="text-[#635682]"],
   .ziwei-theme [class~="text-[#7C756A]"],
   .ziwei-theme [class~="text-[#7A7267]"],
   .ziwei-theme [class~="text-[#8C847A]"],
   .ziwei-theme [class~="text-[#8A8277]"],
   .ziwei-theme [class~="text-[#9A9389]"],
   .ziwei-theme [class~="text-[#847A8C]"] {
-    color: #635682;
+    color: #5C566C;
   }
 
-  /* Legacy Dark Buttons & Purple Accents -> Ziwei Royal Deep Purple #3B1973 */
+  /* Legacy Dark Buttons & Purple Accents -> Ziwei Royal Deep Purple #51416E */
+  .ziwei-theme [class~="bg-[#3B1973]"],
   .ziwei-theme [class~="bg-[#1E1D1B]"],
   .ziwei-theme [class~="bg-[#463753]"],
   .ziwei-theme [class~="bg-[#6B645B]"] {
-    background-color: #3B1973;
+    background-color: #51416E;
     color: #FAF7F2;
   }
 
+  .ziwei-theme [class~="text-[#3B1973]"],
   .ziwei-theme [class~="text-[#5E4C6C]"],
   .ziwei-theme [class~="text-[#6B5A78]"],
   .ziwei-theme [class~="text-[#7A6A87]"] {
-    color: #3B1973;
+    color: #51416E;
   }
 
-  /* Legacy Seal & Amber Accents -> Vermilion #D9483B & Amber Earth #B07828 */
+  /* Keep error and seal colors distinct from selected controls. */
   .ziwei-theme [class~="bg-[#B25749]"],
   .ziwei-theme [class~="bg-[#C46656]"] {
     background-color: #D9483B;
@@ -248,20 +259,37 @@
 
   .ziwei-theme [class~="text-[#8C7A62]"],
   .ziwei-theme [class~="text-[#7A6A55]"] {
-    color: #B07828;
+    color: #795511;
   }
 
   /* Mineral Wood Refinement */
   .ziwei-theme [class~="text-[#6B8874]"],
   .ziwei-theme [class~="text-[#2E5E44]"] {
-    color: #2D7A58;
+    color: #235E50;
   }
 
   /* Song-Painting & QR Code Frames Always Keep Warm Jade / Crisp Light Backing */
   .ziwei-theme .keep-light-media {
-    background-color: #FAF6EE;
-    color: #1A0F33;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
   }
+}
+
+@media screen {
+  .cosmic-starfield { filter: saturate(.69) brightness(.87); }
+  .ziwei-theme :is(h1,h2,h3) { letter-spacing: .035em; }
+  .ziwei-theme :is(button,a,input,select,textarea):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  .ziwei-theme .jade-scroll-card {
+    background: linear-gradient(120deg, #fafafff5, var(--color-paper) 20%, #f6f5fa 82%, #ede9f5f5);
+    border-radius: 18px;
+    box-shadow: 0 0 0 4px #f4f1ff14, 0 22px 60px #0c051b4a;
+  }
+  .ziwei-theme .jade-scroll-card :is(p,li) { line-height: 1.75; }
+  .ziwei-theme .jade-scroll-card [class~="text-[11px]"] { font-size: 12px; }
+  .ziwei-theme svg text[font-family*="serif"]:not([font-family*="sans-serif"]) { font-family: var(--font-sans); }
 }
 
 /* Cosmic Starfield Twinkle & Shooting Star Keyframes (Compositor-Only transform & opacity) */
@@ -491,15 +519,15 @@
 @keyframes report-glow-pulse {
   0% {
     box-shadow: 0 0 0 0 rgba(240, 185, 75, 0.42), 0 8px 28px rgba(8, 3, 20, 0.35);
-    border-color: #F0B94B;
+    border-color: #D9BE8D;
   }
   60% {
     box-shadow: 0 0 0 10px rgba(240, 185, 75, 0), 0 10px 34px rgba(240, 185, 75, 0.16);
-    border-color: #D9B468;
+    border-color: #D9BE8D;
   }
   100% {
     box-shadow: 0 20px 50px -18px rgba(8, 3, 20, 0.82);
-    border-color: #D9B468;
+    border-color: #D9BE8D;
   }
 }
 

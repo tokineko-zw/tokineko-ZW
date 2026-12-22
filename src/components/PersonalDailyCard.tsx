@@ -1,3 +1,4 @@
+import { ElementMark } from './ElementMark';
 import React, { useMemo } from 'react';
 import { ArrowRight, Check, Compass, ShieldAlert, Sparkles, Star } from 'lucide-react';
 import type { BirthInput } from '../lib/astroEngine';
@@ -16,12 +17,6 @@ interface PersonalDailyCardProps {
   onOpenFullChart?: (input: BirthInput) => void;
   variant?: 'full' | 'compact';
 }
-
-const ELEMENT_NAMES: Record<Lang, Record<string, string>> = {
-  'zh-TW': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
-  'zh-CN': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
-  'ja-JP': { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' },
-};
 
 export function PersonalDailyCard({
   lang,
@@ -179,10 +174,6 @@ export function PersonalDailyCard({
   }
 
   // Full Personal Daily Fortune Card (Moonlit Warm Jade Focal Scroll)
-  const favNames = fortune.favorableElements
-    .map((el) => ELEMENT_NAMES[lang][el] || el)
-    .join(' · ');
-
   return (
     <section className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5">
       {/* Header Row */}
@@ -213,10 +204,13 @@ export function PersonalDailyCard({
             <span className="font-semibold text-[#3B1973]">
               今日 {fortune.todayGanZhi} × 本命日柱 {fortune.natalDayPillar}
             </span>
-            {favNames && (
+            {fortune.favorableElements.length > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>喜用：{favNames}</span>
+                <span className="inline-flex items-center gap-2 flex-wrap">
+                  喜用
+                  {fortune.favorableElements.map(el => <ElementMark key={el} element={el} size={17} />)}
+                </span>
               </>
             )}
           </div>

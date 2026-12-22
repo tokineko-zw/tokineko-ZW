@@ -1,3 +1,4 @@
+import './bazi-chart.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, HelpCircle, Search, Sparkles, X } from 'lucide-react';
 import type { ElementKey, FullChartResult } from '../lib/astroEngine';
@@ -17,74 +18,8 @@ import {
   type ShenShaCategory,
 } from '../lib/shenShaEngine';
 
-// Five traditional hues. The washes are for paper, the darker inks for small type.
-export const ELEMENT_STYLE: Record<ElementKey, {
-  softBg: string;
-  border: string;
-  text: string;
-  bar: React.CSSProperties;
-  char: string;
-}> = {
-  wood: {
-    softBg: 'bg-[#EBF1EB]', border: 'border-[#B9CFC3]', text: 'text-[#235E50]',
-    bar: { backgroundColor: '#437965' }, char: '木',
-  },
-  fire: {
-    softBg: 'bg-[#F8ECE6]', border: 'border-[#E0BEB2]', text: 'text-[#A03B2F]',
-    bar: { backgroundColor: '#B64A38' }, char: '火',
-  },
-  earth: {
-    softBg: 'bg-[#F8EFD7]', border: 'border-[#DFCA90]', text: 'text-[#795511]',
-    bar: { backgroundColor: '#D1A343' }, char: '土',
-  },
-  metal: {
-    softBg: 'bg-[#FFFEFA]', border: 'border-[#B9BDBB]', text: 'text-[#545F62]',
-    bar: { backgroundColor: '#FFFEFA', boxShadow: 'inset 0 0 0 1px #87908F' }, char: '金',
-  },
-  water: {
-    softBg: 'bg-[#E9ECEC]', border: 'border-[#ACB5B6]', text: 'text-[#1D282C]',
-    bar: { backgroundColor: '#242F32' }, char: '水',
-  },
-};
-
-const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
-
-// Tapered strokes and negative space keep the silhouettes legible at small sizes.
-const elementArt: Record<ElementKey, React.ReactNode> = {
-  wood: <>
-    <path fill="#65917B" d="M13 17Q11 6 26 2Q21 13 13 17M11 19Q3 16 2 7Q10 9 11 19"/>
-    <path fill="#275F4E" d="M5 30Q15 13 26 9Q13 19 7 31ZM14 17Q20 9 31 13Q24 17 14 17M12 19Q23 18 27 28Q17 26 12 19M12 16Q6 10 12 1Q15 9 12 16"/>
-  </>,
-  fire: <>
-    <path fill="#B34430" d="M16 1C26 10 16 13 22 17Q25 14 24 10C34 23 23 30 16 30S0 23 9 11Q8 16 11 17C9 11 18 9 16 1"/>
-    <path fill="#E38B6D" d="M17 12C20 17 12 19 20 22L22 19C25 27 19 30 16 30S7 25 12 19Q15 17 17 12"/>
-    <path fill="#FFF3DD" d="M16 21Q21 28 16 30Q11 28 16 21"/>
-  </>,
-  earth: <>
-    <path fill="#E2BD65" d="M1 24Q6 21 11 9Q14 2 17 9L26 24Z"/>
-    <path fill="#C29530" d="M4 26Q12 21 18 14Q21 10 23 15Q26 21 31 24Q20 23 15 26Z"/>
-    <path d="M2 24Q6 21 11 9Q14 2 17 9L19 13M9 23Q15 20 19 14Q21 11 23 15Q26 21 30 24M5 28H24" fill="none" stroke="#88611A" strokeWidth="1.6" strokeLinecap="round"/>
-  </>,
-  metal: <>
-    <path fill="#FFFEFA" stroke="#626E71" strokeWidth="1.8" d="M7 14C9 3 23 3 25 14L30 10Q29 21 23 26Q16 29 9 26Q3 21 2 10Z"/>
-    <path fill="#CCD3D2" d="M4 14Q16 23 28 14Q27 18 24 21Q15 26 8 21Z"/>
-    <path d="M4 12Q16 22 28 12" fill="none" stroke="#697578" strokeWidth="1.5"/>
-  </>,
-  water: <>
-    <path fill="#1C272C" d="M1 18C9 16 10 3 23 6Q29 7 30 13Q26 9 22 12C17 18 15 27 1 24C13 23 14 13 21 9C13 9 12 21 1 18"/>
-    <path fill="#435558" d="M11 28C20 25 20 16 25 15Q29 14 31 20C21 14 25 29 11 28M21 28Q26 21 31 25Z"/>
-  </>,
-};
-
-function ElementMark({ element }: { element: ElementKey }) {
-  const style = ELEMENT_STYLE[element];
-  return (
-    <span className={`inline-flex items-center gap-1 font-serif text-[13px] font-semibold leading-none ${style.text}`}>
-      <svg viewBox="0 0 32 32" width="21" height="21" aria-hidden="true">{elementArt[element]}</svg>
-      {style.char}
-    </span>
-  );
-}
+import { ElementMark } from './ElementMark';
+import { ELEMENT_ORDER, elementBar, elements } from '../lib/elementVisuals';
 
 interface MatrixColumn {
   key: string;
@@ -403,7 +338,7 @@ export function BaziChartSection({
   const termBtnClass =
     'cursor-pointer hover:underline decoration-dotted underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:text-[#B25749]';
 
-  function pillarButton(pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi') {
+  function pillarButton(pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi', day = false) {
     const symbol = pillar[part];
     const row = part === 'gan' ? ui.rows.stem : ui.rows.branch;
     if (symbol === '？') {
@@ -418,7 +353,8 @@ export function BaziChartSection({
         title={symbol + ' · ' + label}
         aria-label={[title, row, symbol, label].join(' · ')}
         onClick={() => openTerm(row, context + ' · ' + symbol + '（' + label + '）')}
-        className="mx-auto flex w-11 min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#275F4E] transition-colors"
+        data-day-master={day && part === 'gan' || undefined}
+        className="pillar-symbol mx-auto flex w-11 min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#275F4E] transition-colors"
       >
         <span className="font-serif font-semibold text-[26px] sm:text-[30px] leading-none text-[#282B27]">{symbol}</span>
         <ElementMark element={element} />
@@ -583,9 +519,9 @@ export function BaziChartSection({
   }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
 
   return (
-    <section className="jade-scroll-card rounded-2xl px-3 py-5 sm:p-6 space-y-5 print-card">
+    <section className="bazi-chart jade-scroll-card rounded-2xl px-3 py-5 sm:p-6 space-y-5 print-card">
       {/* Header Row + View Mode Switcher */}
-      <div className="flex flex-col gap-3 border-b border-[#E3D8C2] pb-4">
+      <div className="chart-header flex flex-col gap-3 border-b border-[#E3D8C2] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-xl font-serif font-semibold text-[#262D29] tracking-wide">
@@ -643,7 +579,7 @@ export function BaziChartSection({
         </div>
 
         {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms · Rules) */}
-        <div className="text-xs text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
+        <div className="chart-calendar text-xs text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
           <span className="font-sans text-[#4A463F]">{lunarDateText}</span>
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span>
@@ -680,7 +616,7 @@ export function BaziChartSection({
         </div>
 
         {/* 30-Second Plain-Language Overview Card (friendly entry before the dense fine matrix) */}
-        <div className="rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
+        <div className="chart-summary rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B25749]">
               <Sparkles className="w-3.5 h-3.5" />
@@ -692,8 +628,8 @@ export function BaziChartSection({
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
               <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                <span className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
-                  {bazi.dayMaster}{ELEMENT_STYLE[bazi.dayMasterElement].char}
+                <span style={{ color: elements[bazi.dayMasterElement].text }}>
+                  {bazi.dayMaster}{elements[bazi.dayMasterElement].char}
                 </span>
                 {' · '}
                 {bazi.strength.levelLabel}
@@ -702,7 +638,7 @@ export function BaziChartSection({
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
               <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                {bazi.strength.favorableElements.map((el) => ELEMENT_STYLE[el].char).join(' · ')}
+                {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
                 <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
                   ({bazi.pillars[2].naYin})
                 </span>
@@ -724,7 +660,7 @@ export function BaziChartSection({
         </div>
 
         {/* Quiet 1-line Glossary Affordance Tip */}
-        <div className="flex items-center gap-1.5 text-xs text-[#665F54]">
+        <div className="chart-help flex items-center gap-1.5 text-xs text-[#665F54]">
           <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
           <span>{ui.clickHint}</span>
         </div>
@@ -826,7 +762,7 @@ export function BaziChartSection({
                             col.kind === 'day' ? 'bg-[#F6EFE4]' : col.kind === 'transit' ? 'bg-[#F9F6F0]/70' : ''
                           }`}
                         >
-                          {pillarButton(col, col.title, part)}
+                          {pillarButton(col, col.title, part, col.kind === 'day')}
                         </td>
                       ))}
                     </tr>
@@ -866,7 +802,7 @@ export function BaziChartSection({
                               }
                               className="text-xs whitespace-nowrap cursor-pointer hover:text-[#B25749] transition-colors"
                             >
-                              <span className={`font-semibold ${ELEMENT_STYLE[el].text}`}>{h.gan}</span>{' '}
+                              <span className="font-semibold" style={{ color: elements[el].text }}>{h.gan}</span>{' '}
                               <span className="text-[#6A655D] text-xs underline decoration-transparent hover:decoration-current underline-offset-2 hover:text-[#B25749]">
                                 {h.tenGod}
                               </span>
@@ -1208,8 +1144,8 @@ export function BaziChartSection({
                     >
                       <div className="text-[10px] text-[#7C756A] truncate">{dy.tenGod}</div>
                       <div className="font-serif text-base font-semibold tracking-wide my-0.5">
-                        <span className={ELEMENT_STYLE[gEl].text}>{dy.gan}</span>
-                        <span className={ELEMENT_STYLE[zEl].text}>{dy.zhi}</span>
+                        <span style={{ color: elements[gEl].text }}>{dy.gan}</span>
+                        <span style={{ color: elements[zEl].text }}>{dy.zhi}</span>
                       </div>
                       <div className="text-[10px] font-mono tabular-nums text-[#4A463F]">
                         {dy.startYear}
@@ -1267,8 +1203,8 @@ export function BaziChartSection({
                       >
                         <div className="text-[10px] font-mono tabular-nums text-[#6A655D]">{ln.year}</div>
                         <div className="font-serif text-sm font-semibold my-0.5">
-                          <span className={ELEMENT_STYLE[gEl].text}>{ln.gan}</span>
-                          <span className={ELEMENT_STYLE[zEl].text}>{ln.zhi}</span>
+                          <span style={{ color: elements[gEl].text }}>{ln.gan}</span>
+                          <span style={{ color: elements[zEl].text }}>{ln.zhi}</span>
                         </div>
                         <div className="text-[9px] text-[#8C847A] truncate">
                           {ln.tenGod} · {ln.age}
@@ -1319,8 +1255,8 @@ export function BaziChartSection({
                           <span className="text-[9px] opacity-75 ml-0.5">{lm.jieQiHint}</span>
                         </div>
                         <div className="font-serif text-sm font-semibold my-0.5">
-                          <span className={ELEMENT_STYLE[gEl].text}>{lm.gan}</span>
-                          <span className={ELEMENT_STYLE[zEl].text}>{lm.zhi}</span>
+                          <span style={{ color: elements[gEl].text }}>{lm.gan}</span>
+                          <span style={{ color: elements[zEl].text }}>{lm.zhi}</span>
                         </div>
                         <div className="text-[9px] text-[#8C847A] truncate">{lm.tenGod}</div>
                       </button>
@@ -1378,7 +1314,7 @@ export function BaziChartSection({
                 </div>
 
                 <div className="py-2 flex flex-col items-center gap-2">
-                  {pillarButton(pillar, t.bazi.pillars[idx], 'gan')}
+                  {pillarButton(pillar, t.bazi.pillars[idx], 'gan', idx === 2)}
                   {pillarButton(pillar, t.bazi.pillars[idx], 'zhi')}
                 </div>
 
@@ -1399,7 +1335,7 @@ export function BaziChartSection({
                               `${ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`)} · 藏干 ${h.gan}（${h.tenGod}）`
                             )
                           }
-                          className={`${ELEMENT_STYLE[hEl].text} cursor-pointer hover:underline`}
+                          className="cursor-pointer hover:underline" style={{ color: elements[hEl].text }}
                         >
                           {h.gan}
                         </button>
@@ -1451,8 +1387,8 @@ export function BaziChartSection({
           </div>
           <span className="text-[#6A655D] tabular-nums">
             {t.bazi.dayMaster}{' '}
-            <strong className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
-              {bazi.dayMaster}({ELEMENT_STYLE[bazi.dayMasterElement].char})
+            <strong style={{ color: elements[bazi.dayMasterElement].text }}>
+              {bazi.dayMaster}({elements[bazi.dayMasterElement].char})
             </strong>{' '}
             · <strong className="text-[#1E1D1B]">{bazi.strength.levelLabel}</strong> · {t.bazi.xunKong}{' '}
             {bazi.xunKong}
@@ -1501,7 +1437,7 @@ export function BaziChartSection({
             return (
               <div
                 key={el}
-                style={{ width: `${pct}%`, ...ELEMENT_STYLE[el].bar }}
+                style={{ width: `${pct}%`, ...elementBar(el) }}
                 title={`${t.bazi.elements[el]} ${pct}%`}
                 className="h-full transition-all duration-300"
               />
@@ -1511,14 +1447,15 @@ export function BaziChartSection({
 
         <div className="grid grid-cols-5 gap-1.5 text-center">
           {ELEMENT_ORDER.map((el) => {
-            const st = ELEMENT_STYLE[el];
+            const st = elements[el];
             const count = bazi.elementCounts[el];
             const weightPct = bazi.strength.weightedScores[el];
             return (
               <div
                 key={el}
+                style={count > 0 ? { backgroundColor: st.soft, borderColor: st.border } : undefined}
                 className={`rounded-lg py-1.5 px-1 border ${
-                  count > 0 ? `${st.softBg} ${st.border}` : 'bg-[#F6F3EC]/70 border-[#EAE4D9]'
+                  count > 0 ? '' : 'bg-[#F6F3EC]/70 border-[#EAE4D9]'
                 } text-xs tabular-nums flex flex-col items-center justify-center gap-1`}
               >
                 <div className="flex items-center flex-col sm:flex-row gap-1">
@@ -1537,8 +1474,8 @@ export function BaziChartSection({
             {bazi.strength.favorableElements.map((el, i) => (
               <React.Fragment key={el}>
                 {i > 0 && ' · '}
-                <span className={`font-semibold ${ELEMENT_STYLE[el].text}`}>
-                  {ELEMENT_STYLE[el].char}
+                <span className="font-semibold" style={{ color: elements[el].text }}>
+                  {elements[el].char}
                 </span>
               </React.Fragment>
             ))}

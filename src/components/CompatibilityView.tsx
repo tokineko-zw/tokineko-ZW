@@ -15,7 +15,9 @@ import type { SavedProfileItem } from '../lib/memberClient';
 import { birthDateLabel } from '../lib/birthDate';
 import { needsBirthReview } from '../lib/astroEngine';
 import { BirthInputFields, BirthReviewNote, UnknownTimeNote } from './BirthInputForm';
-import { BaziChartSection, ELEMENT_STYLE } from './BaziChartSection';
+import { ElementMark } from './ElementMark';
+import { elementBar, elements } from '../lib/elementVisuals';
+import { BaziChartSection } from './BaziChartSection';
 import { ZiweiGridSection } from './ZiweiGridSection';
 import { resolveChartPersona } from '../lib/spiritPersonas';
 import { SpiritCardArtwork } from './SpiritCardArtwork';
@@ -188,9 +190,10 @@ function NatalWheel({
         {topElements.map((el) => (
           <span
             key={el}
-            className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium border ${ELEMENT_STYLE[el].border} ${ELEMENT_STYLE[el].softBg} ${ELEMENT_STYLE[el].text}`}
+            className="px-2 py-0.5 rounded-full text-xs font-medium border inline-flex items-center gap-1"
+            style={{ borderColor: elements[el].border, backgroundColor: elements[el].soft, color: elements[el].text }}
           >
-            {t.bazi.elementPoetic[el]}
+            <ElementMark element={el} size={16} />
           </span>
         ))}
       </div>
@@ -344,8 +347,8 @@ function DualBaziSideBySideCard({
               {/* Person A Pillar */}
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-baseline gap-1 font-serif text-lg sm:text-xl font-semibold leading-none shrink-0">
-                  <span className={ELEMENT_STYLE[pA.ganElement].text}>{pA.gan}</span>
-                  <span className={ELEMENT_STYLE[pA.zhiElement].text}>{pA.zhi}</span>
+                  <span style={{ color: elements[pA.ganElement].text }}>{pA.gan}</span>
+                  <span style={{ color: elements[pA.zhiElement].text }}>{pA.zhi}</span>
                 </div>
                 <div className="text-right min-w-0">
                   <div className="text-[11px] text-[#4A463F] font-medium truncate">
@@ -386,8 +389,8 @@ function DualBaziSideBySideCard({
                   <div className="text-[10px] text-[#8C847A] truncate">{pB.naYin}</div>
                 </div>
                 <div className="flex items-baseline gap-1 font-serif text-lg sm:text-xl font-semibold leading-none shrink-0">
-                  <span className={ELEMENT_STYLE[pB.ganElement].text}>{pB.gan}</span>
-                  <span className={ELEMENT_STYLE[pB.zhiElement].text}>{pB.zhi}</span>
+                  <span style={{ color: elements[pB.ganElement].text }}>{pB.gan}</span>
+                  <span style={{ color: elements[pB.zhiElement].text }}>{pB.zhi}</span>
                 </div>
               </div>
             </div>
@@ -413,18 +416,16 @@ function DualBaziSideBySideCard({
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden flex justify-end">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, ...ELEMENT_STYLE[el].bar }}
+                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, ...elementBar(el) }}
                     />
                   </div>
                 </div>
-                <span className={`font-serif font-semibold w-5 text-center ${ELEMENT_STYLE[el].text}`}>
-                  {t.bazi.elements[el]}
-                </span>
+                <ElementMark element={el} size={17} />
                 <div className="flex items-center gap-1.5">
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, ...ELEMENT_STYLE[el].bar }}
+                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, ...elementBar(el) }}
                     />
                   </div>
                   <span className="font-mono tabular-nums text-[10px] text-[#6A655D] w-7">
@@ -1342,7 +1343,7 @@ export function CompatibilityView({
                 return (
                   <div
                     key={el}
-                    style={{ width: `${Math.max(8, val)}%`, ...ELEMENT_STYLE[el].bar }}
+                    style={{ width: `${Math.max(8, val)}%`, ...elementBar(el) }}
                     title={`${t.bazi.elements[el]} ${val}%`}
                     className="h-full"
                   />

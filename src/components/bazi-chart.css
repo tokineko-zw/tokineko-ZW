@@ -1,0 +1,114 @@
+@media screen {
+.ziwei-theme .bazi-chart .chart-header{border-color:var(--color-hairline);gap:14px}
+.ziwei-theme .bazi-chart h2{font-size:23px;letter-spacing:.08em;color:var(--color-ink)}
+.ziwei-theme .bazi-chart h2+span{color:var(--color-royal-purple);padding:2px 6px;border:1px solid #bcb1cf;border-radius:4px;font-size:13px}
+.ziwei-theme .bazi-chart [aria-pressed]{background:transparent;border-color:#cfc7dd;color:var(--color-royal-purple);font-size:13px;padding:7px 12px}
+.ziwei-theme .bazi-chart [aria-pressed=true]{background:var(--color-royal-purple);border-color:transparent;color:white}
+.ziwei-theme .bazi-chart [aria-pressed]:hover{box-shadow:0 0 0 1px #9987b1}
+.ziwei-theme .bazi-chart [class*="bg-[#F1ECE1]"]:has([aria-pressed]){border-color:#d8d3e2;background:#ece9f2}
+.ziwei-theme .bazi-chart .chart-calendar{font:13px/1.8 var(--font-sans);color:var(--color-ink-subtle);gap:0 12px}
+.ziwei-theme .bazi-chart .chart-calendar span{color:var(--color-ink-subtle)}
+.ziwei-theme .bazi-chart .chart-calendar [aria-hidden]{color:#afa3bf}
+.ziwei-theme .bazi-chart [class*="bg-[#F6F3EC]"]{background:#eeecf4;border-color:#ddd8e7}
+.ziwei-theme .bazi-chart [class*="bg-[#FCFBF8]"]{background:#ffffffa8;border-color:#e1dce9}
+.ziwei-theme .bazi-chart .chart-summary{background:linear-gradient(100deg,#ebe7f3b0,#f2f0f7);border:1px solid #ddd6e6}
+.ziwei-theme .bazi-chart .chart-summary .grid>div{background:transparent;border:0;border-radius:0;padding:2px 12px 2px 0}
+.ziwei-theme .bazi-chart .chart-summary .grid>div+div{border-left:1px solid #d3ccdf;padding-left:18px}
+.ziwei-theme .bazi-chart .chart-summary .grid .font-serif{font-size:15px}
+.ziwei-theme .bazi-chart .chart-header p{font-size:14px;line-height:1.8;color:var(--color-ink)}
+.ziwei-theme .bazi-chart :is([class*="text-[#665F54]"],[class*="text-[#8C847A]"],[class*="text-[#7C756A]"],[class*="text-[#6A655D]"]){color:var(--color-ink-subtle)}
+.ziwei-theme .bazi-chart :is([class*="text-[#B25749]"],[class*="text-[#B03126]"],[class*="text-[#1E1D1B]"]){color:var(--color-royal-purple)}
+.ziwei-theme .bazi-chart [class*="text-[11px]"]{font-size:12px}
+.ziwei-theme .bazi-chart table :is(td,th){color:var(--color-ink);border-color:var(--color-hairline)}
+.ziwei-theme .bazi-chart table tr{border-color:var(--color-hairline)}
+.ziwei-theme .bazi-chart table thead th{font-family:var(--font-serif);padding-block:11px}
+.ziwei-theme .bazi-chart table thead th button{font-size:16px;letter-spacing:.08em}
+.ziwei-theme .bazi-chart table tr>:first-child{color:var(--color-ink-subtle);font-size:13px}
+.ziwei-theme .bazi-chart table tbody tr:nth-child(-n+3) td{padding-block:10px}
+.ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td{color:#494357;line-height:1.65;font-size:13px}
+.ziwei-theme .bazi-chart table [class*="bg-[#F9F6F0]"],.ziwei-theme .bazi-chart table [class*="bg-[#F6F3EC]"]{background:#e9e6f254}
+.ziwei-theme .bazi-chart [class*="bg-[#F6EFE4]"]{background:#e9e4f2;color:#4f3b71;border-color:#c6ac7b}
+.ziwei-theme .bazi-chart table th[class*="bg-[#F6EFE4]"]{border-top:2px solid #b99c68}
+.ziwei-theme .bazi-chart button span[class*="text-[#282B27]"],.ziwei-theme .bazi-chart [class*="text-[#282B27]"]{color:var(--color-ink)}
+.ziwei-theme .bazi-chart .pillar-symbol:hover{background:#ffffffbd}
+.ziwei-theme .bazi-chart button:focus-visible{outline:2px solid #625281;outline-offset:2px}
+.ziwei-theme .bazi-chart [class*="bg-[#FDECE9]"]{background:#eae6f3;border-color:#8877a6}
+.ziwei-theme .bazi-chart [class*="text-[#C83E32]"]{color:#59477a}
+@media(max-width:640px){
+ .ziwei-theme .bazi-chart h2{font-size:20px}
+ .ziwei-theme .bazi-chart .chart-summary{padding:12px}
+ .ziwei-theme .bazi-chart .chart-summary .grid>div{display:flex;align-items:baseline;justify-content:space-between;padding:0;gap:6px}
+ .ziwei-theme .bazi-chart .chart-summary .grid>div+div{border:0;padding:0}
+ .ziwei-theme .bazi-chart .chart-summary .grid .font-serif{font-size:14px;text-align:right}
+ .ziwei-theme .bazi-chart .chart-calendar{gap:0 7px;font-size:12px}
+ .ziwei-theme .bazi-chart .chart-calendar [aria-hidden]{display:none}
+ .ziwei-theme .bazi-chart table thead th button{font-size:14px;letter-spacing:0}
+ .ziwei-theme .bazi-chart table tr>:first-child{font-size:12px}
+ .ziwei-theme .bazi-chart table tbody tr:nth-child(-n+3) td{padding-block:7px}
+}
+
+/* Reading order: chart values, interpretation, then calendar notes. */
+.ziwei-theme .bazi-chart .chart-calendar{
+  font-size:13px;line-height:1.65;font-weight:400;gap:4px 10px;font-variant-numeric:tabular-nums;
+}
+.ziwei-theme .bazi-chart .chart-calendar>span:not([aria-hidden]){
+  text-wrap:pretty;
+}
+.ziwei-theme .bazi-chart .chart-summary .grid>div>div:first-child{
+  font-size:13px;line-height:1.6;font-weight:400;letter-spacing:.035em;
+}
+.ziwei-theme .bazi-chart .chart-summary .grid .font-serif{
+  font-size:17px;line-height:1.55;font-weight:600;color:var(--color-ink);margin-top:4px;
+}
+.ziwei-theme .bazi-chart .chart-summary .grid>div:first-child .font-serif>span:first-child{
+  font-size:1.24em;letter-spacing:.04em;line-height:1.2;
+}
+.ziwei-theme .bazi-chart .chart-summary .grid>div:nth-child(2) .font-sans{
+  font-size:13px;font-weight:400;
+}
+.ziwei-theme .bazi-chart .chart-summary>div:first-child>div{
+  font-weight:600;font-size:14px;letter-spacing:.035em;
+}
+.ziwei-theme .bazi-chart .chart-header p{
+  font-size:15px;font-weight:400;line-height:1.8;text-wrap:pretty;
+}
+.ziwei-theme .bazi-chart .chart-help{
+  line-height:1.7;font-size:13px;font-weight:400;align-items:baseline;
+}
+.ziwei-theme .bazi-chart .chart-help svg{flex:none;align-self:flex-start;margin-top:4px}
+.ziwei-theme .bazi-chart .pillar-symbol>span:first-child{
+  font-size:32px;line-height:1.12;font-weight:700;
+}
+.ziwei-theme .bazi-chart .pillar-symbol[data-day-master]>span:first-child{
+  font-size:36px;color:var(--color-royal-purple);
+}
+.ziwei-theme .bazi-chart table thead th>div{font-weight:400;color:var(--color-ink-subtle);font-size:13px}
+.ziwei-theme .bazi-chart table thead th[class*="bg-[#F6EFE4]"] button{font-size:18px;font-weight:600}
+.ziwei-theme .bazi-chart table tbody tr:first-child td:not(:first-child){font-size:15px}
+.ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td:not(:first-child){font-size:14px;line-height:1.75}
+.ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td:not(:first-child) :is(button,span,div).text-xs{font-size:13px}
+.ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td:not(:first-child) button{line-height:1.65}
+.ziwei-theme .bazi-chart button[class*="min-w-[64px]"]>div:first-child{
+  font:400 13px/1.5 var(--font-sans);font-variant-numeric:tabular-nums;
+}
+.ziwei-theme .bazi-chart button[class*="border-[#9E6A32]"]>div:first-child{
+  font-weight:700;font-size:15px;color:var(--color-ink);
+}
+.ziwei-theme .bazi-chart button[class*="border-[#9E6A32]"]>div.font-serif{font-size:16px}
+@media(max-width:639px){
+  .ziwei-theme .bazi-chart .chart-calendar{gap:2px 12px;font-size:12px;line-height:1.7}
+  .ziwei-theme .bazi-chart .chart-summary .grid>div>div:first-child{font-size:12px;flex-shrink:0}
+  .ziwei-theme .bazi-chart .chart-summary .grid .font-serif{
+    font-size:15px;line-height:1.45;margin-top:0;text-wrap:balance;
+  }
+  .ziwei-theme .bazi-chart .chart-header p{font-size:14px}
+  .ziwei-theme .bazi-chart .chart-help{font-size:12px}
+  .ziwei-theme .bazi-chart .pillar-symbol>span:first-child{font-size:27px}
+  .ziwei-theme .bazi-chart .pillar-symbol[data-day-master]>span:first-child{font-size:30px}
+  .ziwei-theme .bazi-chart table thead th[class*="bg-[#F6EFE4]"] button{font-size:16px}
+  .ziwei-theme .bazi-chart table thead th>div{font-size:12px}
+  .ziwei-theme .bazi-chart table tbody tr:first-child td:not(:first-child){font-size:14px}
+  .ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td:not(:first-child){font-size:13px}
+  .ziwei-theme .bazi-chart table tbody tr:nth-child(n+4) td:not(:first-child) :is(button,span,div).text-xs{font-size:12px}
+}
+}

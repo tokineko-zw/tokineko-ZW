@@ -789,7 +789,7 @@ export function AdminPanelView({
   if (!token) {
     const needsSetup = authStatus?.mode === 'needs_setup';
     return (
-      <div className="min-h-screen bg-[#EFECE4] text-[#1E1D1B] flex flex-col items-center justify-center px-4 py-10">
+      <div className="ziwei-theme min-h-screen bg-paper-warm text-ink flex flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-md space-y-5">
           <div className="flex flex-col items-center gap-2.5 text-center">
             <CatSealSquare className="w-11 h-11" />
@@ -941,7 +941,7 @@ export function AdminPanelView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F3EFE7] text-[#1E1D1B] flex flex-col">
+    <div className="ziwei-theme min-h-screen bg-paper-warm text-ink flex flex-col">
       {/* Classic WordPress-Style Top Admin Utility Bar */}
       <header className="sticky top-0 z-40 h-12 bg-[#181715] text-[#E8E2D7] border-b border-[#2D2A26] px-3 sm:px-5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
