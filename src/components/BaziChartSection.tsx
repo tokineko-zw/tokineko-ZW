@@ -72,6 +72,42 @@ export const ELEMENT_STYLE: Record<
 
 const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 
+// Small two-tone emblems stay distinct by silhouette, even in grayscale.
+const elementArt: Record<ElementKey, React.ReactNode> = {
+  wood: <>
+    <path fill="#16765D" d="M12 26C1 26 1 15 2 10c9 1 14 6 10 16Z"/>
+    <path fill="#56B767" d="M13 21C8 10 17 4 29 2c0 10-2 21-16 19Z"/>
+    <path fill="#138267" d="M13 21Q23 16 29 2q0 21-16 19Z"/>
+    <path d="M13 29Q12 18 22 10M13 26l-7-10" fill="none" stroke="#105F48" strokeWidth="2" strokeLinecap="round"/>
+  </>,
+  fire: <>
+    <path fill="#DC4430" d="M15 1c1 9-10 11-10 19a11 11 0 0 0 22 0q0-6-5-11 0 5-3 6c2-6 0-10-4-14Z"/>
+    <path fill="#FF9234" d="M15 12c0 4-6 6-6 11a7 7 0 0 0 14 0l-1-4-3 3q0-6-4-10Z"/>
+    <path fill="#FFE486" d="M16 21c0 3-3 4-3 6a3 3 0 0 0 6 0q0-3-3-6Z"/>
+  </>,
+  earth: <>
+    <circle cx="23" cy="9" r="5" fill="#F8B737"/>
+    <path fill="#C37538" d="m1 26 11-21 12 21Z"/>
+    <path fill="#F3AD55" d="M12 5v21h12Z"/>
+    <path fill="#8D4927" d="m9 26 13-12 9 12Z"/>
+    <path fill="#DC8942" d="M22 14v12h9Z"/>
+    <path d="M6 29h20" stroke="#96512D" strokeWidth="2" strokeLinecap="round"/>
+  </>,
+  metal: <>
+    <path fill="#BD780D" d="m1 12 7-8h16l7 8-15 18Z"/>
+    <path fill="#F9BA30" d="M1 12h30l-7-8H8Z"/>
+    <path fill="#FFF0A1" d="m8 4 3 8 5-8 5 8 3-8Z"/>
+    <path fill="#FFCD43" d="m11 12 5 18 5-18Z"/>
+    <path fill="#E89B16" d="M1 12h10l5 18Z"/>
+    <path fill="none" stroke="#A46713" strokeWidth="1.2" strokeLinejoin="round" d="m1 12 7-8h16l7 8-15 18ZM1 12h30"/>
+  </>,
+  water: <>
+    <path fill="#2072C4" d="M16 1C13 7 5 13 5 20a11 11 0 1 0 22 0C27 13 19 7 16 1Z"/>
+    <path fill="#45BFF1" d="M16 1C13 7 5 13 5 20q8 4 14-4 3-5-3-15Z"/>
+    <path fill="none" stroke="#CBF7FF" strokeWidth="2.6" strokeLinecap="round" d="M10 18q0-3 4-7"/>
+  </>,
+};
+
 interface MatrixColumn {
   key: string;
   title: string;
@@ -388,6 +424,32 @@ export function BaziChartSection({
 
   const termBtnClass =
     'cursor-pointer underline decoration-dotted decoration-[#CFC7BA] underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus:outline-none focus-visible:text-[#B25749]';
+
+  function pillarButton(pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi') {
+    const symbol = pillar[part];
+    const row = part === 'gan' ? ui.rows.stem : ui.rows.branch;
+    if (symbol === '？') {
+      return <span className="text-xl text-[#736B65]" title={quickCardUi.unknownCol}>{symbol}</span>;
+    }
+    const element = part === 'gan' ? pillar.ganElement : pillar.zhiElement;
+    const label = t.bazi.elements[element];
+    const context = ui.contextInPillar(title, pillar.gan + pillar.zhi);
+    return (
+      <button
+        type="button"
+        title={symbol + ' · ' + label}
+        aria-label={[title, row, symbol, label].join(' · ')}
+        onClick={() => openTerm(row, context + ' · ' + symbol + '（' + label + '）')}
+        className="mx-auto flex w-11 min-h-14 flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#664595] transition-colors"
+      >
+        <span className="font-serif font-semibold text-[26px] sm:text-[28px] leading-none text-[#2D233C]">{symbol}</span>
+        <span className="flex items-center gap-1 text-xs leading-none font-medium text-[#51465E]">
+          <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">{elementArt[element]}</svg>
+          {ELEMENT_STYLE[element].char}
+        </span>
+      </button>
+    );
+  }
 
   // Assemble live matrix columns: 4 Natal + optional 3 SanHuan + live DaYun / LiuNian / LiuYue
   const matrixColumns = useMemo<MatrixColumn[]>(() => {
@@ -767,81 +829,28 @@ export function BaziChartSection({
                   ))}
                 </tr>
 
-                {/* 2. Heavenly Stem (天干 — Vivid Solid Mineral Color Block) */}
-                <tr>
-                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
-                    <button type="button" onClick={() => openTerm(ui.rows.stem)} className={termBtnClass}>
-                      {ui.rows.stem}
-                    </button>
-                  </td>
-                  {matrixColumns.map((col) => {
-                    const st = ELEMENT_STYLE[col.ganElement];
-                    return (
-                      <td
-                        key={col.key}
-                        className={`py-2.5 px-1 ${
-                          col.kind === 'day'
-                            ? 'bg-[#FAF5EE]'
-                            : col.kind === 'transit'
-                              ? 'bg-[#F9F6F0]/70'
-                              : ''
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openTerm(ui.rows.stem, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${col.gan}（${t.bazi.elements[col.ganElement]}）`)
-                          }
-                          className={`relative mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${st.bg} text-[#FCFBF8] shadow-xs flex items-center justify-center font-serif text-xl sm:text-2xl font-semibold cursor-pointer hover:brightness-105 transition`}
-                          title={`${col.gan} · ${t.bazi.elements[col.ganElement]}`}
-                        >
-                          <span>{col.gan}</span>
-                          <span className="absolute top-1 right-1 text-[8px] font-sans opacity-85 leading-none">
-                            {st.char}
-                          </span>
+                {(['gan', 'zhi'] as const).map((part) => {
+                  const row = part === 'gan' ? ui.rows.stem : ui.rows.branch;
+                  return (
+                    <tr key={part}>
+                      <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                        <button type="button" onClick={() => openTerm(row)} className={termBtnClass}>
+                          {row}
                         </button>
                       </td>
-                    );
-                  })}
-                </tr>
-
-                {/* 3. Earthly Branch (地支 — Soft Tinted Mineral Color Block) */}
-                <tr>
-                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
-                    <button type="button" onClick={() => openTerm(ui.rows.branch)} className={termBtnClass}>
-                      {ui.rows.branch}
-                    </button>
-                  </td>
-                  {matrixColumns.map((col) => {
-                    const st = ELEMENT_STYLE[col.zhiElement];
-                    return (
-                      <td
-                        key={col.key}
-                        className={`py-2.5 px-1 ${
-                          col.kind === 'day'
-                            ? 'bg-[#FAF5EE]'
-                            : col.kind === 'transit'
-                              ? 'bg-[#F9F6F0]/70'
-                              : ''
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openTerm(ui.rows.branch, `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${col.zhi}（${t.bazi.elements[col.zhiElement]}）`)
-                          }
-                          className={`relative mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${st.softBg} ${st.text} border-[1.5px] ${st.border} flex items-center justify-center font-serif text-xl sm:text-2xl font-semibold cursor-pointer hover:brightness-95 transition`}
-                          title={`${col.zhi} · ${t.bazi.elements[col.zhiElement]}`}
+                      {matrixColumns.map((col) => (
+                        <td
+                          key={col.key}
+                          className={`py-1.5 px-1 ${
+                            col.kind === 'day' ? 'bg-[#FAF5EE]' : col.kind === 'transit' ? 'bg-[#F9F6F0]/70' : ''
+                          }`}
                         >
-                          <span>{col.zhi}</span>
-                          <span className="absolute top-1 right-1 text-[8px] font-sans font-semibold opacity-80 leading-none">
-                            {st.char}
-                          </span>
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
+                          {pillarButton(col, col.title, part)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
 
                 {/* 4. Hidden Stems + Sub-Stars (藏干 · 副星) */}
                 <tr>
@@ -1347,8 +1356,6 @@ export function BaziChartSection({
         /* ======================== */
         <div className={`grid ${unknownTime ? 'grid-cols-3' : 'grid-cols-4'} gap-2.5 sm:gap-3.5`}>
           {bazi.pillars.slice(0, unknownTime ? 3 : 4).map((pillar, idx) => {
-            const ganStyle = ELEMENT_STYLE[pillar.ganElement];
-            const zhiStyle = ELEMENT_STYLE[pillar.zhiElement];
             const isDay = idx === 2;
             return (
               <div
@@ -1389,26 +1396,9 @@ export function BaziChartSection({
                   </button>
                 </div>
 
-                <div className="p-2.5 sm:p-3 flex flex-col items-center gap-2.5">
-                  <div
-                    className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${ganStyle.bg} text-[#FCFBF8] shadow-xs flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
-                    title={`${pillar.gan} · ${t.bazi.elements[pillar.ganElement]}`}
-                  >
-                    <span>{pillar.gan}</span>
-                    <span className="absolute top-1 right-1.5 text-[9px] font-sans font-medium opacity-85 leading-none">
-                      {ganStyle.char}
-                    </span>
-                  </div>
-
-                  <div
-                    className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl ${zhiStyle.softBg} ${zhiStyle.text} border-[1.5px] ${zhiStyle.border} flex items-center justify-center font-serif text-2xl sm:text-[26px] font-semibold`}
-                    title={`${pillar.zhi} · ${t.bazi.elements[pillar.zhiElement]}`}
-                  >
-                    <span>{pillar.zhi}</span>
-                    <span className="absolute top-1 right-1.5 text-[9px] font-sans font-semibold opacity-80 leading-none">
-                      {zhiStyle.char}
-                    </span>
-                  </div>
+                <div className="py-2 flex flex-col items-center gap-2">
+                  {pillarButton(pillar, t.bazi.pillars[idx], 'gan')}
+                  {pillarButton(pillar, t.bazi.pillars[idx], 'zhi')}
                 </div>
 
                 <div className="px-1.5 pb-2.5 pt-1.5 text-center border-t border-[#EDE8DF]/80 space-y-1">
