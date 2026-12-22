@@ -1,3 +1,5 @@
+import { getTenGod } from './baziProCalc';
+import { monthBoundaries, palaceReflection, timelinePrompt } from './reportTimeline';
 import { palaceReading, relationshipReading, workReading } from './chartReadings';
 import type {
   DaYunItem,
@@ -40,7 +42,10 @@ export interface MasterMonthTactic {
   tenGod: string;
   tier: 'peak' | 'good' | 'steady' | 'caution';
   tierLabel: string;
-  score: number; // 55..96
+  score: number; // 54..96
+  basis: string;
+  startsAt: string;
+  endsAt: string;
   focus: string;
 }
 
@@ -58,6 +63,7 @@ export interface MasterYearDeepReport {
   };
   yearTitle: string;
   baziTrigger: string;
+  scoreBasis: string;
   fortuneDeep: string;
   careerDeep: string;
   loveDeep: string;
@@ -593,51 +599,6 @@ const NOBLE_ZODIAC_BY_GAN: Record<string, Record<Lang, string>> = {
   辛: { 'zh-TW': '馬、虎（天乙貴人）', 'zh-CN': '马、虎（天乙贵人）', 'ja-JP': '午（うま）・寅（とら）' },
 };
 
-const SOLAR_MONTH_WINDOWS: Record<Lang, string[]> = {
-  'zh-TW': [
-    '2月立春–3月初',
-    '3月驚蟄–4月初',
-    '4月清明–5月初',
-    '5月立夏–6月初',
-    '6月芒種–7月初',
-    '7月小暑–8月初',
-    '8月立秋–9月初',
-    '9月白露–10月初',
-    '10月寒露–11月初',
-    '11月立冬–12月初',
-    '12月大雪–1月初',
-    '1月小寒–2月初',
-  ],
-  'zh-CN': [
-    '2月立春–3月初',
-    '3月惊蛰–4月初',
-    '4月清明–5月初',
-    '5月立夏–6月初',
-    '6月芒种–7月初',
-    '7月小暑–8月初',
-    '8月立秋–9月初',
-    '9月白露–10月初',
-    '10月寒露–11月初',
-    '11月立冬–12月初',
-    '12月大雪–1月初',
-    '1月小寒–2月初',
-  ],
-  'ja-JP': [
-    '2月立春〜3月初旬',
-    '3月啓蟄〜4月初旬',
-    '4月清明〜5月初旬',
-    '5月立夏〜6月初旬',
-    '6月芒種〜7月初旬',
-    '7月小暑〜8月初旬',
-    '8月立秋〜9月初旬',
-    '9月白露〜10月初旬',
-    '10月寒露〜11月初旬',
-    '11月立冬〜12月初旬',
-    '12月大雪〜1月初旬',
-    '1月小寒〜2月初旬',
-  ],
-};
-
 function findPalace(palaces: ZiweiPalaceData[], keywords: string[]): ZiweiPalaceData | undefined {
   return palaces.find((p) => keywords.some((k) => p.name.includes(k)));
 }
@@ -667,7 +628,7 @@ function evaluateGanZhiSupport(
   dayBranch: string,
   favorable: ElementKey[],
   unfavorable: ElementKey[]
-): { score: number; clash: boolean; harmony: boolean; ganGood: boolean; zhiGood: boolean } {
+) {
   const gEl = GAN_EL[gan];
   const zEl = ZHI_EL[zhi];
   const ganGood = Boolean(gEl && favorable.includes(gEl));
@@ -677,21 +638,31 @@ function evaluateGanZhiSupport(
   const clash = Boolean(dayBranch && LIU_CHONG[dayBranch] === zhi);
   const harmony = Boolean(dayBranch && LIU_HE[dayBranch] === zhi);
 
-  let score = 74;
-  if (ganGood) score += 8;
-  if (zhiGood) score += 11;
-  if (ganBad) score -= 6;
-  if (zhiBad) score -= 8;
-  if (harmony) score += 6;
-  if (clash) score -= 9;
-
+  const stemPoints = ganGood ? 8 : ganBad ? -6 : 0;
+  const branchPoints = zhiGood ? 11 : zhiBad ? -8 : 0;
+  const relationPoints = harmony ? 6 : clash ? -9 : 0;
+  const raw = 74 + stemPoints + branchPoints + relationPoints;
   return {
-    score: Math.max(54, Math.min(96, score)),
+    score: Math.max(54, Math.min(96, raw)),
+    raw, stemPoints, branchPoints, relationPoints,
     clash,
     harmony,
     ganGood,
     zhiGood,
   };
+}
+
+function scoreBasis(gan: string, zhi: string, day: string, result: ReturnType<typeof evaluateGanZhiSupport>, lang: Lang) {
+  const signed = (n: number) => n > 0 ? `+${n}` : String(n);
+  const names = EL_LABELS[lang];
+  const relation = result.clash ? (lang === 'zh-CN' ? '六冲' : '六沖') : '六合';
+  return [
+    (lang === 'ja-JP' ? '基準 ' : lang === 'zh-CN' ? '基础分 ' : '基礎分 ') + '74',
+    `${gan}${names[GAN_EL[gan]]} ${signed(result.stemPoints)}`,
+    `${zhi}${names[ZHI_EL[zhi]]} ${signed(result.branchPoints)}`,
+    result.relationPoints && `${zhi}${day}${relation} ${signed(result.relationPoints)}`,
+    result.raw !== result.score && `${result.raw} → ${result.score}`,
+  ].filter(Boolean).join(' · ');
 }
 
 function getAllLiuNian(daYun: DaYunItem[]): LiuNianItem[] {
@@ -711,7 +682,7 @@ interface SimpleMonthItem {
   tenGod: string;
 }
 
-function buildFallbackMonths(year: number): SimpleMonthItem[] {
+function buildFallbackMonths(year: number, day: string, lang: Lang): SimpleMonthItem[] {
   const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
   const BRANCHES = ['寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥', '子', '丑'];
   const yearStemIdx = (year - 4) % 10;
@@ -724,7 +695,7 @@ function buildFallbackMonths(year: number): SimpleMonthItem[] {
       ganZhi: `${gan}${zhi}`,
       gan,
       zhi,
-      tenGod: '',
+      tenGod: getTenGod(day, gan, lang),
     };
   });
 }
@@ -916,41 +887,36 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
   // Chapter 5: 30-Year Macro DaYun Roadmap (Current + Next 2 Decades)
   const curYear = chart.forecasts[0]?.year || new Date().getFullYear();
-  const curDaYunIdx = Math.max(
-    0,
-    chart.bazi.daYun.findIndex((d) => curYear >= d.startYear && curYear <= d.endYear)
-  );
-  const selectedDecades = chart.bazi.daYun.slice(curDaYunIdx, curDaYunIdx + 3);
-
-  const decades: MasterDecadePlan[] = selectedDecades.map((dy, i) => {
+  const selectedDecades = chart.bazi.daYun.filter(d => d.endYear >= curYear).slice(0, 3);
+  const decades: MasterDecadePlan[] = selectedDecades.map(dy => {
     const evalRes = evaluateGanZhiSupport(dy.gan, dy.zhi, dayBranch, fav, unfav);
     const rating = evalRes.score >= 86 ? 5 : evalRes.score >= 78 ? 4 : evalRes.score >= 68 ? 3 : 2;
-    const isCurrent = i === 0;
+    const isCurrent = dy.startYear <= curYear && curYear <= dy.endYear;
 
     const stanceLabel =
       rating >= 5
         ? isJP
-          ? '黄金上昇期（攻勢）'
+          ? '新しい試み'
           : isCN
-            ? '黄金乘势期（主动进攻）'
-            : '黃金乘勢期（主動進攻）'
+            ? '尝试新计划'
+            : '嘗試新計畫'
         : rating === 4
           ? isJP
             ? '順風拡大期（拡大）'
             : isCN
-              ? '顺风进阶期（稳步放大）'
-              : '順風進階期（穩步放大）'
+              ? '延续已有进展'
+              : '延續已有進展'
           : rating === 3
             ? isJP
               ? '転換調整期（構築）'
               : isCN
-                ? '蓄势转型期（精耕筑底）'
-                : '蓄勢轉型期（精耕築底）'
+                ? '练习与调整'
+                : '練習與調整'
             : isJP
               ? '鍛錬守成期（守備）'
               : isCN
-                ? '磨砺守成期（控险修内功）'
-                : '磨礪守成期（控險修內功）';
+                ? '为变化留出余地'
+                : '為變化留出餘地';
 
     const headline = isJP
       ? `${dy.ganZhi}大運（${dy.tenGod}／${dy.zhiTenGod}）· ${dy.naYin}`
@@ -958,36 +924,8 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
         ? `${dy.ganZhi}大运（天干${dy.tenGod} · 地支${dy.zhiTenGod}）· ${dy.naYin}`
         : `${dy.ganZhi}大運（天干${dy.tenGod} · 地支${dy.zhiTenGod}）· ${dy.naYin}`;
 
-    const clashNote = evalRes.clash
-      ? isJP
-        ? '大運地支が日支と相衝するため、拠点変更・転機・人間関係の入れ替わりが起きやすい十年です。変化を恐れず主体的に環境を刷新すると吉。'
-        : isCN
-          ? '此步大运地支引动日支相冲，代表生活城市、感情结构或事业跑道容易出现主动或被动的大换血，顺势升级比死守旧格局更有利。'
-          : '此步大運地支引動日支相沖，代表生活城市、感情結構或事業跑道容易出現主動或被動的大換血，順勢升級比死守舊格局更有利。'
-      : evalRes.harmony
-        ? isJP
-          ? '大運地支が日支と六合し、家庭・パートナー・提携先からの強力なバックアップを得やすい好運期です。'
-          : isCN
-            ? '此步大运地支与日支形成六合，贵人粘性与合作默契度明显增强，非常利于组建核心团队、成家立业或签下长周期大单。'
-            : '此步大運地支與日支形成六合，貴人黏性與合作默契度明顯增強，非常利於組建核心團隊、成家立業或簽下長週期大單。'
-        : isJP
-          ? `大運「${dy.ganZhi}」は十二運で「${dy.lifeStage}」にあたり、${evalRes.ganGood || evalRes.zhiGood ? `喜用神「${favText}」を力強く後押しするため努力が倍以上の成果へ結びつきます。` : '外へ広げるよりも専門性の深掘り・仕組み化・信頼資産の蓄積に力を注ぐことで次の飛躍を準備できます。'}`
-          : isCN
-            ? `本步大运十二长生落「${dy.lifeStage}」，${evalRes.ganGood || evalRes.zhiGood ? `运程五行精准补入原局喜用「${favText}」，属于人生难得的顺水行舟期，敢于抬高目标与扩大合作半径，回报率极高。` : `运程节奏偏重历练与结构重塑，适合把重心放在打磨核心壁垒、收拢现金流与筛选真贵人，避免盲目加杠杆。`}`
-            : `本步大運十二長生落「${dy.lifeStage}」，${evalRes.ganGood || evalRes.zhiGood ? `運程五行精準補入原局喜用「${favText}」，屬於人生難得的順水行舟期，敢於抬高目標與擴大合作半徑，回報率極高。` : `運程節奏偏重歷練與結構重塑，適合把重心放在打磨核心壁壘、收攏現金流與篩選真貴人，避免盲目加槓桿。`}`;
-
-    const actionFocus =
-      rating >= 4
-        ? isJP
-          ? '戦略指針：専門ブランド化・収入源の複線化・重要ポストや独立への挑戦を前倒しで実行。'
-          : isCN
-            ? '十年核心动作：放大个人 IP 与议价权，抓紧布局长期资产与核心合作，把好运兑现成看得见的护城河。'
-            : '十年核心動作：放大個人 IP 與議價權，抓緊佈局長期資產與核心合作，把好運兌現成看得見的護城河。'
-        : isJP
-          ? '戦略指針：固定費と人間関係の棚卸し、資格・スキル投資、健康とキャッシュ余力の確保を最優先。'
-          : isCN
-            ? '十年核心动作：守住现金流与身心节律，深耕一门不可替代的硬核手艺，静待流年喜用窗口精准出击。'
-            : '十年核心動作：守住現金流與身心節律，深耕一門不可替代的硬核手藝，靜待流年喜用窗口精準出擊。';
+    const basis = scoreBasis(dy.gan, dy.zhi, dayBranch, evalRes, lang);
+    const actionFocus = timelinePrompt(dayMaster, dy.gan, evalRes.clash || rating < 3, lang);
 
     return {
       ageRange: isJP ? `${dy.startAge}〜${dy.startAge + 9}歳` : isCN ? `${dy.startAge}–${dy.startAge + 9} 岁` : `${dy.startAge}–${dy.startAge + 9} 歲`,
@@ -1001,29 +939,35 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       rating,
       stanceLabel,
       headline,
-      analysis: clashNote,
+      analysis: `${basis} · ${evalRes.score}${isJP ? '点' : '分'}`,
       actionFocus,
     };
   });
 
-  const macroSummary = isJP
-    ? `現在の大運は「${decades[0]?.ganZhi || ''}（${decades[0]?.ageRange || ''}）」、続く30年間の大局は「先見の布石 → 構造の確立 → 信用資産の収穫」というリズムで展開します。大運は季節（天候）、流年は月ごとの風向きです。大運の追い風・向かい風を見極めて攻守を切り替えることが人生戦略の要となります。`
-    : isCN
-      ? `大运管十年大气候，流年管一年具体事。您当下正行「${decades[0]?.ganZhi || ''}大运（${decades[0]?.ageRange || ''}）」，以下为您拆解当前与未来共 30 年的三步核心大运起伏，帮您看清哪十年适合乘风扩张、哪十年适合深耕蓄力。`
-      : `大運管十年大氣候，流年管一年具體事。您當下正行「${decades[0]?.ganZhi || ''}大運（${decades[0]?.ageRange || ''}）」，以下為您拆解當前與未來共 30 年的三步核心大運起伏，幫您看清哪十年適合乘風擴張、哪十年適合深耕蓄力。`;
+  const current = decades.find(d => d.isCurrent);
+  const macroSummary = current
+    ? isJP ? `${curYear}年は${current.ganZhi}大運（${current.yearRange}）です。星の数は各大運の干支と日支、喜用五行の関係を表します。`
+      : isCN ? `${curYear} 年在${current.ganZhi}大运（${current.yearRange}）内。星级参考每步大运的干支、喜用五行和日支的关系。`
+        : `${curYear} 年在${current.ganZhi}大運（${current.yearRange}）內。星級參考每步大運的干支、喜用五行和日支的關係。`
+    : decades.length
+      ? isJP ? `${curYear}年は立運前です。最初の大運は${decades[0].yearRange}です。`
+        : isCN ? `${curYear} 年尚未起运。第一步大运为 ${decades[0].yearRange} 年。` : `${curYear} 年尚未起運。第一步大運為 ${decades[0].yearRange} 年。`
+      : isJP ? `${curYear}年は命式の大運表の範囲外です。` : isCN ? `${curYear} 年已超出本盘大运表的范围。` : `${curYear} 年已超出本盤大運表的範圍。`;
 
   // Chapters 6 & 7: 3-Year Deep Breakdown + Real 12-Month Calendar per Year
   const allLiuNian = getAllLiuNian(chart.bazi.daYun);
-  const monthWindows = SOLAR_MONTH_WINDOWS[lang];
-
-  const years: MasterYearDeepReport[] = chart.forecasts.map((f: YearlyForecast, idx) => {
+  const years: MasterYearDeepReport[] = chart.forecasts.map((f: YearlyForecast) => {
     const yGan = f.ganZhi.charAt(0);
     const yZhi = f.ganZhi.charAt(1);
     const yEval = evaluateGanZhiSupport(yGan, yZhi, dayBranch, fav, unfav);
 
+    const decade = chart.bazi.daYun.find(d => d.startYear <= f.year && d.endYear >= f.year);
+    const timeline = !decade ? '' : isJP ? `${f.year}年は${decade.ganZhi}大運（${decade.startYear}–${decade.endYear}）に当たります。`
+      : isCN ? `这一年在${decade.ganZhi}大运（${decade.startYear}–${decade.endYear}）内。`
+        : `這一年在${decade.ganZhi}大運（${decade.startYear}–${decade.endYear}）內。`;
     const overall = yEval.score;
-    const career = Math.max(55, Math.min(97, overall + (yEval.ganGood ? 5 : -2) + (idx === 1 ? 3 : 0)));
-    const wealth = Math.max(54, Math.min(96, overall + (yEval.zhiGood ? 6 : -3) + (idx === 2 ? 4 : 0)));
+    const career = Math.max(55, Math.min(97, overall + (yEval.ganGood ? 5 : -2)));
+    const wealth = Math.max(54, Math.min(96, overall + (yEval.zhiGood ? 6 : -3)));
     const love = Math.max(55, Math.min(96, overall + (yEval.harmony ? 8 : yEval.clash ? -6 : 2)));
     const health = Math.max(56, Math.min(95, overall + (yEval.clash ? -7 : 3)));
 
@@ -1032,19 +976,19 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
         ? isJP
           ? '飛躍・収穫の加速年'
           : isCN
-            ? '乘势跃升 · 红利兑现年'
-            : '乘勢躍升 · 紅利兌現年'
+            ? '挑一件准备充分的事推进'
+            : '挑一件準備充分的事推進'
         : overall >= 74
           ? isJP
             ? '堅実前進・基盤強化年'
             : isCN
-              ? '稳中拓局 · 耕耘进阶年'
-              : '穩中拓局 · 耕耘進階年'
+              ? '稳步推进，定期回顾'
+              : '穩步推進，定期回顧'
           : isJP
             ? '慎重調整・内実研磨年'
             : isCN
-              ? '逢冲宜静 · 控险筑底年'
-              : '逢沖宜靜 · 控險築底年';
+              ? '放慢节奏，留出调整时间'
+              : '放慢節奏，留出調整時間';
 
     const link = yEval.clash ? '六沖' : yEval.harmony ? '六合' : '';
     const baziTrigger = link
@@ -1059,33 +1003,9 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       const palaceName = findStarPalace(
         palaces,
         m.star,
-        isJP ? '本命三方宮位' : isCN ? '本命三方四正' : '本命三方四正'
+        isJP ? '未確認' : isCN ? '未确认' : '未確認'
       );
-      const meaning =
-        m.type === '祿'
-          ? isJP
-            ? `財源と追い風の入口。「${palaceName}」の領域で新しいご縁や収益機会が開きやすく、積極的な発信・提案が実を結びます。`
-            : isCN
-              ? `全年「财源与顺遂入口」落在【${palaceName}】：该领域容易迎来主动靠拢的订单、人脉与好消息，越主动分享与布局越生财。`
-              : `全年「財源與順遂入口」落在【${palaceName}】：該領域容易迎來主動靠攏的訂單、人脈與好消息，越主動分享與佈局越生財。`
-          : m.type === '權'
-            ? isJP
-              ? `主導権と突破力の焦点。「${palaceName}」で責任や発言力が増す一方、力み過ぎると摩擦も出やすいため柔らかな統率を意識してください。`
-              : isCN
-                ? `全年「掌控权与突破引擎」落在【${palaceName}】：利于争取话语权、升职加薪或拍板重要项目；注意收放有度，避免因求快给身边人过高压力。`
-                : `全年「掌控權與突破引擎」落在【${palaceName}】：利於爭取話語權、升職加薪或拍板重要項目；注意收放有度，避免因求快給身邊人過高壓力。`
-            : m.type === '科'
-              ? isJP
-                ? `信用・名誉・貴人の光。「${palaceName}」において専門性や誠実さが評価され、困った時ほど助け舟が入りやすい守護の配置です。`
-                : isCN
-                  ? `全年「名声口碑与贵人解厄」落在【${palaceName}】：极利于考证进阶、内容出圈、树立专业公信力，遇波折时多有明师或贵人点拨化险。`
-                  : `全年「名聲口碑與貴人解厄」落在【${palaceName}】：極利於考證進階、內容出圈、樹立專業公信力，遇波折時多有明師或貴人點撥化險。`
-              : isJP
-                ? `執着と点検ポイント。「${palaceName}」のテーマで焦りや行き違いが生じやすいため、契約書・期限・体調の二重確認を徹底すれば大難を小難に変えられます。`
-                : isCN
-                  ? `全年「核心防雷与修心功课」落在【${palaceName}】：该领域最容易因执念、沟通落差或细节疏漏引发返工或情绪内耗；凡事留三成余地、白纸黑字核对即可平安过关。`
-                  : `全年「核心防雷與修心功課」落在【${palaceName}】：該領域最容易因執念、溝通落差或細節疏漏引發返工或情緒內耗；凡事留三成餘地、白紙黑字核對即可平安過關。`;
-
+      const meaning = palaceReflection(palaceName, m.type, lang);
       return {
         type: m.type,
         star: m.star,
@@ -1096,7 +1016,8 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
     const matchedLn = allLiuNian.find((ln) => ln.year === f.year);
     const rawMonths: SimpleMonthItem[] =
-      matchedLn && matchedLn.liuYue.length === 12 ? matchedLn.liuYue : buildFallbackMonths(f.year);
+      matchedLn && matchedLn.liuYue.length === 12 ? matchedLn.liuYue : buildFallbackMonths(f.year, dayMaster, lang);
+    const boundaries = monthBoundaries(f.year, lang);
 
     const months: MasterMonthTactic[] = rawMonths.map((m, mIdx) => {
       const mEval = evaluateGanZhiSupport(m.gan, m.zhi, dayBranch, fav, unfav);
@@ -1111,10 +1032,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       const tierLabel =
         tier === 'peak'
           ? isJP
-            ? '大吉・攻め時'
+            ? '追い風'
             : isCN
-              ? '红榜冲刺'
-              : '紅榜衝刺'
+              ? '重点推进'
+              : '重點推進'
           : tier === 'good'
             ? isJP
               ? '順調・前進'
@@ -1130,43 +1051,18 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
               : isJP
                 ? '慎重・守備'
                 : isCN
-                  ? '谨慎避坑'
-                  : '謹慎避坑';
+                  ? '预留余地'
+                  : '預留餘地';
 
-      const focus =
-        tier === 'peak'
-          ? isJP
-            ? '契約・転職・新企画発表・大切な告白に最良の追い風月。迷わず前へ。'
-            : isCN
-              ? '月令直补喜用，极利于签约敲定、涨价上新、跳槽面试与情感破冰。'
-              : '月令直補喜用，極利於簽約敲定、漲價上新、跳槽面試與情感破冰。'
-          : tier === 'good'
-            ? isJP
-              ? '実務の積み上げと人脈紹介が噛み合う好調月。重要案件を着実に前進。'
-              : isCN
-                ? '贵人运与执行效率俱佳，适合推进核心业务、拓展高质人脉与温和理财。'
-                : '貴人運與執行效率俱佳，適合推進核心業務、拓展高質人脈與溫和理財。'
-            : tier === 'steady'
-              ? isJP
-                ? '基礎固めと整理整頓の月。情報収集と体調ケアで次の好機に備える。'
-                : isCN
-                  ? '节奏平缓，适合做内部复盘、内容沉淀与体能修复，不宜急功近利。'
-                  : '節奏平緩，適合做內部覆盤、內容沉澱與體能修復，不宜急功近利。'
-              : mEval.clash
-                ? isJP
-                  ? '日支と相衝。衝動的な決断・口論・大きな出費を避け、計画に余裕を。'
-                  : isCN
-                    ? '月支引动日支相冲，易有临时变动或口舌耗神；忌冲动签约与大额冒险。'
-                    : '月支引動日支相沖，易有臨時變動或口舌耗神；忌衝動簽約與大額冒險。'
-                : isJP
-                  ? '消耗が出やすい月。無理な約束を控え、確認作業と休息を優先すると安泰。'
-                  : isCN
-                    ? '能量偏耗，宜守不宜攻；核对细节条款、控制情绪消费、多留休息空档。'
-                    : '能量偏耗，宜守不宜攻；核對細節條款、控制情緒消費、多留休息空檔。';
-
+      const start = boundaries[mIdx];
+      const end = boundaries[mIdx + 1];
+      const focus = timelinePrompt(dayMaster, m.gan, mEval.clash || tier === 'caution', lang);
       return {
         monthIndex: mIdx + 1,
-        solarWindow: monthWindows[mIdx] || `${mIdx + 1}月`,
+        startsAt: start.time,
+        endsAt: end.time,
+        solarWindow: `${start.label} · ${start.time.slice(0, 10)}`,
+        basis: scoreBasis(m.gan, m.zhi, dayBranch, mEval, lang),
         ganZhi: m.ganZhi,
         tenGod: m.tenGod || '',
         tier,
@@ -1176,47 +1072,19 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       };
     });
 
-    const sortedByScore = [...months].sort((a, b) => b.score - a.score);
-    const peakMonths = sortedByScore
-      .slice(0, 3)
-      .map((m) => `${m.ganZhi}月（${m.solarWindow.split('–')[0].split('〜')[0]}）`);
-    const cautionMonths = sortedByScore
-      .slice(-2)
-      .reverse()
-      .map((m) => `${m.ganZhi}月（${m.solarWindow.split('–')[0].split('〜')[0]}）`);
-
-    const dos = isJP
-      ? [
-          `${sihuaDetails[0].star}化禄が照らす「${sihuaDetails[0].palaceName}」へ時間と予算を優先配分する`,
-          `好調月（${peakMonths.slice(0, 2).join('・')}）に契約・発表・重要交渉を集中させる`,
-          `喜用神「${favText}」に合う学び・人脈・発信を年間ルーティンとして定着させる`,
-        ]
-      : isCN
-        ? [
-            `把年度核心资源押注在「${sihuaDetails[0].star}化禄」照亮的【${sihuaDetails[0].palaceName}】`,
-            `把签约、跳槽、新品发布或重要表白尽量排进黄金月：${peakMonths.slice(0, 2).join('、')}`,
-            `顺应喜用神「${favText}」节奏，全年坚持输出高辨识度专业成果与口碑`,
-          ]
-        : [
-            `把年度核心資源押注在「${sihuaDetails[0].star}化祿」照亮的【${sihuaDetails[0].palaceName}】`,
-            `把簽約、跳槽、新品發布或重要表白盡量排進黃金月：${peakMonths.slice(0, 2).join('、')}`,
-            `順應喜用神「${favText}」節奏，全年堅持輸出高辨識度專業成果與口碑`,
-          ];
-
-    const donts = isJP
-      ? [
-          `${sihuaDetails[3].star}化忌の領域（${sihuaDetails[3].palaceName}）で完璧主義や感情的な押し切りをしない`,
-          `慎重月（${cautionMonths.join('・')}）に高リスク投資や勢い任せの離職・決裂をしない`,
-        ]
-      : isCN
-        ? [
-            `切忌在「${sihuaDetails[3].star}化忌」所在的【${sihuaDetails[3].palaceName}】意气用事或忽略合同细节`,
-            `谨慎月（${cautionMonths.join('、')}）忌盲目加杠杆、裸辞冲动或情绪化翻旧账`,
-          ]
-        : [
-            `切忌在「${sihuaDetails[3].star}化忌」所在的【${sihuaDetails[3].palaceName}】意氣用事或忽略合同細節`,
-            `謹慎月（${cautionMonths.join('、')}）忌盲目加槓桿、裸辭衝動或情緒化翻舊帳`,
-          ];
+    const labelMonth = (m: MasterMonthTactic) => `${m.ganZhi}（${m.solarWindow.split(' · ')[0]}）`;
+    const peakMonths = months.filter(m => m.tier === 'peak').map(labelMonth);
+    const cautionMonths = months.filter(m => m.tier === 'caution').map(labelMonth);
+    const strongest = months.reduce((a, b) => a.score >= b.score ? a : b);
+    const lowest = months.reduce((a, b) => a.score <= b.score ? a : b);
+    const dos = [
+      `${labelMonth(strongest)} · ${strongest.focus}`,
+      timelinePrompt(dayMaster, yGan, false, lang),
+    ];
+    const donts = [
+      `${labelMonth(lowest)} · ${timelinePrompt(dayMaster, rawMonths[lowest.monthIndex - 1].gan, true, lang)}`,
+      timelinePrompt(dayMaster, yGan, true, lang),
+    ];
 
     return {
       year: f.year,
@@ -1226,7 +1094,8 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       scores: { overall, career, wealth, love, health },
       yearTitle,
       baziTrigger,
-      fortuneDeep: `${f.fortuneText} ${baziTrigger}`,
+      scoreBasis: scoreBasis(yGan, yZhi, dayBranch, yEval, lang),
+      fortuneDeep: `${f.fortuneText}${timeline}${baziTrigger}`,
       careerDeep: f.careerText,
       loveDeep: f.loveText,
       adviceDeep: f.adviceText,
@@ -1260,7 +1129,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const followUpQuestions = isJP
     ? [
         `${y0?.year || curYear}年の「${y0?.sihuaDetails[3]?.star || ''}化忌（${y0?.sihuaDetails[3]?.palaceName || ''}）」を仕事・転職でどう回避すべき？`,
-        `現在の大運「${decades[0]?.ganZhi || ''}」で独立・副業を始めるなら最適な時期と業種は？`,
+        '大運と流年を合わせて見ると、今の働き方をどう見直せますか？',
         `夫妻宮「${spouseStars}」から見た、私の正縁の出会い方と結婚に適した年は？`,
         `喜用神「${favText}」を活かした引っ越し・都市選びや資産配分の具体案を知りたい`,
         `出生時刻の微調整（定盤）や、特定のお相手との相性深掘りを相談したい`,
@@ -1268,14 +1137,14 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
     : isCN
       ? [
           `${y0?.year || curYear}年「${y0?.sihuaDetails[3]?.star || ''}化忌」落在${y0?.sihuaDetails[3]?.palaceName || ''}，我在工作或感情上具体该如何避坑？`,
-          `结合我现在走的「${decades[0]?.ganZhi || ''}大运」，这三年更适合跳槽升职、深耕主业还是开启副业创业？`,
+          '结合大运和流年，我可以怎样调整工作节奏？',
           `看我夫妻宫「${spouseStars}」与日支「${dayBranch}」，我的正缘特征和最旺婚恋的年份月份是何时？`,
           `围绕我的喜用神「${favText}」，在发展城市选择、行业转型和稳健理财上有哪些落地建议？`,
           `想针对我过去的关键年份核对出生时辰（反推定盘），或预约 1 对 1 深度解惑`,
         ]
       : [
           `${y0?.year || curYear}年「${y0?.sihuaDetails[3]?.star || ''}化忌」落在${y0?.sihuaDetails[3]?.palaceName || ''}，我在工作或感情上具體該如何避坑？`,
-          `結合我現在走的「${decades[0]?.ganZhi || ''}大運」，這三年更適合跳槽升職、深耕主業還是開啟副業創業？`,
+          '結合大運和流年，我可以怎樣調整工作節奏？',
           `看我夫妻宮「${spouseStars}」與日支「${dayBranch}」，我的正緣特徵和最旺婚戀的年份月份是何時？`,
           `圍繞我的喜用神「${favText}」，在發展城市選擇、行業轉型和穩健理財上有哪些落地建議？`,
           `想針對我過去的關鍵年份核對出生時辰（反推定盤），或預約 1 對 1 深度解惑`,
@@ -1316,11 +1185,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       palaceBrightnessScore(mingPalace) * 0.7
   );
 
-  const curDaYun = decades[0];
   const careerScore = clampStat(
     72 +
       palaceBrightnessScore(careerPalace) +
-      (curDaYun ? (curDaYun.rating - 3) * 4 : 0) +
+      (current ? (current.rating - 3) * 4 : 0) +
       (chart.bazi.shenShaFull.some((s) => ['將星', '将星', '文昌', '國印', '国印', '天官'].some((k) => s.name.includes(k))) ? 6 : 0)
   );
 

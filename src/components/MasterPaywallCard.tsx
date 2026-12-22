@@ -386,9 +386,9 @@ export function MasterPaywallCard({
             '第二巻｜天職キャリア・適性4領域・財庫と資産構造',
             '第三巻｜恋愛結婚・パートナー像・天乙貴人と人脈',
             '第四巻｜五行養生・福徳メンタルとエネルギー回復法',
-            '第五巻｜人生30年大運マップ（現在＋今後20年の攻守）',
+            '第五巻｜大運の流れ · 命式の範囲で最大3期',
             `第六巻｜${yearRange} 三年流年深読み＆四化飛星（祿權科忌）落宮解説`,
-            '第七巻｜毎年12ヶ月「紅黒カレンダー」（勝負月＆注意月）',
+            '第七巻｜節入りカレンダー · 月ごとの干支と行動のヒント',
             '第八巻｜専用開運キット＆大師への質問リスト5選（PDF保存可）',
           ],
           jumpLabels: [
@@ -397,7 +397,7 @@ export function MasterPaywallCard({
             { id: 'master-ch-2', label: '二 事業財運' },
             { id: 'master-ch-3', label: '三 恋愛貴人' },
             { id: 'master-ch-4', label: '四 身心養生' },
-            { id: 'master-ch-5', label: '五 30年大運' },
+            { id: 'master-ch-5', label: '五 大運' },
             { id: 'master-ch-6', label: '六 三年流年' },
             { id: 'master-ch-7', label: '七 十二流月' },
             { id: 'master-ch-8', label: '八 開運錦囊' },
@@ -413,14 +413,14 @@ export function MasterPaywallCard({
           wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
           printAllBtn: '全八巻をPDF保存',
           askMasterBtn: '巻宗を持って個別追問',
-          showAllYears: '三年分をすべて展開（PDF推奨）',
+          showAllYears: '3年分をまとめて表示',
           showSingleYear: '選択年のみ表示',
           scoresLabels: { overall: '年間総勢', career: '事業推進', wealth: '財運収穫', love: '恋愛対人', health: '心身安定' },
           sihuaTitle: '流年四化（祿・權・科・忌）落宮詳解',
-          dosTitle: '今年やるべき 3 つの重点アクション',
-          dontsTitle: '今年避けるべき 2 つの注意点',
-          peakMonthsLabel: '勝負・契約の黄金月',
-          cautionMonthsLabel: '慎重・守りの注意月',
+          dosTitle: '試してみたいこと',
+          dontsTitle: '先に確認したいこと',
+          peakMonthsLabel: '追い風の月',
+          cautionMonthsLabel: '慎重に進める月',
           currentDecade: '現在の大運',
           bestTracks: '追い風になる適性領域',
           pitfalls: '避けたいキャリア・財務の落とし穴',
@@ -437,9 +437,9 @@ export function MasterPaywallCard({
             { num: '巻二', title: '事業天職・適性領域と財富構造', sub: '十神キャリア軸・官禄×財帛×田宅の三方連動' },
             { num: '巻三', title: '恋愛結婚・伴侶像と貴人人脈', sub: '日支配偶者宮×紫微夫妻宮・交友宮とご縁の法則' },
             { num: '巻四', title: '身心養生・福徳メンタルと整え方', sub: '五行バランス・疾厄×福徳宮・エネルギー回復習慣' },
-            { num: '巻五', title: '人生三十年・大運戦略マップ', sub: '現在＋今後二歩の十年大運（攻守タイミングと節目）' },
+            { num: '巻五', title: '大運の流れ', sub: '命式の範囲で最大3期' },
             { num: '巻六', title: `${yearRange} 三年流年深批と四化飛星`, sub: '八字歳運の引動・五軸運勢スコア・祿權科忌の落宮解説' },
-            { num: '巻七', title: '十二流月・紅黒戦術カレンダー', sub: '毎月の干支リズム・勝負月と注意月のピンポイント指針' },
+            { num: '巻七', title: '節入りカレンダー', sub: '月ごとの干支と行動のヒント' },
             { num: '巻八', title: '専用開運錦囊と個別追問ガイド', sub: '色・方角・空間調整・大師への5つの実践質問' },
           ],
         }
@@ -466,9 +466,9 @@ export function MasterPaywallCard({
               '卷二｜事业天赋 · 4 大黄金赛道 · 财帛与田宅守成结构',
               '卷三｜情感婚姻 · 从夫妻宫看相处方式 · 交友宫与天乙贵人',
               '卷四｜身心气脉 · 五行脏腑调理与福德宫情绪回血法',
-              '卷五｜三十年大运地图（当前 + 未来两步十年攻守节奏）',
+              '卷五｜大运阶段 · 按命盘范围展示，最多三步大运',
               `卷六｜${yearRange} 三年流年深批 · 四化（禄权科忌）逐星落宫拆解`,
-              '卷七｜十二流月红黑榜日历（精准标出黄金冲刺月与避坑月）',
+              '卷七｜节气月历 · 逐月查看干支、评分依据与建议',
               '卷八｜专属开运锦囊 ＋ 5 个高价值 1 对 1 追问清单（可存 PDF）',
             ],
             jumpLabels: [
@@ -477,7 +477,7 @@ export function MasterPaywallCard({
               { id: 'master-ch-2', label: '卷二 事业财富' },
               { id: 'master-ch-3', label: '卷三 情感贵人' },
               { id: 'master-ch-4', label: '卷四 身心养护' },
-              { id: 'master-ch-5', label: '卷五 三十年大运' },
+              { id: 'master-ch-5', label: '卷五 大运阶段' },
               { id: 'master-ch-6', label: '卷六 三年流年' },
               { id: 'master-ch-7', label: '卷七 十二流月' },
               { id: 'master-ch-8', label: '卷八 开运锦囊' },
@@ -493,14 +493,14 @@ export function MasterPaywallCard({
             wordsLabel: `约 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '导出完整 PDF 卷宗',
             askMasterBtn: '带卷宗私聊大师追问',
-            showAllYears: '展开全部三年（适合存 PDF）',
+            showAllYears: '展开三年与全部月历',
             showSingleYear: '仅看所选年份',
             scoresLabels: { overall: '年度总势', career: '事业推进', wealth: '财运兑现', love: '情感人际', health: '身心节律' },
             sihuaTitle: '流年紫微四化（禄 · 权 · 科 · 忌）落宫逐星拆解',
-            dosTitle: '本年最值得重点推进的 3 件事',
-            dontsTitle: '本年必须守住底线的 2 个避坑点',
-            peakMonthsLabel: '黄金冲刺窗口月',
-            cautionMonthsLabel: '谨慎防雷避坑月',
+            dosTitle: '可以尝试的做法',
+            dontsTitle: '值得提前确认的事',
+            peakMonthsLabel: '重点推进月',
+            cautionMonthsLabel: '留有余地的月份',
             currentDecade: '当下所行大运',
             bestTracks: '最易放大杠杆的 4 大喜用赛道',
             pitfalls: '最需避开的职场与财务雷区',
@@ -517,9 +517,9 @@ export function MasterPaywallCard({
               { num: '卷二', title: '事业天赋、赛道定位与财富结构', sub: '月时十神双轴 · 官禄 × 财帛 × 田宅三方联动拆解' },
               { num: '卷三', title: '情感婚姻、伴侣画像与人际贵人', sub: '日支夫妻宫 × 紫微夫妻宫合参 · 交友宫与贵人法则' },
               { num: '卷四', title: '身心气脉、福德心性与能量养护', sub: '五行偏枯脏腑对应 · 疾厄 × 福德宫减压回血方案' },
-              { num: '卷五', title: '人生三十年大运战略地图', sub: '当前与未来两步十年大运 · 攻守评级与关键年龄窗口' },
+              { num: '卷五', title: '大运阶段', sub: '按命盘范围展示，最多三步大运' },
               { num: '卷六', title: `${yearRange} 三年流年深批与四化飞星`, sub: '八字岁运引动 · 五维运势雷达 · 禄权科忌落宫实操' },
-              { num: '卷七', title: '本年十二流月红黑榜战术日历', sub: '真实干支月令 · 一眼锁定全年签约跳槽与防雷月份' },
+              { num: '卷七', title: '节气月历', sub: '逐月查看干支、评分依据与建议' },
               { num: '卷八', title: '专属开运锦囊与大师 1 对 1 延伸指引', sub: '色彩方位 · 空间微调 · 定制深度追问清单' },
             ],
           }
@@ -545,9 +545,9 @@ export function MasterPaywallCard({
               '卷二｜事業天賦 · 4 大黃金賽道 · 財帛與田宅守成結構',
               '卷三｜情感婚姻 · 從夫妻宮看相處方式 · 交友宮與天乙貴人',
               '卷四｜身心氣脈 · 五行臟腑調理與福德宮情緒回血法',
-              '卷五｜三十年大運地圖（當前 ＋ 未來兩步十年攻守節奏）',
+              '卷五｜大運階段 · 按命盤範圍展示，最多三步大運',
               `卷六｜${yearRange} 三年流年深批 · 四化（祿權科忌）逐星落宮拆解`,
-              '卷七｜十二流月紅黑榜日曆（精準標出黃金衝刺月與避坑月）',
+              '卷七｜節氣月曆 · 逐月查看干支、評分依據與建議',
               '卷八｜專屬開運錦囊 ＋ 5 個高價值 1 對 1 追問清單（可存 PDF）',
             ],
             jumpLabels: [
@@ -556,7 +556,7 @@ export function MasterPaywallCard({
               { id: 'master-ch-2', label: '卷二 事業財富' },
               { id: 'master-ch-3', label: '卷三 情感貴人' },
               { id: 'master-ch-4', label: '卷四 身心養護' },
-              { id: 'master-ch-5', label: '卷五 三十年大運' },
+              { id: 'master-ch-5', label: '卷五 大運階段' },
               { id: 'master-ch-6', label: '卷六 三年流年' },
               { id: 'master-ch-7', label: '卷七 十二流月' },
               { id: 'master-ch-8', label: '卷八 開運錦囊' },
@@ -572,14 +572,14 @@ export function MasterPaywallCard({
             wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '匯出完整 PDF 卷宗',
             askMasterBtn: '帶卷宗私訊大師追問',
-            showAllYears: '展開全部三年（適合存 PDF）',
+            showAllYears: '展開三年與全部月曆',
             showSingleYear: '僅看所選年份',
             scoresLabels: { overall: '年度總勢', career: '事業推進', wealth: '財運兌現', love: '情感人際', health: '身心節律' },
             sihuaTitle: '流年紫微四化（祿 · 權 · 科 · 忌）落宮逐星拆解',
-            dosTitle: '本年最值得重點推進的 3 件事',
-            dontsTitle: '本年必須守住底線的 2 個避坑點',
-            peakMonthsLabel: '黃金衝刺視窗月',
-            cautionMonthsLabel: '謹慎防雷避坑月',
+            dosTitle: '可以嘗試的做法',
+            dontsTitle: '值得提前確認的事',
+            peakMonthsLabel: '重點推進月',
+            cautionMonthsLabel: '留有餘地的月份',
             currentDecade: '當下所行大運',
             bestTracks: '最易放大槓桿的 4 大喜用賽道',
             pitfalls: '最需避開的職場與財務雷區',
@@ -596,9 +596,9 @@ export function MasterPaywallCard({
               { num: '卷二', title: '事業天賦、賽道定位與財富結構', sub: '月時十神雙軸 · 官祿 × 財帛 × 田宅三方聯動拆解' },
               { num: '卷三', title: '情感婚姻、伴侶畫像與人際貴人', sub: '日支夫妻宮 × 紫微夫妻宮合參 · 交友宮與貴人法則' },
               { num: '卷四', title: '身心氣脈、福德心性與能量養護', sub: '五行偏枯臟腑對應 · 疾厄 × 福德宮減壓回血方案' },
-              { num: '卷五', title: '人生三十年大運戰略地圖', sub: '當前與未來兩步十年大運 · 攻守評級與關鍵年齡視窗' },
+              { num: '卷五', title: '大運階段', sub: '按命盤範圍展示，最多三步大運' },
               { num: '卷六', title: `${yearRange} 三年流年深批與四化飛星`, sub: '八字歲運引動 · 五維運勢評分 · 祿權科忌落宮實操' },
-              { num: '卷七', title: '本年十二流月紅黑榜戰術日曆', sub: '真實干支月令 · 一眼鎖定全年簽約跳槽與防雷月份' },
+              { num: '卷七', title: '節氣月曆', sub: '逐月查看干支、評分依據與建議' },
               { num: '卷八', title: '專屬開運錦囊與大師 1 對 1 延伸指引', sub: '色彩方位 · 空間微調 · 客製深度追問清單' },
             ],
           };
@@ -634,6 +634,34 @@ export function MasterPaywallCard({
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // Keep every year in the print tree even when the screen only shows one.
+  const yearClass = (year: number) => year === activeYearReport.year || expandAllYears
+    ? 'space-y-4' : 'space-y-4 hidden print:block';
+  const emptyMonths = lang === 'ja-JP' ? '該当なし' : lang === 'zh-CN' ? '本年无此分档' : '本年無此分檔';
+  const yearTabs = !expandAllYears && (
+    <div className="grid grid-cols-3 gap-2.5 no-print">
+      {dossier.chapter6And7.years.map((item) => {
+        const isSelected = item.year === activeYearReport.year;
+        return (
+          <button
+            key={item.year}
+            type="button"
+            aria-pressed={isSelected}
+            onClick={() => setActiveYear(item.year)}
+            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-mono tabular-nums transition-colors border cursor-pointer ${
+              isSelected
+                ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
+                : 'bg-[#F6F3EC] text-[#5C574F] border-[#E2DACB] hover:border-[#1E1D1B]/40'
+            }`}
+          >
+            <span>{item.year}</span>
+            <span className="ml-1.5 opacity-80 font-serif">{item.ganZhi}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const renderYearDeepSection = (yr: MasterYearDeepReport) => (
     <div key={yr.year} className="space-y-5 pt-2">
       {/* Year Header & 5-Axis Score Strip */}
@@ -641,7 +669,7 @@ export function MasterPaywallCard({
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5DFD5] pb-3">
           <div className="space-y-0.5">
             <div className="text-xs font-mono tabular-nums text-[#8C7A62]">
-              {yr.year} · {yr.ganZhi}年 · {yr.ziweiBranch}宮
+              {yr.year} · {yr.ganZhi}年
             </div>
             <h4 className="text-base sm:text-lg font-serif font-semibold text-[#1E1D1B]">
               {yr.yearTitle}
@@ -656,6 +684,7 @@ export function MasterPaywallCard({
           </div>
         </div>
 
+        <p className="text-xs leading-relaxed tabular-nums">{ui.scoresLabels.overall} · {yr.scoreBasis}</p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <ScoreMeter label={ui.scoresLabels.overall} value={yr.scores.overall} accent="bg-[#B25749]" />
           <ScoreMeter label={ui.scoresLabels.career} value={yr.scores.career} accent="bg-[#3B5972]" />
@@ -1380,99 +1409,92 @@ export function MasterPaywallCard({
           </button>
         </div>
 
-        {!expandAllYears && (
-          <div className="grid grid-cols-3 gap-2.5 no-print">
-            {dossier.chapter6And7.years.map((item) => {
-              const isSelected = item.year === activeYear;
-              return (
-                <button
-                  key={item.year}
-                  type="button"
-                  onClick={() => setActiveYear(item.year)}
-                  className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-mono tabular-nums transition-colors border cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#1E1D1B] text-[#FCFBF8] border-[#1E1D1B]'
-                      : 'bg-[#F6F3EC] text-[#5C574F] border-[#E2DACB] hover:border-[#1E1D1B]/40'
-                  }`}
-                >
-                  <span>{item.year}</span>
-                  <span className="ml-1.5 opacity-80 font-serif">{item.ganZhi}</span>
-                </button>
-              );
-            })}
+        {yearTabs}
+        {dossier.chapter6And7.years.map(yr => (
+          <div key={yr.year} className={yearClass(yr.year)}>
+            {renderYearDeepSection(yr)}
           </div>
-        )}
-
-        {expandAllYears ? (
-          <div className="space-y-8 divide-y divide-[#E5DFD5]">
-            {dossier.chapter6And7.years.map((yr) => renderYearDeepSection(yr))}
-          </div>
-        ) : (
-          renderYearDeepSection(activeYearReport)
-        )}
+        ))}
       </section>
 
-      {/* ==================== CHAPTER 7: 12-MONTH TACTICAL CALENDAR ==================== */}
       <section id="master-ch-7" className="space-y-4 scroll-mt-24">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EDE8DF] pb-3">
-          <div className="space-y-1">
-            <div className="text-xs font-serif text-[#B25749] tracking-widest">
-              {ui.chHeadings[6].num} · {ui.chHeadings[6].sub}
-            </div>
-            <h3 className="text-xl font-serif font-semibold text-[#1E1D1B] flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#B25749] shrink-0" />
-              <span>
-                {activeYearReport.year}年（{activeYearReport.ganZhi}）· {ui.chHeadings[6].title}
-              </span>
-            </h3>
+        <div className="space-y-2 border-b border-[#EDE8DF] pb-3">
+          <div className="text-xs font-serif text-[#B25749] tracking-widest">
+            {ui.chHeadings[6].num} · {ui.chHeadings[6].sub}
           </div>
+          <h3 className="text-xl font-serif font-semibold text-[#1E1D1B] flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-[#B25749] shrink-0" />
+            {ui.chHeadings[6].title}
+          </h3>
+          <p className="text-xs leading-relaxed">
+            {lang === 'ja-JP' ? '立春から翌年の立春までを節入りで区切ります。時刻は UTC+8 です。点数は命式内の比較用で、成功確率ではありません。'
+              : lang === 'zh-CN' ? '从立春排到次年立春，每月按交节时刻划分，时间采用 UTC+8。分数用于比较盘内各月，不代表成功概率。'
+              : '從立春排到次年立春，每月按交節時刻劃分，時間採用 UTC+8。分數用於比較盤內各月，不代表成功機率。'}
+          </p>
+          <p className="text-xs leading-relaxed">
+            {lang === 'ja-JP' ? '喜用の五行は加点、それ以外で割合が高い二つは減点。日支と六合なら +6、六沖なら −9。得点の範囲は54～96です。'
+              : lang === 'zh-CN' ? '干支五行属于喜用就加分，其余五行中占比最高的两项扣分。月支与日支六合加 6 分，六冲减 9 分。分数限于 54 至 96 分。'
+              : '干支五行屬於喜用就加分，其餘五行中占比最高的兩項扣分。月支與日支六合加 6 分，六沖減 9 分。分數限於 54 至 96 分。'}
+          </p>
+          {yearTabs}
+          <button type="button" className="text-xs underline underline-offset-4 no-print" onClick={() => setExpandAllYears(v => !v)}>
+            {expandAllYears ? ui.showSingleYear : ui.showAllYears}
+          </button>
         </div>
-
-        {/* Peak & Caution Month Callout Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="rounded-xl bg-[#F3F8F5] border border-[#CFE0D5] px-4 py-3 flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#24684B] shrink-0">{ui.peakMonthsLabel}</span>
-            <span className="font-serif text-[#1E1D1B] text-right">
-              {activeYearReport.peakMonths.join(' · ')}
-            </span>
-          </div>
-          <div className="rounded-xl bg-[#FDF5F3] border border-[#E7CBC5] px-4 py-3 flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#B25749] shrink-0">{ui.cautionMonthsLabel}</span>
-            <span className="font-serif text-[#1E1D1B] text-right">
-              {activeYearReport.cautionMonths.join(' · ')}
-            </span>
-          </div>
-        </div>
-
-        {/* 12-Month Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {activeYearReport.months.map((m) => {
-            const st = MONTH_TIER_STYLES[m.tier];
-            return (
-              <div
-                key={`${activeYearReport.year}-m-${m.monthIndex}`}
-                className={`rounded-xl border p-3.5 space-y-1.5 ${st.card}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-sm font-serif font-semibold text-[#1E1D1B]">
-                      {m.ganZhi}月
-                    </span>
-                    <span className="text-[11px] text-[#7A7267]">{m.solarWindow}</span>
-                  </div>
-                  <span className={`text-xs font-mono tabular-nums font-semibold ${st.score}`}>
-                    {m.score}
-                  </span>
-                </div>
-                <div className={`text-[11px] font-semibold ${st.label}`}>
-                  {m.tierLabel}
-                  {m.tenGod ? ` · ${m.tenGod}` : ''}
-                </div>
-                <p className="text-[11.5px] text-[#4A463F] leading-relaxed">{m.focus}</p>
+        {dossier.chapter6And7.years.map(yr => (
+          <div key={yr.year} className={yearClass(yr.year)}>
+            <h4 className="font-serif font-semibold">{yr.year}年 · {yr.ganZhi}</h4>
+            {/* Peak & Caution Month Callout Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl bg-[#F3F8F5] border border-[#CFE0D5] px-4 py-3 flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#24684B] shrink-0">{ui.peakMonthsLabel}</span>
+                <span className="font-serif text-[#1E1D1B] text-right">
+                  {yr.peakMonths.join(' · ') || emptyMonths}
+                </span>
               </div>
-            );
-          })}
-        </div>
+              <div className="rounded-xl bg-[#FDF5F3] border border-[#E7CBC5] px-4 py-3 flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#B25749] shrink-0">{ui.cautionMonthsLabel}</span>
+                <span className="font-serif text-[#1E1D1B] text-right">
+                  {yr.cautionMonths.join(' · ') || emptyMonths}
+                </span>
+              </div>
+            </div>
+
+            {/* 12-Month Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {yr.months.map((m) => {
+                const st = MONTH_TIER_STYLES[m.tier];
+                return (
+                  <div
+                    key={`${yr.year}-m-${m.monthIndex}`}
+                    className={`break-inside-avoid rounded-xl border p-3.5 space-y-1.5 ${st.card}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-sm font-serif font-semibold text-[#1E1D1B]">
+                          {m.ganZhi}月
+                        </span>
+                        <span className="text-[11px] text-[#7A7267]">{m.solarWindow}</span>
+                      </div>
+                      <span className={`text-xs font-mono tabular-nums font-semibold ${st.score}`}>
+                        {m.score}
+                      </span>
+                    </div>
+                    <div className={`text-[11px] font-semibold ${st.label}`}>
+                      {m.tierLabel}
+                      {m.tenGod ? ` · ${m.tenGod}` : ''}
+                    </div>
+                    <p className="text-xs text-[#4A463F] leading-relaxed">{m.focus}</p>
+                    <p className="text-[11px] leading-relaxed tabular-nums">{m.basis}</p>
+                    <p className="text-[11px] tabular-nums text-[#62596C]">
+                      <span className="inline-block">{m.startsAt}</span> – <span className="inline-block">{m.endsAt}</span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       {/* ==================== CHAPTER 8: LUCKY PLAYBOOK & FOLLOW-UP QUESTIONS ==================== */}
