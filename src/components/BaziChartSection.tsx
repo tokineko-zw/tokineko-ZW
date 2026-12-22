@@ -1197,7 +1197,7 @@ export function BaziChartSection({
                         }}
                         className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-center min-w-[64px] transition-all ${
                           isSelected
-                            ? 'border-[#9E6A32] bg-[#F6ECDF] shadow-2xs'
+                            ? 'year-active border-[#998AB5] bg-[#EAE6F3] shadow-2xs'
                             : 'border-[#E8E2D7] bg-[#FCFBF8] hover:border-[#C7B9A5]'
                         }`}
                       >
@@ -1419,11 +1419,11 @@ export function BaziChartSection({
           </div>
           <div className="h-2 w-full rounded-full overflow-hidden flex bg-[#EDE8DF]">
             <div
-              className="h-full bg-[#B25749] transition-all duration-300"
+              className="h-full bg-[#685886] transition-all duration-300"
               style={{ width: `${bazi.strength.samePartyPct}%` }}
             />
             <div
-              className="h-full bg-[#4E657C] transition-all duration-300"
+              className="h-full bg-[#B8B2CB] transition-all duration-300"
               style={{ width: `${bazi.strength.otherPartyPct}%` }}
             />
           </div>
@@ -1447,16 +1447,12 @@ export function BaziChartSection({
 
         <div className="grid grid-cols-5 gap-1.5 text-center">
           {ELEMENT_ORDER.map((el) => {
-            const st = elements[el];
             const count = bazi.elementCounts[el];
             const weightPct = bazi.strength.weightedScores[el];
             return (
               <div
                 key={el}
-                style={count > 0 ? { backgroundColor: st.soft, borderColor: st.border } : undefined}
-                className={`rounded-lg py-1.5 px-1 border ${
-                  count > 0 ? '' : 'bg-[#F6F3EC]/70 border-[#EAE4D9]'
-                } text-xs tabular-nums flex flex-col items-center justify-center gap-1`}
+                className="rounded-lg py-2 px-1 border border-[#DED9E9] bg-white/45 text-xs tabular-nums flex flex-col items-center justify-center gap-1"
               >
                 <div className="flex items-center flex-col sm:flex-row gap-1">
                   <ElementMark element={el} />
@@ -1535,7 +1531,7 @@ export function BaziChartSection({
                 setCatalogFilter('all');
                 setShowFullShenShaCatalog(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D0C3] bg-[#F7F4ED] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#3F3C36] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D0C3] bg-[#F0EDF6] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#3F3C36] transition-colors cursor-pointer shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#B25749]" />
               <span>
@@ -1564,7 +1560,7 @@ export function BaziChartSection({
                   onClick={() => setShenShaFilter(cat)}
                   className={`pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'border-[#B25749] text-[#1E1D1B] font-semibold'
+                      ? 'border-[#76618F] text-[#4C3967] font-semibold'
                       : 'border-transparent text-[#7C756A] hover:text-[#1E1D1B]'
                   }`}
                 >
@@ -1613,12 +1609,12 @@ export function BaziChartSection({
                   }
                   className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer group ${
                     isStacked
-                      ? 'bg-[#FBF3EC] border-[#DFBFA8] hover:border-[#B25749]'
-                      : 'bg-[#F7F4ED]/65 border-[#E7E1D6] hover:border-[#B25749]/60 hover:bg-[#FCFBF8]'
+                      ? 'bg-[#EDE9F5] border-[#C9BEDD] hover:border-[#8F7BAE]'
+                      : 'bg-white/50 border-[#E3DFEB] hover:border-[#B6A9CE] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-xs font-serif font-semibold text-[#1E1D1B] group-hover:text-[#B25749] transition-colors truncate">
+                    <span className="text-xs font-serif font-semibold text-[#1E1D1B] group-hover:text-[#51416E] transition-colors truncate">
                       {item.name}
                     </span>
                     <div className="flex items-center gap-1 shrink-0 font-mono tabular-nums text-[10px]">
@@ -1683,7 +1679,7 @@ export function BaziChartSection({
             </div>
 
             {/* Search & Category Controls */}
-            <div className="px-5 sm:px-6 py-3.5 bg-[#F7F4ED]/70 border-b border-[#EDE8DF] space-y-3 shrink-0">
+            <div className="px-5 sm:px-6 py-3.5 bg-[#F0EDF6]/70 border-b border-[#EDE8DF] space-y-3 shrink-0">
               <div className="relative">
                 <Search className="w-4 h-4 text-[#9A9389] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -1712,7 +1708,7 @@ export function BaziChartSection({
                         onClick={() => setCatalogFilter(cat)}
                         className={`pb-0.5 border-b-2 transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#B25749] text-[#1E1D1B] font-semibold'
+                            ? 'border-[#76618F] text-[#4C3967] font-semibold'
                             : 'border-transparent text-[#7C756A] hover:text-[#1E1D1B]'
                         }`}
                       >
@@ -1743,7 +1739,7 @@ export function BaziChartSection({
                     key={meta.id}
                     className={`rounded-xl border px-4 py-3 space-y-1.5 transition-colors ${
                       hit
-                        ? 'bg-[#FBF3EC]/80 border-[#DFBFA8]'
+                        ? 'bg-[#EDE9F5] border-[#C9BEDD]'
                         : 'bg-[#FCFBF8] border-[#EAE4D9]'
                     }`}
                   >

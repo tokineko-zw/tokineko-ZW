@@ -142,7 +142,7 @@ export function HomePricingAndQrSection({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#A78BFA]/22 pb-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-3 text-xs text-[#E5C17B] font-medium">
-              <span className="font-mono tracking-widest text-[#F5C96B] font-semibold">03</span>
+              <span className="font-mono tracking-widest text-[#E2C997] font-semibold">03</span>
               <span className="w-8 h-px bg-[#E5C17B]/45" aria-hidden="true" />
               <span>{t.pricing.eyebrow.replace(/^03\s*·\s*/, '')}</span>
             </div>
@@ -161,7 +161,7 @@ export function HomePricingAndQrSection({
               key={tier.id}
               className={`rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-6 transition-all ${
                 tier.featured
-                  ? 'jade-scroll-card md:-translate-y-1.5'
+                  ? 'bg-gradient-to-b from-[#352752]/95 to-[#20163B]/95 border border-[#CFB58B]/50 text-[#FAF7F2]'
                   : 'velvet-card text-[#FAF7F2]'
               }`}
             >
@@ -169,59 +169,45 @@ export function HomePricingAndQrSection({
                 <div className="space-y-1">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3
-                      className={`text-lg font-serif font-semibold ${
-                        tier.featured ? 'text-[#1A0F33]' : 'text-[#FAF7F2]'
-                      }`}
+                      className="text-lg font-serif font-semibold text-[#FAF7F2]"
                     >
                       {tier.name}
                     </h3>
                     {tier.tag && (
                       <span
-                        className={`text-xs font-semibold whitespace-nowrap ${
-                          tier.featured ? 'text-[#D9483B]' : 'text-[#F5C96B]'
-                        }`}
+                        className="text-xs font-semibold whitespace-nowrap text-[#E2C997]"
                       >
                         {tier.tag}
                       </span>
                     )}
                   </div>
                   <p
-                    className={`text-xs leading-relaxed ${
-                      tier.featured ? 'text-[#4A3E66]' : 'text-[#DDD4F6]'
-                    }`}
+                    className="text-xs leading-relaxed text-[#DDD4F6]"
                   >
                     {tier.desc}
                   </p>
                 </div>
 
                 <div
-                  className={`flex items-baseline gap-1.5 pt-2 border-t ${
-                    tier.featured ? 'border-[#DFD4BE]' : 'border-[#A78BFA]/22'
-                  }`}
+                  className="flex items-baseline gap-1.5 pt-2 border-t border-[#A78BFA]/22"
                 >
                   <span
-                    className={`text-2xl sm:text-3xl font-mono font-semibold tabular-nums ${
-                      tier.featured ? 'text-[#3B1973]' : 'text-[#F5C96B]'
-                    }`}
+                    className="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-[#E2C997]"
                   >
                     {getTierPrice(tier.id, tier.price)}
                   </span>
-                  <span className={`text-xs ${tier.featured ? 'text-[#635682]' : 'text-[#B8ACD8]'}`}>
+                  <span className="text-xs text-[#B8ACD8]">
                     {tier.unit}
                   </span>
                 </div>
 
                 <ul
-                  className={`space-y-2.5 text-xs sm:text-sm ${
-                    tier.featured ? 'text-[#4A3E66]' : 'text-[#DDD4F6]'
-                  }`}
+                  className="space-y-2.5 text-xs sm:text-sm text-[#DDD4F6]"
                 >
                   {tier.features.map((feat, idx) => (
                     <li key={idx} className="flex items-start gap-2 leading-relaxed">
                       <Check
-                        className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          tier.featured ? 'text-[#2D7A58]' : 'text-[#F5C96B]'
-                        }`}
+                        className="w-4 h-4 shrink-0 mt-0.5 text-[#E2C997]"
                       />
                       <span>{feat}</span>
                     </li>
@@ -239,8 +225,8 @@ export function HomePricingAndQrSection({
                   }}
                   className={`w-full h-11 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     tier.featured
-                      ? 'btn-imperial-gold bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] font-bold'
-                      : 'border border-[#A78BFA]/40 bg-[#24114E]/70 text-[#FAF7F2] hover:bg-[#3B1973] hover:border-[#F5C96B]/60'
+                      ? 'btn-imperial-gold'
+                      : 'border border-[#A78BFA]/40 bg-[#24114E]/70 text-[#FAF7F2] hover:bg-[#3B1973] hover:border-[#E2C997]/60'
                   }`}
                 >
                   <span>{tier.cta}</span>
@@ -251,11 +237,7 @@ export function HomePricingAndQrSection({
                   <button
                     type="button"
                     onClick={() => onOpenSampleReport(tier.id === 'compat' ? 'compat' : 'master')}
-                    className={`w-full h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                      tier.featured
-                        ? 'text-[#3B1973] hover:text-[#D9483B] hover:bg-[#F1ECE1]'
-                        : 'text-[#F5C96B] hover:text-[#FAF7F2] hover:bg-[#24114E]/80'
-                    }`}
+                    className="w-full h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-[#E2C997] hover:text-[#FAF7F2] hover:bg-[#24114E]/80"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>
@@ -281,11 +263,11 @@ export function HomePricingAndQrSection({
 
       {/* 2. WeChat / LINE QR Sliding Switcher Section (Velvet Purple Container + High-Contrast Warm Jade QR Frame) */}
       <section className="velvet-card rounded-2xl p-5 sm:p-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-center">
           {/* Left Editorial Intro & Sliding Toggle */}
-          <div className="lg:col-span-7 space-y-5">
+          <div className="md:col-span-7 space-y-5">
             <div className="space-y-1.5">
-              <div className="text-xs font-display tracking-[0.2em] text-[#F5C96B] font-semibold">
+              <div className="text-xs font-display tracking-[0.2em] text-[#E2C997] font-semibold">
                 {t.contactQr.eyebrow}
               </div>
               <h2 className="text-xl sm:text-2xl font-serif font-semibold text-[#FAF7F2]">
@@ -306,7 +288,7 @@ export function HomePricingAndQrSection({
                 {/* Sliding thumb indicator */}
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-[#F0B94B] shadow-xs transition-transform duration-200 ease-out ${
+                  className={`absolute left-1 top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-[#493963] border border-[#A899C3]/40 transition-transform duration-200 ease-out ${
                     channel === 'line' ? 'translate-x-0' : 'translate-x-full'
                   }`}
                 />
@@ -316,7 +298,7 @@ export function HomePricingAndQrSection({
                   aria-selected={channel === 'line'}
                   onClick={() => setChannel('line')}
                   className={`relative z-10 h-10 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
-                    channel === 'line' ? 'text-[#140828]' : 'text-[#DDD4F6] hover:text-[#FAF7F2]'
+                    channel === 'line' ? 'text-[#FFF4DE]' : 'text-[#DDD4F6] hover:text-[#FAF7F2]'
                   }`}
                 >
                   {t.contactQr.tabs.line}
@@ -327,7 +309,7 @@ export function HomePricingAndQrSection({
                   aria-selected={channel === 'wechat'}
                   onClick={() => setChannel('wechat')}
                   className={`relative z-10 h-10 text-xs sm:text-sm font-semibold rounded-full transition-colors whitespace-nowrap cursor-pointer ${
-                    channel === 'wechat' ? 'text-[#140828]' : 'text-[#DDD4F6] hover:text-[#FAF7F2]'
+                    channel === 'wechat' ? 'text-[#FFF4DE]' : 'text-[#DDD4F6] hover:text-[#FAF7F2]'
                   }`}
                 >
                   {t.contactQr.tabs.wechat}
@@ -366,11 +348,11 @@ export function HomePricingAndQrSection({
                   <button
                     type="button"
                     onClick={() => handleCopy(activeHandle)}
-                    className="h-10 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 hover:border-[#F5C96B]/60 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                    className="h-10 px-4 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 hover:border-[#E2C997]/60 text-xs font-mono text-[#FAF7F2] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <span>{activeHandle}</span>
                     <Copy className="w-3.5 h-3.5 text-[#B8ACD8]" />
-                    <span className="font-sans font-semibold text-[#F5C96B]">
+                    <span className="font-sans font-semibold text-[#E2C997]">
                       {copiedKey === activeHandle ? t.contactQr.copied : baseContact.copyLabel}
                     </span>
                   </button>
@@ -379,7 +361,7 @@ export function HomePricingAndQrSection({
                 <button
                   type="button"
                   onClick={() => onOpenConcierge()}
-                  className="h-10 px-3 rounded-lg text-xs font-medium text-[#DDD4F6] hover:text-[#F5C96B] underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer"
+                  className="h-10 px-3 rounded-lg text-xs font-medium text-[#DDD4F6] hover:text-[#E2C997] underline underline-offset-4 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {t.master.askMaster}
                 </button>
@@ -393,8 +375,8 @@ export function HomePricingAndQrSection({
             </div>
           </div>
 
-          {/* Right QR Code Display Card — High-Contrast Moonlit Warm Jade Scan Frame */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-5 rounded-2xl bg-[#FAF6EE] border-[1.5px] border-[#D9B468] space-y-3 text-center shadow-[0_18px_40px_-16px_rgba(8,3,20,0.75)]">
+          {/* Right QR Code Display Card — Keep the quiet zone light only within the QR image */}
+          <div className="md:col-span-5 flex flex-col items-center justify-center pt-6 border-t md:pt-0 md:border-t-0 md:border-l md:pl-5 border-white/10 space-y-3 text-center min-w-0 break-words">
             {showRealQr && activeQrUrl ? (
               <div className="keep-light-media w-48 h-48 p-2 rounded-2xl bg-white border border-[#DFD4BE] overflow-hidden shadow-xs">
                 <img
@@ -413,11 +395,11 @@ export function HomePricingAndQrSection({
               </div>
             )}
             <div className="space-y-1">
-              <div className="text-xs font-semibold text-[#1A0F33]">
+              <div className="text-xs font-semibold text-[#FAF7F2]">
                 {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat}
                 {activeHandle ? ` · ${activeHandle}` : ''}
               </div>
-              <div className="text-[11px] text-[#4A3E66]">
+              <div className="text-xs text-[#CFC5E6]">
                 {activeHandle
                   ? baseContact.scanHint
                   : channel === 'line'
@@ -438,7 +420,7 @@ export function HomePricingAndQrSection({
                     href={directLinkUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block text-[11px] font-semibold text-[#D9483B] hover:underline underline-offset-4"
+                    className="inline-block text-xs font-semibold text-[#E2C997] hover:underline underline-offset-4"
                   >
                     {lang === 'ja-JP'
                       ? '直接リンクを開く'
@@ -451,7 +433,7 @@ export function HomePricingAndQrSection({
                   <a
                     href={activeQrUrl}
                     download={channel === 'line' ? 'tokineko-line-qr.png' : 'tokineko-wechat-qr.png'}
-                    className="inline-block text-[11px] font-semibold text-[#3B1973] hover:text-[#D9483B] hover:underline underline-offset-4"
+                    className="inline-block text-xs font-semibold text-[#E2C997] hover:text-white hover:underline underline-offset-4"
                   >
                     {lang === 'ja-JP'
                       ? 'QR画像を保存'

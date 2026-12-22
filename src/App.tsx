@@ -1140,15 +1140,15 @@ export default function App() {
       {/* Permanent Full-Viewport Shimmering Purple Cosmic Starfield + Eastern Ziwei Astrolabe */}
       <CelestialBioBackdrop />
 
-      {/* Top Bar Contract: Single Row, 3 Zones (Translucent Cosmic Purple + Starlight Ivory + 180° Complementary Imperial Gold) */}
-      <header className="sticky top-0 z-30 h-14 bg-[#0E0522]/76 backdrop-blur-md border-b border-[#A78BFA]/22 no-print">
-        <div className="max-w-6xl mx-auto h-full px-2 min-[390px]:px-4 sm:px-6 flex items-center justify-between gap-1 sm:gap-4">
+      {/* Keep navigation at the top on medium screens, wrapping below account controls. */}
+      <header className="sticky top-0 z-30 bg-[#100924]/95 backdrop-blur-md border-b border-[#A78BFA]/22 no-print">
+        <div className="max-w-6xl mx-auto px-2 min-[390px]:px-4 sm:px-6 flex sm:flex-wrap min-[1100px]:flex-nowrap items-center justify-between gap-x-1 sm:gap-x-4">
           {/* Zone 1: Single-line Brand Wordmark + Circular Mystical Cat Medallion */}
           <button
             type="button"
             onClick={() => navigateTab('single', { resetChart: true })}
             aria-label={brandLabel}
-            className="inline-flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-[#FAF7F2] whitespace-nowrap cursor-pointer"
+            className="inline-flex h-14 min-w-0 items-center gap-1.5 sm:gap-2.5 text-[#FAF7F2] whitespace-nowrap cursor-pointer"
           >
             <CatSealSquare className="w-8 h-8 shrink-0" />
             <span className="hidden min-[355px]:inline truncate font-serif text-base sm:text-lg font-bold tracking-[0.06em] sm:tracking-[0.12em]">
@@ -1157,23 +1157,24 @@ export default function App() {
           </button>
 
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop, 6 items) */}
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-7 text-sm">
+          <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-5 xl:gap-7 items-center text-sm">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => navigateTab(item.id)}
-                  className={`relative py-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`relative h-11 min-[1100px]:h-14 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'text-[#F5C96B] font-semibold'
+                      ? 'text-[#EAD4AC] font-semibold'
                       : 'text-[#D8D0F0] hover:text-[#FAF7F2]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#F0B94B]" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#DDC296]" />
                   )}
                 </button>
               );
@@ -1198,7 +1199,7 @@ export default function App() {
                     aria-pressed={lang === opt.code}
                     className={`min-w-7 min-h-9 px-1 sm:px-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
                       lang === opt.code
-                        ? 'text-[#F5C96B] font-semibold'
+                        ? 'text-[#EAD4AC] font-semibold'
                         : 'text-[#B8ACD8] hover:text-[#FAF7F2]'
                     }`}
                   >
@@ -1216,11 +1217,11 @@ export default function App() {
                 onClick={() => navigateTab('me')}
                 className={`relative h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   activeTab === 'me'
-                    ? 'bg-[#F0B94B] text-[#140828] border-[#F0B94B] font-semibold'
-                    : 'bg-[#1D0E3D]/70 text-[#FAF7F2] border-[#A78BFA]/35 hover:border-[#F5C96B]/70'
+                    ? 'bg-[#DDC296] text-[#140828] border-[#DDC296] font-semibold'
+                    : 'bg-[#1D0E3D]/70 text-[#FAF7F2] border-[#A78BFA]/35 hover:border-[#EAD4AC]/70'
                 }`}
               >
-                <User className={`w-3.5 h-3.5 ${activeTab === 'me' ? 'text-[#140828]' : 'text-[#F5C96B]'}`} />
+                <User className={`w-3.5 h-3.5 ${activeTab === 'me' ? 'text-[#140828]' : 'text-[#EAD4AC]'}`} />
                 <span className="max-w-[84px] truncate">{member.user.displayName}</span>
                 {(member.user.referral.rewards.length > 0 || member.user.rebates.pendingCount > 0) && (
                   <span className="w-2 h-2 rounded-full bg-[#D9483B]" title="Member rewards available" />
@@ -1238,7 +1239,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openAuthModal('general', 'register')}
-                  className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#F0B94B] hover:bg-[#F7CA63] text-[#140828] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_-6px_rgba(240,185,75,0.55)]"
+                  className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#DDC296] hover:bg-[#EDDBBB] text-[#140828] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_-6px_rgba(221,194,150,0.24)]"
                 >
                   <User className="w-3.5 h-3.5 hidden sm:inline" />
                   <span>{lang === 'ja-JP' ? '会員登録' : lang === 'zh-TW' ? '免費註冊' : '免费注册'}</span>
@@ -1257,7 +1258,7 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-14 overflow-x-clip">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pb-14 overflow-x-clip">
         {activeTab === 'single' && !hasGeneratedChart && (
           <div className="space-y-12">
             {/* Layer 1: Open Purple-Starfield Hero + Translucent Twelve-Branch Astrolabe */}
@@ -1284,7 +1285,7 @@ export default function App() {
             />
 
             {/* Layer 2 (30% Focal Zone): 01 · 靜心起盤 — 月華暖玉實色撞色卷軸 */}
-            <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20">
+            <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20 sm:scroll-mt-28 min-[1100px]:scroll-mt-20">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-3 text-xs font-medium text-[#E5C17B]">
@@ -2177,7 +2178,7 @@ export default function App() {
       {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -2186,9 +2187,10 @@ export default function App() {
             <button
               key={item.id}
               type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => navigateTab(item.id)}
               className={`flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                isActive ? 'text-[#F5C96B] font-semibold' : 'text-[#B8ACD8]'
+                isActive ? 'text-[#EAD4AC] font-semibold' : 'text-[#B8ACD8]'
               }`}
             >
               <Icon className="w-4 h-4" />

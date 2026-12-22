@@ -91,10 +91,10 @@
 .ziwei-theme .bazi-chart button[class*="min-w-[64px]"]>div:first-child{
   font:400 13px/1.5 var(--font-sans);font-variant-numeric:tabular-nums;
 }
-.ziwei-theme .bazi-chart button[class*="border-[#9E6A32]"]>div:first-child{
+.ziwei-theme .bazi-chart button.year-active>div:first-child{
   font-weight:700;font-size:15px;color:var(--color-ink);
 }
-.ziwei-theme .bazi-chart button[class*="border-[#9E6A32]"]>div.font-serif{font-size:16px}
+.ziwei-theme .bazi-chart button.year-active>div.font-serif{font-size:16px}
 @media(max-width:639px){
   .ziwei-theme .bazi-chart .chart-calendar{gap:2px 12px;font-size:12px;line-height:1.7}
   .ziwei-theme .bazi-chart .chart-summary .grid>div>div:first-child{font-size:12px;flex-shrink:0}
