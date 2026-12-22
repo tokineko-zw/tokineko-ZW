@@ -46,7 +46,9 @@ test('different longitudes can move Dunhuang across the 13:00 boundary', () => {
   assert.equal(solar('敦煌市').hour, 12);
   assert.equal(solar('天水').hour, 13);
   assert.equal(solar('敦煌').formatted, '2000-06-15 12:38');
-  assert.equal(solar('天水').formatted, '2000-06-15 13:23');
+  // At 06:20 UTC the VSOP87 reference EoT is -0.46923 min.
+  // 4 * 105.7249 - 480 - 0.46923 = -57.57 minutes, rounded once to -58.
+  assert.equal(solar('天水').formatted, '2000-06-15 13:22');
   assert.equal(solar('酒泉').lon, 98.4943);
   assert.equal(solar('天水市 / 敦煌').lon, 105.7249);
 });

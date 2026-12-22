@@ -57,6 +57,7 @@ export function CompatInviteModal({
   const persona = useMemo(() => resolveChartPersona(chart, lang), [chart, lang]);
   const [relationType, setRelationType] = useState<RelationType>('friendship');
   const [nickname, setNickname] = useState<string>('');
+  const [expiresAt, setExpiresAt] = useState('');
   const [inviteUrl, setInviteUrl] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -106,6 +107,7 @@ export function CompatInviteModal({
     setError('');
     try {
       const res = await createCompatInvite(chart.input, relationType, displayNick);
+      setExpiresAt(res.expiresAt);
       setInviteUrl(res.url);
       onCreated();
     } catch (err) {
@@ -282,7 +284,7 @@ export function CompatInviteModal({
             {!inviteUrl && member && (
               <label className="flex items-center gap-2 text-xs text-[#1E1D1B]">
                 <input required type="checkbox" />
-                {pick(lang, { cn: '同意通过此链接共享生辰资料', tw: '同意透過此連結分享生辰資料', ja: 'このリンクで出生情報を共有することに同意します' })}
+                {pick(lang, { cn: '同意共享生辰资料。新链接 7 天内有效，可在会员中心撤销。', tw: '同意分享生辰資料。新連結 7 天內有效，可在會員中心撤銷。', ja: '出生情報の共有に同意します。新規リンクは7日間有効で、会員ページから取り消せます。' })}
               </label>
             )}
             {!inviteUrl && (
@@ -336,6 +338,13 @@ export function CompatInviteModal({
                   className="w-full h-9 px-3 rounded-xl bg-[#EEF6F1] border border-[#BBD9C6] font-mono text-[11px] text-[#1E4631]"
                 />
               </div>
+
+              {expiresAt && (
+                <p className="text-xs text-[#4A3E66]">
+                  {pick(lang, { cn: '有效至', tw: '有效至', ja: '有効期限' })}{' '}
+                  <time dateTime={expiresAt}>{new Date(expiresAt).toLocaleString(lang, { timeZoneName: 'short' })}</time>
+                </p>
+              )}
 
               {/* Editable Caption */}
               <div className="space-y-1.5">

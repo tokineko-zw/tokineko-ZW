@@ -1,3 +1,4 @@
+import { placeLabel } from '../lib/locations';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -13,7 +14,8 @@ import type { BirthInput, FullChartResult, ZiweiPalaceData } from '../lib/astroE
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType } from '../lib/cmsTypes';
 import { lookupZiweiTerm, type ZiweiTermExplanation } from '../lib/ziweiGlossary';
-import { BirthInputFields, UnknownTimeNote, RememberBirth } from './BirthInputForm';
+import { needsBirthReview } from '../lib/astroEngine';
+import { BirthInputFields, BirthReviewNote, UnknownTimeNote, RememberBirth } from './BirthInputForm';
 import { mutagenColor, ZiweiGridSection, ZiweiTermModal } from './ZiweiGridSection';
 
 interface ZiweiPageViewProps {
@@ -199,7 +201,7 @@ export function ZiweiPageView({
     );
   }, [chart.ziwei.palaces]);
 
-  if (!hasGeneratedChart) {
+  if (!hasGeneratedChart || chart.input.unknownTime || needsBirthReview(chart)) {
     return (
       <div className="space-y-8 pt-2 max-w-4xl mx-auto">
         <header className="space-y-2 border-b border-[#A78BFA]/22 pb-5">
@@ -212,6 +214,7 @@ export function ZiweiPageView({
           </p>
         </header>
 
+        {hasGeneratedChart && (needsBirthReview(chart) ? <BirthReviewNote lang={lang} /> : <UnknownTimeNote lang={lang} />)}
         <form
           onSubmit={onSubmitBirth}
           className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
@@ -239,7 +242,7 @@ export function ZiweiPageView({
                 type="submit"
                 className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl text-sm active:scale-[0.99] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
-                <span>{ui.submitBtn}</span>
+                <span>{draft.unknownTime ? (lang === 'ja-JP' ? '三柱を見る' : lang === 'zh-TW' ? '查看八字三柱' : '查看八字三柱') : ui.submitBtn}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -284,7 +287,6 @@ export function ZiweiPageView({
 
   return (
     <div className="space-y-6 pt-1">
-      {chart.input.unknownTime && <UnknownTimeNote lang={lang} />}
       {/* Standalone Ziwei Results Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
         <div className="space-y-2">
@@ -312,7 +314,7 @@ export function ZiweiPageView({
             >
               {chart.ziwei.fiveElementsClass}
             </button>{' '}
-            · {chart.trueSolar.cityLabel}
+            · {placeLabel(chart.trueSolar.cityLabel, lang)}
           </div>
 
           <button

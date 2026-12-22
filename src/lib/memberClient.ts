@@ -87,7 +87,7 @@ export interface MemberProfile {
   invites: {
     total: number;
     completions: number;
-    items?: { token: string; displayName: string; createdAt: string; relationType: RelationType }[];
+    items?: { token: string; displayName: string; createdAt: string; expiresAt?: string; relationType: RelationType }[];
   };
 }
 
@@ -225,6 +225,7 @@ export function loadLocalSelfInput(): BirthInput | null {
         ziweiSchool: parsed.ziweiSchool,
         leapMonthRule: parsed.leapMonthRule,
         applyChinaDst: parsed.applyChinaDst,
+        occurrence: parsed.occurrence,
       };
     }
     return null;
@@ -266,7 +267,7 @@ export function oauthStartUrl(provider: 'google' | 'line', returnPath: string): 
 }
 
 export async function createCompatInvite(input: BirthInput, relationType: RelationType, nickname: string) {
-  return api<{ token: string; url: string; referralCode: string }>('/api/invites', {
+  return api<{ token: string; url: string; expiresAt: string; referralCode: string }>('/api/invites', {
     method: 'POST',
     body: JSON.stringify({ input, relationType, nickname }),
   });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -79,12 +79,22 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
       } }),
     });
     assert.equal(created.status, 201);
-    const { token } = await created.json();
+    const { token, expiresAt } = await created.json();
+    assert.ok(Math.abs(Date.parse(expiresAt) - Date.now() - 7 * 86400000) < 10000);
     const revoke = (cookie: string) => fetch(origin + '/api/member/invites/' + token, {
       method: 'DELETE', headers: { cookie },
     });
     const read = () => fetch(origin + '/api/invites/' + token);
-    assert.equal((await (await revoke(other)).json()).user.invites.total, 0);
+    const file = join(dir, 'data/members-store.json');
+    const fixture = JSON.parse(await readFile(file, 'utf8'));
+    const expired = { ...fixture.invites[0], token: 'expired', expiresAt: new Date(0).toISOString() };
+    const legacy = { ...fixture.invites[0], ownerId: fixture.users.find((u: { email: string }) => u.email === 'other@example.org').id, token: 'legacy', expiresAt: undefined };
+    fixture.invites.push(expired, legacy);
+    await writeFile(file, JSON.stringify(fixture));
+    assert.equal((await fetch(origin + '/api/invites/expired')).status, 404);
+    assert.equal((await fetch(origin + '/api/invites/expired/complete', { method: 'POST' })).status, 404);
+    assert.equal((await fetch(origin + '/api/invites/legacy')).status, 200);
+    assert.equal((await (await revoke(other)).json()).user.invites.total, 1);
     assert.equal((await (await read()).json()).input.isLeapMonth, true);
     assert.deepEqual((await (await revoke(owner)).json()).user.invites.items, []);
     assert.equal((await read()).status, 404);

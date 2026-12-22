@@ -22,16 +22,17 @@ import {
 } from 'lucide-react';
 import {
   computeCompatibility,
+  needsBirthReview,
   computeDualChart,
   type BirthInput,
   type RelationType,
 } from './lib/astroEngine';
+import { placeLabel } from './lib/locations';
 import { I18N, type Lang } from './lib/i18n';
 import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
-import { BirthInputFields, RememberBirth, UnknownTimeNote } from './components/BirthInputForm';
+import { BirthInputFields, RememberBirth, BirthReviewNote, UnknownTimeNote } from './components/BirthInputForm';
 import type { SsrRevealPayload } from './components/RarePatternMasterCard';
-import { RarePatternSsrReveal } from './components/RarePatternSsrReveal';
 import { evaluateChartRarity } from './lib/rarePatterns';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
@@ -47,8 +48,7 @@ import {
   type SavedChartItem,
   type SavedProfileItem,
 } from './lib/memberClient';
-import { MemberAuthModal, type AuthPromptReason } from './components/MemberAuthModal';
-import { CompatInviteModal } from './components/CompatInviteModal';
+import type { AuthPromptReason } from './components/MemberAuthModal';
 import { CelestialBioBackdrop } from './components/CelestialBioBackdrop';
 import { PersonalDailyCard } from './components/PersonalDailyCard';
 import type { SampleReportTab } from './components/SampleReportModal';
@@ -132,6 +132,15 @@ class RouteErrorBoundary extends React.Component<
   }
 }
 
+const MemberAuthModal = lazyWithRetry(() =>
+  import('./components/MemberAuthModal').then((m) => ({ default: m.MemberAuthModal }))
+);
+const CompatInviteModal = lazyWithRetry(() =>
+  import('./components/CompatInviteModal').then((m) => ({ default: m.CompatInviteModal }))
+);
+const RarePatternSsrReveal = lazyWithRetry(() =>
+  import('./components/RarePatternSsrReveal').then((m) => ({ default: m.RarePatternSsrReveal }))
+);
 const BaziChartSection = lazyWithRetry(() =>
   import('./components/BaziChartSection').then((m) => ({ default: m.BaziChartSection }))
 );
@@ -810,10 +819,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const singleChart = useMemo(() => computeDualChart(singleInput, lang), [singleInput, lang]);
+  // Submit, history and the result view share the same immutable input. Avoid
+  // calculating the ten-year cycles three times per submission.
+  const chartFor = useMemo(() => {
+    const charts = new WeakMap<BirthInput, ReturnType<typeof computeDualChart>>();
+    return (input: BirthInput) => {
+      const cached = charts.get(input);
+      if (cached) return cached;
+      const chart = computeDualChart(input, lang);
+      charts.set(input, chart);
+      return chart;
+    };
+  }, [lang]);
+  const singleChart = chartFor(singleInput);
   useEffect(() => {
     setMasterUnlocked(false);
   }, [singleChart.solarDateText, singleChart.input.name, singleChart.input.gender]);
+  const reviewBirth = needsBirthReview(singleChart);
+  const fullChart = !reviewBirth && !singleChart.input.unknownTime;
   const needsCompat = activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep');
   const compatResult = useMemo(
     () => needsCompat ? computeCompatibility(compatA, compatB, relationType, lang) : null,
@@ -828,15 +851,17 @@ export default function App() {
   const persistSingleChartToHistory = (targetInput: BirthInput) => {
     if (!member.user) return void member.reportChartDone();
     try {
-      const ch = computeDualChart(targetInput, lang);
-      const persona = resolveChartPersona(ch, lang);
+      const ch = chartFor(targetInput);
+      const persona = targetInput.unknownTime ? null : resolveChartPersona(ch, lang);
       const ownerLabel =
         targetInput.name?.trim() ||
         (lang === 'ja-JP' ? 'ご本人' : '命主');
       void member.saveChartHistory({
         kind: 'single',
-        title: `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`,
-        subtitle: `${ch.solarDateText} · ${ch.trueSolar.cityLabel}`,
+        title: persona
+          ? `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`
+          : `${ownerLabel} · ${ch.bazi.dayMaster} · 三柱`,
+        subtitle: `${ch.solarDateText} · ${placeLabel(ch.trueSolar.cityLabel, lang)}`,
         inputA: targetInput,
       });
     } catch {
@@ -855,7 +880,7 @@ export default function App() {
         title: `${labelA} × ${labelB}`,
         subtitle: `${t.form.relations[rel]} · ${res.chartA.bazi.dayMaster}×${res.chartB.bazi.dayMaster}`,
         relationType: rel,
-        score: res.score,
+        score: res.score ?? undefined,
         inputA: a,
         inputB: b,
       });
@@ -865,8 +890,10 @@ export default function App() {
   };
 
   const maybeTriggerSsrReveal = (input: BirthInput) => {
+    if (input.unknownTime) return;
     try {
-      const calculated = computeDualChart(input, lang);
+      const calculated = chartFor(input);
+      if (needsBirthReview(calculated)) return;
       const rarity = evaluateChartRarity(calculated, calculated.bazi.shenShaFull || [], lang);
       const ssrHits = rarity.patterns.filter((p) => p.tier === 'legendary' || p.tier === 'rare');
       if (ssrHits.length > 0) {
@@ -999,6 +1026,7 @@ export default function App() {
 
   const handleSingleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
     if (new FormData(e.currentTarget as HTMLFormElement).has('rememberBirth')) {
@@ -1114,21 +1142,22 @@ export default function App() {
 
       {/* Top Bar Contract: Single Row, 3 Zones (Translucent Cosmic Purple + Starlight Ivory + 180° Complementary Imperial Gold) */}
       <header className="sticky top-0 z-30 h-14 bg-[#0E0522]/76 backdrop-blur-md border-b border-[#A78BFA]/22 no-print">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto h-full px-2 min-[390px]:px-4 sm:px-6 flex items-center justify-between gap-1 sm:gap-4">
           {/* Zone 1: Single-line Brand Wordmark + Circular Mystical Cat Medallion */}
           <button
             type="button"
             onClick={() => navigateTab('single', { resetChart: true })}
-            className="inline-flex items-center gap-2.5 text-[#FAF7F2] whitespace-nowrap shrink-0 focus-visible:outline-none cursor-pointer"
+            aria-label={brandLabel}
+            className="inline-flex min-w-0 items-center gap-1.5 sm:gap-2.5 text-[#FAF7F2] whitespace-nowrap cursor-pointer"
           >
             <CatSealSquare className="w-8 h-8 shrink-0" />
-            <span className="font-serif text-lg font-bold tracking-[0.12em]">
+            <span className="hidden min-[355px]:inline truncate font-serif text-base sm:text-lg font-bold tracking-[0.06em] sm:tracking-[0.12em]">
               {brandLabel}
             </span>
           </button>
 
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop, 6 items) */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-7 text-sm">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-7 text-sm">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -1152,8 +1181,8 @@ export default function App() {
           </nav>
 
           {/* Zone 3: Language Switcher (简 / 繁 / 日) + Member Login / Register */}
-          <div className="flex items-center gap-2 text-xs shrink-0">
-            <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 sm:gap-2 text-xs shrink-0">
+            <div className="flex items-center sm:gap-1">
               {(
                 [
                   { code: 'zh-CN', label: '简' },
@@ -1162,11 +1191,12 @@ export default function App() {
                 ] as const
               ).map((opt, idx) => (
                 <React.Fragment key={opt.code}>
-                  {idx > 0 && <span className="text-[#A78BFA]/40 select-none">/</span>}
+                  {idx > 0 && <span className="hidden sm:inline text-[#A78BFA]/40 select-none">/</span>}
                   <button
                     type="button"
                     onClick={() => handleSelectLang(opt.code)}
-                    className={`px-1.5 py-1 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    aria-pressed={lang === opt.code}
+                    className={`min-w-7 min-h-9 px-1 sm:px-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
                       lang === opt.code
                         ? 'text-[#F5C96B] font-semibold'
                         : 'text-[#B8ACD8] hover:text-[#FAF7F2]'
@@ -1178,7 +1208,7 @@ export default function App() {
               ))}
             </div>
 
-            <span className="text-[#A78BFA]/30 select-none">|</span>
+            <span className="hidden sm:inline text-[#A78BFA]/30 select-none">|</span>
 
             {member.user ? (
               <button
@@ -1227,7 +1257,7 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 md:pb-14 overflow-x-clip">
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:pb-14 overflow-x-clip">
         {activeTab === 'single' && !hasGeneratedChart && (
           <div className="space-y-12">
             {/* Layer 1: Open Purple-Starfield Hero + Translucent Twelve-Branch Astrolabe */}
@@ -1435,10 +1465,10 @@ export default function App() {
 
               <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
                 <div className="text-xs text-[#B8ACD8] font-mono tabular-nums">
-                  {singleChart.input.name || '命主'} · {singleChart.trueSolar.cityLabel} ·{' '}
-                  {singleChart.solarDateText}
+                  {singleChart.input.name || '命主'} · {reviewBirth ? singleChart.input.city : placeLabel(singleChart.trueSolar.cityLabel, lang)} ·{' '}
+                  {reviewBirth ? singleChart.input.date : singleChart.solarDateText}
                 </div>
-                <button
+                {fullChart && <button
                   type="button"
                   onClick={() => openSharePoster()}
                   className="btn-imperial-gold inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -1451,8 +1481,8 @@ export default function App() {
                         ? '生成分享海報'
                         : '生成分享海报'}
                   </span>
-                </button>
-                <button
+                </button>}
+                {fullChart && <button
                   type="button"
                   onClick={openCompatInviteModal}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:bg-[#2B165C] hover:border-[#F5C96B]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -1465,7 +1495,7 @@ export default function App() {
                         ? '分享邀好友合盤'
                         : '分享邀好友合盘'}
                   </span>
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={handleSaveCurrentChartToVault}
@@ -1531,12 +1561,13 @@ export default function App() {
               </form>
             )}
 
-            {singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
+            {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
             <Suspense fallback={<RouteLoadingFallback />}>
+            {!reviewBirth && <BaziChartSection chart={singleChart} t={t} lang={lang} />}
+            {fullChart && <>
             {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Cross-Link to Standalone Ziwei Page + Rare Pattern Ranking */}
             <div className="space-y-6">
-              <BaziChartSection chart={singleChart} t={t} lang={lang} />
 
               {/* Clean Cross-Link Bridge to Dedicated Ziwei Dou Shu Page (/ziwei) */}
               <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 no-print">
@@ -1728,6 +1759,7 @@ export default function App() {
               onOpenShare={(spiritId) => openSharePoster(spiritId)}
             />
 
+            </>}
             </Suspense>
             </RouteErrorBoundary>
 
@@ -2145,7 +2177,7 @@ export default function App() {
       {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -2167,48 +2199,60 @@ export default function App() {
       </nav>
 
       {/* Member Registration / Login Modal */}
-      <MemberAuthModal
-        open={authModalOpen}
-        initialMode={authMode}
-        reason={authReason}
-        lang={lang}
-        providers={member.providers}
-        onClose={() => {
-          setAuthModalOpen(false);
-          setPendingCompatAfterAuth(false);
-        }}
-        onLogin={member.login}
-        onRegister={member.register}
-        onAuthenticated={() => {
-          if (hasGeneratedChart) {
-            persistSingleChartToHistory(singleInput);
-          }
-          if (pendingCompatAfterAuth) {
-            setPendingCompatAfterAuth(false);
-            setCompatInviteModalOpen(true);
-          }
-        }}
-      />
+      {authModalOpen && (
+        <RouteErrorBoundary resetKey={activeTab}>
+          <Suspense fallback={null}>
+            <MemberAuthModal
+              open={authModalOpen}
+              initialMode={authMode}
+              reason={authReason}
+              lang={lang}
+              providers={member.providers}
+              onClose={() => {
+                setAuthModalOpen(false);
+                setPendingCompatAfterAuth(false);
+              }}
+              onLogin={member.login}
+              onRegister={member.register}
+              onAuthenticated={() => {
+                if (hasGeneratedChart) {
+                  persistSingleChartToHistory(singleInput);
+                }
+                if (pendingCompatAfterAuth) {
+                  setPendingCompatAfterAuth(false);
+                  setCompatInviteModalOpen(true);
+                }
+              }}
+            />
+          </Suspense>
+        </RouteErrorBoundary>
+      )}
 
       {/* Post-Chart Compatibility Friend Invite Modal */}
-      <CompatInviteModal
-        open={compatInviteModalOpen}
-        onCreated={() => void member.refresh()}
-        onClose={() => setCompatInviteModalOpen(false)}
-        chart={singleChart}
-        lang={lang}
-        member={member.user}
-        onRequireAuth={() => {
-          setCompatInviteModalOpen(false);
-          setPendingCompatAfterAuth(true);
-          openAuthModal('compat_invite');
-        }}
-        onOpenPosterWithInviteUrl={(url) => openSharePoster(undefined, url)}
-      />
+      {compatInviteModalOpen && (
+        <RouteErrorBoundary resetKey={activeTab}>
+          <Suspense fallback={null}>
+            <CompatInviteModal
+              open={compatInviteModalOpen}
+              onCreated={() => void member.refresh()}
+              onClose={() => setCompatInviteModalOpen(false)}
+              chart={singleChart}
+              lang={lang}
+              member={member.user}
+              onRequireAuth={() => {
+                setCompatInviteModalOpen(false);
+                setPendingCompatAfterAuth(true);
+                openAuthModal('compat_invite');
+              }}
+              onOpenPosterWithInviteUrl={(url) => openSharePoster(undefined, url)}
+            />
+          </Suspense>
+        </RouteErrorBoundary>
+      )}
 
       {/* Chart-Attached Consultation Booking Modal */}
       {bookingModalOpen && (() => {
-        const isCompatBooking = compatResult !== null;
+        const isCompatBooking = compatResult !== null && compatResult.score !== null;
         const attachedChart = isCompatBooking
           ? compatResult.chartA
           : hasGeneratedChart
@@ -2259,19 +2303,25 @@ export default function App() {
       />
 
       {/* Song-Dynasty Celestial SSR Reveal Animation Overlay for Ultra-Rare Ancient Formations */}
-      <RarePatternSsrReveal
-        open={ssrReveal.open}
-        patterns={ssrReveal.patterns}
-        overallPercentileTop={ssrReveal.overallPercentileTop}
-        oneInN={ssrReveal.oneInN}
-        lang={lang}
-        isPreview={ssrReveal.isPreview}
-        onClose={() => setSsrReveal((prev) => ({ ...prev, open: false }))}
-        onViewDetails={() => {
-          const el = document.getElementById('rare-pattern-ranking');
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }}
-      />
+      {ssrReveal.open && (
+        <RouteErrorBoundary resetKey={activeTab}>
+          <Suspense fallback={null}>
+            <RarePatternSsrReveal
+              open={ssrReveal.open}
+              patterns={ssrReveal.patterns}
+              overallPercentileTop={ssrReveal.overallPercentileTop}
+              oneInN={ssrReveal.oneInN}
+              lang={lang}
+              isPreview={ssrReveal.isPreview}
+              onClose={() => setSsrReveal((prev) => ({ ...prev, open: false }))}
+              onViewDetails={() => {
+                const el = document.getElementById('rare-pattern-ranking');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
+          </Suspense>
+        </RouteErrorBoundary>
+      )}
 
       {/* Complete Public Sample Master / Compatibility Report Modal */}
       {sampleReportModal.open && (
@@ -2352,9 +2402,9 @@ export default function App() {
                 </div>
                 <p>
                   {lang === 'ja-JP'
-                    ? '計算はブラウザで行います。端末への保存を選ぶと、次回も毎日の運勢に利用できます。ログイン中の履歴はサーバーに7日間保存します。保存したプロフィールと招待データは別に保持され、招待リンクを知る人は出生情報を取得できます。'
+                    ? '計算はブラウザで行います。端末への保存を選ぶと、次回も毎日の運勢に利用できます。ログイン中の履歴はサーバーに7日間保存します。保存したプロフィールは別に保持します。新しい招待リンクの有効期間は作成から7日間です。以前のリンクは手動で取り消せます。招待リンクを知る人は出生情報を取得できます。'
                     : lang === 'zh-TW'
-                      ? '排盤在瀏覽器中完成。勾選記住資料後，此裝置會保留本次輸入供每日運勢使用。登入後，伺服器保留 7 天排盤紀錄，可在會員中心刪除。手動儲存的檔案與合盤邀請另行保留，持有邀請連結者可取得生辰資料。'
+                      ? '排盤在瀏覽器中完成。勾選記住資料後，此裝置會保留本次輸入供每日運勢使用。登入後，伺服器保留 7 天排盤紀錄，可在會員中心刪除。手動儲存的檔案另行保留。新合盤邀請連結自建立起 7 天內有效，舊連結可手動撤銷。持有邀請連結者可取得生辰資料。'
                       : '排盘在浏览器中完成。勾选记住资料后，此设备会保留本次输入供每日运势使用。登录后，服务器保留 7 天排盘记录，可在会员中心删除。手动保存的档案与合盘邀请另行保留，持有邀请链接者可获取生辰资料。'}
                 </p>
                 {localSelfInput && (

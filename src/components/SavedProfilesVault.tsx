@@ -1,3 +1,4 @@
+import { placeLabel } from '../lib/locations';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -382,7 +383,7 @@ export function SavedProfilesVault({
                   {pf.input.unknownTime
                     ? pick(lang, { cn: '时辰未定', tw: '時辰未定', ja: '時刻未定' })
                     : `${String(pf.input.hour).padStart(2, '0')}:${String(pf.input.minute).padStart(2, '0')}`}
-                  {pf.input.city ? ` · ${pf.input.city}` : ''}
+                  {pf.input.city ? ` · ${placeLabel(pf.input.city, lang)}` : ''}
                 </div>
               </div>
 

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, Keyboard, MapPin, SlidersHorizontal } from 'lucide-react';
-import { FIRST_YEAR, LAST_YEAR, getMaxDays, leapMonthOf, parseQuickBirth } from '../lib/birthDate';
+import { birthSolarTime, FIRST_YEAR, LAST_YEAR, getMaxDays, leapMonthOf, parseQuickBirth } from '../lib/birthDate';
 import type { BirthInput, LateZiRule, LeapMonthRule, ZiweiSchool } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
-import { isChinaHistoricalDst, REGIONS, resolveCityLocally, type CityOption } from '../lib/locations';
+import { formatUtcOffset } from '../lib/civilTime';
+import { REGIONS, placeLabel, resolveCityLocally, type CityOption } from '../lib/locations';
 
 interface BirthFieldsProps {
   value: BirthInput;
@@ -14,11 +15,7 @@ interface BirthFieldsProps {
   idPrefix: string;
 }
 
-const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-const ZODIAC_CN = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
-const ZODIAC_TW = ['鼠', '牛', '虎', '兔', '龍', '蛇', '馬', '羊', '猴', '雞', '狗', '豬'];
-
 const LUNAR_MONTHS = [
   '正月', '二月', '三月', '四月', '五月', '六月',
   '七月', '八月', '九月', '十月', '冬月', '腊月',
@@ -36,14 +33,6 @@ const LUNAR_DAYS = [
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
-
-function getYearGanZhi(year: number, lang: Lang): string {
-  const stem = STEMS[(year - 4) % 10 < 0 ? ((year - 4) % 10) + 10 : (year - 4) % 10];
-  const branchIdx = (year - 4) % 12 < 0 ? ((year - 4) % 12) + 12 : (year - 4) % 12;
-  const branch = BRANCHES[branchIdx];
-  const zodiac = lang === 'zh-CN' ? ZODIAC_CN[branchIdx] : ZODIAC_TW[branchIdx];
-  return `${stem}${branch}${zodiac}`;
-}
 
 function getShichenLabel(hour: number, lang: Lang): string {
   const isCN = lang === 'zh-CN';
@@ -87,6 +76,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   const [showQuickInput, setShowQuickInput] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [quickText, setQuickText] = useState('');
+  const [adjustedDate, setAdjustedDate] = useState('');
   const [quickError, setQuickError] = useState('');
 
   const unknownTime = Boolean(value.unknownTime);
@@ -95,10 +85,19 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   const ziweiSchool: ZiweiSchool = value.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
   const leapMonthRule: LeapMonthRule = value.leapMonthRule === 'prev' ? 'prev' : 'split15';
 
-  const isInChinaDst = useMemo(() => {
-    if (value.calendar !== 'solar' || unknownTime) return false;
-    return isChinaHistoricalDst(year, month, safeDay, value.hour, activeRegion.id);
-  }, [value.calendar, unknownTime, year, month, safeDay, value.hour, activeRegion.id]);
+  const tr = (tw: string, cn: string, ja: string) => lang === 'zh-TW' ? tw : lang === 'ja-JP' ? ja : cn;
+  const clock = useMemo(() => birthSolarTime({
+    ...value, date: formatDateParts(year, month, safeDay), isLeapMonth: isLeap,
+  }), [value, year, month, safeDay, isLeap]);
+  const isInChinaDst = !unknownTime && clock.inChinaDst;
+  const clockError = clock.status === 'gap'
+    ? tr('當地當天調快時鐘，沒有這個時間。請核對原始時間。', '当地当天调快时钟，没有这个时间。请核对原始时间。', '時計が進むため、この時刻は存在しません。出生記録をご確認ください。')
+    : clock.status === 'unavailable'
+      ? tr('無法讀取時區資料，請更新瀏覽器。', '无法读取时区资料，请更新浏览器。', 'タイムゾーン情報を読み取れません。ブラウザを更新してください。')
+      : '';
+  const locationNotice = clock.locationMatch !== 'city'
+    ? tr('舊資料未能區分城市，請重新選擇出生城市。', '旧资料未能区分城市，请重新选择出生城市。', '以前の記録から都市を特定できません。出生都市を選び直してください。')
+    : '';
 
   // Group cities by province/sub-region for <optgroup>
   const groupedCities = useMemo(() => {
@@ -128,17 +127,21 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   }, [activeRegion, value.city]);
 
   const update = <K extends keyof BirthInput>(key: K, val: BirthInput[K]) => {
-    onChange({ ...value, [key]: val });
+    const reset = ['hour', 'minute', 'city', 'applyChinaDst', 'unknownTime'].includes(key);
+    onChange({ ...value, occurrence: reset ? undefined : value.occurrence, [key]: val });
   };
 
   const updateDatePart = (nextYear: number, nextMonth: number, nextDay: number, nextCal = value.calendar, leap = isLeap) => {
     const isLeapMonth = leap && nextCal === 'lunar' && leapMonthOf(nextYear) === nextMonth;
     const clampedDay = Math.min(nextDay, getMaxDays(nextYear, nextMonth, nextCal, isLeapMonth));
+    const date = formatDateParts(nextYear, nextMonth, clampedDay);
+    setAdjustedDate(clampedDay !== nextDay ? date : '');
     onChange({
       ...value,
+      occurrence: undefined,
       calendar: nextCal,
       isLeapMonth,
-      date: formatDateParts(nextYear, nextMonth, clampedDay),
+      date,
     });
   };
 
@@ -158,7 +161,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
       return;
     }
 
-    onChange({ ...value, ...parsed });
+    setAdjustedDate('');
+    onChange({ ...value, ...parsed, occurrence: undefined });
     setQuickError('');
     setQuickText('');
     setShowQuickInput(false);
@@ -176,13 +180,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           dayUnit: '日',
           hourUnit: '時',
           minUnit: '分',
-          solarTag: '公暦',
+          solarTag: '西暦',
           lunarTag: '旧暦',
-          citySelectLabel: '詳細地域・都市（選択式）',
+          citySelectLabel: '出生地の都市・地域',
           lonHint: '真太陽時基準経度',
           unknownTimeLabel: '出生時刻が不明（三柱で簡易排盤）',
           unknownTimeHint: '年・月・日の三柱で五行と気質の土台を算出します。紫微十二宮は時刻により変動するため、精密鑑定は時刻確認後の反推定盤がおすすめです。',
-          dstDetected: '1986–1991年中国サマータイム期間を検出：自動で1時間差し引き補正',
+          dstDetected: '1986–1991年中国の夏時間期間です',
           advToggle: '詳細排盤ルール（晩子時・紫微流派・閏月）',
           lateZiTitle: '晩子時（23:00–00:00）の日柱切替',
           lateZiCurrent: '当日扱い（主流・不換日柱）',
@@ -205,13 +209,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             dayUnit: '日',
             hourUnit: '時',
             minUnit: '分',
-            solarTag: '公曆',
+            solarTag: '國曆',
             lunarTag: '農曆',
-            citySelectLabel: '詳細省市／縣市（下拉選擇）',
+            citySelectLabel: '出生城市／地區',
             lonHint: '真太陽時校準經度',
             unknownTimeLabel: '不確定出生時辰（三柱排盤）',
             unknownTimeHint: '已切換為八字「年、月、日」三柱模式，時柱留白不參與五行權重；紫微十二宮高度依賴準確時辰，排盤後可預約時辰反推定盤。',
-            dstDetected: '偵測到中國大陸 1986–1991 歷史夏令時區間，已自動扣減 1 小時',
+            dstDetected: '偵測到中國大陸 1986–1991 歷史夏令時區間',
             advToggle: '進階排盤設定（晚子時／紫微四化流派／閏月）',
             lateZiTitle: '晚子時（23:00–00:00）日柱規則',
             lateZiCurrent: '當日日柱（主流不換日）',
@@ -235,11 +239,11 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             minUnit: '分',
             solarTag: '公历',
             lunarTag: '农历',
-            citySelectLabel: '详细省市 / 县市（下拉选择）',
+            citySelectLabel: '出生城市 / 地区',
             lonHint: '真太阳时校准经度',
             unknownTimeLabel: '不确定出生时辰（三柱排盘）',
             unknownTimeHint: '已切换为八字「年、月、日」三柱模式，时柱留白不计入五行权重；紫微十二宫高度依赖准确时辰，排盘后可预约时辰反推定盘。',
-            dstDetected: '检测到中国大陆 1986–1991 历史夏令时区间，已自动扣减 1 小时',
+            dstDetected: '检测到中国大陆 1986–1991 历史夏令时区间',
             advToggle: '进阶排盘设置（晚子时 / 紫微四化流派 / 闰月）',
             lateZiTitle: '晚子时（23:00–00:00）日柱规则',
             lateZiCurrent: '当日日柱（主流不换日）',
@@ -338,9 +342,9 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
         {showQuickInput && value.calendar === 'lunar' && (
           <p className="text-xs text-[#635682]">
-            {lang === 'ja-JP' ? '閏月はクイック入力後に月の一覧から選んでください。'
-              : lang === 'zh-TW' ? '快速輸入預設為平月，閏月請從下方月份選單選擇。'
-              : '快速输入默认为平月，闰月请从下方月份菜单选择。'}
+            {lang === 'ja-JP' ? '閏月の入力例　2025年閏6月1日 14:30'
+              : lang === 'zh-TW' ? '閏月範例　2025年閏6月1日 14:30'
+              : '闰月示例　2025年闰6月1日 14:30'}
           </p>
         )}
         {showQuickInput && (
@@ -348,6 +352,12 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                id={`${idPrefix}-quick`}
+                ref={(input) => {
+                  input?.setCustomValidity(quickText.trim()
+                    ? quickError || tr('請先解析填入或清空快捷輸入。', '请先解析填入或清空快捷输入。', '入力内容を反映するか、空欄にしてください。')
+                    : '');
+                }}
                 value={quickText}
                 onChange={(e) => {
                   setQuickText(e.target.value);
@@ -380,14 +390,14 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {/* Year */}
           <select
             id={`${idPrefix}-year`}
-            aria-label="Year"
+            aria-label={tr('出生年份', '出生年份', '生年')}
             value={year}
             onChange={(e) => updateDatePart(Number(e.target.value), month, safeDay)}
             className={`${selectClass} font-mono tabular-nums`}
           >
             {YEARS.map((y) => (
               <option key={y} value={y}>
-                {y}{labels.yearUnit} ({getYearGanZhi(y, lang)})
+                {y}{labels.yearUnit}
               </option>
             ))}
           </select>
@@ -395,7 +405,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {/* Month */}
           <select
             id={`${idPrefix}-month`}
-            aria-label="Month"
+            aria-label={tr('出生月份', '出生月份', '出生月')}
             value={isLeap ? -month : month}
             onChange={(e) => {
               const selected = Number(e.target.value);
@@ -420,7 +430,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {/* Day */}
           <select
             id={`${idPrefix}-day`}
-            aria-label="Day"
+            aria-label={tr('出生日', '出生日', '出生日')}
             value={safeDay}
             onChange={(e) => updateDatePart(year, month, Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums`}
@@ -442,7 +452,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {/* Hour + Traditional 12 Shichen */}
           <select
             id={`${idPrefix}-hour`}
-            aria-label="Hour"
+            aria-label={tr('出生小時', '出生小时', '出生時')}
+            ref={(select) => { select?.setCustomValidity(clockError); }}
             value={value.hour}
             disabled={unknownTime}
             onChange={(e) => update('hour', Number(e.target.value))}
@@ -452,7 +463,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           >
             {HOURS.map((h) => (
               <option key={h} value={h}>
-                {String(h).padStart(2, '0')}{labels.hourUnit} · {getShichenLabel(h, lang)}
+                {String(h).padStart(2, '0')}{labels.hourUnit}
               </option>
             ))}
           </select>
@@ -460,7 +471,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {/* Exact Minute (00-59) */}
           <select
             id={`${idPrefix}-minute`}
-            aria-label="Minute"
+            aria-label={tr('出生分鐘', '出生分钟', '出生分')}
             value={value.minute}
             disabled={unknownTime}
             onChange={(e) => update('minute', Number(e.target.value))}
@@ -475,6 +486,14 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             ))}
           </select>
         </div>
+
+        {adjustedDate === value.date && adjustedDate && (
+          <p role="status" className="text-xs text-[#934023]">{tr(
+            `該月只有 ${safeDay} 天，日期已調整為 ${adjustedDate}，請核對。`,
+            `该月只有 ${safeDay} 天，日期已调整为 ${adjustedDate}，请核对。`,
+            `この月は${safeDay}日までです。${adjustedDate} に変更した日付をご確認ください。`
+          )}</p>
+        )}
 
         {/* Unknown Birth Time Toggle + Quiet live confirmation line */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -495,10 +514,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             <span>
               {unknownTime
                 ? (lang === 'ja-JP' ? '時刻未定（三柱）' : lang === 'zh-TW' ? '時辰未知（三柱）' : '时辰未知（三柱）')
-                : `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}（${getShichenLabel(value.hour, lang)}）`}
+                : `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}`}
             </span>
-            <span aria-hidden="true" className="text-[#D9B468]">·</span>
-            <span className="font-sans font-semibold text-[#3B1973]">{getYearGanZhi(year, lang)}</span>
           </div>
 
           <label className="inline-flex items-center gap-1.5 text-xs text-[#4A3E66] hover:text-[#1A0F33] cursor-pointer select-none">
@@ -537,7 +554,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 onChange={(e) => update('applyChinaDst', e.target.checked)}
                 className="w-3.5 h-3.5 accent-[#D9483B] cursor-pointer"
               />
-              <span>{lang === 'ja-JP' ? '自動補正ON' : lang === 'zh-TW' ? '自動扣減 1 小時' : '自动扣减 1 小时'}</span>
+              <span>{lang === 'ja-JP' ? '夏時間補正' : lang === 'zh-TW' ? '套用夏令時間' : '应用夏令时'}</span>
             </label>
           </div>
         )}
@@ -552,13 +569,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             value={activeRegion.id}
             onChange={(e) => {
               const nextReg = REGIONS.find((r) => r.id === e.target.value) || REGIONS[0];
-              onChange({ ...value, regionId: nextReg.id, city: nextReg.cities[0]?.name || '' });
+              onChange({ ...value, occurrence: undefined, regionId: nextReg.id, city: nextReg.cities[0]?.name || '' });
             }}
             className={`${selectClass} px-3.5`}
           >
             {REGIONS.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.labels[lang]}
+                {placeLabel(r.labels[lang], lang)}
               </option>
             ))}
           </select>
@@ -569,33 +586,64 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             <span>{labels.citySelectLabel}</span>
             <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
               <MapPin className="w-3 h-3 text-[#D9483B]" />
-              {formatLonShort(matchedCity.lon)}
+              {locationNotice ? '—' : formatLonShort(matchedCity.lon)}
             </span>
           </span>
           <select
             id={`${idPrefix}-city`}
-            value={matchedCity.name}
+            required
+            value={locationNotice ? '' : matchedCity.name}
             onChange={(e) => update('city', e.target.value)}
             className={`${selectClass} px-3.5`}
           >
+            {locationNotice && <option value="" disabled>{value.city || '—'}</option>}
             {groupedCities.map((grp) => (
-              <optgroup key={grp.label} label={grp.label}>
+              <optgroup key={grp.label} label={placeLabel(grp.label, lang)}>
                 {grp.items.map((c) => (
                   <option key={c.name} value={c.name}>
-                    {c.name}（{formatLonShort(c.lon)}）
+                    {placeLabel(c.name, lang)}（{formatLonShort(c.lon)}）
                   </option>
                 ))}
               </optgroup>
             ))}
           </select>
         </label>
-        <p className="sm:col-span-2 text-[11px] text-[#635682] leading-relaxed -mt-1">
-          {lang === 'ja-JP'
-            ? '出生地の経度から真太陽時を換算します。時辰の境界に近い場合、補正前後で時辰が異なることがあります。'
-            : lang === 'zh-CN'
-              ? '我们会依出生城市换算真太阳时。若接近时辰交界，校正前后的时辰可能不同。'
-              : '我們會依出生城市換算真太陽時。若接近時辰交界，校正前後的時辰可能不同。'}
-        </p>
+        <div aria-live="polite" className="sm:col-span-2 rounded-xl border border-[#DFD4BE] bg-[#F8F5ED] px-3.5 py-3 text-xs text-[#49385F] space-y-2">
+          {locationNotice && <p className="text-[#9E2B20]">{locationNotice}</p>}
+          {clockError && <p role="alert" className="text-[#9E2B20]">{clockError}</p>}
+          {clock.offsets.length > 1 && (
+            <label className="block space-y-1">
+              <span>{tr('當天時鐘撥慢，這個時間出現兩次。', '当天时钟拨慢，这个时间出现两次。', '時計が戻るため、この時刻は2回あります。')}</span>
+              <select
+                id={`${idPrefix}-occurrence`} required className={selectClass}
+                value={value.occurrence ?? ''}
+                onChange={(e) => update('occurrence', e.target.value as BirthInput['occurrence'])}
+              >
+                <option value="" disabled>{tr('請選擇出生時段', '请选择出生时段', '出生時刻を選択')}</option>
+                <option value="earlier">{tr('第一次（撥慢前）', '第一次（拨慢前）', '1回目（変更前）')} · {formatUtcOffset(clock.offsets[0])}</option>
+                <option value="later">{tr('第二次（撥慢後）', '第二次（拨慢后）', '2回目（変更後）')} · {formatUtcOffset(clock.offsets[1])}</option>
+              </select>
+            </label>
+          )}
+          {clock.status === 'valid' && !locationNotice && !unknownTime && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span>{tr('出生地當地時間', '出生地当地时间', '出生地の現地時刻')} · {formatUtcOffset(clock.utcOffsetMinutes)}</span>
+                <span className="tabular-nums">{clock.offsetMinutes > 0 ? '+' : ''}{clock.offsetMinutes} {tr('分鐘', '分钟', '分')}</span>
+              </div>
+              <p className="font-semibold leading-relaxed text-[#3B1973]" data-solar-preview>
+                {t.form.trueSolarLabel} {clock.formatted} · {getShichenLabel(clock.hour, lang)}
+              </p>
+              {(clock.hour !== value.hour && getShichenLabel(clock.hour, lang) !== getShichenLabel(value.hour, lang)) &&
+                <p className="text-[#934023]">{tr('校正後已跨時辰，將按上方真太陽時排盤。', '校正后已跨时辰，将按上方真太阳时排盘。', '補正で時辰が変わります。上記の真太陽時で計算します。')}</p>}
+            </>
+          )}
+          <p className="leading-relaxed text-[#635682]">{tr(
+            '請填出生地鐘錶時間，系統按城市中心經度與當日時間規則換算。鄰近時辰交界時，實際出生地點可能影響結果。',
+            '请填出生地钟表时间，系统按城市中心经度与当日时间规则换算。接近时辰交界时，实际出生地点可能影响结果。',
+            '出生地の時計の時刻を入力してください。市中心部の経度と当日の時差で補正します。時辰の境界付近では出生地点によって結果が変わる場合があります。'
+          )}</p>
+        </div>
       </div>
 
       {/* Collapsible Advanced Astrology Rules (Late-Zi, Ziwei School/Sihua, Leap Month) */}
@@ -656,8 +704,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
 export function RememberBirth({ lang }: { lang: Lang }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-[#4A3E66]">
-      <input type="checkbox" name="rememberBirth" />
+    <label className="flex items-center gap-2 text-xs text-[#4A3E66] pr-8 sm:pr-32 lg:pr-0 cursor-pointer">
+      <input className="h-4 w-4 shrink-0" type="checkbox" name="rememberBirth" />
       {lang === 'ja-JP' ? '毎日の運勢のために今回の入力をこの端末に保存する（共用端末ではオフ）'
         : lang === 'zh-TW' ? '在此裝置記住本次資料，供每日運勢使用（共用裝置請勿勾選）'
         : '在此设备记住本次资料，供每日运势使用（共用设备请勿勾选）'}
@@ -668,9 +716,19 @@ export function RememberBirth({ lang }: { lang: Lang }) {
 export function UnknownTimeNote({ lang }: { lang: Lang }) {
   return (
     <p role="note" className="rounded-lg bg-[#FFF5D6] px-4 py-3 text-sm text-[#664612]">
-      {lang === 'ja-JP' ? '出生時刻が不明なため、該当する方の時刻を正午と仮定しています。紫微斗数や相性など時刻に依存する結果は暫定です。'
-        : lang === 'zh-TW' ? '出生時辰未知者暫按中午 12 點計算。紫微宮位、合盤分數等依賴時辰的結果僅供參考。'
-        : '出生时辰未知者暂按中午 12 点计算。紫微宫位、合盘分数等依赖时辰的结果仅供参考。'}
+      {lang === 'ja-JP' ? '出生時刻が不明な方は年・月・日の三柱のみ表示します。日付の境界付近では日柱が変わることがあります。紫微斗数と相性スコアは時刻を確認してからご利用ください。'
+        : lang === 'zh-TW' ? '時辰未知時，先按出生日期查看年、月、日三柱。接近換日或節氣交界，結果可能不同。補齊時辰後再看紫微命盤與合盤分數。'
+        : '时辰未知时，先按出生日期查看年、月、日三柱。接近换日或节气交界，结果可能不同。补齐时辰后再看紫微命盘与合盘分数。'}
+    </p>
+  );
+}
+
+export function BirthReviewNote({ lang }: { lang: Lang }) {
+  return (
+    <p role="alert" className="rounded-lg bg-[#FFF5D6] px-4 py-3 text-sm text-[#664612]">
+      {lang === 'ja-JP' ? '保存された出生地または現地時刻を特定できません。出生情報を確認し、再計算してください。'
+        : lang === 'zh-TW' ? '舊紀錄的出生地或當地時間不明確，請核對後重新排盤。'
+        : '旧记录的出生地或当地时间不明确，请核对后重新排盘。'}
     </p>
   );
 }

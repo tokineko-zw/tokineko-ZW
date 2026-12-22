@@ -1,4 +1,5 @@
-import { LunarMonth, LunarYear } from 'lunar-javascript';
+import { calcTrueSolarTime, resolveCityLocally } from './locations';
+import { Lunar, LunarMonth, LunarYear } from 'lunar-javascript';
 
 type Calendar = 'solar' | 'lunar';
 export const FIRST_YEAR = 1920;
@@ -24,7 +25,9 @@ export function isBirthDate(date: string, calendar: Calendar, leap = false): boo
 }
 
 export function parseQuickBirth(text: string, calendar: Calendar) {
-  const raw = text.trim();
+  const normalized = text.normalize('NFKC').trim().replace(/日(?=\d)/, '日 ');
+  const isLeapMonth = /^\d{4}[-/.年][閏闰]/.test(normalized);
+  const raw = isLeapMonth ? normalized.replace(/[閏闰]/, '') : normalized;
   const match = /^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})?)?$/.exec(raw)
     ?? /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[\sT]+(\d{1,2})(?:[:：时時](\d{1,2})分?)?)?$/.exec(raw);
   if (!match) return null;
@@ -32,8 +35,8 @@ export function parseQuickBirth(text: string, calendar: Calendar) {
   const date = [y, m.padStart(2, '0'), d.padStart(2, '0')].join('-');
   const hour = Number(h ?? 12);
   const minute = Number(min ?? 0);
-  if (!isBirthDate(date, calendar) || hour > 23 || minute > 59) return null;
-  return { date, hour, minute, unknownTime: h === undefined, isLeapMonth: false };
+  if (!isBirthDate(date, calendar, isLeapMonth) || hour > 23 || minute > 59) return null;
+  return { date, hour, minute, unknownTime: h === undefined, isLeapMonth };
 }
 
 export function birthDateLabel(input: { date: string; calendar: Calendar; isLeapMonth?: boolean }, lang: string) {
@@ -41,4 +44,23 @@ export function birthDateLabel(input: { date: string; calendar: Calendar; isLeap
   const prefix = lang === 'ja-JP' ? '旧暦' : lang === 'zh-TW' ? '農曆' : '农历';
   const leap = input.isLeapMonth ? (lang === 'zh-CN' ? '闰' : '閏') : '';
   return prefix + ' ' + input.date.replace('-', '-' + leap);
+}
+
+type BirthClock = {
+  date: string; calendar: Calendar; isLeapMonth?: boolean; hour: number; minute: number;
+  regionId: string; city: string; unknownTime?: boolean; applyChinaDst?: boolean;
+  occurrence?: 'earlier' | 'later';
+};
+
+// The same conversion drives the preview, chart engine and member validation.
+export function birthSolarTime(input: BirthClock) {
+  let [year, month, day] = input.date.split('-').map(Number);
+  const hour = input.unknownTime ? 12 : input.hour;
+  const minute = input.unknownTime ? 0 : input.minute;
+  if (input.calendar === 'lunar') {
+    const solar = Lunar.fromYmdHms(year, input.isLeapMonth ? -month : month, day, hour, minute, 0).getSolar();
+    [year, month, day] = [solar.getYear(), solar.getMonth(), solar.getDay()];
+  }
+  const location = resolveCityLocally(input.regionId, input.city);
+  return calcTrueSolarTime(year, month, day, hour, minute, location, input.applyChinaDst, input.occurrence);
 }

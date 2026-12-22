@@ -236,7 +236,7 @@ export function BookingConsultModal({
           };
 
   const lifePalace = chart ? chart.ziwei.palaces[chart.ziwei.lifePalaceIndex] : null;
-  const pillarsSummary = chart ? chart.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ') : '';
+  const pillarsSummary = chart ? chart.bazi.pillars.slice(0, chart.input.unknownTime ? 3 : 4).map((p) => `${p.gan}${p.zhi}`).join(' ') : '';
   const lifeStarsText =
     lifePalace?.majorStars.map((s) => s.name).join('·') || (lang === 'zh-CN' ? '命无正曜' : '命無正曜');
 

@@ -2,7 +2,7 @@
  * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
  * + 7-day chart history + Master Reading affiliate rebate (大師詳批邀請返利).
  */
-import { isBirthDate } from '../src/lib/birthDate';
+import { birthSolarTime, isBirthDate } from '../src/lib/birthDate';
 import crypto from 'crypto';
 import path from 'path';
 import type { Express, Request, Response, NextFunction } from 'express';
@@ -17,6 +17,7 @@ const SESSION_COOKIE = 'tk_session';
 const OAUTH_COOKIE = 'tk_oauth';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 export const CHART_HISTORY_DAYS = 7;
+const INVITE_TTL_MS = 7 * 86_400_000;
 const CHART_HISTORY_TTL_MS = CHART_HISTORY_DAYS * 86_400_000;
 
 const intEnv = (key: string, fallback: number, min: number, max: number) => {
@@ -84,6 +85,7 @@ export interface BirthInputLike {
   ziweiSchool?: string;
   leapMonthRule?: string;
   applyChinaDst?: boolean;
+  occurrence?: 'earlier' | 'later';
 }
 
 export interface CompatInvite {
@@ -93,6 +95,7 @@ export interface CompatInvite {
   relationType: CompatRelation;
   input: BirthInputLike;
   createdAt: string;
+  expiresAt?: string; // Absent on legacy links that remain manually revocable.
   views: number;
   completions: number;
 }
@@ -206,15 +209,18 @@ function readStore(): MemberStore {
     const parsed = readRes.data;
     const rawCharts = Array.isArray(parsed.charts) ? parsed.charts : [];
     const pruned = pruneExpiredCharts(rawCharts);
+    const invitations = Array.isArray(parsed.invites) ? parsed.invites : [];
+    const now = Date.now();
+    const invites = invitations.filter((i) => i.expiresAt === undefined || Date.parse(i.expiresAt) > now);
     const store: MemberStore = {
       version: 2,
       users: Array.isArray(parsed.users) ? parsed.users : [],
-      invites: Array.isArray(parsed.invites) ? parsed.invites : [],
+      invites,
       charts: pruned.list,
       profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
       rebates: Array.isArray(parsed.rebates) ? parsed.rebates : [],
     };
-    if (pruned.changed || readRes.recoveredFromBackup) writeStore(store);
+    if (pruned.changed || invites.length !== invitations.length || readRes.recoveredFromBackup) writeStore(store);
     return store;
   } catch {
     return emptyStore();
@@ -376,7 +382,9 @@ export function sanitizeBirthInput(raw: unknown): BirthInputLike | null {
   if (r.lateZiRule === 'current' || r.lateZiRule === 'forward') out.lateZiRule = r.lateZiRule;
   if (typeof r.ziweiSchool === 'string') out.ziweiSchool = r.ziweiSchool.slice(0, 24);
   if (typeof r.leapMonthRule === 'string') out.leapMonthRule = r.leapMonthRule.slice(0, 24);
+  if (r.occurrence === 'earlier' || r.occurrence === 'later') out.occurrence = r.occurrence;
   if (typeof r.applyChinaDst === 'boolean') out.applyChinaDst = r.applyChinaDst;
+  if (birthSolarTime(out).status !== 'valid') return null;
   return out;
 }
 
@@ -550,8 +558,8 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       savedProfiles: myProfiles.slice(0, 30),
       invites: {
         total: myInvites.length,
-        items: myInvites.map(({ token, displayName, createdAt, relationType }) =>
-          ({ token, displayName, createdAt, relationType })).reverse(),
+        items: myInvites.map(({ token, displayName, createdAt, expiresAt, relationType }) =>
+          ({ token, displayName, createdAt, expiresAt, relationType })).reverse(),
         completions: myInvites.reduce((s, i) => s + i.completions, 0),
       },
     };
@@ -768,7 +776,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     }
     const relationType = kind === 'compat' ? normalizeRelation(body.relationType, 'romantic') : undefined;
     const scoreRaw = Number(body.score);
-    const score = kind === 'compat' && Number.isFinite(scoreRaw) ? Math.max(0, Math.min(100, Math.round(scoreRaw))) : undefined;
+    const score = kind === 'compat' && !inputA.unknownTime && !inputB?.unknownTime && body.score != null && Number.isFinite(scoreRaw) ? Math.max(0, Math.min(100, Math.round(scoreRaw))) : undefined;
     const title = sanitizeName(body.title, kind === 'compat' ? '雙人合盤紀錄' : '個人命盤紀錄', 64);
     const subtitle = sanitizeName(body.subtitle, inputA.date, 80);
 
@@ -870,6 +878,9 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         p.input.minute === input.minute &&
         p.input.gender === input.gender &&
         p.input.calendar === input.calendar &&
+        p.input.occurrence === input.occurrence &&
+        p.input.regionId === input.regionId && p.input.city === input.city &&
+        Boolean(p.input.unknownTime) === Boolean(input.unknownTime) &&
         Boolean(p.input.isLeapMonth) === Boolean(input.isLeapMonth) &&
         p.label === label
     );
@@ -1161,6 +1172,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     const existing = ctx.store.invites.find(
       (i) =>
         i.ownerId === ctx.user.id &&
+        i.expiresAt !== undefined &&
         i.relationType === relationType &&
         JSON.stringify(i.input) === JSON.stringify(input)
     );
@@ -1173,6 +1185,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         relationType,
         input,
         createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString(),
         views: 0,
         completions: 0,
       };
@@ -1189,7 +1202,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     }
     writeStore(ctx.store);
     const url = `${deps.getBaseUrl(req)}/c/${invite.token}?ref=${ctx.user.referralCode}`;
-    res.status(existing ? 200 : 201).json({ token: invite.token, url, referralCode: ctx.user.referralCode });
+    res.status(existing ? 200 : 201).json({ token: invite.token, url, expiresAt: invite.expiresAt, referralCode: ctx.user.referralCode });
   });
 
   app.delete('/api/member/invites/:token', (req, res) => {

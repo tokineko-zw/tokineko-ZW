@@ -212,14 +212,14 @@ export function CatConcierge({
           type="button"
           onClick={() => onToggle(true)}
           aria-label={drawerTitle}
-          className="fixed right-4 bottom-20 md:bottom-6 z-40 h-12 px-4 rounded-full bg-gradient-to-b from-[#3B1973] to-[#240E4B] hover:from-[#4B2391] hover:to-[#301362] text-[#FAF7F2] border border-[#E5C17B]/75 shadow-[0_14px_34px_-8px_rgba(8,3,20,0.82),0_0_20px_-4px_rgba(240,185,75,0.38)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          className="fixed right-2 sm:right-4 bottom-20 lg:bottom-6 z-40 h-11 sm:h-12 px-3 sm:px-4 rounded-full bg-gradient-to-b from-[#3B1973] to-[#240E4B] hover:from-[#4B2391] hover:to-[#301362] text-[#FAF7F2] border border-[#E5C17B]/75 shadow-[0_14px_34px_-8px_rgba(8,3,20,0.82),0_0_20px_-4px_rgba(240,185,75,0.38)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <span
             aria-hidden="true"
             className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#F0B94B] border-2 border-[#160A33] shadow-xs"
           />
           <GoldCatIcon className="w-5 h-5 text-[#F5C96B] shrink-0" />
-          <span className="text-xs font-semibold leading-none tracking-wide text-[#FAF7F2]">
+          <span className="sr-only sm:not-sr-only text-xs font-semibold leading-none tracking-wide text-[#FAF7F2]">
             {badgeLabel}
           </span>
         </button>
@@ -227,7 +227,7 @@ export function CatConcierge({
 
       {/* Slide-up / Floating Private-Order Handoff Drawer */}
       {open && (
-        <div className="fixed inset-x-3 bottom-20 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] z-50 bg-[#FAF6EE] border-[1.5px] border-[#D9B468] rounded-2xl shadow-[0_24px_60px_-18px_rgba(8,3,20,0.86)] flex flex-col overflow-hidden max-h-[78vh]">
+        <div className="fixed inset-x-3 bottom-20 md:inset-x-auto md:right-6 lg:bottom-6 md:w-[380px] z-50 bg-[#FAF6EE] border-[1.5px] border-[#D9B468] rounded-2xl shadow-[0_24px_60px_-18px_rgba(8,3,20,0.86)] flex flex-col overflow-hidden max-h-[78vh]">
           {/* Drawer Header — Ziwei Royal Deep Purple Bar */}
           <div className="px-4 py-3.5 bg-gradient-to-r from-[#240E4B] via-[#341668] to-[#240E4B] text-[#FAF7F2] border-b border-[#E5C17B]/35 flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">

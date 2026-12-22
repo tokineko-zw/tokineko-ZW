@@ -609,7 +609,7 @@ export function BaziChartSection({
           <span>
             {unknownTime
               ? quickCardUi.unknownCol
-              : `${t.form.trueSolarLabel} ${trueSolar.formatted.slice(11)} (${trueSolar.offsetMinutes >= 0 ? '+' : ''}${trueSolar.offsetMinutes}m)`}
+              : `${t.form.trueSolarLabel} ${trueSolar.formatted} (${trueSolar.offsetMinutes >= 0 ? '+' : ''}${trueSolar.offsetMinutes}m)`}
           </span>
           {chart.ruleMeta?.dstDeducted && !unknownTime && (
             <>
@@ -618,7 +618,7 @@ export function BaziChartSection({
             </>
           )}
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-          <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>
+          {!unknownTime && <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>}
           {chart.ruleMeta?.lateZiLabel && !unknownTime && (
             <>
               <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
@@ -1345,8 +1345,8 @@ export function BaziChartSection({
         /* ======================== */
         /* MODE B: COMPACT 4-PILLAR SNAPSHOT */
         /* ======================== */
-        <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
-          {bazi.pillars.map((pillar, idx) => {
+        <div className={`grid ${unknownTime ? 'grid-cols-3' : 'grid-cols-4'} gap-2.5 sm:gap-3.5`}>
+          {bazi.pillars.slice(0, unknownTime ? 3 : 4).map((pillar, idx) => {
             const ganStyle = ELEMENT_STYLE[pillar.ganElement];
             const zhiStyle = ELEMENT_STYLE[pillar.zhiElement];
             const isDay = idx === 2;

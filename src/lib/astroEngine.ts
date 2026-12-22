@@ -1,7 +1,8 @@
 import { astro } from 'iztro';
-import { Solar, Lunar } from 'lunar-javascript';
+import { Solar } from 'lunar-javascript';
 import type { Lang } from './i18n';
-import { calcTrueSolarTime, resolveCityLocally, type TrueSolarResult } from './locations';
+import { birthSolarTime } from './birthDate';
+import type { TrueSolarResult } from './locations';
 import {
   analyzeDayMasterStrength,
   BRANCH_ELEMENT,
@@ -42,6 +43,7 @@ export interface BirthInput {
   ziweiSchool?: ZiweiSchool;
   leapMonthRule?: LeapMonthRule;
   applyChinaDst?: boolean;
+  occurrence?: 'earlier' | 'later';
 }
 
 export interface ChartRuleMeta {
@@ -478,34 +480,11 @@ const ELEMENT_TRAITS: Record<Lang, Record<ElementKey, { trait: string; balance: 
 };
 
 export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
-  const parts = input.date.split('-').map(Number);
-  const rawY = parts[0] || 1995;
-  const rawM = parts[1] || 8;
-  const rawD = parts[2] || 16;
   const unknownTime = Boolean(input.unknownTime);
-  const rawH = unknownTime ? 12 : Number.isFinite(input.hour) ? input.hour : 14;
-  const rawMin = unknownTime ? 0 : Number.isFinite(input.minute) ? input.minute : 30;
   const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
   const ziweiSchool: ZiweiSchool = input.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
   const leapMonthRule: LeapMonthRule = input.leapMonthRule === 'prev' ? 'prev' : 'split15';
-  const applyChinaDst = input.applyChinaDst !== false;
-
-  const loc = resolveCityLocally(input.regionId, input.city);
-  const baseSolar =
-    input.calendar === 'lunar'
-      ? Lunar.fromYmdHms(rawY, input.isLeapMonth ? -rawM : rawM, rawD, rawH, rawMin, 0).getSolar()
-      : Solar.fromYmdHms(rawY, rawM, rawD, rawH, rawMin, 0);
-
-  const trueSolar = calcTrueSolarTime(
-    baseSolar.getYear(),
-    baseSolar.getMonth(),
-    baseSolar.getDay(),
-    baseSolar.getHour(),
-    baseSolar.getMinute(),
-    loc,
-    applyChinaDst
-  );
-
+  const trueSolar = birthSolarTime(input);
   const solarObj = Solar.fromYmdHms(trueSolar.year, trueSolar.month, trueSolar.day, trueSolar.hour, trueSolar.minute, 0);
   const lunarObj = solarObj.getLunar();
   const ec = lunarObj.getEightChar();
@@ -1198,14 +1177,25 @@ function getNaYinElement(naYin: string): ElementKey | null {
   return null;
 }
 
+export type PartialCompatibility = Pick<CompatibilityResult, 'chartA' | 'chartB' | 'relationType'> & { score: null };
+
+export function needsBirthReview(chart: FullChartResult): boolean {
+  return chart.trueSolar.status !== 'valid' || chart.trueSolar.locationMatch !== 'city';
+}
+
 export function computeCompatibility(
   inputA: BirthInput,
   inputB: BirthInput,
   relationType: RelationType,
   lang: Lang
-): CompatibilityResult {
+): CompatibilityResult | PartialCompatibility {
   const chartA = computeDualChart(inputA, lang);
   const chartB = computeDualChart(inputB, lang);
+
+  // The scoring model uses hour branches and Ziwei palaces. Never score a noon placeholder.
+  if (inputA.unknownTime || inputB.unknownTime || needsBirthReview(chartA) || needsBirthReview(chartB)) {
+    return { chartA, chartB, relationType, score: null };
+  }
 
   const dmA = chartA.bazi.dayMaster;
   const dmB = chartB.bazi.dayMaster;

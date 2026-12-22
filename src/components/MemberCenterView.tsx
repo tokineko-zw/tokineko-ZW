@@ -397,7 +397,7 @@ export function MemberCenterView({
                             ? `${pick(lang, { cn: '双人合盘', tw: '雙人合盤', ja: '相性合盤' })}${relText ? ` · ${relText}` : ''}`
                             : pick(lang, { cn: '个人命盘', tw: '個人命盤', ja: '個人命盤' })}
                         </span>
-                        {typeof item.score === 'number' && (
+                        {typeof item.score === 'number' && !item.inputA.unknownTime && !item.inputB?.unknownTime && (
                           <span className="font-mono text-xs font-semibold text-[#B25749]">
                             {item.score}%
                           </span>
@@ -675,6 +675,11 @@ export function MemberCenterView({
                   <div key={item.token} className="flex items-center justify-between gap-2 py-2">
                     <span>
                       {item.displayName} · {pick(lang, REL_TAG[item.relationType])} · {new Date(item.createdAt).toLocaleString(lang)} · …{item.token.slice(-4)}
+                      <span className="block text-[#6A655D]">
+                        {item.expiresAt
+                          ? pick(lang, { cn: '有效至 ', tw: '有效至 ', ja: '有効期限 ' }) + new Date(item.expiresAt).toLocaleString(lang)
+                          : pick(lang, { cn: '旧链接，需手动撤销', tw: '舊連結，需手動撤銷', ja: '旧リンクは手動で取り消してください' })}
+                      </span>
                     </span>
                     <button type="button" disabled={revoking} className="shrink-0 underline"
                       onClick={async () => {

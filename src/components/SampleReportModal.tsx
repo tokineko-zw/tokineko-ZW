@@ -131,7 +131,7 @@ export function SampleReportModal({
     [open, lang]
   );
 
-  if (!open || !sampleChart || !sampleCompat) return null;
+  if (!open || !sampleChart || !sampleCompat || sampleCompat.score === null) return null;
 
   const ui =
     lang === 'ja-JP'
