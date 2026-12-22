@@ -57,7 +57,21 @@ export function BaziChartSection({
   const lang = langProp || inferLangFromStrings(t);
   const { bazi, trueSolar, lunarDateText } = chart;
 
-  const [viewMode, setViewMode] = useState<'pro' | 'compact'>('pro');
+  const [viewMode, setViewMode] = useState<'pro' | 'compact'>(() => {
+    try {
+      return localStorage.getItem('tokineko.bazi.view') === 'pro' ? 'pro' : 'compact';
+    } catch {
+      return 'compact';
+    }
+  });
+  function selectView(mode: typeof viewMode) {
+    setViewMode(mode);
+    try {
+      localStorage.setItem('tokineko.bazi.view', mode);
+    } catch {
+      // The current view still works when storage is unavailable.
+    }
+  }
   const [showSanHuan, setShowSanHuan] = useState(false);
 
   const currentYear = useMemo(() => new Date().getFullYear(), []);
@@ -189,7 +203,7 @@ export function BaziChartSection({
   const ui =
     lang === 'ja-JP'
       ? {
-          proMode: '詳細細盤',
+          proMode: '詳細命式',
           compactMode: '簡潔盤',
           sanHuanToggle: '胎・命・身',
           rows: {
@@ -228,7 +242,7 @@ export function BaziChartSection({
         }
       : lang === 'zh-CN'
         ? {
-            proMode: '专业细盘',
+            proMode: '专业排盘',
             compactMode: '简洁盘',
             sanHuanToggle: '胎命身',
             rows: {
@@ -266,7 +280,7 @@ export function BaziChartSection({
             contextInPillar: (colTitle: string, gz: string) => `落于本盘【${colTitle} ${gz}】`,
           }
         : {
-            proMode: '專業細盤',
+            proMode: '專業排盤',
             compactMode: '簡潔盤',
             sanHuanToggle: '胎命身',
             rows: {
@@ -533,7 +547,7 @@ export function BaziChartSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {viewMode === 'pro' && (
+            {viewMode === 'pro' && !unknownTime && (
               <button
                 type="button"
                 aria-pressed={showSanHuan}
@@ -552,21 +566,9 @@ export function BaziChartSection({
             <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE]">
               <button
                 type="button"
-                aria-pressed={viewMode === 'pro'}
-                onClick={() => setViewMode('pro')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  viewMode === 'pro'
-                    ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
-                    : 'text-[#40534C] hover:text-[#262D29]'
-                }`}
-              >
-                {ui.proMode}
-              </button>
-              <button
-                type="button"
                 aria-pressed={viewMode === 'compact'}
-                onClick={() => setViewMode('compact')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onClick={() => selectView('compact')}
+                className={`min-h-10 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'compact'
                     ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
                     : 'text-[#40534C] hover:text-[#262D29]'
@@ -574,10 +576,27 @@ export function BaziChartSection({
               >
                 {ui.compactMode}
               </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'pro'}
+                onClick={() => selectView('pro')}
+                className={`min-h-10 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'pro'
+                    ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
+                    : 'text-[#40534C] hover:text-[#262D29]'
+                }`}
+              >
+                {ui.proMode}
+              </button>
             </div>
           </div>
         </div>
 
+        <p className="text-xs text-[#665F54] leading-relaxed">
+          {lang === 'ja-JP' ? 'どちらも無料です。詳細命式では蔵干・五行の配点・神煞も確認できます。'
+            : lang === 'zh-CN' ? '两种视图都免费。简洁盘看重点，专业排盘可查藏干、五行权重和神煞。'
+              : '兩種檢視都免費。簡潔盤看重點，專業排盤可查藏干、五行權重和神煞。'}
+        </p>
         {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms · Rules) */}
         <div className="chart-calendar text-xs text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
           <span className="font-sans text-[#4A463F]">{lunarDateText}</span>
@@ -593,9 +612,11 @@ export function BaziChartSection({
               <span className="font-sans text-[#B25749]">{quickCardUi.dstTag}</span>
             </>
           )}
-          <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-          {!unknownTime && <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>}
-          {chart.ruleMeta?.lateZiLabel && !unknownTime && (
+          {viewMode === 'pro' && !unknownTime && <>
+            <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
+            <span className="font-sans text-[#4A463F]">{bazi.solarTerms.startYunText}</span>
+          </>}
+          {viewMode === 'pro' && chart.ruleMeta?.lateZiLabel && !unknownTime && (
             <>
               <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
               <span className="font-sans text-[#8C7A62]">{chart.ruleMeta.lateZiLabel}</span>
@@ -624,45 +645,53 @@ export function BaziChartSection({
             </div>
             <span className="text-[11px] text-[#665F54]">{chart.ruleMeta?.ageSystemLabel}</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
-              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                <span style={{ color: elements[bazi.dayMasterElement].text }}>
-                  {bazi.dayMaster}{elements[bazi.dayMasterElement].char}
-                </span>
-                {' · '}
-                {bazi.strength.levelLabel}
+          {viewMode === 'compact' ? (
+            <div className="space-y-1.5 text-sm leading-relaxed text-[#40384F]">
+              <p>{chart.juniorReading.overviewLead}</p>
+              <p>{bazi.elementSummary}</p>
+            </div>
+          ) : <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+                <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
+                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                  <span style={{ color: elements[bazi.dayMasterElement].text }}>
+                    {bazi.dayMaster}{elements[bazi.dayMasterElement].char}
+                  </span>
+                  {' · '}
+                  {bazi.strength.levelLabel}
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+                <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
+                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                  {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
+                  <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
+                    ({lang === 'ja-JP' ? '日柱の納音' : lang === 'zh-CN' ? '日柱纳音' : '日柱納音'} · {bazi.pillars[2].naYin})
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+                <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
+                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+                  {unknownTime ? quickCardUi.unknownCol : activeDaYun
+                    ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
+                    : '—'}
+                  {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
+                </div>
               </div>
             </div>
-            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
-              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
-                <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
-                  ({lang === 'ja-JP' ? '日柱の納音' : lang === 'zh-CN' ? '日柱纳音' : '日柱納音'} · {bazi.pillars[2].naYin})
-                </span>
-              </div>
-            </div>
-            <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
-              <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                {unknownTime ? quickCardUi.unknownCol : activeDaYun
-                  ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
-                  : '—'}
-                {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
-              </div>
-            </div>
-          </div>
-          <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
-            {chart.juniorReading.yearlyHint}
-          </p>
+            <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
+              {chart.juniorReading.yearlyHint}
+            </p>
+          </>}
         </div>
 
         {/* Quiet 1-line Glossary Affordance Tip */}
         <div className="chart-help flex items-center gap-1.5 text-xs text-[#665F54]">
           <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
-          <span>{ui.clickHint}</span>
+          <span>{viewMode === 'pro' ? ui.clickHint : lang === 'ja-JP' ? '柱や干支を選ぶと用語の説明が開きます。'
+            : lang === 'zh-CN' ? '点选柱名或干支，查看白话解释。' : '點選柱名或干支，查看白話解釋。'}</span>
         </div>
       </div>
 
@@ -1317,53 +1346,6 @@ export function BaziChartSection({
                   {pillarButton(pillar, t.bazi.pillars[idx], 'gan', idx === 2)}
                   {pillarButton(pillar, t.bazi.pillars[idx], 'zhi')}
                 </div>
-
-                <div className="px-1.5 pb-2.5 pt-1.5 text-center border-t border-[#EDE8DF]/80 space-y-1">
-                  <div
-                    className="flex items-center justify-center gap-1.5 text-[11px] font-semibold"
-                    title={pillar.hiddenStems.map((h) => `${h.gan}${h.tenGod}`).join(' ')}
-                  >
-                    {pillar.hiddenStems.map((h, hIdx) => {
-                      const hEl = STEM_ELEMENT[h.gan] || 'earth';
-                      return (
-                        <button
-                          key={hIdx}
-                          type="button"
-                          onClick={() =>
-                            openTerm(
-                              h.tenGod,
-                              `${ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`)} · 藏干 ${h.gan}（${h.tenGod}）`
-                            )
-                          }
-                          className="cursor-pointer hover:underline" style={{ color: elements[hEl].text }}
-                        >
-                          {h.gan}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="text-xs text-[#665F54] flex flex-col sm:flex-row items-center justify-center gap-x-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openTerm(pillar.lifeStage, ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`))
-                      }
-                      className={termBtnClass}
-                    >
-                      {pillar.lifeStage}
-                    </button>
-                    <span aria-hidden="true" className="hidden sm:inline">·</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openTerm(pillar.naYin, ui.contextInPillar(t.bazi.pillars[idx], `${pillar.gan}${pillar.zhi}`))
-                      }
-                      className={termBtnClass}
-                    >
-                      {pillar.naYin}
-                    </button>
-                  </div>
-                </div>
               </div>
             );
           })}
@@ -1372,63 +1354,65 @@ export function BaziChartSection({
 
       {/* Day Master Strength & Weighted Five-Element Balance + TiaoHou Reference */}
       <div className="space-y-3 pt-3 border-t border-[#EDE8DF]">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="inline-flex items-center gap-2">
-            <span className="font-medium text-[#1E1D1B]">{ui.strengthTitle}</span>
-            <button
-              type="button"
-              onClick={() => setShowStrengthScope((v) => !v)}
-              className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
-              aria-expanded={showStrengthScope}
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>{quickCardUi.scopeBtn}</span>
-            </button>
-          </div>
-          <span className="text-[#6A655D] tabular-nums">
-            {t.bazi.dayMaster}{' '}
-            <strong style={{ color: elements[bazi.dayMasterElement].text }}>
-              {bazi.dayMaster}({elements[bazi.dayMasterElement].char})
-            </strong>{' '}
-            · <strong className="text-[#1E1D1B]">{bazi.strength.levelLabel}</strong> · {t.bazi.xunKong}{' '}
-            {bazi.xunKong}
-          </span>
-        </div>
-
-        {showStrengthScope && (
-          <div className="rounded-lg bg-[#F6F3EC] border border-[#E5DFD5] px-3 py-2 text-[11px] text-[#5C564E] leading-relaxed">
-            {bazi.strength.scopeNote}
-          </div>
-        )}
-
-        {bazi.strength.extremeHint && (
-          <div className="rounded-lg bg-[#FAF4EA] border border-[#E6D5BC] px-3 py-2 text-[11px] text-[#7A542A] leading-relaxed">
-            {bazi.strength.extremeHint}
-          </div>
-        )}
-
-        {/* Same-Party vs Other-Party Dual Bar */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] tabular-nums text-[#5C564E]">
-            <span>
-              {ui.sameParty} <strong>{bazi.strength.samePartyPct}%</strong>
-            </span>
-            <span>
-              {ui.otherParty} <strong>{bazi.strength.otherPartyPct}%</strong>
+        {viewMode === 'pro' && <>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="inline-flex items-center gap-2">
+              <span className="font-medium text-[#1E1D1B]">{ui.strengthTitle}</span>
+              <button
+                type="button"
+                onClick={() => setShowStrengthScope((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+                aria-expanded={showStrengthScope}
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>{quickCardUi.scopeBtn}</span>
+              </button>
+            </div>
+            <span className="text-[#6A655D] tabular-nums">
+              {t.bazi.dayMaster}{' '}
+              <strong style={{ color: elements[bazi.dayMasterElement].text }}>
+                {bazi.dayMaster}({elements[bazi.dayMasterElement].char})
+              </strong>{' '}
+              · <strong className="text-[#1E1D1B]">{bazi.strength.levelLabel}</strong> · {t.bazi.xunKong}{' '}
+              {bazi.xunKong}
             </span>
           </div>
-          <div className="h-2 w-full rounded-full overflow-hidden flex bg-[#EDE8DF]">
-            <div
-              className="h-full bg-[#685886] transition-all duration-300"
-              style={{ width: `${bazi.strength.samePartyPct}%` }}
-            />
-            <div
-              className="h-full bg-[#B8B2CB] transition-all duration-300"
-              style={{ width: `${bazi.strength.otherPartyPct}%` }}
-            />
-          </div>
-        </div>
 
+          {showStrengthScope && (
+            <div className="rounded-lg bg-[#F6F3EC] border border-[#E5DFD5] px-3 py-2 text-[11px] text-[#5C564E] leading-relaxed">
+              {bazi.strength.scopeNote}
+            </div>
+          )}
+
+          {bazi.strength.extremeHint && (
+            <div className="rounded-lg bg-[#FAF4EA] border border-[#E6D5BC] px-3 py-2 text-[11px] text-[#7A542A] leading-relaxed">
+              {bazi.strength.extremeHint}
+            </div>
+          )}
+
+          {/* Same-Party vs Other-Party Dual Bar */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] tabular-nums text-[#5C564E]">
+              <span>
+                {ui.sameParty} <strong>{bazi.strength.samePartyPct}%</strong>
+              </span>
+              <span>
+                {ui.otherParty} <strong>{bazi.strength.otherPartyPct}%</strong>
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full overflow-hidden flex bg-[#EDE8DF]">
+              <div
+                className="h-full bg-[#685886] transition-all duration-300"
+                style={{ width: `${bazi.strength.samePartyPct}%` }}
+              />
+              <div
+                className="h-full bg-[#B8B2CB] transition-all duration-300"
+                style={{ width: `${bazi.strength.otherPartyPct}%` }}
+              />
+            </div>
+          </div>
+
+        </>}
         {/* Five Elements Weighted Distribution Bar */}
         <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#EDE8DF] shadow-inner">
           {ELEMENT_ORDER.map((el) => {
@@ -1464,33 +1448,70 @@ export function BaziChartSection({
           })}
         </div>
 
-        <p className="text-xs leading-relaxed text-[#59574E]">
-          {lang === 'ja-JP'
-            ? '個数は表に見える天干と地支の数です。割合は日干を除き、地支に含まれる蔵干を数え、月支を重く見ます。表にない五行にも割合が付くことがあります。'
-            : lang === 'zh-CN'
-              ? '个数只数盘面上的天干和地支。算占比时，日主本身不计入，地支按里面的藏干分配，出生月份的地支权重更高。所以表面有 0 个，也可能占一定比例。'
-              : '個數只數盤面上的天干和地支。算占比時，日主本身不計入，地支按裡面的藏干分配，出生月份的地支權重更高。所以表面有 0 個，也可能占一定比例。'}
-        </p>
+        {viewMode === 'compact' ? (
+          <p className="text-xs leading-relaxed text-[#59574E]">
+            {lang === 'ja-JP' ? '個数は表の文字数です。割合には地支に隠れた蔵干も含むため、0個でも割合が付くことがあります。'
+              : lang === 'zh-CN' ? '个数只看盘面上的字，占比还会算进地支里的藏干，所以 0 个也可能有占比。'
+                : '個數只看盤面上的字，占比還會算進地支裡的藏干，所以 0 個也可能有占比。'}
+          </p>
+        ) : <>
+          <p className="text-xs leading-relaxed text-[#59574E]">
+            {lang === 'ja-JP'
+              ? '個数は表に見える天干と地支の数です。割合は日干を除き、地支に含まれる蔵干を数え、月支を重く見ます。表にない五行にも割合が付くことがあります。'
+              : lang === 'zh-CN'
+                ? '个数只数盘面上的天干和地支。算占比时，日主本身不计入，地支按里面的藏干分配，出生月份的地支权重更高。所以表面有 0 个，也可能占一定比例。'
+                : '個數只數盤面上的天干和地支。算占比時，日主本身不計入，地支按裡面的藏干分配，出生月份的地支權重更高。所以表面有 0 個，也可能占一定比例。'}
+          </p>
 
-        <div className="text-[11px] text-[#5C564E] flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 leading-relaxed">
-          <span>
-            <strong className="text-[#1E1D1B]">{ui.favorableLabel}：</strong>
-            {bazi.strength.favorableElements.map((el, i) => (
-              <React.Fragment key={el}>
-                {i > 0 && ' · '}
-                <span className="font-semibold" style={{ color: elements[el].text }}>
-                  {elements[el].char}
-                </span>
-              </React.Fragment>
-            ))}
-          </span>
-          <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
-          <span>{bazi.strength.tiaoHouHint}</span>
-        </div>
+          <div className="text-[11px] text-[#5C564E] flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 leading-relaxed">
+            <span>
+              <strong className="text-[#1E1D1B]">{ui.favorableLabel}：</strong>
+              {bazi.strength.favorableElements.map((el, i) => (
+                <React.Fragment key={el}>
+                  {i > 0 && ' · '}
+                  <span className="font-semibold" style={{ color: elements[el].text }}>
+                    {elements[el].char}
+                  </span>
+                </React.Fragment>
+              ))}
+            </span>
+            <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
+            <span>{bazi.strength.tiaoHouHint}</span>
+          </div>
+          <details className="rounded-lg border border-[#DED9E9] bg-white/45 px-3 py-2 text-xs text-[#514860]">
+            <summary className="cursor-pointer font-semibold py-1">
+              {lang === 'ja-JP' ? '五行の配点を確認' : lang === 'zh-CN' ? '逐柱查看五行权重' : '逐柱查看五行權重'}
+            </summary>
+            <table className="w-full text-left tabular-nums leading-6 mt-2">
+              <thead><tr>
+                <th scope="col">{lang === 'ja-JP' ? '柱' : '柱位'}</th>
+                <th scope="col">天干</th>
+                <th scope="col">{lang === 'ja-JP' ? '地支・蔵干' : '地支 · 藏干'}</th>
+              </tr></thead>
+              <tbody>
+                {bazi.strength.contributions.map(({ stemWeight, hidden }, index) => {
+                  const { gan, zhi } = bazi.pillars[index];
+                  return <tr key={index} className="border-t border-[#DED9E9] align-top">
+                    <th scope="row" className="whitespace-nowrap pr-2">{t.bazi.pillars[index]}</th>
+                    <td className="whitespace-nowrap pr-2">{gan}{elements[STEM_ELEMENT[gan]].char} {stemWeight}</td>
+                    <td>{zhi} · {hidden.map(item =>
+                      <span key={item.gan} className="inline-block mr-2">{item.gan}{elements[STEM_ELEMENT[item.gan]].char} {Number(item.weight.toFixed(2))}</span>
+                    )}</td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+            <p className="pt-2 leading-relaxed">
+              {lang === 'ja-JP' ? '上の値は配点です。五行別の合計を全体の点数で割り、合計が100%になるよう丸めます。'
+                : lang === 'zh-CN' ? '表中是原始分值。每种五行的分值除以总分，再调整取整误差，使占比合计为 100%。'
+                  : '表中是原始分值。每種五行的分值除以總分，再調整取整誤差，使占比合計為 100%。'}
+            </p>
+          </details>
+        </>}
       </div>
 
       {/* Full-Chart Classical ShenSha Holographic Atlas (120+ Stars Engine) */}
-      {shenShaFull.length > 0 && (
+      {viewMode === 'pro' && shenShaFull.length > 0 && (
         <div className="pt-4 border-t border-[#EDE8DF] space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="space-y-0.5">

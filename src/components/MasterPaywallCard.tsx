@@ -367,7 +367,7 @@ export function MasterPaywallCard({
       ? {
           kicker: '有料・八巻本格鑑定書',
           title: `大師精批全書 · ${yearRange} 三年流年`,
-          subtitle: '六軸戦闘力レーダー＋全八巻（約4,200字）｜30年大運・三年四化・36ヶ月紅黒カレンダー',
+          subtitle: '命式の表示と年の切り替えは無料です。有料版では八巻の解説、3年分の月別レポートとPDF出力が利用できます。',
           lockedBadge: '未解放',
           relock: 'ロックへ戻す',
           lockTitle: '全八巻《大師精批全書》を解放する',
@@ -447,7 +447,7 @@ export function MasterPaywallCard({
         ? {
             kicker: '深度付费 · 八卷本精批',
             title: `大师精批全书 · ${yearRange} 三年流年`,
-            subtitle: '六维战力六边形图 ＋ 全八卷（约 4,800 字）｜30年大运 · 三年四化 · 36个月红黑榜',
+            subtitle: '专业排盘和年份切换免费。付费报告另含八卷详解、三年逐月分析和完整 PDF 导出。',
             lockedBadge: '待解锁',
             relock: '重新锁定',
             lockTitle: '解锁本命盘专属《八卷本大师精批全书》',
@@ -526,7 +526,7 @@ export function MasterPaywallCard({
         : {
             kicker: '深度付費 · 八卷本精批',
             title: `大師精批全書 · ${yearRange} 三年流年`,
-            subtitle: '六維戰力六邊形圖 ＋ 全八卷（約 4,800 字）｜30年大運 · 三年四化 · 36個月紅黑榜',
+            subtitle: '專業排盤和年份切換免費。付費報告另含八卷詳解、三年逐月分析和完整 PDF 匯出。',
             lockedBadge: '待解鎖',
             relock: '重新鎖定',
             lockTitle: '解鎖本命盤專屬《八卷本大師精批全書》',
@@ -784,7 +784,7 @@ export function MasterPaywallCard({
               <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#1E1D1B]">
                 {ui.title}
               </h2>
-              <p className="text-[11px] text-[#7C756A]">{ui.subtitle}</p>
+              <p className="text-xs leading-relaxed text-[#62596C]">{ui.subtitle}</p>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] text-[#B25749] shrink-0 mt-0.5 whitespace-nowrap">
               <Lock className="w-3.5 h-3.5" />

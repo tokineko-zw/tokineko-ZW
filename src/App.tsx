@@ -1624,62 +1624,6 @@ export default function App() {
             <Suspense fallback={<RouteLoadingFallback />}>
             {!reviewBirth && <BaziChartSection chart={singleChart} t={t} lang={lang} />}
             {fullChart && <>
-            {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Cross-Link to Standalone Ziwei Page + Rare Pattern Ranking */}
-            <div className="space-y-6">
-
-              {/* Clean Cross-Link Bridge to Dedicated Ziwei Dou Shu Page (/ziwei) */}
-              <div className="rounded-2xl bg-[#FCFBF8] border border-[#DFD9CE] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 no-print">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-serif font-semibold text-[#1E1D1B]">
-                      {lang === 'ja-JP'
-                        ? '紫微斗数・十二宮命盤（専用ページ）'
-                        : lang === 'zh-CN'
-                          ? '紫微斗数 · 十二宫互动命盘（独立专页）'
-                          : '紫微斗數 · 十二宮互動命盤（獨立專頁）'}
-                    </span>
-                    <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#8C7A62]">
-                      {singleChart.ziwei.fiveElementsClass} · {t.ziwei.soulMaster} {singleChart.ziwei.soul}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#6A655D]">
-                    {lang === 'ja-JP'
-                      ? '現在の生年月日がそのまま同期されています。三方四正ラインや本命・大限・流年の切替は紫微専頁でじっくり閲覧できます。'
-                      : lang === 'zh-CN'
-                        ? '已同步当前生辰信息，点击即可切换至独立紫微专页查看四乘四十二宫方盘、三方四正飞线与生年四化。'
-                        : '已同步當前生辰資訊，點擊即可切換至獨立紫微專頁查看四乘四十二宮方盤、三方四正飛線與生年四化。'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => navigateTab('ziwei')}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#B25749] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>
-                    {lang === 'ja-JP'
-                      ? '紫微十二宮を開く'
-                      : lang === 'zh-CN'
-                        ? '前往紫微命盘专页'
-                        : '前往紫微命盤專頁'}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <RarePatternMasterCard
-                chart={singleChart}
-                lang={lang}
-                unlocked={masterUnlocked}
-                onUnlockedChange={setMasterUnlocked}
-                onOpenBooking={handleOpenBooking}
-                onOpenConcierge={handleOpenConcierge}
-                onTriggerSsrReveal={(payload) => setSsrReveal({ ...payload, open: true })}
-              />
-            </div>
-
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock (expands full-width once unlocked) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               <section className={`${masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-7'} bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 print-card`}>
@@ -1707,7 +1651,11 @@ export default function App() {
                       {t.junior.title}
                     </h2>
                     <p className="text-xs sm:text-sm text-[#4A463F] leading-relaxed">
-                      {singleChart.juniorReading.overviewLead}
+                      {lang === 'ja-JP'
+                        ? '四柱推命で日々の習慣を、紫微斗数で仕事や人間関係を見ていきます。'
+                        : lang === 'zh-CN'
+                          ? '从八字看做事习惯，从紫微看工作和相处方式。读到感兴趣的星曜，可以打开紫微命盘查看所在宫位。'
+                          : '從八字看做事習慣，從紫微看工作和相處方式。讀到感興趣的星曜，可以打開紫微命盤查看所在宮位。'}
                     </p>
                   </div>
 
@@ -1767,6 +1715,15 @@ export default function App() {
                   </div>
                 </div>
 
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl border border-[#D5CDDF] py-3 px-4 hover:bg-[#EDE9F3]"
+                  onClick={() => navigateTab('ziwei')}
+                >
+                  <LayoutGrid className="size-4" />
+                  {lang === 'ja-JP' ? '紫微斗数の十二宮を見る' : lang === 'zh-CN' ? '查看我的紫微十二宫' : '查看我的紫微十二宮'}
+                  <ArrowRight className="size-4" />
+                </button>
                 {/* Next-Step Actions */}
                 <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
@@ -1808,6 +1765,16 @@ export default function App() {
                 />
               </div>
             </div>
+
+            <RarePatternMasterCard
+              chart={singleChart}
+              lang={lang}
+              unlocked={masterUnlocked}
+              onUnlockedChange={setMasterUnlocked}
+              onOpenBooking={handleOpenBooking}
+              onOpenConcierge={handleOpenConcierge}
+              onTriggerSsrReveal={(payload) => setSsrReveal({ ...payload, open: true })}
+            />
 
             {/* MBTI64-Inspired Shareable Cartoon Spirit Persona & 5-Dimension Spectrum Card (After Quick Reading) */}
             <ChartPersonaCard

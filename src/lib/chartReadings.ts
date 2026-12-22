@@ -1,3 +1,4 @@
+import { pairedReading } from './pairedReadings';
 import { getTenGod } from './baziProCalc';
 import type { ZiweiPalaceData } from './astroEngine';
 import type { Lang } from './i18n';
@@ -183,8 +184,28 @@ const starKeys: Record<string, string> = {
 
 type Topic = 'work' | 'money' | 'relationship';
 
+// Only read natal pairs in the three palaces with topic-specific interpretations.
+export function natalPairDetails(palace: ZiweiPalaceData, lang: Lang) {
+  const topic = /官[禄祿]/.test(palace.name) ? 'work'
+    : /[財财]帛/.test(palace.name) ? 'money'
+      : /夫妻/.test(palace.name) ? 'relationship' : null;
+  if (!topic || palace.majorStars.length !== 2) return null;
+  const keys = palace.majorStars.map(({ name }) => starKeys[name] ?? name);
+  const combined = pairedReading(keys, topic, lang);
+  if (!combined) return null;
+  const factors = keys.map((key, i) => ({
+    name: palace.majorStars[i].name,
+    theme: stars[key].theme[lang],
+    example: stars[key][topic][lang],
+  }));
+  return { combined, factors };
+}
+
 export function palaceReading(palace: Pick<ZiweiPalaceData, 'majorStars' | 'name'>, topic: Topic, lang: Lang) {
   const name = palace.name.replace(/[宫宮]$/, '') + (lang === 'zh-CN' ? '宫' : '宮');
+  const names = palace.majorStars.map(star => star.name);
+  const combined = pairedReading(names.map(star => starKeys[star] ?? star), topic, lang);
+  if (combined) return `${name} · ${names.join('、')} · ${combined}`;
   const lines = palace.majorStars.flatMap(({ name: star }) => {
     const entry = stars[starKeys[star] ?? star];
     if (!entry) return [];

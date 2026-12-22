@@ -468,6 +468,7 @@ export interface DayMasterStrengthResult {
   samePartyPct: number;
   otherPartyPct: number;
   weightedScores: Record<ElementKey, number>;
+  contributions: { stemWeight: number; hidden: { gan: string; weight: number }[] }[];
   favorableElements: ElementKey[];
   tiaoHouHint: string;
   scopeNote: string;
@@ -496,24 +497,20 @@ export function analyzeDayMasterStrength(
   const stemWeights = unknownTime ? [10, 12, 0, 0] : [10, 12, 0, 10]; // exclude Day Master itself (and hour if unknown)
   const branchWeights = unknownTime ? [12, 34, 18, 0] : [12, 34, 18, 12]; // Month branch carries dominant 得令 weight
 
+  // Keep the displayed breakdown and the scores on one calculation path.
+  const contributions: DayMasterStrengthResult['contributions'] = [];
   pillars.forEach((p, idx) => {
     if (unknownTime && idx === 3) return;
-    if (stemWeights[idx] > 0) {
-      scores[p.ganElement] += stemWeights[idx];
-    }
-    const hidden = HIDDEN_STEMS_MAP[p.zhi] || [];
-    const bw = branchWeights[idx];
-    if (bw <= 0) return;
-    if (hidden.length === 1) {
-      scores[STEM_ELEMENT[hidden[0]]] += bw;
-    } else if (hidden.length === 2) {
-      scores[STEM_ELEMENT[hidden[0]]] += bw * 0.7;
-      scores[STEM_ELEMENT[hidden[1]]] += bw * 0.3;
-    } else if (hidden.length >= 3) {
-      scores[STEM_ELEMENT[hidden[0]]] += bw * 0.6;
-      scores[STEM_ELEMENT[hidden[1]]] += bw * 0.25;
-      scores[STEM_ELEMENT[hidden[2]]] += bw * 0.15;
-    }
+    const stemWeight = stemWeights[idx];
+    scores[p.ganElement] += stemWeight;
+    const stems = HIDDEN_STEMS_MAP[p.zhi] || [];
+    const fractions = stems.length === 1 ? [1] : stems.length === 2 ? [0.7, 0.3] : [0.6, 0.25, 0.15];
+    const hidden = stems.map((gan, i) => {
+      const weight = branchWeights[idx] * fractions[i];
+      scores[STEM_ELEMENT[gan]] += weight;
+      return { gan, weight };
+    });
+    contributions.push({ stemWeight, hidden });
   });
 
   const dmEl = pillars[2].ganElement;
@@ -640,6 +637,7 @@ export function analyzeDayMasterStrength(
     samePartyPct,
     otherPartyPct,
     weightedScores,
+    contributions,
     favorableElements,
     tiaoHouHint,
     scopeNote,

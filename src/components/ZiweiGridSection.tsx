@@ -1,3 +1,4 @@
+import { natalPairDetails } from '../lib/chartReadings';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import type { FullChartResult, ZiweiPalaceData, ZiweiStar } from '../lib/astroEngine';
@@ -185,6 +186,7 @@ export function ZiweiGridSection({
   // Ensure selectedIdx stays valid if chart recalculates
   const safeIdx = selectedIdx >= 0 && selectedIdx < ziwei.palaces.length ? selectedIdx : ziwei.lifePalaceIndex;
   const activePalace: ZiweiPalaceData = ziwei.palaces[safeIdx];
+  const pair = layer === 'natal' && !chart.input.unknownTime ? natalPairDetails(activePalace, resolvedLang) : null;
   const oppIdx = (safeIdx + 6) % 12;
   const tri1Idx = (safeIdx + 4) % 12;
   const tri2Idx = (safeIdx + 8) % 12;
@@ -905,6 +907,22 @@ export function ZiweiGridSection({
             ))}
           </div>
         </div>
+
+        {pair && (
+          <div className="rounded-xl border border-[#DED9E9] bg-white/45 p-3 space-y-2 text-sm leading-relaxed">
+            <strong>{pair.factors.map(f => f.name).join(' × ')}</strong>
+            <p>{pair.combined}</p>
+            <details key={safeIdx} className="text-xs leading-relaxed">
+              <summary className="cursor-pointer py-1 font-medium">
+                {resolvedLang === 'ja-JP' ? '二つの主星を個別に見る'
+                  : resolvedLang === 'zh-CN' ? '分别看两颗主星的含义' : '分別看兩顆主星的含義'}
+              </summary>
+              {pair.factors.map(f => (
+                <p key={f.name} className="mt-1"><strong>{f.name} · {f.theme}</strong>　{f.example}</p>
+              ))}
+            </details>
+          </div>
+        )}
 
         {/* Clickable Star Rows */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
