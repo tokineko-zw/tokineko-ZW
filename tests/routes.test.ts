@@ -20,9 +20,11 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
   probe.close();
   assert.ok(address && typeof address !== 'string');
   const origin = 'http://127.0.0.1:' + address.port;
-  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('server.ts')], {
+  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', resolve('tests/member-providers.mjs'), resolve('server.ts')], {
     cwd: dir,
-    env: { NODE_ENV: 'production', PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH },
+    env: { NODE_ENV: 'production', PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
+      GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
+      RESEND_API_KEY: 'mock', MEMBER_EMAIL_FROM: 'test@example.org' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   t.after(async () => {
@@ -59,12 +61,100 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     assert.ok(html.includes(expected), path);
     assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'), path);
   }
+  const post = (path: string, body: object) => fetch(origin + '/api/auth/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const requestCode = async (email: string) => {
+    const res = await post('register/code', { email });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true });
+    const mail = JSON.parse(await readFile(join(dir, 'mail.json'), 'utf8'));
+    assert.equal(mail.email, email);
+    assert.match(mail.code, /^[0-9]{6}$/);
+    return mail.code;
+  };
+  const inputA = { calendar: 'solar', date: '1995-08-16', hour: 14, minute: 32, regionId: 'tw', city: '台北市' };
+  const single = { kind: 'single', title: 'A', inputA, vault: true };
+  const compat = { kind: 'compat', title: 'A × B', inputA, inputB: { ...inputA, hour: 5 }, relationType: 'friendship', score: 77 };
+
+  await t.test('registration requires a one-use code and returns saved history and vault together', async () => {
+    const email = 'verified@example.org';
+    const account = { email, password: 'local-test-only' };
+    assert.equal((await post('register', account)).status, 400);
+    const code = await requestCode(email);
+    assert.equal((await post('register/code', { email })).status, 429);
+    assert.equal((await post('register', { ...account, email: 'other@example.org', code })).status, 400);
+    assert.equal((await post('register', { ...account, code: 'bad' })).status, 400);
+    const created = await post('register', { ...account, code, result: single });
+    assert.equal(created.status, 201);
+    const { user } = await created.json();
+    assert.equal(user.recentCharts[0].inputA.date, inputA.date);
+    assert.equal(user.savedProfiles.length, 1);
+    assert.equal((await post('register', { ...account, code })).status, 400);
+    const login = await post('login', { ...account, result: compat });
+    const saved = (await login.json()).user;
+    assert.equal(saved.recentCharts.length, 2);
+    assert.equal(saved.recentCharts[0].inputB.hour, 5);
+    assert.equal(saved.recentCharts[0].score, 77);
+    assert.equal((await (await post('login', { ...account, result: single })).json()).user.recentCharts.length, 2);
+    assert.equal((await post('register/code', { email: 'fail@example.org' })).status, 503);
+  });
+
+  await t.test('Google callback binds the pending chart to its state and rejects identity collisions', async () => {
+    async function attempt(code: string, wrongState = false) {
+      const start = await post('google/start?return=/zh-TW/', { result: compat });
+      const { url } = await start.json();
+      assert.ok(!url.includes(inputA.date));
+      const state = new URL(url).searchParams.get('state');
+      assert.ok(state);
+      const cookie = start.headers.get('set-cookie')!.split(';')[0];
+      return fetch(origin + '/api/auth/google/callback?code=' + code + '&state=' + (wrongState ? 'mismatch' : state),
+        { redirect: 'manual', headers: { cookie } });
+    }
+    assert.match((await attempt('visitor', true)).headers.get('location')!, /auth_error=state/);
+    assert.match((await attempt('unverified')).headers.get('location')!, /auth_error=oauth/);
+    assert.match((await attempt('verified')).headers.get('location')!, /auth_error=existing/);
+    const callback = await attempt('visitor');
+    assert.equal(callback.headers.get('location'), '/zh-TW/me?auth=saved');
+    const cookie = callback.headers.getSetCookie().find(c => c.startsWith('tk_session='))!.split(';')[0];
+    const { user } = await (await fetch(origin + '/api/auth/me', { headers: { cookie } })).json();
+    assert.equal(user.recentCharts.length, 1);
+    assert.equal(user.recentCharts[0].relationType, 'friendship');
+    assert.equal(user.savedProfiles.length, 0);
+  });
+
+  await t.test('linking Google needs the initiating session and matching email', async () => {
+    const login = await post('login', { email: 'verified@example.org', password: 'local-test-only' });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const original = (await login.json()).user;
+    assert.equal((await post('google/start', { link: true })).status, 400);
+    async function link(code: string, session: boolean) {
+      const start = await fetch(origin + '/api/auth/google/start?return=/me', {
+        method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: true }),
+      });
+      const state = new URL((await start.json()).url).searchParams.get('state');
+      const oauth = start.headers.get('set-cookie')!.split(';')[0];
+      const response = await fetch(origin + '/api/auth/google/callback?code=' + code + '&state=' + state,
+        { redirect: 'manual', headers: { cookie: session ? cookie + '; ' + oauth : oauth } });
+      return response.headers.get('location');
+    }
+    assert.equal(await link('verified', false), '/me?auth_error=link');
+    assert.equal(await link('different', true), '/me?auth_error=link');
+    assert.equal(await link('verified', true), '/me?auth=linked');
+    const profile = (await (await fetch(origin + '/api/auth/me', { headers: { cookie } })).json()).user;
+    assert.equal(profile.id, original.id);
+    assert.equal(profile.googleLinked, true);
+    assert.equal(profile.recentCharts.length, 2);
+  });
+
   await t.test('a member can revoke a link without affecting other members', async () => {
     const register = async (name: string) => {
+      const code = await requestCode(name + '@example.org');
       const res = await fetch(origin + '/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: name + '@example.org', password: 'local-test-only' }),
+        body: JSON.stringify({ code, email: name + '@example.org', password: 'local-test-only' }),
       });
       assert.equal(res.status, 201);
       return res.headers.get('set-cookie')!.split(';')[0];

@@ -41,7 +41,7 @@ import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { HomeFaqSection } from './components/HomeFaqSection';
 import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
 import {
-  useMember,
+  useMember, pick, type ChartResultDraft,
   clearLocalSelfInput,
   loadLocalSelfInput,
   saveLocalSelfInput,
@@ -459,6 +459,40 @@ export default function App() {
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const member = useMember();
+  const [authResult, setAuthResult] = useState<ChartResultDraft>();
+  const [notice, setNotice] = useState('');
+  const savedText = pick(lang, { tw: '已儲存，可在會員中心查看', cn: '已保存，可在会员中心查看', ja: '保存しました。マイページで確認できます。' });
+  useEffect(() => {
+    if (member.loading) return;
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get('auth');
+    const error = url.searchParams.get('auth_error');
+    if (!status && !error) return;
+    url.searchParams.delete('auth');
+    url.searchParams.delete('auth_error');
+    window.history.replaceState(window.history.state, '', url);
+    if (error === 'link') setNotice(pick(lang, {
+      tw: '綁定未完成。請使用與會員信箱相同且未綁定的 Google 帳號。', cn: '绑定未完成。请使用与会员邮箱一致且未绑定的 Google 账号。', ja: '同じメールの未連携の Google アカウントを選んでください。'
+    }));
+    else if (error === 'existing') setNotice(pick(lang, {
+      tw: '此信箱已有帳號，請使用原登入方式。', cn: '该邮箱已有账号，请使用原登录方式。', ja: 'このメールは登録済みです。元の方法でログインしてください。'
+    }));
+    else if (error || !member.user) setNotice(pick(lang, {
+      tw: '登入未完成，請重試。', cn: '登录未完成，请重试。', ja: 'ログインできませんでした。再度お試しください。'
+    }));
+    else if (status === 'linked' && member.user.googleLinked) setNotice(pick(lang, {
+      tw:'下次可直接用 Google 登入', cn:'下次可直接用 Google 登录', ja:'次回から Google でログインできます'
+    }));
+    else if (status === 'saved') setNotice(savedText);
+    else if (status === 'unsaved') setNotice(pick(lang, {
+      tw: '登入成功，但命盤未儲存。請檢查檔案庫容量並重新排盤。', cn: '登录成功，但命盘未保存。请检查档案库容量并重新排盘。', ja: 'ログインしましたが、保存できませんでした。保存件数を確認し、再作成してください。'
+    }));
+  }, [member.loading, member.user, lang, savedText]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
   const [authReason, setAuthReason] = useState<AuthPromptReason>('general');
@@ -601,8 +635,12 @@ export default function App() {
 
   const openAuthModal = (
     reason: AuthPromptReason = 'general',
-    mode: 'login' | 'register' = 'register'
+    mode: 'login' | 'register' = 'register',
+    vault = false
   ) => {
+    const current = (activeTab === 'single' || activeTab === 'ziwei') && hasGeneratedChart && !reviewBirth;
+    setAuthResult(current ? { ...singleResult(singleInput), vault } :
+      activeTab === 'compatibility' ? guestCompat.current : undefined);
     setAuthReason(reason);
     setAuthMode(mode);
     setAuthModalOpen(true);
@@ -848,34 +886,45 @@ export default function App() {
     setConciergeOpen(true);
   };
 
+  const guestCompat = useRef<ChartResultDraft | undefined>(undefined);
+  const singleResult = (targetInput: BirthInput): ChartResultDraft => {
+    const ch = chartFor(targetInput);
+    const persona = targetInput.unknownTime ? null : resolveChartPersona(ch, lang);
+    const ownerLabel =
+      targetInput.name?.trim() ||
+      (lang === 'ja-JP' ? 'ご本人' : '命主');
+    return {
+      kind: 'single',
+      title: persona
+        ? `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`
+        : `${ownerLabel} · ${ch.bazi.dayMaster} · 三柱`,
+      subtitle: `${ch.solarDateText} · ${placeLabel(ch.trueSolar.cityLabel, lang)}`,
+      inputA: targetInput,
+    };
+  };
+  const saveHistory = async (result: ChartResultDraft) => {
+    if (!await member.saveChartHistory(result)) setNotice(pick(lang, {
+      tw: '未能儲存紀錄，請確認登入狀態與出生資料。',
+      cn: '未能保存记录，请确认登录状态与出生资料。',
+      ja: '保存できませんでした。ログイン状態と出生情報をご確認ください。'
+    }));
+  };
   const persistSingleChartToHistory = (targetInput: BirthInput) => {
     if (!member.user) return void member.reportChartDone();
     try {
-      const ch = chartFor(targetInput);
-      const persona = targetInput.unknownTime ? null : resolveChartPersona(ch, lang);
-      const ownerLabel =
-        targetInput.name?.trim() ||
-        (lang === 'ja-JP' ? 'ご本人' : '命主');
-      void member.saveChartHistory({
-        kind: 'single',
-        title: persona
-          ? `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`
-          : `${ownerLabel} · ${ch.bazi.dayMaster} · 三柱`,
-        subtitle: `${ch.solarDateText} · ${placeLabel(ch.trueSolar.cityLabel, lang)}`,
-        inputA: targetInput,
-      });
+      void saveHistory(singleResult(targetInput));
     } catch {
       void member.reportChartDone();
     }
   };
 
   const persistCompatChartToHistory = (a: BirthInput, b: BirthInput, rel: RelationType) => {
-    if (!member.user) return void member.reportChartDone();
+    guestCompat.current = undefined;
     try {
       const res = computeCompatibility(a, b, rel, lang);
       const labelA = a.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方');
       const labelB = b.name?.trim() || (lang === 'ja-JP' ? 'お相手(B)' : '乙方');
-      void member.saveChartHistory({
+      const result: ChartResultDraft = {
         kind: 'compat',
         title: `${labelA} × ${labelB}`,
         subtitle: `${t.form.relations[rel]} · ${res.chartA.bazi.dayMaster}×${res.chartB.bazi.dayMaster}`,
@@ -883,11 +932,19 @@ export default function App() {
         score: res.score ?? undefined,
         inputA: a,
         inputB: b,
-      });
+      };
+      if (member.user) void saveHistory(result);
+      else {
+        guestCompat.current = result;
+        void member.reportChartDone();
+      }
     } catch {
       void member.reportChartDone();
     }
   };
+  useEffect(() => {
+    if (member.user || activeTab !== 'compatibility') guestCompat.current = undefined;
+  }, [member.user, activeTab]);
 
   const maybeTriggerSsrReveal = (input: BirthInput) => {
     if (input.unknownTime) return;
@@ -955,7 +1012,7 @@ export default function App() {
 
   const handleSaveCurrentChartToVault = async () => {
     if (!member.user) {
-      openAuthModal('general', 'register');
+      openAuthModal('general', 'register', true);
       return;
     }
     if (savingToVault) return;
@@ -1843,6 +1900,8 @@ export default function App() {
             lang={lang}
             t={t}
             autoGenerated={autoCompatGenerated}
+            onSaveGuestResult={() => openAuthModal('general', 'register')}
+            onClearGuestResult={() => { guestCompat.current = undefined; }}
             onClearAutoGenerated={() => setAutoCompatGenerated(false)}
             invitedByName={invitedByName}
             isLoggedIn={Boolean(member.user)}
@@ -2200,6 +2259,10 @@ export default function App() {
         })}
       </nav>
 
+      {notice && <div role="status" className="fixed z-50 bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[90vw] bg-[#352752] rounded-xl border border-[#DDC296]/50 text-white px-5 py-3 text-sm shadow-lg">
+        {notice}
+        <button type="button" className="ml-3" aria-label={pick(lang,{tw:'關閉',cn:'关闭',ja:'閉じる'})} onClick={() => setNotice('')}>×</button>
+      </div>}
       {/* Member Registration / Login Modal */}
       {authModalOpen && (
         <RouteErrorBoundary resetKey={activeTab}>
@@ -2212,13 +2275,19 @@ export default function App() {
               providers={member.providers}
               onClose={() => {
                 setAuthModalOpen(false);
+                setAuthResult(undefined);
                 setPendingCompatAfterAuth(false);
               }}
+              result={authResult}
               onLogin={member.login}
               onRegister={member.register}
-              onAuthenticated={() => {
-                if (hasGeneratedChart) {
-                  persistSingleChartToHistory(singleInput);
+              onAuthenticated={(_, saved) => {
+                if (saved) {
+                  setNotice(savedText);
+                  if (authResult?.vault) {
+                    setVaultSavedToast(true);
+                    setTimeout(() => setVaultSavedToast(false), 2600);
+                  }
                 }
                 if (pendingCompatAfterAuth) {
                   setPendingCompatAfterAuth(false);

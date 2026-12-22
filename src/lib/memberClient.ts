@@ -76,6 +76,7 @@ export interface MemberProfile {
   displayName: string;
   avatarUrl: string | null;
   provider: 'email' | 'google' | 'line';
+  googleLinked?: boolean;
   createdAt: string;
   chartDone: boolean;
   payoutMethod: string | null;
@@ -91,7 +92,10 @@ export interface MemberProfile {
   };
 }
 
+export type ChartResultDraft = Omit<SavedChartItem, 'id' | 'createdAt' | 'expiresAt'> & { vault?: boolean };
+
 export interface AuthProviders {
+  emailRegistration?: boolean;
   email: boolean;
   google: boolean;
   line: boolean;
@@ -256,7 +260,18 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function oauthStartUrl(provider: 'google' | 'line', returnPath: string): string {
+export function requestRegistrationCode(email: string, lang: Lang) {
+  return api('/api/auth/register/code', { method: 'POST', body: JSON.stringify({ email, lang }) });
+}
+
+export async function startMemberOAuth(provider: 'google' | 'line', result?: ChartResultDraft, link = false) {
+  const { url } = await api<{ url: string }>(oauthStartUrl(provider, window.location.pathname), {
+    method: 'POST', body: JSON.stringify({ result, link }),
+  });
+  window.location.assign(url);
+}
+
+function oauthStartUrl(provider: 'google' | 'line', returnPath: string): string {
   const params = new URLSearchParams({
     ref: getStoredRef(),
     device: getDeviceId(),
@@ -283,6 +298,9 @@ export async function completeInvite(token: string) {
 
 export function authErrorMessage(code: string, lang: Lang): string {
   const map: Record<string, { cn: string; tw: string; ja: string }> = {
+    MAIL_UNAVAILABLE: { cn: '暂时无法发送验证码，请稍后重试。', tw: '暫時無法寄送驗證碼，請稍後重試。', ja: '現在確認コードを送信できません。' },
+    INVALID_CODE: { cn: '验证码有误或已失效，请检查或重新获取。', tw: '驗證碼有誤或已失效，請檢查或重新取得。', ja: '確認コードが無効です。再度ご確認ください。' },
+    INVALID_INPUT: { cn: '保存失败，请检查出生资料和档案数量，或取消勾选。', tw: '儲存失敗，請檢查出生資料和檔案數量，或取消勾選。', ja: '保存できません。出生情報と保存件数を確認するか、チェックを外してください。' },
     INVALID_EMAIL: { cn: '请输入正确的邮箱地址', tw: '請輸入正確的電子郵件', ja: '正しいメールアドレスを入力してください' },
     WEAK_PASSWORD: { cn: '密码至少需要 8 位', tw: '密碼至少需要 8 位', ja: 'パスワードは8文字以上にしてください' },
     EMAIL_EXISTS: { cn: '此邮箱已注册，请直接登录', tw: '此電子郵件已註冊，請直接登入', ja: 'このメールは登録済みです。ログインしてください' },
@@ -336,13 +354,13 @@ export function useMember() {
       .catch(() => undefined);
   }, [refresh]);
 
-  const register = useCallback(async (email: string, password: string, displayName: string) => {
+  const register = useCallback(async (email: string, password: string, displayName: string, code: string, result?: ChartResultDraft) => {
     const data = await api<{ user: MemberProfile }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         email,
         password,
-        displayName,
+        displayName, code, result,
         ref: getStoredRef(),
         deviceId: getDeviceId(),
         chartDone: hasLocalChartDone(),
@@ -352,10 +370,10 @@ export function useMember() {
     return data.user;
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, result?: ChartResultDraft) => {
     const data = await api<{ user: MemberProfile }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, chartDone: hasLocalChartDone() }),
+      body: JSON.stringify({ email, password, result, chartDone: hasLocalChartDone() }),
     });
     setUser(data.user);
     return data.user;
@@ -393,15 +411,16 @@ export function useMember() {
       inputB?: BirthInput;
     }) => {
       safeSet(CHART_DONE_KEY, '1');
-      if (!user) return;
+      if (!user) return false;
       try {
         const data = await api<{ user: MemberProfile }>('/api/member/charts', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setUser(data.user);
+        setUser(prev => prev?.id === user.id ? data.user : prev);
+        return true;
       } catch {
-        // non-blocking if visitor is not logged in
+        return false;
       }
     },
     [user]

@@ -1,3 +1,4 @@
+import { registrationCodes } from './registrationCodes';
 /**
  * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
  * + 7-day chart history + Master Reading affiliate rebate (大師詳批邀請返利).
@@ -306,7 +307,7 @@ function setCookie(req: Request, res: Response, name: string, value: string, max
 function sanitizeEmail(input: unknown): string | null {
   const email = String(input || '').trim().toLowerCase();
   if (email.length < 5 || email.length > 120) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return null;
+  if (/[,;<>]/.test(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return null;
   return email;
 }
 
@@ -325,7 +326,7 @@ function sanitizeDeviceId(input: unknown): string | null {
 
 function sanitizeReturnPath(input: unknown): string {
   const v = String(input || '/').trim();
-  if (!v.startsWith('/') || v.startsWith('//') || v.length > 200) return '/';
+  if (!v.startsWith('/') || v.startsWith('//') || /[\\#\x00-\x1f]/.test(v) || v.length > 200) return '/';
   return v;
 }
 
@@ -398,6 +399,10 @@ function makeLimiter(max: number, windowMs: number) {
   const map = new Map<string, { count: number; resetAt: number }>();
   return (key: string): boolean => {
     const now = Date.now();
+    if (map.size >= 4096 && !map.has(key)) {
+      for (const [id, value] of map) if (value.resetAt <= now) map.delete(id);
+      if (map.size >= 4096) return false;
+    }
     const cur = map.get(key);
     if (!cur || cur.resetAt < now) {
       map.set(key, { count: 1, resetAt: now + windowMs });
@@ -529,6 +534,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       provider: user.provider,
+      googleLinked: Boolean(user.googleId),
       createdAt: user.createdAt,
       chartDone: Boolean(user.chartDoneAt),
       payoutMethod: user.payoutMethod || null,
@@ -617,6 +623,25 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     return user;
   };
 
+  const codes = registrationCodes(sessionSecret);
+  const mailLimit = makeLimiter(8, 15 * 60_000);
+  const addressLimit = makeLimiter(5, 60 * 60_000);
+  const globalMailLimit = makeLimiter(300, 60 * 60_000);
+  app.post('/api/auth/register/code', async (req, res) => {
+    const email = sanitizeEmail(req.body?.email);
+    if (!email) {
+      res.status(400).json({ error: 'INVALID_EMAIL' });
+      return;
+    }
+    if (!mailLimit(clientIp(req)) || !globalMailLimit('all') || !addressLimit(email)) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+    const error = await codes.send(email, req.body?.lang);
+    if (error) res.status(error === 'MAIL_UNAVAILABLE' ? 503 : 429).json({ error });
+    else res.json({ ok: true });
+  });
+
   // ---------- Providers ----------
   const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   const lineEnabled = Boolean(process.env.LINE_CHANNEL_ID && process.env.LINE_CHANNEL_SECRET);
@@ -624,6 +649,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   app.get('/api/auth/providers', (_req, res) => {
     res.json({
       email: true,
+      emailRegistration: codes.enabled,
       google: googleEnabled,
       line: lineEnabled,
       threshold: REFERRAL_THRESHOLD,
@@ -632,6 +658,81 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       chartHistoryDays: CHART_HISTORY_DAYS,
     });
   });
+
+  function recordChart(ctx: { store: MemberStore; user: MemberUser }, body: Record<string, unknown>) {
+    const kind: 'single' | 'compat' = body.kind === 'compat' ? 'compat' : 'single';
+    const inputA = sanitizeBirthInput(body.inputA);
+    const inputB = kind === 'compat' ? sanitizeBirthInput(body.inputB) : undefined;
+    if (!inputA || (kind === 'compat' && !inputB)) {
+      return false;
+    }
+    const relationType = kind === 'compat' ? normalizeRelation(body.relationType, 'romantic') : undefined;
+    const scoreRaw = Number(body.score);
+    const score = kind === 'compat' && !inputA.unknownTime && !inputB?.unknownTime && body.score != null && Number.isFinite(scoreRaw) ? Math.max(0, Math.min(100, Math.round(scoreRaw))) : undefined;
+    const title = sanitizeName(body.title, kind === 'compat' ? '雙人合盤紀錄' : '個人命盤紀錄', 64);
+    const subtitle = sanitizeName(body.subtitle, inputA.date, 80);
+
+    if (body.vault === true && kind === 'single') {
+      const mine = ctx.store.profiles.filter(p => p.ownerId === ctx.user.id);
+      if (!mine.some(p => JSON.stringify(p.input) === JSON.stringify(inputA))) {
+        if (mine.length >= 30) return false;
+        const now = new Date().toISOString();
+        ctx.store.profiles.push({
+          id: 'pf-' + crypto.randomBytes(6).toString('hex'), ownerId: ctx.user.id,
+          label: sanitizeName(inputA.name, inputA.date, 32), note: '', input: inputA,
+          relationTag: 'other', isSelf: false, createdAt: now, updatedAt: now,
+        });
+      }
+    }
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expIso = new Date(nowMs + CHART_HISTORY_TTL_MS).toISOString();
+
+    // Deduplicate identical chart for the same member by refreshing its 7-day window
+    const sigKey = JSON.stringify({ kind, relationType, inputA, inputB });
+    const dupIdx = ctx.store.charts.findIndex(
+      (c) =>
+        c.ownerId === ctx.user.id &&
+        JSON.stringify({ kind: c.kind, relationType: c.relationType, inputA: c.inputA, inputB: c.inputB }) === sigKey
+    );
+    if (dupIdx >= 0) {
+      const existing = ctx.store.charts[dupIdx];
+      existing.title = title;
+      existing.subtitle = subtitle;
+      existing.score = score;
+      existing.createdAt = nowIso;
+      existing.expiresAt = expIso;
+    } else {
+      ctx.store.charts.push({
+        id: `ch-${crypto.randomBytes(6).toString('hex')}`,
+        ownerId: ctx.user.id,
+        kind,
+        title,
+        subtitle,
+        relationType,
+        score,
+        inputA,
+        inputB: inputB || undefined,
+        createdAt: nowIso,
+        expiresAt: expIso,
+      });
+    }
+
+    // Keep at most 30 active charts per member
+    const mine = ctx.store.charts
+      .filter((c) => c.ownerId === ctx.user.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (mine.length > 30) {
+      const dropIds = new Set(mine.slice(30).map((c) => c.id));
+      ctx.store.charts = ctx.store.charts.filter((c) => !dropIds.has(c.id));
+    }
+
+    if (!ctx.user.chartDoneAt) {
+      ctx.user.chartDoneAt = nowIso;
+      evaluateReferral(ctx.store, ctx.user);
+    }
+    return true;
+  }
 
   // ---------- Email / password ----------
   app.post('/api/auth/register', (req, res) => {
@@ -648,6 +749,15 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     }
     if (password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'WEAK_PASSWORD' });
+      return;
+    }
+    const draft = body.result as Record<string, unknown> | undefined;
+    if (draft && (!sanitizeBirthInput(draft.inputA) || (draft.kind === 'compat' && !sanitizeBirthInput(draft.inputB)))) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
+    }
+    if (!codes.enabled || !codes.consume(email, body.code)) {
+      res.status(codes.enabled ? 400 : 503).json({ error: codes.enabled ? 'INVALID_CODE' : 'MAIL_UNAVAILABLE' });
       return;
     }
     const store = readStore();
@@ -668,6 +778,10 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       body.deviceId,
       body.chartDone === true
     );
+    if (body.result && !recordChart({ store, user }, body.result as Record<string, unknown>)) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
+    }
     writeStore(store);
     startSession(req, res, user.id);
     res.status(201).json({ user: publicUser(store, user, req) });
@@ -691,6 +805,10 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     if (body.chartDone === true && !user.chartDoneAt) {
       user.chartDoneAt = user.lastLoginAt;
       evaluateReferral(store, user);
+    }
+    if (body.result && !recordChart({ store, user }, body.result as Record<string, unknown>)) {
+      res.status(400).json({ error: 'INVALID_INPUT' });
+      return;
     }
     writeStore(store);
     startSession(req, res, user.id);
@@ -767,65 +885,9 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     const ctx = requireMember(req, res);
     if (!ctx) return;
     const body = (req.body || {}) as Record<string, unknown>;
-    const kind: 'single' | 'compat' = body.kind === 'compat' ? 'compat' : 'single';
-    const inputA = sanitizeBirthInput(body.inputA);
-    const inputB = kind === 'compat' ? sanitizeBirthInput(body.inputB) : undefined;
-    if (!inputA || (kind === 'compat' && !inputB)) {
+    if (!recordChart(ctx, body)) {
       res.status(400).json({ error: 'INVALID_INPUT' });
       return;
-    }
-    const relationType = kind === 'compat' ? normalizeRelation(body.relationType, 'romantic') : undefined;
-    const scoreRaw = Number(body.score);
-    const score = kind === 'compat' && !inputA.unknownTime && !inputB?.unknownTime && body.score != null && Number.isFinite(scoreRaw) ? Math.max(0, Math.min(100, Math.round(scoreRaw))) : undefined;
-    const title = sanitizeName(body.title, kind === 'compat' ? '雙人合盤紀錄' : '個人命盤紀錄', 64);
-    const subtitle = sanitizeName(body.subtitle, inputA.date, 80);
-
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const expIso = new Date(nowMs + CHART_HISTORY_TTL_MS).toISOString();
-
-    // Deduplicate identical chart for the same member by refreshing its 7-day window
-    const sigKey = JSON.stringify({ kind, relationType, inputA, inputB });
-    const dupIdx = ctx.store.charts.findIndex(
-      (c) =>
-        c.ownerId === ctx.user.id &&
-        JSON.stringify({ kind: c.kind, relationType: c.relationType, inputA: c.inputA, inputB: c.inputB }) === sigKey
-    );
-    if (dupIdx >= 0) {
-      const existing = ctx.store.charts[dupIdx];
-      existing.title = title;
-      existing.subtitle = subtitle;
-      existing.score = score;
-      existing.createdAt = nowIso;
-      existing.expiresAt = expIso;
-    } else {
-      ctx.store.charts.push({
-        id: `ch-${crypto.randomBytes(6).toString('hex')}`,
-        ownerId: ctx.user.id,
-        kind,
-        title,
-        subtitle,
-        relationType,
-        score,
-        inputA,
-        inputB: inputB || undefined,
-        createdAt: nowIso,
-        expiresAt: expIso,
-      });
-    }
-
-    // Keep at most 30 active charts per member
-    const mine = ctx.store.charts
-      .filter((c) => c.ownerId === ctx.user.id)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    if (mine.length > 30) {
-      const dropIds = new Set(mine.slice(30).map((c) => c.id));
-      ctx.store.charts = ctx.store.charts.filter((c) => !dropIds.has(c.id));
-    }
-
-    if (!ctx.user.chartDoneAt) {
-      ctx.user.chartDoneAt = nowIso;
-      evaluateReferral(ctx.store, ctx.user);
     }
     writeStore(ctx.store);
     res.json({ user: publicUser(ctx.store, ctx.user, req) });
@@ -965,7 +1027,15 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   });
 
   // ---------- OAuth (Google / LINE) ----------
+  // Birth data stays off URLs and cookies. Consume the pending result once.
+  const pendingResults = new Map<string, { expires: number; result: Record<string, unknown> }>();
+  const cleanup = setInterval(() => {
+    for (const [id, item] of pendingResults) if (item.expires <= Date.now()) pendingResults.delete(id);
+  }, 60_000);
+  cleanup.unref();
   type OAuthState = {
+    save: boolean;
+    linkUser?: string;
     state: string;
     ref: string;
     device: string;
@@ -975,9 +1045,27 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     exp: number;
   };
 
+  const oauthLimiter = makeLimiter(12, 60_000);
   const beginOAuth = (req: Request, res: Response, provider: 'google' | 'line') => {
+    if (!oauthLimiter(clientIp(req))) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
     const state = crypto.randomBytes(16).toString('hex');
+    const result = req.method === 'POST' ? req.body?.result : undefined;
+    if (result && (pendingResults.size >= 500 || JSON.stringify(result).length > 8192)) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+    const link = req.method === 'POST' && req.body?.link === true;
+    const linkUser = link ? currentUserId(req) : null;
+    if (link && (!linkUser || provider !== 'google' || result)) {
+      res.status(400).json({ error: 'LOGIN_REQUIRED' });
+      return;
+    }
     const payload: OAuthState = {
+      linkUser: linkUser || undefined,
+      save: Boolean(result),
       state,
       ref: String(req.query.ref || '').slice(0, 16),
       device: sanitizeDeviceId(req.query.device) || '',
@@ -1005,10 +1093,25 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
             state,
             scope: 'profile openid email',
           })}`;
-    res.redirect(url);
+    if (result) pendingResults.set(state, { expires: payload.exp, result });
+    if (req.method === 'POST') res.json({ url });
+    else res.redirect(url);
   };
 
+  app.post('/api/auth/:provider/start', (req, res) => {
+    const { provider } = req.params;
+    if (!req.is('application/json') || !((provider === 'google' && googleEnabled) || (provider === 'line' && lineEnabled))) {
+      res.status(400).json({ error: 'OAUTH_UNAVAILABLE' });
+      return;
+    }
+    beginOAuth(req, res, provider);
+  });
+
   const finishOAuth = async (req: Request, res: Response, provider: 'google' | 'line') => {
+    if (provider === 'google' ? !googleEnabled : !lineEnabled) {
+      res.status(404).end();
+      return;
+    }
     const saved = verify<OAuthState>(parseCookies(req)[OAUTH_COOKIE]);
     setCookie(req, res, OAUTH_COOKIE, '', 0);
     const ret = saved?.ret || '/';
@@ -1017,6 +1120,8 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       fail('state');
       return;
     }
+    const pending = pendingResults.get(saved.state);
+    pendingResults.delete(saved.state);
     const code = String(req.query.code || '');
     if (!code) {
       fail('denied');
@@ -1042,7 +1147,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
           }),
         });
         const tok = (await tokenRes.json()) as { access_token?: string };
-        if (!tok.access_token) throw new Error('google_token');
+        if (!tokenRes.ok || !tok.access_token) throw new Error('google_token');
         const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
           headers: { Authorization: `Bearer ${tok.access_token}` },
         });
@@ -1053,7 +1158,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
           name?: string;
           picture?: string;
         };
-        if (!info.sub) throw new Error('google_profile');
+        if (!infoRes.ok || !info.sub || info.email_verified !== true || !sanitizeEmail(info.email)) throw new Error('google_profile');
         externalId = info.sub;
         email = info.email && info.email_verified ? sanitizeEmail(info.email) : null;
         name = info.name || '';
@@ -1093,9 +1198,24 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
 
       const store = readStore();
       const idKey = provider === 'google' ? 'googleId' : 'lineId';
-      let user =
-        store.users.find((u) => u[idKey] === externalId) ||
-        (email ? store.users.find((u) => u.email === email) : undefined);
+      let user = store.users.find((u) => u[idKey] === externalId);
+      if (saved.linkUser) {
+        const account = store.users.find(u => u.id === saved.linkUser);
+        if (provider !== 'google' || currentUserId(req) !== saved.linkUser || !account ||
+            !email || account.email !== email || user || account.googleId) {
+          fail('link');
+          return;
+        }
+        account.googleId = externalId;
+        writeStore(store);
+        res.redirect(ret + (ret.includes('?') ? '&' : '?') + 'auth=linked');
+        return;
+      }
+      // Never link an existing password account by email alone.
+      if (!user && email && store.users.some((u) => u.email === email)) {
+        fail('existing');
+        return;
+      }
       if (user) {
         user[idKey] = externalId;
         if (!user.avatarUrl && avatar) user.avatarUrl = avatar;
@@ -1121,8 +1241,15 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
           saved.chart
         );
       }
+      const stored = saved.save && pending && pending.expires > Date.now() &&
+        recordChart({ store, user }, pending.result);
       writeStore(store);
       startSession(req, res, user.id);
+      if (saved.save) {
+        const prefix = ret.match(/^\/(zh-TW|zh-CN|ja)(?:\/|$|\?)/)?.[1];
+        res.redirect((prefix ? '/' + prefix : '') + '/me?auth=' + (stored ? 'saved' : 'unsaved'));
+        return;
+      }
       res.redirect(`${ret}${ret.includes('?') ? '&' : '?'}auth=ok`);
     } catch (err) {
       console.error(`[member] ${provider} oauth failed`, err instanceof Error ? err.message : err);

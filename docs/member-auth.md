@@ -1,0 +1,27 @@
+# 會員註冊與命盤保存
+
+部署對象是執行 server.ts 的 Node 服務。純靜態預覽沒有會員資料庫或寄信能力。
+
+## 部署前設定
+
+在主機的秘密管理或 Docker Compose 載入的 .env 設定下列項目。不要把實際金鑰寫進前端、Git 或日誌。
+
+| 變數 | 用途 |
+| --- | --- |
+| APP_URL | 正式站使用 https://www.shimaolab.com，測試站使用自己的來源網址 |
+| SESSION_SECRET | 每個環境獨立產生的隨機長密鑰，重啟時保持一致 |
+| GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET | Google OAuth 網頁應用程式憑證 |
+| RESEND_API_KEY、MEMBER_EMAIL_FROM | Resend 寄信金鑰與已驗證網域的寄件地址 |
+
+在 Google OAuth 用戶端登記完整回呼網址 `https://www.shimaolab.com/api/auth/google/callback`。測試站需另行登記相應網址。請統一入口網域，讓回呼與開始登入使用同一主機。參閱 [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) 和 [Resend 寄信 API](https://resend.com/docs/api-reference/emails/send-email)。
+
+重建前後端後檢查 `GET /api/auth/providers`。google 和 emailRegistration 分別表示對應變數已提供。仍須以測試帳號確認真實授權和投遞。未設定郵件服務時新信箱註冊會關閉，現有密碼登入保留。未設定 Google 時隱藏入口。既有信箱帳號先以原方式登入，再於會員中心綁定相同已驗證信箱的 Google 帳號。
+
+## 資料與驗收
+
+- 驗證碼六位、十分鐘有效、每分鐘限重寄一次，五次錯誤後失效。重寄會取代舊碼。
+- 先排盤，勾選保存，註冊後檢查會員中心。一般紀錄按會員去重，最多 30 筆，七天到期。合盤需取得對方同意。保存的是出生輸入及摘要，重新開啟時計算排盤，並非固定版報告或付費權限。
+- 從「存入檔案庫」進入並確認，可另存長期個人命盤資料。刪除七天紀錄與刪除檔案庫資料是兩項獨立操作。
+- 以不同帳號核對資料隔離，再測試取消授權、重寄、重複排盤和刪除。正式資料存放在 data/members-store.json，請限制存取、持久化並管理備份。
+- 目前採單一 Node 程序。待驗證資料及 OAuth 暫存命盤僅存記憶體，重啟需重新操作。擴展至多執行個體前應改用共用的限流、一次性驗證儲存與交易式會員資料庫。
+- npm test 使用隔離目錄和模擬外部服務。測試用的 tests/member-providers.mjs 僅供測試程序載入。

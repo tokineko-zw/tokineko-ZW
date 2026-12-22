@@ -20,7 +20,7 @@ import type { SiteSettings } from '../lib/cmsTypes';
 import type { BirthInput, RelationType } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
 import {
-  authErrorMessage,
+  authErrorMessage, startMemberOAuth,
   pick,
   type AuthProviders,
   type MemberProfile,
@@ -110,6 +110,7 @@ export function MemberCenterView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [linkError, setLinkError] = useState('');
   const [payoutMethod, setPayoutMethod] = useState<string>(user?.payoutMethod || 'line');
   const [payoutAccount, setPayoutAccount] = useState<string>(user?.payoutAccount || '');
   const [savingPayout, setSavingPayout] = useState(false);
@@ -265,6 +266,18 @@ export function MemberCenterView({
               {pick(lang, { cn: '专属推广邀请码', tw: '專屬推廣邀請碼', ja: '招待コード' })}：
               <span className="font-mono font-semibold text-[#B25749]">{referral.code}</span>
             </div>
+            {providers.google && user.email && (
+              user.googleLinked
+                ? <p className="text-xs text-[#235E50]">{pick(lang,{tw:'Google 已綁定', cn:'Google 已绑定', ja:'Google 連携済み'})}</p>
+                : <button type="button" className="text-xs text-[#51416E] underline underline-offset-4 py-2"
+                    onClick={async () => {
+                      try { await startMemberOAuth('google', undefined, true); }
+                      catch { setLinkError(authErrorMessage('NETWORK', lang)); }
+                    }}>
+                    {pick(lang,{tw:'綁定相同信箱的 Google 帳號', cn:'绑定相同邮箱的 Google 账号', ja:'同じメールの Google アカウントを連携'})}
+                  </button>
+            )}
+            {linkError && <p role="alert" className="text-xs text-[#9A3327]">{linkError}</p>}
           </div>
         </div>
 

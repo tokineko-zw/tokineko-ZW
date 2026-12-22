@@ -4,7 +4,7 @@ import type { Lang } from '../lib/i18n';
 import {
   authErrorMessage,
   getStoredRef,
-  oauthStartUrl,
+  startMemberOAuth, requestRegistrationCode, type ChartResultDraft,
   pick,
   type AuthProviders,
   type MemberProfile,
@@ -19,9 +19,10 @@ interface MemberAuthModalProps {
   lang: Lang;
   providers: AuthProviders;
   onClose: () => void;
-  onLogin: (email: string, password: string) => Promise<MemberProfile>;
-  onRegister: (email: string, password: string, displayName: string) => Promise<MemberProfile>;
-  onAuthenticated?: (user: MemberProfile) => void;
+  result?: ChartResultDraft;
+  onLogin: (email: string, password: string, result?: ChartResultDraft) => Promise<MemberProfile>;
+  onRegister: (email: string, password: string, displayName: string, code: string, result?: ChartResultDraft) => Promise<MemberProfile>;
+  onAuthenticated?: (user: MemberProfile, saved: boolean) => void;
 }
 
 export function MemberAuthModal({
@@ -33,6 +34,7 @@ export function MemberAuthModal({
   onClose,
   onLogin,
   onRegister,
+  result,
   onAuthenticated,
 }: MemberAuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -42,12 +44,44 @@ export function MemberAuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const [save, setSave] = useState(Boolean(result?.vault));
+  const selected = save ? result : undefined;
+  const [code, setCode] = useState('');
+  const [sending, setSending] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (!seconds) return;
+    const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [seconds]);
+  const send = async () => {
+    setError('');
+    setSending(true);
+    try {
+      await requestRegistrationCode(email.trim(), lang);
+      setSeconds(60);
+      setSent(true);
+      setCode('');
+    } catch (e) {
+      setError(authErrorMessage(e instanceof Error ? e.message : '', lang));
+    } finally {
+      setSending(false);
+    }
+  };
+  const oauth = async (provider: 'google' | 'line') => {
+    setSubmitting(true);
+    try {
+      await startMemberOAuth(provider, selected);
+    } catch (e) {
+      setSubmitting(false);
+      setError(authErrorMessage(e instanceof Error ? e.message : '', lang));
+    }
+  };
   const storedRef = open ? getStoredRef() : '';
 
   useEffect(() => {
     if (!open) return;
-    setMode(initialMode);
-    setError('');
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -80,15 +114,15 @@ export function MemberAuthModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || sending || (mode === 'register' && !providers.emailRegistration)) return;
     setError('');
     setSubmitting(true);
     try {
       const user =
         mode === 'register'
-          ? await onRegister(email.trim(), password, displayName.trim())
-          : await onLogin(email.trim(), password);
-      onAuthenticated?.(user);
+          ? await onRegister(email.trim(), password, displayName.trim(), code, selected)
+          : await onLogin(email.trim(), password, selected);
+      onAuthenticated?.(user, Boolean(selected));
       onClose();
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
@@ -97,9 +131,6 @@ export function MemberAuthModal({
       setSubmitting(false);
     }
   };
-
-  const returnPath =
-    typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/';
 
   return (
     <div
@@ -148,7 +179,7 @@ export function MemberAuthModal({
           )}
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#EFEAE0] border border-[#E2DACD] text-xs font-medium">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#ECE9F2] border border-[#DBD5E6] text-xs font-medium">
             <button
               type="button"
               onClick={() => {
@@ -175,30 +206,41 @@ export function MemberAuthModal({
             </button>
           </div>
 
+          {result && (mode === 'login' || providers.emailRegistration || providers.google || providers.line) && (
+            <label className="flex gap-2 items-start bg-[#EEEAF5] rounded-xl p-3 text-xs leading-relaxed text-[#46385F]">
+              <input type="checkbox" className="mt-0.5 accent-[#51416E]" checked={save} onChange={e => setSave(e.target.checked)} />
+              {result.vault
+                ? pick(lang, { tw: '將本次出生資料長期存入命盤檔案庫，並保留七天紀錄', cn: '将本次出生资料长期存入命盘档案库，并保留七天记录', ja: '出生情報を命盤庫に保存し、履歴にも7日間残す' })
+                : result.kind === 'compat'
+                  ? pick(lang, { tw: '已取得對方同意，將雙方出生資料及合盤摘要保存七天', cn: '已取得对方同意，将双方出生资料及合盘摘要保存七天', ja: '相手の同意を得て、二人の出生情報と相性の概要を7日間保存する' })
+                  : pick(lang, { tw: '將本次出生資料及命盤摘要保存七天', cn: '将本次出生资料及命盘摘要保存七天', ja: '出生情報と命盤の概要を7日間保存する' })}
+            </label>
+          )}
+
           {/* Optional Social OAuth Buttons (LINE & Google) */}
           {(providers.line || providers.google) && (
             <div className="space-y-2">
               {providers.line && (
-                <a
-                  href={oauthStartUrl('line', returnPath)}
+                <button type="button" disabled={submitting}
+                  onClick={() => void oauth('line')}
                   className="w-full h-10 px-4 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   <span className="font-bold tracking-wide">LINE</span>
                   <span>
                     {pick(lang, { cn: '使用 LINE 一键继续', tw: '使用 LINE 一鍵繼續', ja: 'LINEアカウントで続行' })}
                   </span>
-                </a>
+                </button>
               )}
               {providers.google && (
-                <a
-                  href={oauthStartUrl('google', returnPath)}
+                <button type="button" disabled={submitting}
+                  onClick={() => void oauth('google')}
                   className="w-full h-10 px-4 rounded-xl bg-[#FCFBF8] hover:bg-[#F6F3EC] border border-[#DFD9CE] text-[#1E1D1B] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   <span className="font-serif font-bold text-[#B25749]">G</span>
                   <span>
                     {pick(lang, { cn: '使用 Google 账号继续', tw: '使用 Google 帳號繼續', ja: 'Googleアカウントで続行' })}
                   </span>
-                </a>
+                </button>
               )}
               <div className="flex items-center gap-2 text-[11px] text-[#9A9389] pt-1">
                 <span className="flex-1 h-px bg-[#E8E2D7]" />
@@ -209,10 +251,15 @@ export function MemberAuthModal({
           )}
 
           {/* Email Form */}
-          <form onSubmit={handleSubmit} className="space-y-3">
+          {mode === 'register' && !providers.emailRegistration ? (
+            <div role="status" className="text-xs text-[#51416E] leading-relaxed">
+              {pick(lang,{tw:'電子郵件註冊暫未開放，已有帳號可直接登入。',cn:'邮箱注册暂未开放，已有账号可直接登录。',ja:'メール登録は現在停止中です。既存のアカウントでログインできます。'})}
+              {error && <p role="alert">{error}</p>}
+            </div>
+          ) : <form onSubmit={handleSubmit} className="space-y-3">
             {mode === 'register' && (
               <div className="space-y-1">
-                <label className="text-[11px] text-[#6A655D] block">
+                <label className="text-xs text-[#51416E] block">
                   {pick(lang, { cn: '您的称呼 / 昵称（合盘邀请时展示）', tw: '您的稱呼／暱稱（合盤邀請時展示）', ja: 'ニックネーム（相性招待時に表示）' })}
                 </label>
                 <div className="relative">
@@ -230,31 +277,47 @@ export function MemberAuthModal({
             )}
 
             <div className="space-y-1">
-              <label className="text-[11px] text-[#6A655D] block">
+              <label htmlFor="member-email" className="text-xs text-[#51416E] block">
                 {pick(lang, { cn: '电子邮箱', tw: '電子郵件', ja: 'メールアドレス' })}
               </label>
               <div className="relative">
                 <Mail className="w-3.5 h-3.5 text-[#8C7A62] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="email"
+                  id="member-email" type="email"
                   required
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={sending} onChange={(e) => { setEmail(e.target.value); setSent(false); setCode(''); }}
                   placeholder="you@example.com"
                   className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
                 />
               </div>
             </div>
 
+            {mode === 'register' && (
+              <div className="space-y-1">
+                <label htmlFor="member-code" className="text-xs text-[#51416E]">{pick(lang, {tw:'電子郵件驗證碼', cn:'邮箱验证码', ja:'メール確認コード'})}</label>
+                <div className="flex gap-2">
+                  <input id="member-code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" placeholder="000000"
+                    value={code} onChange={e => setCode(e.target.value.normalize('NFKC').replace(/\D/g,'').slice(0,6))}
+                    className="min-w-0 flex-1 h-10 px-3 rounded-xl border border-[#CFC7DD] text-sm tracking-widest" />
+                  <button type="button" disabled={sending || submitting || !!seconds || !email.trim()} onClick={send}
+                    className="rounded-xl bg-[#51416E] px-3 text-white text-xs disabled:opacity-60">
+                    {sending ? '…' : seconds ? seconds + ' s' : pick(lang, {tw:'寄送驗證碼', cn:'发送验证码', ja:'コードを送信'})}
+                  </button>
+                </div>
+                {sent && <p role="status" className="text-xs text-[#51416E]">{pick(lang, {tw:'已寄出，10 分鐘內有效。請一併檢查垃圾郵件。', cn:'已发送，10 分钟内有效。请同时检查垃圾邮件。', ja:'送信しました。有効期限は10分です。迷惑メールもご確認ください。'})}</p>}
+              </div>
+            )}
+
             <div className="space-y-1">
-              <label className="text-[11px] text-[#6A655D] block">
+              <label htmlFor="member-password" className="text-xs text-[#51416E] block">
                 {pick(lang, { cn: '密码（至少 8 位）', tw: '密碼（至少 8 位）', ja: 'パスワード（8文字以上）' })}
               </label>
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-[#8C7A62] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="password"
+                  id="member-password" type="password" maxLength={128}
                   required
                   minLength={8}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
@@ -267,15 +330,15 @@ export function MemberAuthModal({
             </div>
 
             {error && (
-              <div className="rounded-xl bg-[#FDECE9] border border-[#E5B8B0] px-3 py-2 text-xs text-[#9A3327]">
+              <div role="alert" className="rounded-xl bg-[#FDECE9] border border-[#E5B8B0] px-3 py-2 text-xs text-[#9A3327]">
                 {error}
               </div>
             )}
 
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full h-11 rounded-xl bg-[#B25749] hover:bg-[#9B483B] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              disabled={submitting || sending || !providers.email || (mode === 'register' && (!providers.emailRegistration || code.length !== 6))}
+              className="w-full h-11 rounded-xl bg-[#51416E] hover:bg-[#403359] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -288,7 +351,7 @@ export function MemberAuthModal({
                   : pick(lang, { cn: '登录会员', tw: '登入會員', ja: 'ログインする' })}
               </span>
             </button>
-          </form>
+          </form>}
 
           {/* Member Perks Footer */}
           <div className="pt-2 border-t border-[#EDE8DF] grid grid-cols-1 gap-1.5 text-[11px] text-[#6A655D]">
