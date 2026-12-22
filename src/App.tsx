@@ -29,21 +29,19 @@ import {
 import { I18N, type Lang } from './lib/i18n';
 import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
-import { BirthInputFields } from './components/BirthInputForm';
-import { BaziChartSection } from './components/BaziChartSection';
-import { MasterPaywallCard } from './components/MasterPaywallCard';
-import { RarePatternMasterCard, type SsrRevealPayload } from './components/RarePatternMasterCard';
+import { BirthInputFields, RememberBirth, UnknownTimeNote } from './components/BirthInputForm';
+import type { SsrRevealPayload } from './components/RarePatternMasterCard';
 import { RarePatternSsrReveal } from './components/RarePatternSsrReveal';
 import { evaluateChartRarity } from './lib/rarePatterns';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
 import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhilosophySections';
 import { HomeSpiritGallery } from './components/HomeSpiritGallery';
-import { ChartPersonaCard } from './components/ChartPersonaCard';
 import { HomeFaqSection } from './components/HomeFaqSection';
 import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
 import {
   useMember,
+  clearLocalSelfInput,
   loadLocalSelfInput,
   saveLocalSelfInput,
   type SavedChartItem,
@@ -134,6 +132,18 @@ class RouteErrorBoundary extends React.Component<
   }
 }
 
+const BaziChartSection = lazyWithRetry(() =>
+  import('./components/BaziChartSection').then((m) => ({ default: m.BaziChartSection }))
+);
+const MasterPaywallCard = lazyWithRetry(() =>
+  import('./components/MasterPaywallCard').then((m) => ({ default: m.MasterPaywallCard }))
+);
+const ChartPersonaCard = lazyWithRetry(() =>
+  import('./components/ChartPersonaCard').then((m) => ({ default: m.ChartPersonaCard }))
+);
+const RarePatternMasterCard = lazyWithRetry(() =>
+  import('./components/RarePatternMasterCard').then((m) => ({ default: m.RarePatternMasterCard }))
+);
 const ZiweiPageView = lazyWithRetry(() =>
   import('./components/ZiweiPageView').then((m) => ({ default: m.ZiweiPageView }))
 );
@@ -804,9 +814,10 @@ export default function App() {
   useEffect(() => {
     setMasterUnlocked(false);
   }, [singleChart.solarDateText, singleChart.input.name, singleChart.input.gender]);
+  const needsCompat = activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep');
   const compatResult = useMemo(
-    () => computeCompatibility(compatA, compatB, relationType, lang),
-    [compatA, compatB, relationType, lang]
+    () => needsCompat ? computeCompatibility(compatA, compatB, relationType, lang) : null,
+    [needsCompat, compatA, compatB, relationType, lang]
   );
 
   const handleOpenConcierge = (prompt?: string) => {
@@ -815,6 +826,7 @@ export default function App() {
   };
 
   const persistSingleChartToHistory = (targetInput: BirthInput) => {
+    if (!member.user) return void member.reportChartDone();
     try {
       const ch = computeDualChart(targetInput, lang);
       const persona = resolveChartPersona(ch, lang);
@@ -833,6 +845,7 @@ export default function App() {
   };
 
   const persistCompatChartToHistory = (a: BirthInput, b: BirthInput, rel: RelationType) => {
+    if (!member.user) return void member.reportChartDone();
     try {
       const res = computeCompatibility(a, b, rel, lang);
       const labelA = a.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方');
@@ -953,10 +966,6 @@ export default function App() {
     setSingleInput(nextInput);
     setSingleDraft(nextInput);
     setCompatA(nextInput);
-    if (profile.isSelf) {
-      saveLocalSelfInput(nextInput);
-      setLocalSelfInput(nextInput);
-    }
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     persistSingleChartToHistory(nextInput);
@@ -992,8 +1001,10 @@ export default function App() {
     e.preventDefault();
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
-    saveLocalSelfInput(singleDraft);
-    setLocalSelfInput(singleDraft);
+    if (new FormData(e.currentTarget as HTMLFormElement).has('rememberBirth')) {
+      saveLocalSelfInput(singleDraft);
+      setLocalSelfInput(loadLocalSelfInput());
+    }
     setShareOverrideUrl(undefined);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
@@ -1301,6 +1312,7 @@ export default function App() {
                   t={t}
                   idPrefix="home-intake"
                 />
+                <RememberBirth lang={lang} />
 
                 <div className="pt-4 border-t border-[#DFD4BE] space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
@@ -1345,10 +1357,10 @@ export default function App() {
                       <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
                       <span>
                         {lang === 'ja-JP'
-                          ? '性別・生年月日・出生地は必須（お名前は任意）· ブラウザ内で即時演算し保存しません'
+                          ? '性別・生年月日・出生地は必須（お名前は任意）· ブラウザで計算し、ログイン中は履歴を7日間保存します'
                           : lang === 'zh-TW'
-                            ? '性別、出生日期與城市必填（姓名選填）· 純本地演算不儲存生辰'
-                            : '性别、出生日期与城市必填（姓名选填）· 纯本地演算不储存生辰'}
+                            ? '性別、出生日期與城市必填（姓名選填）· 本機計算，登入後保留 7 天紀錄'
+                            : '性别、出生日期与城市必填（姓名选填）· 本地计算，登录后保留 7 天记录'}
                       </span>
                     </span>
                     <button
@@ -1507,6 +1519,7 @@ export default function App() {
                   t={t}
                   idPrefix="single-edit"
                 />
+                <RememberBirth lang={lang} />
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
@@ -1518,6 +1531,9 @@ export default function App() {
               </form>
             )}
 
+            {singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
+            <RouteErrorBoundary resetKey={singleChart.solarDateText}>
+            <Suspense fallback={<RouteLoadingFallback />}>
             {/* Full-Width Wenzhen-Grade BaZi Pro Fine Chart + Cross-Link to Standalone Ziwei Page + Rare Pattern Ranking */}
             <div className="space-y-6">
               <BaziChartSection chart={singleChart} t={t} lang={lang} />
@@ -1712,6 +1728,9 @@ export default function App() {
               onOpenShare={(spiritId) => openSharePoster(spiritId)}
             />
 
+            </Suspense>
+            </RouteErrorBoundary>
+
             {/* Quiet Post-Reading Social Portal Link (moved from top of intake so visitors experience the chart first) */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] px-4 py-3 text-xs text-[#6A655D]">
               <span>
@@ -1775,7 +1794,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'compatibility' && (
+        {activeTab === 'compatibility' && compatResult && (
           <CompatibilityView
             inputA={compatA}
             inputB={compatB}
@@ -1825,6 +1844,7 @@ export default function App() {
             onOpenCompatInvite={openCompatInviteModal}
             onRestoreChart={handleRestoreSavedChart}
             onDeleteChart={member.deleteChartHistory}
+            onRevokeInvite={member.revokeInvite}
             onSavePayout={member.savePayout}
             onSaveProfile={member.saveProfile}
             onUpdateProfile={member.updateProfile}
@@ -2113,11 +2133,11 @@ export default function App() {
 
           <div className="pt-2 border-t border-[#A78BFA]/20 text-[11px] text-[#B8ACD8] leading-relaxed">
             {lang === 'ja-JP'
-              ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザ内で即時演算し保存しません。医療・心理・法律・投資の助言を構成するものではありません。'
+              ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザで計算し、ログイン中は履歴を7日間保存します。医療・心理・法律・投資の助言を構成するものではありません。'
               : lang === 'zh-CN'
-                ? '本网站内容属东方传统历法文化科普与自我探索参考，所有免费排盘均为纯本地实时演算、不储存个人生辰资料，请理性看待，不构成医疗、心理咨询、法律或投资建议。'
+                ? '本网站内容属东方传统历法文化科普与自我探索参考，排盘在浏览器中完成，登录后保留 7 天记录，请理性看待，不构成医疗、心理咨询、法律或投资建议。'
                 : siteSettings?.disclaimerText?.trim() ||
-                  '本網站內容屬東方傳統曆法文化科普與自我探索參考，所有免費排盤均為純本地即時演算、不儲存個人生辰資料，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
+                  '本網站內容屬東方傳統曆法文化科普與自我探索參考，排盤在瀏覽器中完成，登入後保留 7 天紀錄，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
           </div>
         </div>
       </footer>
@@ -2173,6 +2193,7 @@ export default function App() {
       {/* Post-Chart Compatibility Friend Invite Modal */}
       <CompatInviteModal
         open={compatInviteModalOpen}
+        onCreated={() => void member.refresh()}
         onClose={() => setCompatInviteModalOpen(false)}
         chart={singleChart}
         lang={lang}
@@ -2187,7 +2208,7 @@ export default function App() {
 
       {/* Chart-Attached Consultation Booking Modal */}
       {bookingModalOpen && (() => {
-        const isCompatBooking = bookingService === 'compat_deep' || activeTab === 'compatibility';
+        const isCompatBooking = compatResult !== null;
         const attachedChart = isCompatBooking
           ? compatResult.chartA
           : hasGeneratedChart
@@ -2197,8 +2218,8 @@ export default function App() {
         if (isCompatBooking) {
           const nameA = compatResult.chartA.input.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方(A)');
           const nameB = compatResult.chartB.input.name?.trim() || (lang === 'ja-JP' ? 'お相手(B)' : '乙方(B)');
-          const pillarsA = compatResult.chartA.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ');
-          const pillarsB = compatResult.chartB.bazi.pillars.map((p) => `${p.gan}${p.zhi}`).join(' ');
+          const pillarsA = compatResult.chartA.bazi.pillars.slice(0, compatResult.chartA.input.unknownTime ? 3 : 4).map((p) => `${p.gan}${p.zhi}`).join(' ');
+          const pillarsB = compatResult.chartB.bazi.pillars.slice(0, compatResult.chartB.input.unknownTime ? 3 : 4).map((p) => `${p.gan}${p.zhi}`).join(' ');
           const relLabel = t.form.relations[relationType];
           const dualSummary =
             lang === 'ja-JP'
@@ -2324,18 +2345,27 @@ export default function App() {
               <div className="space-y-1">
                 <div className="font-serif font-semibold text-[#1E1D1B]">
                   {lang === 'ja-JP'
-                    ? '1. 個人生辰データはサーバーに保存しません'
+                    ? '1. 出生情報の保存と削除'
                     : lang === 'zh-TW'
-                      ? '一、排盤純本地即時演算，不儲存生辰資料'
-                      : '一、排盘纯本地实时演算，不储存个人生辰资料'}
+                      ? '一、生辰資料的儲存與刪除'
+                      : '一、生辰资料的保存与删除'}
                 </div>
                 <p>
                   {lang === 'ja-JP'
-                    ? '未ログイン時の個人命盤・相性合盤・毎日のおみくじはブラウザ内で即時演算し保存しません。任意で会員登録された場合のみ、再閲覧のために直近7日間の排盤履歴を会員専用エリアに一時保存し、7日経過後に自動削除します（手動削除もいつでも可能）。'
+                    ? '計算はブラウザで行います。端末への保存を選ぶと、次回も毎日の運勢に利用できます。ログイン中の履歴はサーバーに7日間保存します。保存したプロフィールと招待データは別に保持され、招待リンクを知る人は出生情報を取得できます。'
                     : lang === 'zh-TW'
-                      ? '未登入狀態下，本站在個人排盤、雙人合盤與每日靈籤中所輸入的出生資料皆於瀏覽器本地端即時演算；若您主動註冊並登入會員，系統僅於您的專屬會員中心保留最近 7 天排盤紀錄以便回看，滿 7 天自動清除，亦可隨時手動刪除。'
-                      : '未登录状态下，本站在个人排盘、双人合盘与每日灵签中所输入的出生资料均在浏览器本地实时演算；若您主动注册并登录会员，系统仅于您的专属会员中心保留最近 7 天排盘记录以便回看，满 7 天自动清除，亦可随时手动删除。'}
+                      ? '排盤在瀏覽器中完成。勾選記住資料後，此裝置會保留本次輸入供每日運勢使用。登入後，伺服器保留 7 天排盤紀錄，可在會員中心刪除。手動儲存的檔案與合盤邀請另行保留，持有邀請連結者可取得生辰資料。'
+                      : '排盘在浏览器中完成。勾选记住资料后，此设备会保留本次输入供每日运势使用。登录后，服务器保留 7 天排盘记录，可在会员中心删除。手动保存的档案与合盘邀请另行保留，持有邀请链接者可获取生辰资料。'}
                 </p>
+                {localSelfInput && (
+                  <button type="button" className="underline" onClick={() => {
+                    clearLocalSelfInput();
+                    setLocalSelfInput(null);
+                  }}>
+                    {lang === 'ja-JP' ? 'この端末に保存した出生情報を削除'
+                      : lang === 'zh-TW' ? '清除此裝置記住的生辰資料' : '清除此设备记住的生辰资料'}
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1">

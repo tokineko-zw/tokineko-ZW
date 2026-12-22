@@ -109,7 +109,7 @@ export function MemberAuthModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_28px_70px_-20px_rgba(30,29,27,0.45)] overflow-hidden"
+        className="w-full max-w-md rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_28px_70px_-20px_rgba(30,29,27,0.45)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

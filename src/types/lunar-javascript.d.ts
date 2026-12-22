@@ -117,3 +117,12 @@ declare module 'lunar-javascript' {
     fromYmdHms(year: number, month: number, day: number, hour: number, minute: number, second: number): LunarInstance;
   };
 }
+
+declare module 'lunar-javascript' {
+  export const LunarYear: {
+    fromYear(year: number): { getLeapMonth(): number };
+  };
+  export const LunarMonth: {
+    fromYm(year: number, month: number): { getDayCount(): number } | null;
+  };
+}

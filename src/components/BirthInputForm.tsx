@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, Keyboard, MapPin, SlidersHorizontal } from 'lucide-react';
+import { FIRST_YEAR, LAST_YEAR, getMaxDays, leapMonthOf, parseQuickBirth } from '../lib/birthDate';
 import type { BirthInput, LateZiRule, LeapMonthRule, ZiweiSchool } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
 import { isChinaHistoricalDst, REGIONS, resolveCityLocally, type CityOption } from '../lib/locations';
@@ -32,7 +33,7 @@ const LUNAR_DAYS = [
   '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十',
 ];
 
-const YEARS = Array.from({ length: 2035 - 1920 + 1 }, (_, i) => 1920 + i);
+const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 
@@ -52,11 +53,6 @@ function getShichenLabel(hour: number, lang: Lang): string {
   if (hour === 23) return isCN ? '晚子时' : isJP ? '晩子' : '晚子時';
   const idx = Math.floor((hour + 1) / 2) % 12;
   return `${BRANCHES[idx]}${unit}`;
-}
-
-function getMaxDays(year: number, month: number, calendar: 'solar' | 'lunar'): number {
-  if (calendar === 'lunar') return 30;
-  return new Date(year, month, 0).getDate();
 }
 
 function parseDateParts(dateStr: string): { year: number; month: number; day: number } {
@@ -80,7 +76,12 @@ function formatLonShort(lon: number): string {
 export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }: BirthFieldsProps) {
   const activeRegion = REGIONS.find((r) => r.id === value.regionId) || REGIONS[0];
   const { year, month, day } = parseDateParts(value.date);
-  const maxDays = getMaxDays(year, month, value.calendar);
+  const leapMonth = useMemo(() => value.calendar === 'lunar' ? leapMonthOf(year) : 0, [year, value.calendar]);
+  const isLeap = Boolean(value.isLeapMonth && month === leapMonth);
+  const maxDays = useMemo(() => getMaxDays(year, month, value.calendar, isLeap), [year, month, value.calendar, isLeap]);
+  const leapLabel = lang === 'zh-CN' ? '闰' : '閏';
+  const monthOptions = Array.from({ length: 12 }, (_, idx) => idx + 1);
+  if (leapMonth) monthOptions.splice(leapMonth, 0, -leapMonth);
   const safeDay = Math.min(day, maxDays);
 
   const [showQuickInput, setShowQuickInput] = useState(false);
@@ -130,11 +131,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
     onChange({ ...value, [key]: val });
   };
 
-  const updateDatePart = (nextYear: number, nextMonth: number, nextDay: number, nextCal = value.calendar) => {
-    const clampedDay = Math.min(nextDay, getMaxDays(nextYear, nextMonth, nextCal));
+  const updateDatePart = (nextYear: number, nextMonth: number, nextDay: number, nextCal = value.calendar, leap = isLeap) => {
+    const isLeapMonth = leap && nextCal === 'lunar' && leapMonthOf(nextYear) === nextMonth;
+    const clampedDay = Math.min(nextDay, getMaxDays(nextYear, nextMonth, nextCal, isLeapMonth));
     onChange({
       ...value,
       calendar: nextCal,
+      isLeapMonth,
       date: formatDateParts(nextYear, nextMonth, clampedDay),
     });
   };
@@ -143,50 +146,19 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
     const raw = quickText.trim();
     if (!raw) return;
 
-    // Support 199508161430 / 1995081614 / 19950816 or 1995-8-16 14:30 / 1995/08/16 14:30
-    const compact = raw.replace(/\s+/g, '');
-    let y = 0;
-    let mo = 0;
-    let d = 0;
-    let h = value.hour;
-    let mi = value.minute;
-
-    const digitsOnly = /^\d{8,12}$/.test(compact);
-    if (digitsOnly) {
-      y = Number(compact.slice(0, 4));
-      mo = Number(compact.slice(4, 6));
-      d = Number(compact.slice(6, 8));
-      if (compact.length >= 10) h = Number(compact.slice(8, 10));
-      if (compact.length >= 12) mi = Number(compact.slice(10, 12));
-    } else {
-      const m = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[\sT]+(\d{1,2})(?:[:：时時](\d{1,2}))?)?/.exec(raw);
-      if (m) {
-        y = Number(m[1]);
-        mo = Number(m[2]);
-        d = Number(m[3]);
-        if (m[4] !== undefined) h = Number(m[4]);
-        if (m[5] !== undefined) mi = Number(m[5]);
-      }
-    }
-
-    if (y < 1920 || y > 2035 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59) {
+    const parsed = parseQuickBirth(raw, value.calendar);
+    if (!parsed) {
       setQuickError(
         lang === 'ja-JP'
-          ? '例：199508161430 または 1995-08-16 14:30 の形式で入力してください'
+          ? '日付または時刻が無効です。例：199508161430 または 1995-08-16 14:30 の形式で入力してください'
           : lang === 'zh-TW'
-            ? '格式範例：199508161430 或 1995-08-16 14:30'
-            : '格式示例：199508161430 或 1995-08-16 14:30'
+            ? '日期或時間無效，範例：199508161430 或 1995-08-16 14:30'
+            : '日期或时间无效，示例：199508161430 或 1995-08-16 14:30'
       );
       return;
     }
 
-    const clampedDay = Math.min(d, getMaxDays(y, mo, value.calendar));
-    onChange({
-      ...value,
-      date: formatDateParts(y, mo, clampedDay),
-      hour: h,
-      minute: mi,
-    });
+    onChange({ ...value, ...parsed });
     setQuickError('');
     setQuickText('');
     setShowQuickInput(false);
@@ -364,6 +336,13 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </button>
         </div>
 
+        {showQuickInput && value.calendar === 'lunar' && (
+          <p className="text-xs text-[#635682]">
+            {lang === 'ja-JP' ? '閏月はクイック入力後に月の一覧から選んでください。'
+              : lang === 'zh-TW' ? '快速輸入預設為平月，閏月請從下方月份選單選擇。'
+              : '快速输入默认为平月，闰月请从下方月份菜单选择。'}
+          </p>
+        )}
         {showQuickInput && (
           <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-2.5 space-y-1.5">
             <div className="flex items-center gap-2">
@@ -381,7 +360,9 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                   }
                 }}
                 placeholder={labels.quickPlaceholder}
-                className="flex-1 h-9 px-3 rounded-lg bg-white border border-[#DFD4BE] text-xs font-mono text-[#1A0F33] placeholder:text-[#635682] focus:outline-none focus:border-[#3B1973]"
+                aria-label={labels.quickBtn}
+                aria-invalid={Boolean(quickError)}
+                className="min-w-0 flex-1 h-9 px-3 rounded-lg bg-white border border-[#DFD4BE] text-xs font-mono text-[#1A0F33] placeholder:text-[#635682] focus:outline-none focus:border-[#3B1973]"
               />
               <button
                 type="button"
@@ -391,7 +372,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 {labels.quickApply}
               </button>
             </div>
-            {quickError && <div className="text-[11px] text-[#D9483B] font-medium">{quickError}</div>}
+            {quickError && <div role="alert" className="text-[11px] text-[#D9483B] font-medium">{quickError}</div>}
           </div>
         )}
 
@@ -415,15 +396,18 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <select
             id={`${idPrefix}-month`}
             aria-label="Month"
-            value={month}
-            onChange={(e) => updateDatePart(year, Number(e.target.value), safeDay)}
+            value={isLeap ? -month : month}
+            onChange={(e) => {
+              const selected = Number(e.target.value);
+              updateDatePart(year, Math.abs(selected), safeDay, value.calendar, selected < 0);
+            }}
             className={`${selectClass} font-mono tabular-nums`}
           >
-            {Array.from({ length: 12 }, (_, idx) => {
-              const m = idx + 1;
+            {monthOptions.map((m) => {
+              const idx = Math.abs(m) - 1;
               const label =
                 value.calendar === 'lunar'
-                  ? (lang === 'zh-TW' ? LUNAR_MONTHS_TW[idx] : LUNAR_MONTHS[idx])
+                  ? (m < 0 ? leapLabel : '') + (lang === 'zh-TW' ? LUNAR_MONTHS_TW[idx] : LUNAR_MONTHS[idx])
                   : `${String(m).padStart(2, '0')}${labels.monthUnit}`;
               return (
                 <option key={m} value={m}>
@@ -501,7 +485,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             <span>
               {year}年
               {value.calendar === 'lunar'
-                ? (lang === 'zh-TW' ? LUNAR_MONTHS_TW[month - 1] : LUNAR_MONTHS[month - 1])
+                ? (isLeap ? leapLabel : '') + (lang === 'zh-TW' ? LUNAR_MONTHS_TW[month - 1] : LUNAR_MONTHS[month - 1])
                 : `${String(month).padStart(2, '0')}月`}
               {value.calendar === 'lunar'
                 ? (LUNAR_DAYS[safeDay - 1] || `${safeDay}日`)
@@ -667,5 +651,26 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
         )}
       </div>
     </div>
+  );
+}
+
+export function RememberBirth({ lang }: { lang: Lang }) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-[#4A3E66]">
+      <input type="checkbox" name="rememberBirth" />
+      {lang === 'ja-JP' ? '毎日の運勢のために今回の入力をこの端末に保存する（共用端末ではオフ）'
+        : lang === 'zh-TW' ? '在此裝置記住本次資料，供每日運勢使用（共用裝置請勿勾選）'
+        : '在此设备记住本次资料，供每日运势使用（共用设备请勿勾选）'}
+    </label>
+  );
+}
+
+export function UnknownTimeNote({ lang }: { lang: Lang }) {
+  return (
+    <p role="note" className="rounded-lg bg-[#FFF5D6] px-4 py-3 text-sm text-[#664612]">
+      {lang === 'ja-JP' ? '出生時刻が不明なため、該当する方の時刻を正午と仮定しています。紫微斗数や相性など時刻に依存する結果は暫定です。'
+        : lang === 'zh-TW' ? '出生時辰未知者暫按中午 12 點計算。紫微宮位、合盤分數等依賴時辰的結果僅供參考。'
+        : '出生时辰未知者暂按中午 12 点计算。紫微宫位、合盘分数等依赖时辰的结果仅供参考。'}
+    </p>
   );
 }

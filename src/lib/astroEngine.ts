@@ -32,6 +32,7 @@ export interface BirthInput {
   gender: 'female' | 'male';
   calendar: 'solar' | 'lunar';
   date: string; // YYYY-MM-DD
+  isLeapMonth?: boolean;
   hour: number;
   minute: number;
   regionId: string;
@@ -492,7 +493,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const loc = resolveCityLocally(input.regionId, input.city);
   const baseSolar =
     input.calendar === 'lunar'
-      ? Lunar.fromYmdHms(rawY, rawM, rawD, rawH, rawMin, 0).getSolar()
+      ? Lunar.fromYmdHms(rawY, input.isLeapMonth ? -rawM : rawM, rawD, rawH, rawMin, 0).getSolar()
       : Solar.fromYmdHms(rawY, rawM, rawD, rawH, rawMin, 0);
 
   const trueSolar = calcTrueSolarTime(

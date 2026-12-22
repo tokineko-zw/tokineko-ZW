@@ -17,6 +17,7 @@ import {
   type ProfileRelationTag,
   type SavedProfileItem,
 } from '../lib/memberClient';
+import { birthDateLabel } from '../lib/birthDate';
 import { BirthInputFields } from './BirthInputForm';
 
 interface SavedProfilesVaultProps {
@@ -290,7 +291,7 @@ export function SavedProfilesVault({
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  A: {p.label} ({p.input.date})
+                  A: {p.label} ({birthDateLabel(p.input, lang)})
                 </option>
               ))}
             </select>
@@ -302,7 +303,7 @@ export function SavedProfilesVault({
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
-                  B: {p.label} ({p.input.date})
+                  B: {p.label} ({birthDateLabel(p.input, lang)})
                 </option>
               ))}
             </select>
@@ -377,7 +378,7 @@ export function SavedProfilesVault({
                   {pf.label}
                 </div>
                 <div className="text-[11px] font-mono text-[#6A655D] truncate">
-                  {pf.input.date}{' '}
+                  {birthDateLabel(pf.input, lang)}{' '}
                   {pf.input.unknownTime
                     ? pick(lang, { cn: '时辰未定', tw: '時辰未定', ja: '時刻未定' })
                     : `${String(pf.input.hour).padStart(2, '0')}:${String(pf.input.minute).padStart(2, '0')}`}

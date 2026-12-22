@@ -13,7 +13,7 @@ import type { BirthInput, FullChartResult, ZiweiPalaceData } from '../lib/astroE
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType } from '../lib/cmsTypes';
 import { lookupZiweiTerm, type ZiweiTermExplanation } from '../lib/ziweiGlossary';
-import { BirthInputFields } from './BirthInputForm';
+import { BirthInputFields, UnknownTimeNote, RememberBirth } from './BirthInputForm';
 import { mutagenColor, ZiweiGridSection, ZiweiTermModal } from './ZiweiGridSection';
 
 interface ZiweiPageViewProps {
@@ -69,7 +69,7 @@ export function ZiweiPageView({
             '真太陽時で補正した出生時刻に基づき、十二宮方盤・三方四正・四化飛星（禄・権・科・忌）と本命／大限／流年の三層を静かに展開します。',
           submitBtn: '紫微十二宮を展開する',
           sampleBtn: 'サンプル紫微命盤を見る →',
-          privacyNote: 'ブラウザ内で即時演算し、個人生辰データは一切保存しません · 伝統文化参考',
+          privacyNote: 'ブラウザで計算し、ログイン中は履歴を7日間保存します · 伝統文化参考',
           privacyLink: 'プライバシー・免責',
           backForm: '生年月日を再入力する',
           resultTitle: '紫微斗数・十二宮命盤',
@@ -96,7 +96,7 @@ export function ZiweiPageView({
               '依真太阳时精准定盘，呈现传统四乘四十二宫方盘、三方四正交互飞线、生年四化（禄权科忌）以及本命 / 大限 / 流年三层切换。',
             submitBtn: '展开紫微十二宫命盘',
             sampleBtn: '先看示例紫微命盘 →',
-            privacyNote: '纯本地实时演算，不储存您的个人生辰资料 · 仅供参考与自我探索',
+            privacyNote: '浏览器内计算，登录后保留 7 天记录 · 仅供参考与自我探索',
             privacyLink: '隐私与理性声明',
             backForm: '重新输入生辰',
             resultTitle: '紫微斗数 · 十二宫互动命盘',
@@ -122,7 +122,7 @@ export function ZiweiPageView({
               '依真太陽時精準定盤，呈現傳統四乘四十二宮方盤、三方四正互動飛線、生年四化（祿權科忌）以及本命／大限／流年三層切換。',
             submitBtn: '展開紫微十二宮命盤',
             sampleBtn: '先看範例紫微命盤 →',
-            privacyNote: '純本地即時演算，不儲存您的個人生辰資料 · 僅供傳統文化參考',
+            privacyNote: '瀏覽器內計算，登入後保留 7 天紀錄 · 僅供傳統文化參考',
             privacyLink: '隱私與理性聲明',
             backForm: '重新輸入生辰',
             resultTitle: '紫微斗數 · 十二宮互動命盤',
@@ -223,6 +223,7 @@ export function ZiweiPageView({
             t={t}
             idPrefix="ziwei-intake"
           />
+          <RememberBirth lang={lang} />
 
           <div className="pt-4 border-t border-[#E3D8C2] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -283,6 +284,7 @@ export function ZiweiPageView({
 
   return (
     <div className="space-y-6 pt-1">
+      {chart.input.unknownTime && <UnknownTimeNote lang={lang} />}
       {/* Standalone Ziwei Results Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
         <div className="space-y-2">
@@ -371,6 +373,7 @@ export function ZiweiPageView({
             t={t}
             idPrefix="ziwei-edit"
           />
+          <RememberBirth lang={lang} />
           <div className="flex justify-end pt-1">
             <button
               type="submit"

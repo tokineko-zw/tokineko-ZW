@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isBirthDate } from './birthDate';
 import type { Lang } from './i18n';
 import type { BirthInput, RelationType } from './astroEngine';
 
@@ -83,7 +84,11 @@ export interface MemberProfile {
   rebates: MemberRebateSummary;
   recentCharts: SavedChartItem[];
   savedProfiles: SavedProfileItem[];
-  invites: { total: number; completions: number };
+  invites: {
+    total: number;
+    completions: number;
+    items?: { token: string; displayName: string; createdAt: string; relationType: RelationType }[];
+  };
 }
 
 export interface AuthProviders {
@@ -186,6 +191,14 @@ export function saveLocalSelfInput(input: BirthInput): void {
   }
 }
 
+export function clearLocalSelfInput(): void {
+  try {
+    window.localStorage.removeItem(LOCAL_SELF_INPUT_KEY);
+  } catch {
+    // Storage may be unavailable in private browsing.
+  }
+}
+
 export function loadLocalSelfInput(): BirthInput | null {
   const raw = safeGet(LOCAL_SELF_INPUT_KEY);
   if (!raw) return null;
@@ -193,7 +206,7 @@ export function loadLocalSelfInput(): BirthInput | null {
     const parsed = JSON.parse(raw) as Partial<BirthInput>;
     if (
       typeof parsed.date === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) &&
+      isBirthDate(parsed.date, parsed.calendar === 'lunar' ? 'lunar' : 'solar', parsed.isLeapMonth === true) &&
       typeof parsed.hour === 'number' &&
       typeof parsed.minute === 'number'
     ) {
@@ -202,6 +215,7 @@ export function loadLocalSelfInput(): BirthInput | null {
         gender: parsed.gender === 'male' ? 'male' : 'female',
         calendar: parsed.calendar === 'lunar' ? 'lunar' : 'solar',
         date: parsed.date,
+        isLeapMonth: parsed.isLeapMonth === true,
         hour: parsed.hour,
         minute: parsed.minute,
         regionId: String(parsed.regionId || 'tw'),
@@ -378,6 +392,7 @@ export function useMember() {
       inputB?: BirthInput;
     }) => {
       safeSet(CHART_DONE_KEY, '1');
+      if (!user) return;
       try {
         const data = await api<{ user: MemberProfile }>('/api/member/charts', {
           method: 'POST',
@@ -388,8 +403,15 @@ export function useMember() {
         // non-blocking if visitor is not logged in
       }
     },
-    []
+    [user]
   );
+
+  const revokeInvite = useCallback(async (token: string) => {
+    const data = await api<{ user: MemberProfile }>(`/api/member/invites/${encodeURIComponent(token)}`, {
+      method: 'DELETE',
+    });
+    setUser(data.user);
+  }, []);
 
   const deleteChartHistory = useCallback(async (id: string) => {
     const data = await api<{ user: MemberProfile }>(`/api/member/charts/${encodeURIComponent(id)}`, {
@@ -468,6 +490,7 @@ export function useMember() {
     reportChartDone,
     saveChartHistory,
     deleteChartHistory,
+    revokeInvite,
     savePayout,
     saveProfile,
     updateProfile,

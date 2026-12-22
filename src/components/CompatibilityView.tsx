@@ -10,7 +10,8 @@ import type {
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 import type { SavedProfileItem } from '../lib/memberClient';
-import { BirthInputFields } from './BirthInputForm';
+import { birthDateLabel } from '../lib/birthDate';
+import { BirthInputFields, UnknownTimeNote } from './BirthInputForm';
 import { BaziChartSection, ELEMENT_STYLE } from './BaziChartSection';
 import { ZiweiGridSection } from './ZiweiGridSection';
 import { resolveChartPersona } from '../lib/spiritPersonas';
@@ -773,10 +774,10 @@ export function CompatibilityView({
 
   const privacyNoteText =
     lang === 'ja-JP'
-      ? 'ブラウザ内で即時演算し、おふたりの生年月日データは一切保存しません · 伝統文化参考'
+      ? 'ブラウザで計算し、ログイン中は履歴を7日間保存します · 伝統文化参考'
       : lang === 'zh-CN'
-        ? '纯本地实时演算，不储存双方的个人生辰资料 · 传统文化参考'
-        : '純本地即時演算，不儲存雙方的個人生辰資料 · 傳統文化參考';
+        ? '浏览器内计算，登录后保留 7 天记录 · 传统文化参考'
+        : '瀏覽器內計算，登入後保留 7 天紀錄 · 傳統文化參考';
 
   // Stage 1: Dedicated Dual-Birth Intake Form (actual排盤程序 before showing results)
   if (!hasGenerated) {
@@ -844,7 +845,7 @@ export function CompatibilityView({
                 {intakeTab === 'A' && <span className="text-[10px] text-[#F5C96B]">●</span>}
               </div>
               <div className={`text-[10px] font-mono truncate mt-0.5 ${intakeTab === 'A' ? 'text-[#DDD4F6]' : 'text-[#635682]'}`}>
-                {draftA.date} · {draftA.city}
+                {birthDateLabel(draftA, lang)} · {draftA.city}
               </div>
             </button>
             <button
@@ -861,7 +862,7 @@ export function CompatibilityView({
                 {intakeTab === 'B' && <span className="text-[10px] text-[#F5C96B]">●</span>}
               </div>
               <div className={`text-[10px] font-mono truncate mt-0.5 ${intakeTab === 'B' ? 'text-[#DDD4F6]' : 'text-[#635682]'}`}>
-                {draftB.date} · {draftB.city}
+                {birthDateLabel(draftB, lang)} · {draftB.city}
               </div>
             </button>
           </div>
@@ -1033,6 +1034,7 @@ export function CompatibilityView({
         </div>
       )}
 
+      {(inputA.unknownTime || inputB.unknownTime) && <UnknownTimeNote lang={lang} />}
       {/* Top Result Header with Back to Form */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-4">
         <div className="space-y-1.5">
@@ -1177,7 +1179,7 @@ export function CompatibilityView({
                   editTab === 'A' ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs' : 'text-[#4A3E66]'
                 }`}
               >
-                {t.form.personA} · {draftA.date}
+                {t.form.personA} · {birthDateLabel(draftA, lang)}
               </button>
               <button
                 type="button"
@@ -1186,7 +1188,7 @@ export function CompatibilityView({
                   editTab === 'B' ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs' : 'text-[#4A3E66]'
                 }`}
               >
-                {t.form.personB} · {draftB.date}
+                {t.form.personB} · {birthDateLabel(draftB, lang)}
               </button>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

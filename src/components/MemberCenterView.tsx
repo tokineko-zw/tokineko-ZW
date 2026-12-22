@@ -49,6 +49,7 @@ interface MemberCenterViewProps {
   onOpenCompatInvite: () => void;
   onRestoreChart: (item: SavedChartItem) => void;
   onDeleteChart: (id: string) => Promise<void>;
+  onRevokeInvite: (token: string) => Promise<void>;
   onSavePayout: (method: string, account: string, requestWithdraw?: boolean) => Promise<MemberProfile>;
   onSaveProfile: (payload: {
     label: string;
@@ -98,6 +99,7 @@ export function MemberCenterView({
   onOpenCompatInvite,
   onRestoreChart,
   onDeleteChart,
+  onRevokeInvite,
   onSavePayout,
   onSaveProfile,
   onUpdateProfile,
@@ -106,6 +108,7 @@ export function MemberCenterView({
   onRunCompatPair,
 }: MemberCenterViewProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [payoutMethod, setPayoutMethod] = useState<string>(user?.payoutMethod || 'line');
   const [payoutAccount, setPayoutAccount] = useState<string>(user?.payoutAccount || '');
@@ -639,9 +642,9 @@ export function MemberCenterView({
               </h2>
               <p className="text-xs text-[#6A655D] leading-relaxed">
                 {pick(lang, {
-                  cn: '系统会按「友情默契（交友宫×福德宫）」、「父母亲属（父母宫×田宅宫）」、「恋人婚姻」或「事业合伙」自动定制专属合盘算法与报告，且默认隐藏您的具体出生时刻。',
-                  tw: '系統會依「友情默契（交友宮×福德宮）」、「父母親屬（父母宮×田宅宮）」、「戀人婚姻」或「事業合夥」自動定制專屬合盤演算法與報告，且預設隱藏您的具體出生時刻。',
-                  ja: '「親友相性（交友宮×福徳宮）」「家族・親子（父母宮×田宅宮）」「恋愛・結婚」「共同経営」ごとに専用アルゴリズムで解析。あなたの出生時刻は非公開のまま安全に招待できます。',
+                  cn: '系统会按「友情默契（交友宫×福德宫）」、「父母亲属（父母宫×田宅宫）」、「恋人婚姻」或「事业合伙」自动定制专属合盘算法与报告。持有链接的人可获取生辰资料，请仅私下分享。',
+                  tw: '系統會依「友情默契（交友宮×福德宮）」、「父母親屬（父母宮×田宅宮）」、「戀人婚姻」或「事業合夥」自動定制專屬合盤演算法與報告。持有連結的人可取得生辰資料，請僅私下分享。',
+                  ja: '「親友相性（交友宮×福徳宮）」「家族・親子（父母宮×田宅宮）」「恋愛・結婚」「共同経営」ごとに専用アルゴリズムで解析。リンクを知る人は出生情報を取得できます。個別に共有してください。',
                 })}
               </p>
             </div>
@@ -663,6 +666,38 @@ export function MemberCenterView({
           </div>
 
           <div className="space-y-2.5 pt-2 border-t border-[#EDE8DF]">
+            {!!user.invites.items?.length && (
+              <details className="text-xs text-[#4A3E66]">
+                <summary className="cursor-pointer">
+                  {pick(lang, { cn: '管理合盘邀请链接', tw: '管理合盤邀請連結', ja: '招待リンクの管理' })}
+                </summary>
+                {user.invites.items.map((item) => (
+                  <div key={item.token} className="flex items-center justify-between gap-2 py-2">
+                    <span>
+                      {item.displayName} · {pick(lang, REL_TAG[item.relationType])} · {new Date(item.createdAt).toLocaleString(lang)} · …{item.token.slice(-4)}
+                    </span>
+                    <button type="button" disabled={revoking} className="shrink-0 underline"
+                      onClick={async () => {
+                        if (!window.confirm(pick(lang, {
+                          cn: '撤销此邀请并清除对应统计？链接将失效，已保存的副本无法收回。',
+                          tw: '撤銷此邀請並清除對應統計？連結將失效，已儲存的副本無法收回。',
+                          ja: 'この招待を取り消し、対応する統計を削除しますか？保存済みのコピーは回収できません。',
+                        }))) return;
+                        setRevoking(true);
+                        try {
+                          await onRevokeInvite(item.token);
+                        } catch {
+                          window.alert(pick(lang, { cn: '撤销失败，请重试', tw: '撤銷失敗，請重試', ja: '取り消せませんでした。再試行してください' }));
+                        } finally {
+                          setRevoking(false);
+                        }
+                      }}>
+                      {pick(lang, { cn: '撤销', tw: '撤銷', ja: '取り消す' })}
+                    </button>
+                  </div>
+                ))}
+              </details>
+            )}
             <button
               type="button"
               onClick={onOpenCompatInvite}
@@ -760,9 +795,9 @@ export function MemberCenterView({
             {rebates.items.length === 0 ? (
               <div className="rounded-xl bg-[#FCFBF8]/85 border border-[#E6DCCB] p-4 text-xs text-[#6A655D] leading-relaxed">
                 {pick(lang, {
-                  cn: '目前尚无好友解锁大师详批记录。把您的合盘邀请函或专属排盘链接分享到小红书、LINE、Threads，好友付费解锁后将自动显示在此处！',
-                  tw: '目前尚無好友解鎖大師詳批紀錄。把您的合盤邀請函或專屬排盤連結分享到 LINE、Threads、IG，好友付費解鎖後將自動顯示於此處！',
-                  ja: 'まだ紹介実績はありません。相性合盤リンクや招待URLをLINE・Threads・Xでシェアし、友だちが《大師詳批》を解禁するとここに記録されます！',
+                  cn: '目前尚无好友解锁大师详批记录。把您的专属推广链接分享到小红书、LINE、Threads，好友付费解锁后将自动显示在此处！',
+                  tw: '目前尚無好友解鎖大師詳批紀錄。把您的專屬推廣連結分享到 LINE、Threads、IG，好友付費解鎖後將自動顯示於此處！',
+                  ja: 'まだ紹介実績はありません。紹介用URLをLINE・Threads・Xでシェアし、友だちが《大師詳批》を解禁するとここに記録されます！',
                 })}
               </div>
             ) : (

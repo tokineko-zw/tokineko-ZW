@@ -145,7 +145,7 @@ export function CompatInviteLandingView({
 
   return (
     <div className="max-w-4xl mx-auto pt-2 space-y-6">
-      {/* Inviter Spirit Card Preview Banner (Privacy-Protected: No birth date/hour exposed) */}
+      {/* Inviter Spirit Card Preview Banner */}
       <section className="velvet-card-elevated rounded-2xl p-5 sm:p-7">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
           <div className="md:col-span-4 flex justify-center">
@@ -180,9 +180,9 @@ export function CompatInviteLandingView({
               <Sparkles className="w-3.5 h-3.5 text-[#F5C96B]" />
               <span>
                 {pick(lang, {
-                  cn: '隐私保护：双方具体出生时刻已受保护，无需注册即可立刻查看合盘结果',
-                  tw: '隱私保護：雙方具體出生時刻已受保護，無需註冊即可立刻查看合盤結果',
-                  ja: 'プライバシー保護：お互いの詳しい出生時刻は伏せられたまま、登録不要ですぐ診断できます',
+                  cn: '邀请链接含对方的生辰资料，请勿转发。无需注册即可合盘。',
+                  tw: '邀請連結含對方的生辰資料，請勿轉發。無需註冊即可合盤。',
+                  ja: '招待リンクには相手の出生情報が含まれます。転送せずにご利用ください。登録は不要です。',
                 })}
               </span>
             </div>
@@ -245,9 +245,9 @@ export function CompatInviteLandingView({
             <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
             <span>
               {pick(lang, {
-                cn: '您的生辰仅用于本次即时合盘演算，不会对外公开',
-                tw: '您的生辰僅用於本次即時合盤演算，不會對外公開',
-                ja: '入力された生年月日は今回の相性演算のみに使用され、公開されません',
+                cn: '浏览器内计算。登录后合盘记录会保存 7 天。',
+                tw: '瀏覽器內計算。登入後合盤紀錄會儲存 7 天。',
+                ja: 'ブラウザで計算します。ログイン中は履歴を7日間保存します。',
               })}
             </span>
           </span>

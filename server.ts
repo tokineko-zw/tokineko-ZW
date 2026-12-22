@@ -4461,7 +4461,7 @@ ${itemsXml}
     template: string,
     url: string,
     req: Request
-  ): { html: string; status: number; contentLanguage: string } => {
+  ): { html: string; status: number; contentLanguage: string; privatePage?: boolean } => {
     const rawPath = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     // Detect optional language prefix (/zh-CN, /zh-TW, /ja) so each locale renders strictly isolated content
     let routeLang: Lang = 'zh-CN';
@@ -4494,6 +4494,7 @@ ${itemsXml}
       const isInvite = cleanPath.startsWith('/c/');
       return {
         status: 200,
+        privatePage: true,
         contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: isInvite
@@ -4512,6 +4513,7 @@ ${itemsXml}
     if (cleanPath === '/admin') {
       return {
         status: 200,
+        privatePage: true,
         contentLanguage: LOCALE_META[routeLang].contentLang,
         html: applySeoToHtml(template, {
           title: '站长控制台｜时猫观象 TOKINEKO',
@@ -4577,7 +4579,7 @@ ${itemsXml}
     }
 
     const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
-    if (cleanPath === `/${bioSlug}` || cleanPath === '/links') {
+    if (cleanPath === `/${bioSlug}` || cleanPath === '/links' || cleanPath === '/tokineko') {
       return {
         status: 200,
         contentLanguage: LOCALE_META[routeLang].contentLang,
@@ -4687,6 +4689,24 @@ ${itemsXml}
       };
     }
 
+    if (cleanPath !== '/') {
+      const title = routeLang === 'ja-JP' ? 'ページが見つかりません'
+        : routeLang === 'zh-TW' ? '找不到此頁面' : '找不到此页面';
+      const home = localizedPath(routeLang, '/');
+      return {
+        status: 404,
+        contentLanguage: LOCALE_META[routeLang].contentLang,
+        html: applySeoToHtml(template, {
+          title: title + ' | TOKINEKO',
+          description: title,
+          htmlLang: LOCALE_META[routeLang].htmlLang,
+          canonicalUrl: baseUrl + home,
+          robots: 'noindex, follow',
+          rootHtml: `<main data-page-not-found style="max-width:680px;margin:12vh auto;padding:24px;color:#FAF7F2"><h1>404 · ${title}</h1><a style="color:#F5C96B;text-decoration:underline" href="${home}">TOKINEKO</a></main>`,
+        }),
+      };
+    }
+
     // Home page ('/', '/zh-CN', '/zh-TW', '/ja') — strictly isolated by language, core tools only in nav
     const latestLinksHtml = localizedPublished
       .slice(0, 8)
@@ -4705,7 +4725,7 @@ ${itemsXml}
             title: '時猫観象 TOKINEKO — 無料・真太陽時 四柱推命 × 紫微斗数 精密命盤',
             desc: '時猫観象（TOKINEKO）は、日本・台湾・海外主要都市の経度から真太陽時を補正し、四柱推命と紫微斗数十二宮の精密命盤・相性診断・毎日のおみくじを無料で提供します。',
             h1: '時猫観象 TOKINEKO — 無料・真太陽時 四柱推命 × 紫微斗数',
-            lead: '生年月日と出生地から真太陽時を自動補正し、ブラウザ内で即時演算（個人生辰データは保存しません）。',
+            lead: '生年月日と出生地から真太陽時を自動補正し、ブラウザ内で即時演算（ログイン中は履歴を7日間保存）。',
             navZiwei: '紫微斗数十二宮 精密排盤・三方四正インタラクティブ',
             navPalm: 'AI 宋式手相鑑定・掌紋精析',
             navCompat: '無料・二人の相性合盤（四柱推命 × 紫微斗数）',
@@ -4721,7 +4741,7 @@ ${itemsXml}
               title: '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參 · 雙人合盤',
               desc: '時猫觀象（TOKINEKO）提供免費線上真太陽時八字排盤與紫微斗數十二宮合參，支援台灣、港澳、大陸與日本經度校準，內建五行喜忌、神煞百科、雙人合盤契合度與每日干支靈籤。',
               h1: '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參',
-              lead: '輸入出生日期、時間與出生城市，純本地即時演算（不儲存個人生辰資料），精準呈現真太陽時八字四柱與紫微斗數十二宮互動命盤。',
+              lead: '輸入出生日期、時間與出生城市，純本地即時演算（登入後保留 7 天紀錄），精準呈現真太陽時八字四柱與紫微斗數十二宮互動命盤。',
               navZiwei: '免費紫微斗數十二宮命盤 · 三方四正與古籍出處詳解',
               navPalm: '宋式 AI 手相詳批 · 左右手掌紋精析',
               navCompat: '免費雙人合盤 · 八字合婚與情侶契合度測算',
@@ -4736,7 +4756,7 @@ ${itemsXml}
               title: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参 · 双人合盘',
               desc: '时猫观象（TOKINEKO）提供免费在线真太阳时八字排盘与紫微斗数十二宫合参，支持中国大陆、台湾、香港与日本经度校准，内置五行喜忌、神煞百科、双人合盘契合度与每日干支灵签。',
               h1: '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参',
-              lead: '输入出生日期、时间与出生城市，纯本地实时演算（不储存您的个人生辰资料），自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。',
+              lead: '输入出生日期、时间与出生城市，纯本地实时演算（登录后保留 7 天记录），自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。',
               navZiwei: '免费紫微斗数十二宫命盘 · 三方四正与古籍出处详解',
               navPalm: '宋式 AI 手相详批 · 左右手掌纹精析',
               navCompat: '免费双人合盘 · 八字合婚与情侣契合度测算',
@@ -4774,6 +4794,11 @@ ${itemsXml}
     };
   };
 
+  // API callers always expect JSON, including for missing endpoints.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'NOT_FOUND' });
+  });
+
   if (!IS_PROD) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -4798,6 +4823,9 @@ ${itemsXml}
     });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
+    // Only the Vite shell is immutable for the lifetime of a production build.
+    // Continue resolving CMS content, language and metadata per request.
+    const template = fs.readFileSync(path.resolve(distDir, 'index.html'), 'utf8');
     app.use(
       express.static(distDir, {
         index: false,
@@ -4819,12 +4847,12 @@ ${itemsXml}
     );
 
     app.use('*', (req, res) => {
-      let template = fs.readFileSync(path.resolve(distDir, 'index.html'), 'utf8');
       const result = applyDynamicSeo(template, req.originalUrl, req);
-      const cleanPath = (req.path || '/').replace(/\/+$/, '') || '/';
-      const isPrivateRoute =
-        cleanPath === '/admin' || cleanPath.startsWith('/admin/') || cleanPath === '/me' || cleanPath.startsWith('/c/');
-      const cacheControl = isPrivateRoute
+      if (result.privatePage) {
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      const cacheControl = result.privatePage
         ? 'no-store, no-cache, must-revalidate, private'
         : result.status >= 400
           ? 'no-store'

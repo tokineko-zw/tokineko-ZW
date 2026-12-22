@@ -28,6 +28,7 @@ interface CompatInviteModalProps {
   lang: Lang;
   member: MemberProfile | null;
   onRequireAuth: () => void;
+  onCreated: () => void;
   onOpenPosterWithInviteUrl?: (inviteUrl: string) => void;
 }
 
@@ -50,6 +51,7 @@ export function CompatInviteModal({
   lang,
   member,
   onRequireAuth,
+  onCreated,
   onOpenPosterWithInviteUrl,
 }: CompatInviteModalProps) {
   const persona = useMemo(() => resolveChartPersona(chart, lang), [chart, lang]);
@@ -105,6 +107,7 @@ export function CompatInviteModal({
     try {
       const res = await createCompatInvite(chart.input, relationType, displayNick);
       setInviteUrl(res.url);
+      onCreated();
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
       if (code === 'LOGIN_REQUIRED') {
@@ -148,6 +151,13 @@ export function CompatInviteModal({
   const lineHref = inviteUrl
     ? `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(shareCaption)}`
     : '#';
+  const confirmPublicShare = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!window.confirm(pick(lang, {
+      cn: '公开发布后，任何看到链接的人都能获取生辰资料。仍要继续吗？',
+      tw: '公開發佈後，任何看到連結的人都能取得生辰資料。仍要繼續嗎？',
+      ja: '公開するとリンクを見た人が出生情報を取得できます。続けますか？',
+    }))) event.preventDefault();
+  };
   const threadsHref = inviteUrl
     ? `https://www.threads.net/intent/post?text=${encodeURIComponent(shareCaption)}`
     : '#';
@@ -181,9 +191,9 @@ export function CompatInviteModal({
             </h2>
             <p className="text-xs text-[#6A655D]">
               {pick(lang, {
-                cn: '默认隐藏您的具体出生年月日与时辰，好友打开链接只需填自己的生辰即可直接合盘。',
-                tw: '預設隱藏您的具體出生年月日與時辰，好友打開連結只需填自己的生辰即可直接合盤。',
-                ja: 'あなたの生年月日・出生時刻は非公開のまま、相手が自分の生年月日を入力するだけで相性診断ができます。',
+                cn: '生成邀请会在服务器保存生辰资料。任何持有链接的人均可获取你的出生日期、时间和城市，请仅私下分享给信任的人。',
+                tw: '產生邀請會在伺服器儲存生辰資料。任何持有連結的人均可取得你的出生日期、時間與城市，請僅私下分享給信任的人。',
+                ja: '招待を作成すると出生情報がサーバーに保存されます。リンクを知る人は生年月日・出生時刻・都市を取得できます。信頼できる相手にだけ共有してください。',
               })}
             </p>
           </div>
@@ -216,9 +226,9 @@ export function CompatInviteModal({
             <div className="space-y-1">
               <label className="text-xs font-medium text-[#1E1D1B] block">
                 {pick(lang, {
-                  cn: '向对方展示的称呼（不显示真实生日）',
-                  tw: '向對方展示的稱呼（不顯示真實生日）',
-                  ja: '相手に表示するニックネーム（生年月日は非表示）',
+                  cn: '向对方展示的称呼',
+                  tw: '向對方展示的稱呼',
+                  ja: '相手に表示するニックネーム',
                 })}
               </label>
               <input
@@ -269,6 +279,12 @@ export function CompatInviteModal({
               </div>
             )}
 
+            {!inviteUrl && member && (
+              <label className="flex items-center gap-2 text-xs text-[#1E1D1B]">
+                <input required type="checkbox" />
+                {pick(lang, { cn: '同意通过此链接共享生辰资料', tw: '同意透過此連結分享生辰資料', ja: 'このリンクで出生情報を共有することに同意します' })}
+              </label>
+            )}
             {!inviteUrl && (
               <button
                 type="submit"
@@ -374,6 +390,7 @@ export function CompatInviteModal({
                   </a>
                   <a
                     href={threadsHref}
+                    onClick={confirmPublicShare}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="h-8 px-3 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium inline-flex items-center"
@@ -382,6 +399,7 @@ export function CompatInviteModal({
                   </a>
                   <a
                     href={xHref}
+                    onClick={confirmPublicShare}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="h-8 px-3 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-[#1E1D1B] text-xs font-medium inline-flex items-center"

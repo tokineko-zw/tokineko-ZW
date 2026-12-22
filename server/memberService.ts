@@ -2,6 +2,7 @@
  * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
  * + 7-day chart history + Master Reading affiliate rebate (大師詳批邀請返利).
  */
+import { isBirthDate } from '../src/lib/birthDate';
 import crypto from 'crypto';
 import path from 'path';
 import type { Express, Request, Response, NextFunction } from 'express';
@@ -77,6 +78,7 @@ export interface BirthInputLike {
   minute: number;
   regionId: string;
   city: string;
+  isLeapMonth?: boolean;
   unknownTime?: boolean;
   lateZiRule?: 'current' | 'forward';
   ziweiSchool?: string;
@@ -353,7 +355,8 @@ export function sanitizeBirthInput(raw: unknown): BirthInputLike | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const date = String(r.date || '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const calendar = r.calendar === 'lunar' ? 'lunar' : 'solar';
+  if (!isBirthDate(date, calendar, r.isLeapMonth === true)) return null;
   const hour = Number(r.hour);
   const minute = Number(r.minute);
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
@@ -361,13 +364,14 @@ export function sanitizeBirthInput(raw: unknown): BirthInputLike | null {
   const out: BirthInputLike = {
     name: sanitizeName(r.name, ''),
     gender: r.gender === 'male' ? 'male' : 'female',
-    calendar: r.calendar === 'lunar' ? 'lunar' : 'solar',
+    calendar,
     date,
     hour,
     minute,
     regionId: String(r.regionId || 'cn').slice(0, 24),
     city: String(r.city || '').slice(0, 60),
   };
+  if (r.isLeapMonth === true) out.isLeapMonth = true;
   if (typeof r.unknownTime === 'boolean') out.unknownTime = r.unknownTime;
   if (r.lateZiRule === 'current' || r.lateZiRule === 'forward') out.lateZiRule = r.lateZiRule;
   if (typeof r.ziweiSchool === 'string') out.ziweiSchool = r.ziweiSchool.slice(0, 24);
@@ -546,6 +550,8 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       savedProfiles: myProfiles.slice(0, 30),
       invites: {
         total: myInvites.length,
+        items: myInvites.map(({ token, displayName, createdAt, relationType }) =>
+          ({ token, displayName, createdAt, relationType })).reverse(),
         completions: myInvites.reduce((s, i) => s + i.completions, 0),
       },
     };
@@ -864,6 +870,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         p.input.minute === input.minute &&
         p.input.gender === input.gender &&
         p.input.calendar === input.calendar &&
+        Boolean(p.input.isLeapMonth) === Boolean(input.isLeapMonth) &&
         p.label === label
     );
 
@@ -1183,6 +1190,19 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     writeStore(ctx.store);
     const url = `${deps.getBaseUrl(req)}/c/${invite.token}?ref=${ctx.user.referralCode}`;
     res.status(existing ? 200 : 201).json({ token: invite.token, url, referralCode: ctx.user.referralCode });
+  });
+
+  app.delete('/api/member/invites/:token', (req, res) => {
+    const ctx = requireMember(req, res);
+    if (!ctx) return;
+    const index = ctx.store.invites.findIndex(
+      (invite) => invite.ownerId === ctx.user.id && invite.token === req.params.token
+    );
+    if (index >= 0) {
+      ctx.store.invites.splice(index, 1);
+      writeStore(ctx.store);
+    }
+    res.json({ user: publicUser(ctx.store, ctx.user, req) });
   });
 
   app.get('/api/invites/:token', (req, res) => {
