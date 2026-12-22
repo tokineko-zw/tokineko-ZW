@@ -464,7 +464,7 @@ export function MasterPaywallCard({
               '卷首｜六维命格战斗力六边形图（格局 / 事业 / 财运 / 情感 / 贵人 / 抗压）',
               '卷一｜原局格局总纲 · 日主身强弱与喜用神药方',
               '卷二｜事业天赋 · 4 大黄金赛道 · 财帛与田宅守成结构',
-              '卷三｜情感婚姻 · 正缘伴侣画像 · 交友宫与天乙贵人',
+              '卷三｜情感婚姻 · 从夫妻宫看相处方式 · 交友宫与天乙贵人',
               '卷四｜身心气脉 · 五行脏腑调理与福德宫情绪回血法',
               '卷五｜三十年大运地图（当前 + 未来两步十年攻守节奏）',
               `卷六｜${yearRange} 三年流年深批 · 四化（禄权科忌）逐星落宫拆解`,
@@ -543,7 +543,7 @@ export function MasterPaywallCard({
               '卷首｜六維命格戰鬥力六邊形圖（格局 / 事業 / 財運 / 情感 / 貴人 / 抗壓）',
               '卷一｜原局格局總綱 · 日主身強弱與喜用神藥方',
               '卷二｜事業天賦 · 4 大黃金賽道 · 財帛與田宅守成結構',
-              '卷三｜情感婚姻 · 正緣伴侶畫像 · 交友宮與天乙貴人',
+              '卷三｜情感婚姻 · 從夫妻宮看相處方式 · 交友宮與天乙貴人',
               '卷四｜身心氣脈 · 五行臟腑調理與福德宮情緒回血法',
               '卷五｜三十年大運地圖（當前 ＋ 未來兩步十年攻守節奏）',
               `卷六｜${yearRange} 三年流年深批 · 四化（祿權科忌）逐星落宮拆解`,
@@ -1243,19 +1243,19 @@ export function MasterPaywallCard({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px] text-[#35322D] leading-[1.85]">
           <div className="rounded-xl bg-[#FAF8F4] border border-[#E5DFD5] p-4 sm:p-5 space-y-2">
             <div className="text-xs font-serif font-semibold text-[#1E1D1B]">
-              {lang === 'ja-JP' ? '正縁パートナー像' : lang === 'zh-CN' ? '正缘伴侣画像' : '正緣伴侶畫像'}
+              {lang === 'ja-JP' ? '夫妻宮から見る関係のヒント' : lang === 'zh-CN' ? '从夫妻宫看相处方式' : '從夫妻宮看相處方式'}
             </div>
             <p>{dossier.chapter3.partnerPortrait}</p>
           </div>
           <div className="rounded-xl bg-[#FAF8F4] border border-[#E5DFD5] p-4 sm:p-5 space-y-2">
             <div className="text-xs font-serif font-semibold text-[#1E1D1B]">
-              {lang === 'ja-JP' ? '関係性の盲点と保ち方' : lang === 'zh-CN' ? '相处卡点与情感保鲜' : '相處卡點與情感保鮮'}
+              {lang === 'ja-JP' ? '日支から見る二人の日常' : lang === 'zh-CN' ? '从日支看日常互动' : '從日支看日常互動'}
             </div>
             <p>{dossier.chapter3.relationshipDynamics}</p>
           </div>
           <div className="rounded-xl bg-[#FAF8F4] border border-[#E5DFD5] p-4 sm:p-5 space-y-2">
             <div className="text-xs font-serif font-semibold text-[#1E1D1B]">
-              {lang === 'ja-JP' ? '出会いと長期関係の指針' : lang === 'zh-CN' ? '单身催缘与伴侣共识' : '單身催緣與伴侶共識'}
+              {lang === 'ja-JP' ? '二人で話したい問い' : lang === 'zh-CN' ? '可以一起聊的问题' : '可以一起聊的問題'}
             </div>
             <p>{dossier.chapter3.marriageAdvice}</p>
           </div>

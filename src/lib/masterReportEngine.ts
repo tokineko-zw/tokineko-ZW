@@ -1,3 +1,4 @@
+import { palaceReading, relationshipReading, workReading } from './chartReadings';
 import type {
   DaYunItem,
   ElementKey,
@@ -843,21 +844,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const monthGod = monthPillar.tenGod || monthPillar.hiddenStems[0]?.tenGod || '正官';
   const hourGod = hourPillar.tenGod || hourPillar.hiddenStems[0]?.tenGod || '正印';
   const chapter2 = {
-    tenGodCareerType: isJP
-      ? `月柱「${monthGod}」× 時柱「${hourGod}」の十神構造`
-      : isCN
-        ? `月令主气「${monthGod}」× 时柱归宿「${hourGod}」双轴驱动`
-        : `月令主氣「${monthGod}」× 時柱歸宿「${hourGod}」雙軸驅動`,
-    careerDeep: isJP
-      ? `紫微官禄宮に【${careerStars}】が入り、八字では月柱「${monthGod}」が社会での立ち位置を、時柱「${hourGod}」が晩年・独立後の成果を形作ります。あなたの強みは「専門性の言語化」と「信頼を軸にした高単価化」。単なる労働時間の切り売りから抜け出し、自分の知見を仕組み・商品・チームへと転換するほど収入上限が大きく開きます。`
-      : isCN
-        ? `紫微官禄宫落入【${careerStars}】，配合八字月柱「${monthGod}」（事业主舞台）与时柱「${hourGod}」（中晚年成果与副业归宿），说明您天生不适合纯靠体力内卷。您的事业爆发点在于把个人洞察与专业方法「产品化、高客单化、口碑化」——前期借大平台或强资源完成积累，中后期逐步掌握独立定价权与主控权。`
-        : `紫微官祿宮落入【${careerStars}】，配合八字月柱「${monthGod}」（事業主舞台）與時柱「${hourGod}」（中晚年成果與副業歸宿），說明您天生不適合純靠體力內捲。您的事業爆發點在於把個人洞察與專業方法「產品化、高客單化、口碑化」——前期借大平台或強資源完成累積，中後期逐步掌握獨立定價權與主控權。`,
-    wealthStructure: isJP
-      ? `財帛宮は【${wealthStars}】。稼ぐ力（キャッシュフロー）の鍵は、喜用神「${favText}」の分野で「継続課金・リピート紹介・専門報酬」を柱にすること。高レバレッジな短期投機や曖昧な口約束の共同投資は避け、必ず契約書と損切りラインを先に決めてください。`
-      : isCN
-        ? `紫微财帛宫坐守【${wealthStars}】，指向您的核心生财模式偏向「专业溢价 + 长期复购 + 关键窗口期跃升」。财务策略上宜采取「70% 稳健主业与复利现金流 + 20% 贴近喜用（${favText}）的成长型项目 + 10% 机动储备」，切忌因人情面子盲目担保或重仓自己看不懂的高波动标的。`
-        : `紫微財帛宮坐守【${wealthStars}】，指向您的核心生財模式偏向「專業溢價 + 長期復購 + 關鍵窗口期躍升」。財務策略上宜採取「70% 穩健主業與複利現金流 + 20% 貼近喜用（${favText}）的成長型項目 + 10% 機動儲備」，切忌因人情面子盲目擔保或重倉自己看不懂的高波動標的。`,
+    tenGodCareerType: isJP ? `月干「${monthGod}」と時干「${hourGod}」`
+      : isCN ? `月干十神「${monthGod}」与时干十神「${hourGod}」` : `月干十神「${monthGod}」與時干十神「${hourGod}」`,
+    careerDeep: workReading(dayPillar.gan, monthPillar.gan, hourPillar.gan, lang),
+    wealthStructure: wealthPalace ? palaceReading(wealthPalace, 'money', lang) : wealthStars,
     propertyAndAssets: isJP
       ? `田宅宮は【${propertyStars}】。資産形成と住環境の相性が直結するタイプです。居住空間が整うほど金運が安定しやすく、中長期では実物資産・現金余力・信用枠のバランスを重視することで揺るがない財庫を築けます。`
       : isCN
@@ -884,26 +874,9 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   };
 
   // Chapter 3: Love & Relationships
-  const dayZhiGod = dayPillar.hiddenStems[0]?.tenGod || '比肩';
-  const hasPeachOrSolitary = chart.bazi.shenShaFull.some((s) =>
-    ['桃花', '紅鸞', '天喜', '孤辰', '寡宿', '陰差陽錯', '紅艷'].some((k) => s.name.includes(k))
-  );
   const chapter3 = {
-    partnerPortrait: isJP
-      ? `八字の日支（配偶者宮）は「${dayBranch}（${dayZhiGod}）」、紫微夫妻宮は【${spouseStars}】。あなたが本質的に惹かれるのは、表面的な条件だけでなく「会話のテンポ・知的な刺激・精神的な誠実さ」を共有できる相手です。パートナーは自分の軸をしっかり持ち、いざという時に現実面でも支え合えるタイプと縁が深くなります。`
-      : isCN
-        ? `八字日支（夫妻宫）坐「${dayBranch}（主气：${dayZhiGod}）」，紫微夫妻宫坐守【${spouseStars}】。您真正能长久走下去的伴侣，绝不是只会说甜言蜜语的人，而是「情绪稳定、思维同频、有独立精神世界，又能在现实分工里与你并肩作战」的实力派。外表气质往往偏清爽有辨识度，相处中重质感与分寸感。`
-        : `八字日支（夫妻宮）坐「${dayBranch}（主氣：${dayZhiGod}）」，紫微夫妻宮坐守【${spouseStars}】。您真正能長久走下去的伴侶，絕不是只會說甜言蜜語的人，而是「情緒穩定、思維同頻、有獨立精神世界，又能在現實分工裡與你並肩作戰」的實力派。外表氣質往往偏清爽有辨識度，相處中重質感與分寸感。`,
-    relationshipDynamics: isJP
-      ? `恋愛・結婚では「察してほしい」と心の中で抱え込むほどすれ違いが起きやすい傾向があります。${hasPeachOrSolitary ? '命盤に感情面の星煞が強く働くため、出会い自体は豊富でも「心地よい距離感」を保てる相手を見極めることが大切です。' : '大きな波乱は少なく、共通の目標や生活リズムを一緒に設計するほど深い信頼へ育ちます。'}`
-      : isCN
-        ? `您在亲密关系里最容易出现的卡点，往往不是「不够爱」，而是「在心里默默打分、期待对方自己读懂」。${hasPeachOrSolitary ? '原局自带显著情感星煞，代表您的异性缘与情绪感受力都高于常人，切忌因一时寂寞或救赎心态开启消耗型关系。' : '原局情感底色偏重长久与踏实，只要建立透明的沟通节奏，婚恋后劲极佳。'}`
-        : `您在親密關係裡最容易出現的卡點，往往不是「不夠愛」，而是「在心裡默默打分、期待對方自己讀懂」。${hasPeachOrSolitary ? '原局自帶顯著情感星煞，代表您的異性緣與情緒感受力都高於常人，切忌因一時寂寞或救贖心態開啟消耗型關係。' : '原局情感底色偏重長久與踏實，只要建立透明的溝通節奏，婚戀後勁極佳。'}`,
-    marriageAdvice: isJP
-      ? '単身の方は、学びの場・専門コミュニティ・旅行先など「自分の世界を広げている時」に良縁が訪れやすい配置です。パートナーがいる方は、月に一度は家事・お金・将来の話を落ち着いたカフェなどで丁寧にすり合わせると愛が長続きします。'
-      : isCN
-        ? '单身者催旺正缘的关键不在盲目相亲，而在于多出入「高能量专业圈层、跨城交流或兴趣沙龙」，在您专注发光的时候最容易吸引高质量桃花；有伴者宜在财务透明、家庭分工与个人独处空间三件事上达成共识，感情会成为您向外打拼最稳的底气。'
-        : '單身者催旺正緣的關鍵不在盲目相親，而在於多出入「高能量專業圈層、跨城交流或興趣沙龍」，在您專注發光的時候最容易吸引高品質桃花；有伴者宜在財務透明、家庭分工與個人獨處空間三件事上達成共識，感情會成為您向外打拚最穩的底氣。',
+    partnerPortrait: chart.juniorReading.loveRelations,
+    ...relationshipReading(dayPillar.gan, dayBranch, dayPillar.hiddenStems[0].gan, lang),
     nobleAllies: isJP
       ? `交友宮は【${friendsStars}】、天乙貴人の干支は「${NOBLE_ZODIAC_BY_GAN[dayMaster]?.[lang] || '丑・未'}」。年上の実務家や異業種の専門家から決定的な紹介を受けやすい運気です。人脈は数より質を重視し、感謝を素早く形にして返すほど次の良縁が連鎖します。`
       : isCN
@@ -1073,11 +1046,14 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
               ? '逢冲宜静 · 控险筑底年'
               : '逢沖宜靜 · 控險築底年';
 
-    const baziTrigger = isJP
-      ? `${f.year}年（${f.ganZhi}）は天干「${yGan}（${elMap[GAN_EL[yGan] || 'wood']}）」・地支「${yZhi}（${elMap[ZHI_EL[yZhi] || 'wood']}）」が巡り、${yEval.clash ? '日支と相衝するため仕事・住居・対人面で変化が起こりやすい年回りです。自ら環境を更新すれば凶を吉へ転じられます。' : yEval.harmony ? '日支と六合するため、協力者・良縁・合意形成がスムーズに進みやすい年回りです。' : yEval.ganGood || yEval.zhiGood ? `喜用神「${favText}」に響き、実務の積み重ねが評価と収入に直結しやすい年です。` : `忌神「${unfavText}」の揺さぶりを受けやすいため、無理な拡大より守りと品質向上を優先してください。`}`
-      : isCN
-        ? `${f.year}年岁次「${f.ganZhi}」，流年天干透「${yGan}${elMap[GAN_EL[yGan] || 'wood']}」、地支落「${yZhi}${elMap[ZHI_EL[yZhi] || 'wood']}」。${yEval.clash ? `流年地支直冲原局日支「${dayBranch}」，属于典型的「动中求变之年」：主动换跑道、出差远行、升级居住或重构合作模式可主动化解冲气；最忌死守旧局硬扛。` : yEval.harmony ? `流年地支与日支「${dayBranch}」形成六合，人际凝聚力与落地签约成功率双双走高，极利于谈成关键合作与感情升温。` : yEval.ganGood || yEval.zhiGood ? `岁运五行直补您原局喜用「${favText}」，外在机会窗口明显增多，过去默默积累的专业能力更容易被看见与变现。` : `岁运偏触原局忌神「${unfavText}」，节奏上宜「先保本、再求进」，把重点放在减负提效与风控复盘，切忌情绪化决策。`}`
-        : `${f.year}年歲次「${f.ganZhi}」，流年天干透「${yGan}${elMap[GAN_EL[yGan] || 'wood']}」、地支落「${yZhi}${elMap[ZHI_EL[yZhi] || 'wood']}」。${yEval.clash ? `流年地支直沖原局日支「${dayBranch}」，屬於典型的「動中求變之年」：主動換跑道、出差遠行、升級居住或重構合作模式可主動化解沖氣；最忌死守舊局硬扛。` : yEval.harmony ? `流年地支與日支「${dayBranch}」形成六合，人際凝聚力與落地簽約成功率雙雙走高，極利於談成關鍵合作與感情升溫。` : yEval.ganGood || yEval.zhiGood ? `歲運五行直補您原局喜用「${favText}」，外在機會窗口明顯增多，過去默默累積的專業能力更容易被看見與變現。` : `歲運偏觸原局忌神「${unfavText}」，節奏上宜「先保本、再求進」，把重點放在減負提效與風控覆盤，切忌情緒化決策。`}`;
+    const link = yEval.clash ? '六沖' : yEval.harmony ? '六合' : '';
+    const baziTrigger = link
+      ? isJP ? `年支「${yZhi}」と日支「${dayBranch}」の関係は${link}です。`
+        : isCN ? `流年地支「${yZhi}」和日支「${dayBranch}」形成${yEval.clash ? '六冲' : '六合'}。`
+          : `流年地支「${yZhi}」和日支「${dayBranch}」形成${link}。`
+      : isJP ? `年支「${yZhi}」の五行は${elMap[ZHI_EL[yZhi]]}、日支「${dayBranch}」の五行は${elMap[ZHI_EL[dayBranch]]}です。`
+        : isCN ? `流年地支「${yZhi}」属${elMap[ZHI_EL[yZhi]]}，日支「${dayBranch}」属${elMap[ZHI_EL[dayBranch]]}。`
+          : `流年地支「${yZhi}」屬${elMap[ZHI_EL[yZhi]]}，日支「${dayBranch}」屬${elMap[ZHI_EL[dayBranch]]}。`;
 
     const sihuaDetails: MasterSihuaDetail[] = f.mutagens.map((m) => {
       const palaceName = findStarPalace(
@@ -1251,8 +1227,8 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       yearTitle,
       baziTrigger,
       fortuneDeep: `${f.fortuneText} ${baziTrigger}`,
-      careerDeep: `${f.careerText} ${isJP ? `特に「${sihuaDetails[0].star}化禄（${sihuaDetails[0].palaceName}）」と「${sihuaDetails[1].star}化権（${sihuaDetails[1].palaceName}）」を連動させることで、単なる忙しさではなく収益性の高い成果へ着地します。` : isCN ? `实操上建议用「${sihuaDetails[0].star}化禄（${sihuaDetails[0].palaceName}）」开渠引流，用「${sihuaDetails[1].star}化权（${sihuaDetails[1].palaceName}）」定规则提客单，让努力真正留在自己账面上。` : `實操上建議用「${sihuaDetails[0].star}化祿（${sihuaDetails[0].palaceName}）」開渠引流，用「${sihuaDetails[1].star}化權（${sihuaDetails[1].palaceName}）」定規則提客單，讓努力真正留在自己帳面上。`}`,
-      loveDeep: `${f.loveText} ${isJP ? `夫妻宮「${spouseStars}」の性質上、好調月（${peakMonths[0]}）に大切な約束や将来設計を話すと温かな合意が生まれやすい一年です。` : isCN ? `结合您原局夫妻宫「${spouseStars}」底色，今年情感升温窗口集中在 ${peakMonths[0]} 前后；若遇 ${cautionMonths[0]} 的情绪低气压，先暂停争辩、给彼此半天冷静缓冲即可化解。` : `結合您原局夫妻宮「${spouseStars}」底色，今年情感升溫視窗集中在 ${peakMonths[0]} 前後；若遇 ${cautionMonths[0]} 的情緒低氣壓，先暫停爭辯、給彼此半天冷靜緩衝即可化解。`}`,
+      careerDeep: f.careerText,
+      loveDeep: f.loveText,
       adviceDeep: f.adviceText,
       sihuaDetails,
       dos,
@@ -1405,10 +1381,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       score: careerScore,
       grade: toGrade(careerScore),
       basis: isJP
-        ? `官禄宮「${careerStars}」× 月令${monthGod}`
+        ? `官禄宮「${careerStars}」× 月干${monthGod}`
         : isCN
-          ? `官禄宫「${careerStars}」× 月柱${monthGod}`
-          : `官祿宮「${careerStars}」× 月柱${monthGod}`,
+          ? `官禄宫「${careerStars}」× 月干${monthGod}`
+          : `官祿宮「${careerStars}」× 月干${monthGod}`,
     },
     {
       key: 'wealth',

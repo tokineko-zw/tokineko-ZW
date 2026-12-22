@@ -1717,12 +1717,12 @@ export default function App() {
                       [
                         {
                           num: '壹',
-                          title: lang === 'ja-JP' ? '気質と命宮の骨格' : lang === 'zh-CN' ? '性格底色与命身格局' : '性格底色與命身格局',
+                          title: lang === 'ja-JP' ? '月干から見る行動の傾向' : lang === 'zh-CN' ? '从月干看做事习惯' : '從月干看做事習慣',
                           body: singleChart.juniorReading.corePortrait,
                         },
                         {
                           num: '貳',
-                          title: lang === 'ja-JP' ? '仕事運と財の巡り' : lang === 'zh-CN' ? '事业发展与财富脉络' : '事業發展與財富脈絡',
+                          title: lang === 'ja-JP' ? '仕事運と財の巡り' : lang === 'zh-CN' ? '工作与用钱习惯' : '工作與用錢習慣',
                           body: singleChart.juniorReading.careerWealth,
                         },
                         {
@@ -1756,7 +1756,7 @@ export default function App() {
                           <span className="w-3 h-px bg-[#CFC7BA]" aria-hidden="true" />
                           <h3 className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B]">{item.title}</h3>
                         </div>
-                        <p className="text-xs text-[#3F3C36] leading-[1.8]">{item.body}</p>
+                        <p className="text-xs text-[#3F3C36] leading-[1.8] whitespace-pre-line">{item.body}</p>
                       </article>
                     ))}
                   </div>
