@@ -188,7 +188,7 @@ function NatalWheel({
         {topElements.map((el) => (
           <span
             key={el}
-            className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-[#FCFBF8] ${ELEMENT_STYLE[el].bg}`}
+            className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium border ${ELEMENT_STYLE[el].border} ${ELEMENT_STYLE[el].softBg} ${ELEMENT_STYLE[el].text}`}
           >
             {t.bazi.elementPoetic[el]}
           </span>
@@ -413,7 +413,7 @@ function DualBaziSideBySideCard({
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden flex justify-end">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                      style={{ width: `${Math.max(pctA > 0 ? 6 : 0, pctA)}%`, ...ELEMENT_STYLE[el].bar }}
                     />
                   </div>
                 </div>
@@ -424,7 +424,7 @@ function DualBaziSideBySideCard({
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden">
                     <div
                       className="h-full rounded-full"
-                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                      style={{ width: `${Math.max(pctB > 0 ? 6 : 0, pctB)}%`, ...ELEMENT_STYLE[el].bar }}
                     />
                   </div>
                   <span className="font-mono tabular-nums text-[10px] text-[#6A655D] w-7">
@@ -1342,7 +1342,7 @@ export function CompatibilityView({
                 return (
                   <div
                     key={el}
-                    style={{ width: `${Math.max(8, val)}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                    style={{ width: `${Math.max(8, val)}%`, ...ELEMENT_STYLE[el].bar }}
                     title={`${t.bazi.elements[el]} ${val}%`}
                     className="h-full"
                   />

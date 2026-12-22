@@ -17,96 +17,74 @@ import {
   type ShenShaCategory,
 } from '../lib/shenShaEngine';
 
-export const ELEMENT_STYLE: Record<
-  ElementKey,
-  {
-    bg: string;
-    softBg: string;
-    border: string;
-    text: string;
-    bar: string;
-    char: string;
-  }
-> = {
+// Five traditional hues. The washes are for paper, the darker inks for small type.
+export const ELEMENT_STYLE: Record<ElementKey, {
+  softBg: string;
+  border: string;
+  text: string;
+  bar: React.CSSProperties;
+  char: string;
+}> = {
   wood: {
-    bg: 'bg-[#2D7A58]',
-    softBg: 'bg-[#E6F4ED]',
-    border: 'border-[#2D7A58]/50',
-    text: 'text-[#2D7A58]',
-    bar: '#2D7A58',
-    char: '木',
+    softBg: 'bg-[#EBF1EB]', border: 'border-[#B9CFC3]', text: 'text-[#235E50]',
+    bar: { backgroundColor: '#437965' }, char: '木',
   },
   fire: {
-    bg: 'bg-[#D9483B]',
-    softBg: 'bg-[#FDEEEC]',
-    border: 'border-[#D9483B]/50',
-    text: 'text-[#D9483B]',
-    bar: '#D9483B',
-    char: '火',
+    softBg: 'bg-[#F8ECE6]', border: 'border-[#E0BEB2]', text: 'text-[#A03B2F]',
+    bar: { backgroundColor: '#B64A38' }, char: '火',
   },
   earth: {
-    bg: 'bg-[#B07828]',
-    softBg: 'bg-[#F8F0E0]',
-    border: 'border-[#B07828]/50',
-    text: 'text-[#B07828]',
-    bar: '#B07828',
-    char: '土',
+    softBg: 'bg-[#F8EFD7]', border: 'border-[#DFCA90]', text: 'text-[#795511]',
+    bar: { backgroundColor: '#D1A343' }, char: '土',
   },
   metal: {
-    bg: 'bg-[#7C6A96]',
-    softBg: 'bg-[#F1EDF7]',
-    border: 'border-[#7C6A96]/50',
-    text: 'text-[#7C6A96]',
-    bar: '#7C6A96',
-    char: '金',
+    softBg: 'bg-[#FFFEFA]', border: 'border-[#B9BDBB]', text: 'text-[#545F62]',
+    bar: { backgroundColor: '#FFFEFA', boxShadow: 'inset 0 0 0 1px #87908F' }, char: '金',
   },
   water: {
-    bg: 'bg-[#2B6CB0]',
-    softBg: 'bg-[#E8F1FA]',
-    border: 'border-[#2B6CB0]/50',
-    text: 'text-[#2B6CB0]',
-    bar: '#2B6CB0',
-    char: '水',
+    softBg: 'bg-[#E9ECEC]', border: 'border-[#ACB5B6]', text: 'text-[#1D282C]',
+    bar: { backgroundColor: '#242F32' }, char: '水',
   },
 };
 
 const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 
-// Small two-tone emblems stay distinct by silhouette, even in grayscale.
+// Tapered strokes and negative space keep the silhouettes legible at small sizes.
 const elementArt: Record<ElementKey, React.ReactNode> = {
   wood: <>
-    <path fill="#16765D" d="M12 26C1 26 1 15 2 10c9 1 14 6 10 16Z"/>
-    <path fill="#56B767" d="M13 21C8 10 17 4 29 2c0 10-2 21-16 19Z"/>
-    <path fill="#138267" d="M13 21Q23 16 29 2q0 21-16 19Z"/>
-    <path d="M13 29Q12 18 22 10M13 26l-7-10" fill="none" stroke="#105F48" strokeWidth="2" strokeLinecap="round"/>
+    <path fill="#65917B" d="M13 17Q11 6 26 2Q21 13 13 17M11 19Q3 16 2 7Q10 9 11 19"/>
+    <path fill="#275F4E" d="M5 30Q15 13 26 9Q13 19 7 31ZM14 17Q20 9 31 13Q24 17 14 17M12 19Q23 18 27 28Q17 26 12 19M12 16Q6 10 12 1Q15 9 12 16"/>
   </>,
   fire: <>
-    <path fill="#DC4430" d="M15 1c1 9-10 11-10 19a11 11 0 0 0 22 0q0-6-5-11 0 5-3 6c2-6 0-10-4-14Z"/>
-    <path fill="#FF9234" d="M15 12c0 4-6 6-6 11a7 7 0 0 0 14 0l-1-4-3 3q0-6-4-10Z"/>
-    <path fill="#FFE486" d="M16 21c0 3-3 4-3 6a3 3 0 0 0 6 0q0-3-3-6Z"/>
+    <path fill="#B34430" d="M16 1C26 10 16 13 22 17Q25 14 24 10C34 23 23 30 16 30S0 23 9 11Q8 16 11 17C9 11 18 9 16 1"/>
+    <path fill="#E38B6D" d="M17 12C20 17 12 19 20 22L22 19C25 27 19 30 16 30S7 25 12 19Q15 17 17 12"/>
+    <path fill="#FFF3DD" d="M16 21Q21 28 16 30Q11 28 16 21"/>
   </>,
   earth: <>
-    <circle cx="23" cy="9" r="5" fill="#F8B737"/>
-    <path fill="#C37538" d="m1 26 11-21 12 21Z"/>
-    <path fill="#F3AD55" d="M12 5v21h12Z"/>
-    <path fill="#8D4927" d="m9 26 13-12 9 12Z"/>
-    <path fill="#DC8942" d="M22 14v12h9Z"/>
-    <path d="M6 29h20" stroke="#96512D" strokeWidth="2" strokeLinecap="round"/>
+    <path fill="#E2BD65" d="M1 24Q6 21 11 9Q14 2 17 9L26 24Z"/>
+    <path fill="#C29530" d="M4 26Q12 21 18 14Q21 10 23 15Q26 21 31 24Q20 23 15 26Z"/>
+    <path d="M2 24Q6 21 11 9Q14 2 17 9L19 13M9 23Q15 20 19 14Q21 11 23 15Q26 21 30 24M5 28H24" fill="none" stroke="#88611A" strokeWidth="1.6" strokeLinecap="round"/>
   </>,
   metal: <>
-    <path fill="#BD780D" d="m1 12 7-8h16l7 8-15 18Z"/>
-    <path fill="#F9BA30" d="M1 12h30l-7-8H8Z"/>
-    <path fill="#FFF0A1" d="m8 4 3 8 5-8 5 8 3-8Z"/>
-    <path fill="#FFCD43" d="m11 12 5 18 5-18Z"/>
-    <path fill="#E89B16" d="M1 12h10l5 18Z"/>
-    <path fill="none" stroke="#A46713" strokeWidth="1.2" strokeLinejoin="round" d="m1 12 7-8h16l7 8-15 18ZM1 12h30"/>
+    <path fill="#FFFEFA" stroke="#626E71" strokeWidth="1.8" d="M7 14C9 3 23 3 25 14L30 10Q29 21 23 26Q16 29 9 26Q3 21 2 10Z"/>
+    <path fill="#CCD3D2" d="M4 14Q16 23 28 14Q27 18 24 21Q15 26 8 21Z"/>
+    <path d="M4 12Q16 22 28 12" fill="none" stroke="#697578" strokeWidth="1.5"/>
   </>,
   water: <>
-    <path fill="#2072C4" d="M16 1C13 7 5 13 5 20a11 11 0 1 0 22 0C27 13 19 7 16 1Z"/>
-    <path fill="#45BFF1" d="M16 1C13 7 5 13 5 20q8 4 14-4 3-5-3-15Z"/>
-    <path fill="none" stroke="#CBF7FF" strokeWidth="2.6" strokeLinecap="round" d="M10 18q0-3 4-7"/>
+    <path fill="#1C272C" d="M1 18C9 16 10 3 23 6Q29 7 30 13Q26 9 22 12C17 18 15 27 1 24C13 23 14 13 21 9C13 9 12 21 1 18"/>
+    <path fill="#435558" d="M11 28C20 25 20 16 25 15Q29 14 31 20C21 14 25 29 11 28M21 28Q26 21 31 25Z"/>
   </>,
 };
+
+function ElementMark({ element }: { element: ElementKey }) {
+  const style = ELEMENT_STYLE[element];
+  return (
+    <span className={`inline-flex items-center gap-1 font-serif text-[13px] font-semibold leading-none ${style.text}`}>
+      <svg viewBox="0 0 32 32" width="21" height="21" aria-hidden="true">{elementArt[element]}</svg>
+      {style.char}
+    </span>
+  );
+}
 
 interface MatrixColumn {
   key: string;
@@ -423,7 +401,7 @@ export function BaziChartSection({
           };
 
   const termBtnClass =
-    'cursor-pointer underline decoration-dotted decoration-[#CFC7BA] underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus:outline-none focus-visible:text-[#B25749]';
+    'cursor-pointer hover:underline decoration-dotted underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:text-[#B25749]';
 
   function pillarButton(pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi') {
     const symbol = pillar[part];
@@ -440,13 +418,10 @@ export function BaziChartSection({
         title={symbol + ' · ' + label}
         aria-label={[title, row, symbol, label].join(' · ')}
         onClick={() => openTerm(row, context + ' · ' + symbol + '（' + label + '）')}
-        className="mx-auto flex w-11 min-h-14 flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#664595] transition-colors"
+        className="mx-auto flex w-11 min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#275F4E] transition-colors"
       >
-        <span className="font-serif font-semibold text-[26px] sm:text-[28px] leading-none text-[#2D233C]">{symbol}</span>
-        <span className="flex items-center gap-1 text-xs leading-none font-medium text-[#51465E]">
-          <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">{elementArt[element]}</svg>
-          {ELEMENT_STYLE[element].char}
-        </span>
+        <span className="font-serif font-semibold text-[26px] sm:text-[30px] leading-none text-[#282B27]">{symbol}</span>
+        <ElementMark element={element} />
       </button>
     );
   }
@@ -608,12 +583,12 @@ export function BaziChartSection({
   }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
 
   return (
-    <section className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5 print-card">
+    <section className="jade-scroll-card rounded-2xl px-3 py-5 sm:p-6 space-y-5 print-card">
       {/* Header Row + View Mode Switcher */}
       <div className="flex flex-col gap-3 border-b border-[#E3D8C2] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="text-xl font-serif font-semibold text-[#1A0F33] tracking-wide">
+            <h2 className="text-xl font-serif font-semibold text-[#262D29] tracking-wide">
               {t.bazi.sectionTitle}
             </h2>
             <span className="text-xs font-serif font-semibold text-[#D9483B]">
@@ -625,11 +600,12 @@ export function BaziChartSection({
             {viewMode === 'pro' && (
               <button
                 type="button"
+                aria-pressed={showSanHuan}
                 onClick={() => setShowSanHuan((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   showSanHuan
-                    ? 'bg-[#3B1973] text-[#FAF7F2] border-[#3B1973]'
-                    : 'bg-[#F1ECE1] text-[#4A3E66] border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973]'
+                    ? 'bg-[#315C50] text-[#FAF7F2] border-[#315C50]'
+                    : 'bg-[#F1ECE1] text-[#40534C] border-[#DFD4BE] hover:border-[#315C50] hover:text-[#315C50]'
                 }`}
               >
                 {showSanHuan ? '✓ ' : '+ '}
@@ -640,22 +616,24 @@ export function BaziChartSection({
             <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F1ECE1] border border-[#DFD4BE]">
               <button
                 type="button"
+                aria-pressed={viewMode === 'pro'}
                 onClick={() => setViewMode('pro')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'pro'
-                    ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
-                    : 'text-[#4A3E66] hover:text-[#1A0F33]'
+                    ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
+                    : 'text-[#40534C] hover:text-[#262D29]'
                 }`}
               >
                 {ui.proMode}
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'compact'}
                 onClick={() => setViewMode('compact')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'compact'
-                    ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
-                    : 'text-[#4A3E66] hover:text-[#1A0F33]'
+                    ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
+                    : 'text-[#40534C] hover:text-[#262D29]'
                 }`}
               >
                 {ui.compactMode}
@@ -665,7 +643,7 @@ export function BaziChartSection({
         </div>
 
         {/* Unboxed Astronomical Metadata Strip (Lunar · True Solar · Start Yun · Solar Terms · Rules) */}
-        <div className="text-[11px] text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
+        <div className="text-xs text-[#6A655D] font-mono tabular-nums flex flex-wrap items-center gap-x-2.5 gap-y-1 leading-relaxed">
           <span className="font-sans text-[#4A463F]">{lunarDateText}</span>
           <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
           <span>
@@ -704,15 +682,15 @@ export function BaziChartSection({
         {/* 30-Second Plain-Language Overview Card (friendly entry before the dense fine matrix) */}
         <div className="rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B25749]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B25749]">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{quickCardUi.kicker}</span>
             </div>
-            <span className="text-[10px] text-[#8C847A]">{chart.ruleMeta?.ageSystemLabel}</span>
+            <span className="text-[11px] text-[#665F54]">{chart.ruleMeta?.ageSystemLabel}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[10px] text-[#8C847A]">{quickCardUi.dmLabel}</div>
+              <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
                 <span className={ELEMENT_STYLE[bazi.dayMasterElement].text}>
                   {bazi.dayMaster}{ELEMENT_STYLE[bazi.dayMasterElement].char}
@@ -722,16 +700,16 @@ export function BaziChartSection({
               </div>
             </div>
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[10px] text-[#8C847A]">{quickCardUi.favLabel}</div>
+              <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
                 {bazi.strength.favorableElements.map((el) => ELEMENT_STYLE[el].char).join(' · ')}
-                <span className="font-sans font-normal text-[11px] text-[#7C756A] ml-1.5">
+                <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
                   ({bazi.pillars[2].naYin})
                 </span>
               </div>
             </div>
             <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-              <div className="text-[10px] text-[#8C847A]">{quickCardUi.luckLabel}</div>
+              <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
               <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
                 {activeDaYun
                   ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
@@ -746,7 +724,7 @@ export function BaziChartSection({
         </div>
 
         {/* Quiet 1-line Glossary Affordance Tip */}
-        <div className="flex items-center gap-1.5 text-[11px] text-[#8C847A]">
+        <div className="flex items-center gap-1.5 text-xs text-[#665F54]">
           <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
           <span>{ui.clickHint}</span>
         </div>
@@ -759,10 +737,13 @@ export function BaziChartSection({
         <div className="space-y-5">
           {/* Pro Fine Chart Matrix Table */}
           <div className="overflow-x-auto -mx-2 px-2">
-            <table className="w-full min-w-[540px] border-collapse text-center">
+            <table
+              className="w-full table-fixed sm:table-auto border-collapse text-center"
+              style={{ minWidth: 54 + matrixColumns.length * 58 }}
+            >
               <thead>
                 <tr className="border-b border-[#E5DFD5]">
-                  <th className="py-2 pr-2 text-left text-[11px] font-medium text-[#9A9389] w-[66px] sm:w-[76px]">
+                  <th className="py-2 pr-2 text-left text-xs font-medium text-[#68665B] w-[54px] sm:w-[76px]">
                     {ui.rows.pillar}
                   </th>
                   {matrixColumns.map((col) => (
@@ -770,7 +751,7 @@ export function BaziChartSection({
                       key={col.key}
                       className={`py-2 px-1.5 text-center font-medium ${
                         col.kind === 'day'
-                          ? 'bg-[#FDECE9]/45 text-[#B03126] rounded-t-lg'
+                          ? 'bg-[#F6EFE4] text-[#A03B2F] border-t-2 border-[#AD4938]'
                           : col.kind === 'transit'
                             ? 'bg-[#F6F3EC]/80 text-[#7A5B36]'
                             : col.kind === 'sanhuan'
@@ -783,12 +764,12 @@ export function BaziChartSection({
                         onClick={() =>
                           openTerm(col.title, ui.contextPillar(col.title, `${col.gan}${col.zhi}`, col.naYin))
                         }
-                        className={`text-xs font-serif font-semibold ${termBtnClass}`}
+                        className={`text-sm font-serif font-semibold ${termBtnClass}`}
                       >
                         {col.title}
                       </button>
                       {col.subLabel && (
-                        <div className="text-[10px] font-mono tabular-nums opacity-75 mt-0.5">
+                        <div className="text-xs font-sans tabular-nums mt-0.5">
                           {col.subLabel}
                         </div>
                       )}
@@ -797,10 +778,10 @@ export function BaziChartSection({
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-[#EFEAE1] text-xs">
+              <tbody className="divide-y divide-[#E8E2D6] text-[13px]">
                 {/* 1. Main Star (主星 / 十神) */}
                 <tr>
-                  <td className="py-2 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                  <td className="py-2 pr-2 text-left text-xs text-[#68665B] font-medium">
                     <button type="button" onClick={() => openTerm(ui.rows.mainStar)} className={termBtnClass}>
                       {ui.rows.mainStar}
                     </button>
@@ -810,7 +791,7 @@ export function BaziChartSection({
                       key={col.key}
                       className={`py-2 px-1 font-medium whitespace-nowrap ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE] text-[#B03126] font-semibold'
+                          ? 'bg-[#F6EFE4] text-[#A03B2F] font-semibold'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70 text-[#4A463F]'
                             : 'text-[#1E1D1B]'
@@ -833,7 +814,7 @@ export function BaziChartSection({
                   const row = part === 'gan' ? ui.rows.stem : ui.rows.branch;
                   return (
                     <tr key={part}>
-                      <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                      <td className="py-1.5 pr-2 text-left text-xs text-[#68665B] font-medium">
                         <button type="button" onClick={() => openTerm(row)} className={termBtnClass}>
                           {row}
                         </button>
@@ -842,7 +823,7 @@ export function BaziChartSection({
                         <td
                           key={col.key}
                           className={`py-1.5 px-1 ${
-                            col.kind === 'day' ? 'bg-[#FAF5EE]' : col.kind === 'transit' ? 'bg-[#F9F6F0]/70' : ''
+                            col.kind === 'day' ? 'bg-[#F6EFE4]' : col.kind === 'transit' ? 'bg-[#F9F6F0]/70' : ''
                           }`}
                         >
                           {pillarButton(col, col.title, part)}
@@ -854,7 +835,7 @@ export function BaziChartSection({
 
                 {/* 4. Hidden Stems + Sub-Stars (藏干 · 副星) */}
                 <tr>
-                  <td className="py-2.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium align-top">
+                  <td className="py-2.5 pr-2 text-left text-xs text-[#68665B] font-medium align-top">
                     <button type="button" onClick={() => openTerm(ui.rows.hidden)} className={termBtnClass}>
                       {ui.rows.hidden}
                     </button>
@@ -864,7 +845,7 @@ export function BaziChartSection({
                       key={col.key}
                       className={`py-2 px-1 align-top ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE]'
+                          ? 'bg-[#F6EFE4]'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70'
                             : ''
@@ -883,10 +864,10 @@ export function BaziChartSection({
                                   `${ui.contextInPillar(col.title, `${col.gan}${col.zhi}`)} · ${lang === 'ja-JP' ? '蔵干' : lang === 'zh-CN' ? '藏干' : '藏干'} ${h.gan}（${h.tenGod}）`
                                 )
                               }
-                              className="text-[11px] whitespace-nowrap cursor-pointer hover:text-[#B25749] transition-colors"
+                              className="text-xs whitespace-nowrap cursor-pointer hover:text-[#B25749] transition-colors"
                             >
                               <span className={`font-semibold ${ELEMENT_STYLE[el].text}`}>{h.gan}</span>{' '}
-                              <span className="text-[#6A655D] text-[10px] underline decoration-dotted decoration-[#D5CEC2] underline-offset-2 hover:text-[#B25749]">
+                              <span className="text-[#6A655D] text-xs underline decoration-transparent hover:decoration-current underline-offset-2 hover:text-[#B25749]">
                                 {h.tenGod}
                               </span>
                             </button>
@@ -899,7 +880,7 @@ export function BaziChartSection({
 
                 {/* 5. Star Luck (星運 — Day Master 12 Life Stages) */}
                 <tr>
-                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                  <td className="py-1.5 pr-2 text-left text-xs text-[#68665B] font-medium">
                     <button type="button" onClick={() => openTerm(ui.rows.starLuck)} className={termBtnClass}>
                       {ui.rows.starLuck}
                     </button>
@@ -907,9 +888,9 @@ export function BaziChartSection({
                   {matrixColumns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-1.5 px-1 text-[11px] text-[#3F3C36] ${
+                      className={`py-1.5 px-1 text-xs text-[#3F3C36] ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE] font-medium'
+                          ? 'bg-[#F6EFE4] font-medium'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70'
                             : ''
@@ -930,7 +911,7 @@ export function BaziChartSection({
 
                 {/* 6. Self Seat (自坐 — Pillar Stem on Pillar Branch) */}
                 <tr>
-                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                  <td className="py-1.5 pr-2 text-left text-xs text-[#68665B] font-medium">
                     <button type="button" onClick={() => openTerm(ui.rows.selfSeat)} className={termBtnClass}>
                       {ui.rows.selfSeat}
                     </button>
@@ -938,9 +919,9 @@ export function BaziChartSection({
                   {matrixColumns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-1.5 px-1 text-[11px] text-[#6A655D] ${
+                      className={`py-1.5 px-1 text-xs text-[#6A655D] ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE]'
+                          ? 'bg-[#F6EFE4]'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70'
                             : ''
@@ -961,7 +942,7 @@ export function BaziChartSection({
 
                 {/* 7. XunKong (空亡) */}
                 <tr>
-                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                  <td className="py-1.5 pr-2 text-left text-xs text-[#68665B] font-medium">
                     <button type="button" onClick={() => openTerm(ui.rows.xunKong)} className={termBtnClass}>
                       {ui.rows.xunKong}
                     </button>
@@ -969,9 +950,9 @@ export function BaziChartSection({
                   {matrixColumns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-1.5 px-1 text-[11px] font-mono text-[#7C756A] ${
+                      className={`py-1.5 px-1 text-xs font-mono text-[#615F55] ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE]'
+                          ? 'bg-[#F6EFE4]'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70'
                             : ''
@@ -992,7 +973,7 @@ export function BaziChartSection({
 
                 {/* 8. NaYin (納音) */}
                 <tr>
-                  <td className="py-1.5 pr-2 text-left text-[11px] text-[#9A9389] font-medium">
+                  <td className="py-1.5 pr-2 text-left text-xs text-[#68665B] font-medium">
                     <button type="button" onClick={() => openTerm(ui.rows.naYin)} className={termBtnClass}>
                       {ui.rows.naYin}
                     </button>
@@ -1000,9 +981,9 @@ export function BaziChartSection({
                   {matrixColumns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-1.5 px-1 text-[11px] text-[#5C564E] whitespace-nowrap ${
+                      className={`py-1.5 px-1 text-xs text-[#5C564E] whitespace-nowrap ${
                         col.kind === 'day'
-                          ? 'bg-[#FAF5EE]'
+                          ? 'bg-[#F6EFE4]'
                           : col.kind === 'transit'
                             ? 'bg-[#F9F6F0]/70'
                             : ''
@@ -1023,7 +1004,7 @@ export function BaziChartSection({
 
                 {/* 9. Per-Pillar ShenSha (逐柱神煞) */}
                 <tr>
-                  <td className="py-2 pr-2 text-left text-[11px] text-[#9A9389] font-medium align-top">
+                  <td className="py-2 pr-2 text-left text-xs text-[#68665B] font-medium align-top">
                     <button type="button" onClick={() => openTerm(ui.rows.shenSha)} className={termBtnClass}>
                       {ui.rows.shenSha}
                     </button>
@@ -1037,13 +1018,13 @@ export function BaziChartSection({
                         key={col.key}
                         className={`py-2 px-1 align-top ${
                           col.kind === 'day'
-                            ? 'bg-[#FAF5EE] rounded-b-lg'
+                            ? 'bg-[#F6EFE4] rounded-b-lg'
                             : col.kind === 'transit'
                               ? 'bg-[#F9F6F0]/70'
                               : ''
                         }`}
                       >
-                        <div className="flex flex-col items-center gap-0.5 text-[10px] leading-snug text-[#5C564E]">
+                        <div className="flex flex-col items-center gap-0.5 text-xs leading-snug text-[#5C564E]">
                           {visibleStars.length > 0 ? (
                             <>
                               {visibleStars.map((ss) => (
@@ -1067,7 +1048,7 @@ export function BaziChartSection({
                                       [col.key]: !prev[col.key],
                                     }))
                                   }
-                                  className="mt-0.5 text-[10px] font-mono tabular-nums text-[#B25749] hover:text-[#8E3F33] cursor-pointer transition-colors"
+                                  className="mt-0.5 text-xs font-mono tabular-nums text-[#B25749] hover:text-[#8E3F33] cursor-pointer transition-colors"
                                 >
                                   {isExpanded
                                     ? lang === 'ja-JP'
@@ -1354,7 +1335,7 @@ export function BaziChartSection({
         /* ======================== */
         /* MODE B: COMPACT 4-PILLAR SNAPSHOT */
         /* ======================== */
-        <div className={`grid ${unknownTime ? 'grid-cols-3' : 'grid-cols-4'} gap-2.5 sm:gap-3.5`}>
+        <div className={`grid ${unknownTime ? 'grid-cols-3' : 'grid-cols-4'} gap-1.5 sm:gap-3.5`}>
           {bazi.pillars.slice(0, unknownTime ? 3 : 4).map((pillar, idx) => {
             const isDay = idx === 2;
             return (
@@ -1362,14 +1343,14 @@ export function BaziChartSection({
                 key={idx}
                 className={`rounded-xl border transition-colors overflow-hidden ${
                   isDay
-                    ? 'border-[#C83E32]/70 bg-[#FAF6F0] shadow-[0_6px_18px_-12px_rgba(200,62,50,0.28)]'
+                    ? 'border-[#B36B58] bg-[#F6EFE4]'
                     : 'border-[#E2DACD] bg-[#FCFBF8]'
                 }`}
               >
                 <div
-                  className={`px-2 py-2 text-center border-b ${
+                  className={`px-1 py-2 text-center border-b ${
                     isDay
-                      ? 'border-[#C83E32]/25 bg-[#FDECE9]/55'
+                      ? 'border-[#B36B58]/30 bg-[#F6EFE4]'
                       : 'border-[#EDE8DF] bg-[#F6F3EC]/75'
                   }`}
                 >
@@ -1425,7 +1406,7 @@ export function BaziChartSection({
                       );
                     })}
                   </div>
-                  <div className="text-[10px] text-[#8C847A] flex items-center justify-center gap-1 truncate">
+                  <div className="text-xs text-[#665F54] flex flex-col sm:flex-row items-center justify-center gap-x-1">
                     <button
                       type="button"
                       onClick={() =>
@@ -1435,7 +1416,7 @@ export function BaziChartSection({
                     >
                       {pillar.lifeStage}
                     </button>
-                    <span aria-hidden="true">·</span>
+                    <span aria-hidden="true" className="hidden sm:inline">·</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -1520,7 +1501,7 @@ export function BaziChartSection({
             return (
               <div
                 key={el}
-                style={{ width: `${pct}%`, backgroundColor: ELEMENT_STYLE[el].bar }}
+                style={{ width: `${pct}%`, ...ELEMENT_STYLE[el].bar }}
                 title={`${t.bazi.elements[el]} ${pct}%`}
                 className="h-full transition-all duration-300"
               />
@@ -1537,14 +1518,14 @@ export function BaziChartSection({
               <div
                 key={el}
                 className={`rounded-lg py-1.5 px-1 border ${
-                  count > 0 ? `${st.softBg} ${st.border}` : 'bg-[#F6F3EC]/70 border-[#EAE4D9] opacity-65'
-                } text-[11px] tabular-nums flex flex-col items-center justify-center`}
+                  count > 0 ? `${st.softBg} ${st.border}` : 'bg-[#F6F3EC]/70 border-[#EAE4D9]'
+                } text-xs tabular-nums flex flex-col items-center justify-center gap-1`}
               >
-                <div className="flex items-center gap-1">
-                  <span className={`font-semibold ${st.text}`}>{st.char}</span>
-                  <span className="font-mono font-semibold text-[#1E1D1B]">{count}</span>
+                <div className="flex items-center flex-col sm:flex-row gap-1">
+                  <ElementMark element={el} />
+                  <span className="font-semibold text-[#282B27]">{count}</span>
                 </div>
-                <span className="text-[10px] font-mono text-[#7C756A]">{weightPct}%</span>
+                <span className="text-[11px] sm:text-xs text-[#59574E]">{weightPct}%</span>
               </div>
             );
           })}
