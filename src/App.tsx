@@ -41,7 +41,7 @@ import { HomeSpiritGallery } from './components/HomeSpiritGallery';
 import { HomeFaqSection } from './components/HomeFaqSection';
 import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
 import {
-  useMember, pick, type ChartResultDraft,
+  useMember, pick, authErrorMessage, type ChartResultDraft,
   clearLocalSelfInput,
   loadLocalSelfInput,
   saveLocalSelfInput,
@@ -50,6 +50,7 @@ import {
 } from './lib/memberClient';
 import type { AuthPromptReason } from './components/MemberAuthModal';
 import { CelestialBioBackdrop } from './components/CelestialBioBackdrop';
+import { memberReturnSource, visitKey } from './lib/memberReturn';
 import { PersonalDailyCard } from './components/PersonalDailyCard';
 import type { SampleReportTab } from './components/SampleReportModal';
 
@@ -607,6 +608,7 @@ export default function App() {
   }>({ open: false, tab: 'master' });
   const [localSelfInput, setLocalSelfInput] = useState<BirthInput | null>(() => loadLocalSelfInput());
   const [selectedDailyProfileId, setSelectedDailyProfileId] = useState<string | null>(null);
+  useEffect(() => setSelectedDailyProfileId(null), [member.user?.id]);
   const [savingToVault, setSavingToVault] = useState<boolean>(false);
   const [vaultSavedToast, setVaultSavedToast] = useState<boolean>(false);
   const [ssrReveal, setSsrReveal] = useState<(SsrRevealPayload & { open: boolean })>({
@@ -986,25 +988,21 @@ export default function App() {
   };
 
   const savedProfiles = member.user?.savedProfiles || [];
-  const primaryDailyProfile = useMemo(() => {
-    if (savedProfiles.length === 0) return null;
-    if (selectedDailyProfileId) {
-      const picked = savedProfiles.find((p) => p.id === selectedDailyProfileId);
-      if (picked) return picked;
-    }
-    return savedProfiles.find((p) => p.isSelf) || savedProfiles[0];
-  }, [savedProfiles, selectedDailyProfileId]);
-
-  const primaryDailyInput: BirthInput | null = useMemo(() => {
-    if (primaryDailyProfile) return primaryDailyProfile.input;
-    const latestSingle = member.user?.recentCharts.find((c) => c.kind === 'single')?.inputA;
-    if (latestSingle) return latestSingle;
-    if (hasGeneratedChart) return singleInput;
-    return localSelfInput;
-  }, [primaryDailyProfile, member.user?.recentCharts, hasGeneratedChart, singleInput, localSelfInput]);
-
-  const primaryDailyLabel =
-    primaryDailyProfile?.label || primaryDailyInput?.name?.trim() || undefined;
+  // Share one selection across home, daily and member center. Re-evaluate expiring results.
+  const [historyTick, tickHistory] = useState(0);
+  useEffect(() => {
+    const now = Date.now();
+    const expiry = Math.min(...(member.user?.recentCharts ?? [])
+      .map(item => Date.parse(item.expiresAt)).filter(time => time > now));
+    if (!Number.isFinite(expiry)) return;
+    const timer = window.setTimeout(() => tickHistory(value => value + 1), Math.min(2147483647, expiry - now + 50));
+    return () => window.clearTimeout(timer);
+  }, [member.user?.recentCharts, historyTick]);
+  const source = member.user ? memberReturnSource(member.user, selectedDailyProfileId, Date.now()) : null;
+  const primaryDailyProfile = source?.profile;
+  const primaryDailyInput = source ? source.input : hasGeneratedChart ? singleInput : localSelfInput;
+  const primaryDailyLabel = source?.label || primaryDailyInput?.name?.trim() || undefined;
+  const dailyMemberKey = member.user && primaryDailyProfile ? visitKey(member.user.id, primaryDailyProfile.id) : undefined;
 
   const handleOpenSampleReport = (tab: SampleReportTab) => {
     setSampleReportModal({ open: true, tab });
@@ -1034,9 +1032,14 @@ export default function App() {
         input: singleInput,
       });
       setVaultSavedToast(true);
+      if (savedProfiles.length === 0) setNotice(pick(lang, {
+        cn: '已存入档案库。到会员中心即可记录今日小事，也可以开启节气月提醒。',
+        tw: '已存入檔案庫。到會員中心即可記錄今日小事，也可以開啟節氣月提醒。',
+        ja: '命盤を保存しました。マイページで今日の記録や節入りの通知を設定できます。',
+      }));
       setTimeout(() => setVaultSavedToast(false), 2600);
-    } catch {
-      // Errors like profile limit are manageable inside Member Center
+    } catch (error) {
+      setNotice(authErrorMessage(error instanceof Error ? error.message : 'UNKNOWN', lang));
     } finally {
       setSavingToVault(false);
     }
@@ -1333,6 +1336,8 @@ export default function App() {
             <PersonalDailyCard
               lang={lang}
               variant="compact"
+              onDaily={() => navigateTab('daily')}
+              storageKey={dailyMemberKey}
               primaryInput={primaryDailyInput}
               primaryLabel={primaryDailyLabel}
               profiles={savedProfiles}
@@ -1884,6 +1889,10 @@ export default function App() {
 
         {activeTab === 'me' && (
           <MemberCenterView
+            key={member.user?.id || 'guest'}
+            dailySource={source}
+            onSelectDailyProfile={setSelectedDailyProfileId}
+            onOpenFullChart={handleOpenDailyFullChart}
             lang={lang}
             t={t}
             user={member.user}
@@ -1907,7 +1916,13 @@ export default function App() {
             onSavePayout={member.savePayout}
             onSaveProfile={member.saveProfile}
             onUpdateProfile={member.updateProfile}
-            onDeleteProfile={member.deleteProfile}
+            onDeleteProfile={async id => {
+              const updated = await member.deleteProfile(id);
+              if (member.user) {
+                try { localStorage.removeItem(visitKey(member.user.id, id)); } catch { /* Storage disabled. */ }
+              }
+              return updated;
+            }}
             onRunSingleProfile={handleRunSingleProfile}
             onRunCompatPair={handleRunCompatPair}
           />
@@ -1957,6 +1972,7 @@ export default function App() {
             <PersonalDailyCard
               lang={lang}
               variant="full"
+              storageKey={dailyMemberKey}
               primaryInput={primaryDailyInput}
               primaryLabel={primaryDailyLabel}
               profiles={savedProfiles}
@@ -2253,6 +2269,11 @@ export default function App() {
                   setNotice(savedText);
                   if (authResult?.vault) {
                     setVaultSavedToast(true);
+      if (savedProfiles.length === 0) setNotice(pick(lang, {
+        cn: '已存入档案库。到会员中心即可记录今日小事，也可以开启节气月提醒。',
+        tw: '已存入檔案庫。到會員中心即可記錄今日小事，也可以開啟節氣月提醒。',
+        ja: '命盤を保存しました。マイページで今日の記録や節入りの通知を設定できます。',
+      }));
                     setTimeout(() => setVaultSavedToast(false), 2600);
                   }
                 }

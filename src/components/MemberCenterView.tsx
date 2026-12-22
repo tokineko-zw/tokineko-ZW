@@ -29,6 +29,7 @@ import {
   type SavedProfileItem,
 } from '../lib/memberClient';
 import type { AuthPromptReason } from './MemberAuthModal';
+import { visitKey, type memberReturnSource } from '../lib/memberReturn';
 import { PersonalDailyCard } from './PersonalDailyCard';
 import { SavedProfilesVault } from './SavedProfilesVault';
 
@@ -36,6 +37,9 @@ interface MemberCenterViewProps {
   lang: Lang;
   t: UIStrings;
   user: MemberProfile | null;
+  dailySource: ReturnType<typeof memberReturnSource> | null;
+  onSelectDailyProfile: (id: string) => void;
+  onOpenFullChart: (input: BirthInput) => void;
   providers: AuthProviders;
   settings: SiteSettings | null;
   defaultNewInput: BirthInput;
@@ -86,6 +90,9 @@ export function MemberCenterView({
   lang,
   t,
   user,
+  dailySource,
+  onSelectDailyProfile,
+  onOpenFullChart,
   providers,
   settings,
   defaultNewInput,
@@ -116,7 +123,7 @@ export function MemberCenterView({
   const [savingPayout, setSavingPayout] = useState(false);
   const [payoutMsg, setPayoutMsg] = useState<string>('');
   const [payoutErr, setPayoutErr] = useState<string>('');
-  const [selectedDailyProfileId, setSelectedDailyProfileId] = useState<string | null>(null);
+
 
   useEffect(() => {
     setPayoutMethod(user?.payoutMethod || (lang === 'zh-CN' ? 'wechat' : 'line'));
@@ -181,15 +188,11 @@ export function MemberCenterView({
     );
   }
 
-  const { referral, rebates, recentCharts } = user;
+  const { referral, rebates } = user;
   const savedProfiles = user.savedProfiles || [];
-  const activeDailyProfile =
-    savedProfiles.find((p) => p.id === selectedDailyProfileId) ||
-    savedProfiles.find((p) => p.isSelf) ||
-    savedProfiles[0] ||
-    null;
-  const fallbackDailyInput = activeDailyProfile?.input || recentCharts[0]?.inputA || null;
-  const fallbackDailyLabel = activeDailyProfile?.label || recentCharts[0]?.inputA.name || user.displayName;
+  const recentCharts = dailySource?.recent || [];
+  const activeDailyProfile = dailySource?.profile;
+  const latest = recentCharts[0];
   const maxReached = referral.maxRewards > 0 && referral.rewards.length >= referral.maxRewards;
   const remainingToNext = Math.max(0, referral.threshold - referral.progress);
   const progressPct = Math.min(100, Math.round((referral.progress / referral.threshold) * 100));
@@ -305,14 +308,37 @@ export function MemberCenterView({
         </div>
       </section>
 
+      {latest && (
+        <section className="jade-scroll-card rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-xs text-[#605176] font-semibold">
+              {pick(lang, {cn:'上次排盘',tw:'上次排盤',ja:'前回の命盤'})} · {new Date(latest.createdAt).toLocaleDateString(lang)}
+            </h2>
+            <p className="font-semibold text-sm break-words">{latest.title}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <a href="#member-history" className="underline underline-offset-4 py-2">
+              {pick(lang, {cn:'全部记录',tw:'全部紀錄',ja:'履歴一覧'})} ({recentCharts.length})
+            </a>
+            <button type="button" className="bg-[#453560] text-white rounded-xl px-4 min-h-10"
+              onClick={() => { if (Date.parse(latest.expiresAt) > Date.now()) onRestoreChart(latest); else void onRefresh(); }}>
+              {latest.kind === 'compat' ? pick(lang,{cn:'继续看合盘',tw:'繼續看合盤',ja:'相性を見る'})
+                : pick(lang,{cn:'继续看命盘',tw:'繼續看命盤',ja:'命盤を見る'})}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* 0. Personal Daily Transit Fortune tied to Saved Primary Self Profile */}
       <PersonalDailyCard
         lang={lang}
-        primaryInput={fallbackDailyInput}
-        primaryLabel={fallbackDailyLabel}
+        primaryInput={dailySource?.input ?? null}
+        storageKey={activeDailyProfile ? visitKey(user.id, activeDailyProfile.id) : undefined}
+        onOpenFullChart={onOpenFullChart}
+        primaryLabel={dailySource?.label}
         profiles={savedProfiles}
         selectedProfileId={activeDailyProfile?.id || null}
-        onSelectProfile={(pf) => setSelectedDailyProfileId(pf.id)}
+        onSelectProfile={(pf) => onSelectDailyProfile(pf.id)}
         onBindChart={onGoSingle}
       />
 
@@ -330,7 +356,7 @@ export function MemberCenterView({
       />
 
       {/* 1. 7-Day Saved Chart History Section */}
-      <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="member-history" className="scroll-mt-24 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#EDE8DF] pb-3.5">
           <div className="space-y-0.5">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8C7A62]">

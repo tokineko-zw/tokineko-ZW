@@ -94,6 +94,7 @@ declare module 'lunar-javascript' {
     getDayJi(): string[];
     getJieQi(): string;
     getJieQiTable(): Record<string, SolarInstance>;
+    getMonthInGanZhiExact(): string;
     getPrevJie(wholeDay?: boolean): JieQi;
     getNextJie(wholeDay?: boolean): JieQi;
   }

@@ -1,5 +1,7 @@
 import { ElementMark } from './ElementMark';
-import React, { useMemo } from 'react';
+import { MemberRhythm } from './MemberRhythm';
+import { localDay } from '../lib/memberReturn';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Compass, ShieldAlert, Sparkles, Star } from 'lucide-react';
 import type { BirthInput } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
@@ -15,6 +17,8 @@ interface PersonalDailyCardProps {
   onSelectProfile?: (profile: SavedProfileItem) => void;
   onBindChart?: () => void;
   onOpenFullChart?: (input: BirthInput) => void;
+  storageKey?: string;
+  onDaily?: () => void;
   variant?: 'full' | 'compact';
 }
 
@@ -27,19 +31,36 @@ export function PersonalDailyCard({
   onSelectProfile,
   onBindChart,
   onOpenFullChart,
+  storageKey,
+  onDaily,
   variant = 'full',
 }: PersonalDailyCardProps) {
+  const [today, setToday] = useState(() => localDay(new Date()));
+  useEffect(() => {
+    const refresh = () => setToday(localDay(new Date()));
+    const tomorrow = new Date();
+    tomorrow.setHours(24, 0, 0, 100);
+    const timer = window.setTimeout(refresh, Math.max(0, tomorrow.getTime() - Date.now()));
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [today]);
   const fortune = useMemo(() => {
     if (!primaryInput) return null;
     try {
       return computePersonalDailyFortune(
         primaryLabel ? { ...primaryInput, name: primaryLabel } : primaryInput,
-        lang
+        lang,
+        new Date(today + 'T12:00:00')
       );
     } catch {
       return null;
     }
-  }, [primaryInput, primaryLabel, lang]);
+  }, [primaryInput, primaryLabel, lang, today]);
 
   const ui =
     lang === 'ja-JP'
@@ -127,6 +148,11 @@ export function PersonalDailyCard({
     );
   }
 
+  const rhythm = storageKey && (
+    <MemberRhythm key={storageKey + today + lang} storageKey={storageKey} today={fortune.dateKey}
+      lang={lang} dayMaster={fortune.dayMaster} compact={variant === 'compact'} onDaily={onDaily} />
+  );
+
   // Compact strip for Home / return-visit greeting
   if (variant === 'compact') {
     return (
@@ -156,19 +182,27 @@ export function PersonalDailyCard({
             <p className="text-xs sm:text-sm text-[#DDD4F6] leading-snug line-clamp-2">
               {fortune.headline} — {fortune.dailyTip}
             </p>
+            {rhythm}
           </div>
         </div>
 
-        {onOpenFullChart && primaryInput && (
-          <button
-            type="button"
-            onClick={() => onOpenFullChart(primaryInput)}
-            className="h-9 px-4 rounded-lg border border-[#E5C17B]/45 bg-[#24114E]/80 hover:bg-[#3B1973] text-[#F5C96B] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>{ui.openChart}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onDaily && (
+            <button type="button" onClick={onDaily} className="rounded-lg text-[#F5C96B] text-xs px-3 min-h-10 border border-[#E5C17B]/45">
+              {lang === 'ja-JP' ? '今日の詳細' : lang === 'zh-CN' ? '查看今日' : '查看今日'}
+            </button>
+          )}
+          {onOpenFullChart && primaryInput && (
+            <button
+              type="button"
+              onClick={() => onOpenFullChart(primaryInput)}
+              className="h-9 px-4 rounded-lg border border-[#E5C17B]/45 bg-[#24114E]/80 hover:bg-[#3B1973] text-[#F5C96B] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>{ui.openChart}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </section>
     );
   }
@@ -229,16 +263,17 @@ export function PersonalDailyCard({
 
       {/* Optional Saved Profile Quick Switcher */}
       {profiles.length > 1 && onSelectProfile && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs max-h-40 overflow-y-auto">
           <span className="text-[11px] text-[#635682] mr-1">{ui.switchProfile}：</span>
-          {profiles.slice(0, 8).map((pf) => {
+          {profiles.map((pf) => {
             const active = selectedProfileId ? pf.id === selectedProfileId : pf.isSelf;
             return (
               <button
                 key={pf.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectProfile(pf)}
-                className={`h-7 px-2.5 rounded-lg text-[11px] font-medium transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                className={`min-h-10 px-2.5 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1 cursor-pointer ${
                   active
                     ? 'bg-[#3B1973] text-[#FAF7F2]'
                     : 'bg-[#F1ECE1] border border-[#DFD4BE] text-[#4A3E66] hover:border-[#3B1973]'
@@ -327,6 +362,20 @@ export function PersonalDailyCard({
           </div>
         </div>
       </div>
+      {rhythm}
+      {!storageKey && onOpenFullChart && (
+        <p className="text-xs leading-relaxed text-[#635682]">
+          {lang === 'ja-JP' ? '命盤を開いて保存すると、マイページで直近7日間の記録と節入りの通知が使えます。'
+            : lang === 'zh-CN' ? '打开命盘，选择「存入档案库」，就能在会员中心记录近七天的小事、开启节气月提醒。'
+              : '打開命盤，選擇「存入檔案庫」，就能在會員中心記錄近七天的小事、開啟節氣月提醒。'}
+        </p>
+      )}
+      {onOpenFullChart && primaryInput && (
+        <button type="button" onClick={() => onOpenFullChart(primaryInput)}
+          className="inline-flex items-center justify-center gap-2 min-h-10 rounded-lg border border-[#D5CDDF] px-4 text-sm">
+          {ui.openChart} · {fortune.ownerName} <ArrowRight className="size-4" />
+        </button>
+      )}
     </section>
   );
 }
