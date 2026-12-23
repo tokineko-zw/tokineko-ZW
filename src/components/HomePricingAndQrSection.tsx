@@ -1,8 +1,8 @@
+import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ArrowRight, Eye } from 'lucide-react';
 import type { Lang, UIStrings } from '../lib/i18n';
 import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
-import { CatSealSquare } from './BrandMarks';
 import { useQrCodeSrc } from '../lib/qrGenerator';
 import type { SampleReportTab } from './SampleReportModal';
 
@@ -26,58 +26,6 @@ function isSafeImageUrl(url: string | undefined): boolean {
   );
 }
 
-// Crisp, deterministic Neo-Chinese vector QR preview (fallback when no custom QR image URL is set)
-function StyledQrMatrix({ accent }: { accent: string }) {
-  const pattern = [
-    '111110101011111',
-    '100010010010001',
-    '101010111010101',
-    '100010100010001',
-    '111110101011111',
-    '000000010100000',
-    '101101000110101',
-    '010010000001010',
-    '110101000101101',
-    '000000101010010',
-    '111110011011011',
-    '100010100100100',
-    '101010110011010',
-    '100010001101001',
-    '111110110100111',
-  ];
-
-  return (
-    <div className="relative w-40 h-40 p-3 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center">
-      <svg viewBox="0 0 150 150" className="w-full h-full" aria-hidden="true">
-        {pattern.map((row, r) =>
-          row.split('').map((cell, c) => {
-            if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return null;
-            if (cell !== '1') return null;
-            const isCorner =
-              (r < 5 && c < 5) || (r < 5 && c > 9) || (r > 9 && c < 5);
-            return (
-              <rect
-                key={`${r}-${c}`}
-                x={c * 10 + 1}
-                y={r * 10 + 1}
-                width={8}
-                height={8}
-                rx={1.5}
-                fill={isCorner ? accent : '#1E1D1B'}
-              />
-            );
-          })
-        )}
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="p-1 bg-[#FCFBF8] rounded-md shadow-xs">
-          <CatSealSquare className="w-6 h-6" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function HomePricingAndQrSection({
   lang,
   t,
@@ -96,23 +44,23 @@ export function HomePricingAndQrSection({
   }, [lang]);
 
   const baseContact = channel === 'line' ? t.contactQr.lineInfo : t.contactQr.wechatInfo;
+  const lineContact = resolveLineContact(settings);
   const activeHandle = (
     channel === 'line'
-      ? settings?.lineHandle || baseContact.handle
+      ? lineContact.lineHandle
       : settings?.wechatHandle || baseContact.handle
   ).trim();
   const rawQrConfig =
     channel === 'line'
-      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      ? lineContact.lineQrUrl
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
-  const fallbackQr = channel === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+  const fallbackQr = channel === 'line' ? undefined : '/assets/qr-wechat-song.png';
   const { imgSrc: resolvedQrSrc, directLinkUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
   const activeQrUrl = resolvedQrSrc;
   const showRealQr =
     Boolean(activeQrUrl) &&
     (activeQrUrl!.startsWith('data:image/') || isSafeImageUrl(activeQrUrl || undefined)) &&
     !imgFailed[activeQrUrl || ''];
-  const accentColor = channel === 'line' ? '#2D7A58' : '#3B1973';
 
   const getTierPrice = (tierId: 'free' | 'compat' | 'master', fallback: string): string => {
     if (!settings || tierId === 'free') return fallback;
@@ -389,11 +337,7 @@ export function HomePricingAndQrSection({
                   className="w-full h-full object-contain rounded-xl"
                 />
               </div>
-            ) : (
-              <div className="keep-light-media rounded-2xl p-1.5 bg-white border border-[#DFD4BE]">
-                <StyledQrMatrix accent={accentColor} />
-              </div>
-            )}
+            ) : null}
             <div className="space-y-1">
               <div className="text-xs font-semibold text-[#FAF7F2]">
                 {channel === 'line' ? t.contactQr.tabs.line : t.contactQr.tabs.wechat}

@@ -429,7 +429,7 @@ export const I18N: Record<Lang, UIStrings> = {
       lineInfo: {
         handle: '',
         headline: '台灣 · 香港 · 日本及海外朋友常用',
-        desc: '掃碼加入時猫觀象 LINE，平時會分享溫和的干支日籤與節氣提醒，有定盤或詳批疑問也能慢慢聊。',
+        desc: '加入時貓觀象 LINE 官方帳號，詢問排盤、報告或預約問題。',
         scanHint: '打開 LINE 掃描二維碼，或複製 ID 搜尋加入',
         copyLabel: '複製 ID',
       },
@@ -669,7 +669,7 @@ export const I18N: Record<Lang, UIStrings> = {
       lineInfo: {
         handle: '',
         headline: '台湾 · 香港 · 日本及海外朋友常用',
-        desc: '扫码加入時猫观象 LINE，平时会分享温和的干支日签与节气提醒，有定盘或详批疑问也能慢慢聊。',
+        desc: '加入时猫观象 LINE 官方账号，咨询排盘、报告或预约问题。',
         scanHint: '打开 LINE 扫描二维码，或复制 ID 搜索加入',
         copyLabel: '复制 ID',
       },
@@ -909,7 +909,7 @@ export const I18N: Record<Lang, UIStrings> = {
       lineInfo: {
         handle: '',
         headline: '日本・台湾・香港の方におすすめ',
-        desc: '時猫観象の公式 LINE を友だち追加すると、毎日の干支運勢メッセージを受け取れるほか、個別鑑定のご相談もスムーズに行えます。',
+        desc: '命式やレポート、ご予約については、時猫観象のLINE公式アカウントにお問い合わせください。',
         scanHint: 'LINEでQRコードを読み取るか、左のボタンでIDをコピー',
         copyLabel: 'IDをコピー',
       },

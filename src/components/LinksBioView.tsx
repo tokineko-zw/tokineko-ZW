@@ -1,3 +1,4 @@
+import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -367,55 +368,6 @@ function extractSocialHandle(url: string, fallback: string): string {
   }
 }
 
-function MiniQrMatrix({ accent }: { accent: string }) {
-  const pattern = [
-    '111110101011111',
-    '100010010010001',
-    '101010111010101',
-    '100010100010001',
-    '111110101011111',
-    '000000010100000',
-    '101101000110101',
-    '010010000001010',
-    '110101000101101',
-    '000000101010010',
-    '111110011011011',
-    '100010100100100',
-    '101010110011010',
-    '100010001101001',
-    '111110110100111',
-  ];
-  return (
-    <div className="relative w-36 h-36 p-2.5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-xl flex items-center justify-center mx-auto">
-      <svg viewBox="0 0 150 150" className="w-full h-full" aria-hidden="true">
-        {pattern.map((row, r) =>
-          row.split('').map((cell, c) => {
-            if (r >= 6 && r <= 8 && c >= 6 && c <= 8) return null;
-            if (cell !== '1') return null;
-            const isCorner = (r < 5 && c < 5) || (r < 5 && c > 9) || (r > 9 && c < 5);
-            return (
-              <rect
-                key={`${r}-${c}`}
-                x={c * 10 + 1}
-                y={r * 10 + 1}
-                width={8}
-                height={8}
-                rx={1.5}
-                fill={isCorner ? accent : '#1E1D1B'}
-              />
-            );
-          })
-        )}
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="p-0.5 bg-[#FCFBF8] rounded">
-          <CatSealSquare className="w-5 h-5" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function getTargetIcon(target: BioLinkTarget) {
   switch (target) {
     case 'compatibility':
@@ -555,17 +507,18 @@ export function LinksBioView({
     return list;
   }, [settings, ui.douyinName, ui.socialVisit, ui.xiaohongshuName]);
 
+  const lineContact = resolveLineContact(settings);
   const activeHandle = (
     qrChannel === 'line'
-      ? settings?.lineHandle || t.contactQr.lineInfo.handle
+      ? lineContact.lineHandle
       : settings?.wechatHandle || t.contactQr.wechatInfo.handle
   ).trim();
   const rawQrConfig =
     qrChannel === 'line'
-      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      ? lineContact.lineQrUrl
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const fallbackQr =
-    qrChannel === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+    qrChannel === 'line' ? undefined : '/assets/qr-wechat-song.png';
   const { imgSrc: activeQrImgUrl, directLinkUrl: generatedDirectUrl } = useQrCodeSrc(
     rawQrConfig,
     fallbackQr,
@@ -1042,11 +995,7 @@ export function LinksBioView({
                     className="w-full h-full object-contain rounded-xl bg-white"
                   />
                 </div>
-              ) : (
-                <div className="keep-light-media jade-scroll-card inline-block rounded-2xl p-2">
-                  <MiniQrMatrix accent={qrChannel === 'line' ? '#2D7A58' : '#3B1973'} />
-                </div>
-              )}
+              ) : null}
 
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {directInviteUrl && (

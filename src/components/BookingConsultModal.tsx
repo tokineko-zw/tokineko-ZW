@@ -1,3 +1,4 @@
+import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
 import { X, Check, Copy, CalendarCheck2, Sparkles, ArrowRight } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
@@ -70,6 +71,17 @@ export function BookingConsultModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const lineContact = resolveLineContact(settings);
+  const preferLineQr = contactChannel === 'line' || (contactChannel === 'email' && lang !== 'zh-CN');
+  const rawQrConfig = preferLineQr
+    ? lineContact.lineQrUrl
+    : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
+  const fallbackQr = preferLineQr ? undefined : '/assets/qr-wechat-song.png';
+  const { imgSrc: activeQrUrl, directLinkUrl } = useQrCodeSrc(open && submittedRef ? rawQrConfig : undefined, fallbackQr, '#1A0F33');
+  const activeHandle = (
+    preferLineQr ? lineContact.lineHandle : settings?.wechatHandle || ''
+  ).trim();
 
   if (!open) return null;
 
@@ -289,16 +301,6 @@ export function BookingConsultModal({
     }
   };
 
-  const preferLineQr = contactChannel === 'line' || (contactChannel === 'email' && lang !== 'zh-CN');
-  const rawQrConfig = preferLineQr
-    ? settings?.lineQrUrl || '/assets/qr-line-song.png'
-    : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
-  const fallbackQr = preferLineQr ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
-  const { imgSrc: activeQrUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
-  const activeHandle = (
-    preferLineQr ? settings?.lineHandle || '' : settings?.wechatHandle || ''
-  ).trim();
-
   return (
     <div
       className="fixed inset-0 z-50 bg-[#1E1D1B]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
@@ -376,6 +378,11 @@ export function BookingConsultModal({
                 )}
                 <div className="space-y-2 text-center sm:text-left min-w-0">
                   <div className="text-xs font-medium text-[#1E1D1B]">{ui.addDirectly}</div>
+                  {directLinkUrl && (
+                    <a href={directLinkUrl} target="_blank" rel="noopener noreferrer" className="block text-sm text-[#3B1973] underline">
+                      {lang === 'ja-JP' ? '友だち追加' : '直接加好友'}
+                    </a>
+                  )}
                   <div className="text-xs text-[#6A655D]">
                     {preferLineQr ? 'LINE' : 'WeChat'}
                     {activeHandle && (

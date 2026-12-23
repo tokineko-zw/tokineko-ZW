@@ -1,3 +1,4 @@
+import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, QrCode, Send, X } from 'lucide-react';
 import type { SiteSettings } from '../lib/cmsTypes';
@@ -105,7 +106,8 @@ export function CatConcierge({
   lang,
   t,
 }: CatConciergeProps) {
-  const lineHandle = (settings?.lineHandle || t.contactQr.lineInfo.handle || '').trim();
+  const lineContact = resolveLineContact(settings);
+  const lineHandle = (lineContact.lineHandle || '').trim();
   const wechatHandle = (settings?.wechatHandle || t.contactQr.wechatInfo.handle || '').trim();
   const lineLabel = lineHandle ? `LINE（${lineHandle}）` : 'LINE';
   const wechatLabelCn = wechatHandle ? `微信（${wechatHandle}）` : '微信';
@@ -172,10 +174,10 @@ export function CatConcierge({
   const activeHandle = contactTab === 'line' ? lineHandle : wechatHandle;
   const rawQrConfig =
     contactTab === 'line'
-      ? settings?.lineQrUrl || '/assets/qr-line-song.png'
+      ? lineContact.lineQrUrl
       : settings?.wechatQrUrl || '/assets/qr-wechat-song.png';
   const fallbackQr =
-    contactTab === 'line' ? '/assets/qr-line-song.png' : '/assets/qr-wechat-song.png';
+    contactTab === 'line' ? undefined : '/assets/qr-wechat-song.png';
   const { imgSrc: activeQrUrl, directLinkUrl } = useQrCodeSrc(rawQrConfig, fallbackQr, '#1A0F33');
   const hasValidQr =
     Boolean(activeQrUrl) &&
@@ -349,6 +351,20 @@ export function CatConcierge({
               </div>
             )}
 
+            {directLinkUrl && (
+              <a
+                href={directLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium text-[#3B1973] hover:text-[#D9483B] hover:underline"
+              >
+                {lang === 'ja-JP'
+                  ? '直接リンクを開く →'
+                  : lang === 'zh-CN'
+                    ? '点击直接打开加好友 →'
+                    : '點擊直接開啟加好友 →'}
+              </a>
+            )}
             {(showQr || !activeHandle) && (
               <div className="flex flex-col items-center pt-1 pb-0.5 space-y-1.5">
                 {hasValidQr && activeQrUrl ? (
@@ -362,20 +378,6 @@ export function CatConcierge({
                         className="w-full h-full object-contain rounded-lg"
                       />
                     </div>
-                    {directLinkUrl && (
-                      <a
-                        href={directLinkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[11px] font-medium text-[#3B1973] hover:text-[#D9483B] hover:underline"
-                      >
-                        {lang === 'ja-JP'
-                          ? '直接リンクを開く →'
-                          : lang === 'zh-CN'
-                            ? '点击直接打开加好友 →'
-                            : '點擊直接開啟加好友 →'}
-                      </a>
-                    )}
                   </>
                 ) : (
                   <div className="w-32 h-32 rounded-lg bg-white border border-dashed border-[#D9B468] flex flex-col items-center justify-center p-2 text-center gap-1.5">
@@ -384,8 +386,8 @@ export function CatConcierge({
                       {lang === 'ja-JP'
                         ? 'IDをコピーしてご追加ください'
                         : lang === 'zh-CN'
-                          ? '请复制上方微信号添加，或在后台上传二维码'
-                          : '請複製上方帳號添加，或於後台上傳真實二維碼'}
+                          ? '请复制上方账号添加好友'
+                          : '請複製上方帳號加入好友'}
                     </span>
                   </div>
                 )}

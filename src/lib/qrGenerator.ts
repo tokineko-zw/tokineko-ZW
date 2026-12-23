@@ -70,21 +70,20 @@ export function useQrCodeSrc(
   const isTargetLink = !isImage && isSafeQrTargetUrl(raw);
   const cacheKey = isTargetLink ? `${accentDarkColor}|${raw}` : '';
 
-  const [generatedSrc, setGeneratedSrc] = useState<string | null>(() =>
-    cacheKey ? qrDataUrlCache.get(cacheKey) || null : null
-  );
+  const [generated, setGenerated] = useState<{ key: string; src: string } | null>(null);
+  const generatedSrc = generated?.key === cacheKey ? generated.src : qrDataUrlCache.get(cacheKey);
   const [loading, setLoading] = useState<boolean>(() => Boolean(cacheKey && !qrDataUrlCache.has(cacheKey)));
 
   useEffect(() => {
     if (!isTargetLink) {
-      setGeneratedSrc(null);
+      setGenerated(null);
       setLoading(false);
       return;
     }
 
     const cached = qrDataUrlCache.get(cacheKey);
     if (cached) {
-      setGeneratedSrc(cached);
+      setGenerated({ key: cacheKey, src: cached });
       setLoading(false);
       return;
     }
@@ -93,7 +92,7 @@ export function useQrCodeSrc(
     setLoading(true);
     QRCode.toDataURL(raw, {
       width: 512,
-      margin: 2,
+      margin: 4,
       errorCorrectionLevel: 'M',
       color: {
         dark: accentDarkColor,
@@ -103,13 +102,13 @@ export function useQrCodeSrc(
       .then((dataUrl) => {
         qrDataUrlCache.set(cacheKey, dataUrl);
         if (!cancelled) {
-          setGeneratedSrc(dataUrl);
+          setGenerated({ key: cacheKey, src: dataUrl });
           setLoading(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setGeneratedSrc(null);
+          setGenerated(null);
           setLoading(false);
         }
       });

@@ -1,3 +1,4 @@
+import { resolveLineContact } from './src/lib/lineOfficial';
 import 'dotenv/config';
 import { digitalCheckout, policyNav, policyPaths, renderPolicy, supportEmail } from './server/policies';
 import express, { type Request, type Response, type NextFunction } from 'express';
@@ -284,8 +285,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
   hoursNote: '私人接單採預約制，每日限量細讀 · 平日及週末 10:00–22:00 (UTC+8) 依序回覆',
   disclaimerText:
     '本網站內容屬傳統民俗文化科普與自我探索參考，請理性看待，不構成醫療、心理諮商、法律或投資建議。',
-  lineHandle: '',
-  lineQrUrl: '/assets/qr-line-song.png',
+  ...resolveLineContact(),
   wechatHandle: '',
   wechatQrUrl: '/assets/qr-wechat-song.png',
   threadsUrl: '',
@@ -789,7 +789,7 @@ function ensureStore(): CmsStoreData {
     const hydrated: CmsStoreData = {
       seedVersion: CURRENT_SEED_VERSION,
       adminHash: parsed.adminHash ?? null,
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}), ...resolveLineContact(parsed.settings) },
       articles,
       bioPage: parsed.bioPage
         ? {

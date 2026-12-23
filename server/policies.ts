@@ -1,3 +1,4 @@
+import { LINE_FRIEND_URL, LINE_OFFICIAL_ID } from '../src/lib/lineOfficial';
 export const policyPaths = ['/terms', '/privacy', '/refund'] as const;
 type Path = typeof policyPaths[number];
 
@@ -83,6 +84,6 @@ section,footer{border-top:1px solid #ffffff30;padding:1rem 0}[lang=en]{color:#d2
 </style><main><nav><a href="/zh-TW">時猫觀象 · TOKINEKO</a><a href="/zh-TW/palm">手相報告</a></nav>
 <h1>${page.title}<span lang="en">${page.en}</span></h1>
 ${page.paragraphs.map(([h,en,body,translation])=>`<section><h2>${h}<span lang="en">${en}</span></h2><p>${body}</p><p lang="en">${translation}</p></section>`).join('')}
-<section><h2>客服 · Support</h2>${email ? `<a href="mailto:${email}">${email}</a>` : 'LINE @tokineko_ai · WeChat tokineko_bazi'}</section>
+<section><h2>客服 · Support</h2>${email ? `<a href="mailto:${email}">${email}</a>` : `<a href="${LINE_FRIEND_URL}">LINE ${LINE_OFFICIAL_ID}</a> · WeChat tokineko_bazi`}</section>
 <footer>${policyNav(false)}</footer></main></html>`;
 }
