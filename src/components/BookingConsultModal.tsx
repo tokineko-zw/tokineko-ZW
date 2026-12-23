@@ -128,7 +128,7 @@ export function BookingConsultModal({
           ],
           submitBtn: '命盤を添えて予約を送信',
           submittingBtn: '送信中…',
-          privacyNote: 'ご入力内容は鑑定連絡のみに使用し、第三者へ共有いたしません。',
+          privacyNote: '個別相談の予約です。連絡先と相談内容は通知サービス経由で担当者に届く場合があります。',
           doneTitle: 'ご予約を受け付けました',
           doneDesc: 'あなたの命盤データとご相談内容を記録しました。下の予約番号を添えて直接ご追加いただくと、より早くご案内できます。',
           refLabel: '予約番号',
@@ -176,7 +176,7 @@ export function BookingConsultModal({
             ],
             submitBtn: '帶盤提交預約',
             submittingBtn: '正在提交…',
-            privacyNote: '資料僅供「時猫觀象」一對一聯繫與命盤核對使用，全程保密。',
+            privacyNote: '這是獨立的人工預約，聯絡資料及問題可能經通知服務轉交顧問。',
             doneTitle: '預約單已送達案頭',
             doneDesc: '您的命盤快照與問題已同步建檔。您也可以立即掃碼添加老師並發送「預約編號」，將為您優先安排回覆。',
             refLabel: '預約編號',
@@ -223,7 +223,7 @@ export function BookingConsultModal({
             ],
             submitBtn: '带盘提交预约',
             submittingBtn: '正在提交…',
-            privacyNote: '资料仅供「时猫观象」一对一联系与命盘核对使用，全程严格保密。',
+            privacyNote: '这是独立的人工预约，联系资料及问题可能经通知服务转交顾问。',
             doneTitle: '预约单已送达案头',
             doneDesc: '您的命盘快照与问题已同步建档。也可以现在扫码添加并发送「预约编号」，为您优先安排回复。',
             refLabel: '预约编号',
@@ -544,7 +544,7 @@ export function BookingConsultModal({
                   <span>{submitting ? ui.submittingBtn : ui.submitBtn}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-                <p className="text-[11px] text-[#8C847A] text-center">{ui.privacyNote}</p>
+                <p className="text-[11px] text-[#8C847A] text-center">{ui.privacyNote} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></p>
               </div>
             </form>
           )}

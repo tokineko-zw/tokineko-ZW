@@ -596,7 +596,7 @@ export function AdminPanelView({
   const loadAdminData = async (activeToken: string) => {
     const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes, membersRes, baiduRes] = await Promise.all([
       fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/links'),
+      fetch('/api/admin/links', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/automation', { headers: { Authorization: `Bearer ${activeToken}` } }),
       fetch('/api/admin/unlock-codes', { headers: { Authorization: `Bearer ${activeToken}` } }),
@@ -769,14 +769,14 @@ export function AdminPanelView({
         },
         body: JSON.stringify(settingsForm),
       });
-      const data = (await res.json()) as { settings?: SiteSettings; error?: string };
+      const data = (await res.json()) as { settings?: SiteSettings; publicSettings?: SiteSettings; error?: string };
       if (!res.ok || !data.settings) {
         setSettingsMessage(`儲存失敗：${data.error || '請確認網址格式為 https://'}`);
         setSavingSettings(false);
         return;
       }
       setSettingsForm(data.settings);
-      onSettingsUpdated(data.settings);
+      onSettingsUpdated(data.publicSettings ?? { ...data.settings, palmCheckoutUrl: '' });
       setSettingsMessage('網站外觀文案、價格方案與聯絡設定已即時更新');
     } catch {
       setSettingsMessage('無法連線至後端伺服器');
@@ -2011,18 +2011,18 @@ export function AdminPanelView({
                 <div className="p-4 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] space-y-1.5">
                   <label className="block space-y-1">
                     <span className="text-xs font-medium text-[#1E1D1B]">
-                      ¥19.9 手相初診自動發卡收款連結（微店 / 麵包多 / 小紅書店鋪 / Stripe Payment Link）
+                      手相數位報告專用自動發碼連結
                     </span>
                     <input
                       type="url"
                       value={settingsForm.palmCheckoutUrl || ''}
                       onChange={(e) => setSettingsForm({ ...settingsForm, palmCheckoutUrl: e.target.value })}
-                      placeholder="https://...（貼上商品連結後，前台 /palm 將自動出現「立即下單取得解鎖碼」按鈕）"
+                      placeholder="https://…"
                       className="w-full h-10 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono text-[#1E1D1B]"
                     />
                   </label>
                   <p className="text-[11px] text-[#6A655D]">
-                    留空時，前台 /palm 會引導顧客透過 LINE / 微信取得解鎖碼；填入連結後，顧客可全程自助下單領碼解鎖。
+                    僅限已獲平台許可的自動交付商品。須與伺服器 PALM_DIGITAL_CHECKOUT_URL 完全一致並設定 PUBLIC_SUPPORT_EMAIL，否則不開放購買。請勿使用 Creem 或人工預約連結。
                   </p>
                 </div>
 

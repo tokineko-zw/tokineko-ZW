@@ -48,6 +48,7 @@ export interface SiteSettings {
   pricePalmCn?: string;
   pricePalmJp?: string;
   palmCheckoutUrl?: string;
+  supportEmail?: string;
 }
 
 export interface AdminAuthStatus {
@@ -341,7 +342,6 @@ export interface PalmReadingReport {
   ageMilestones?: PalmAgeMilestone[];
   specialMarks: PalmSpecialMark[];
   nearTermAdvice: string;
-  upsellHook: string;
 }
 
 export interface ReferralInviteeSummary {

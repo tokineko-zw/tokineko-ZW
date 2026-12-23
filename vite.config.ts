@@ -1,3 +1,4 @@
+import { policyPaths, renderPolicy } from './server/policies';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -8,6 +9,15 @@ export default defineConfig(() => {
   return {
     plugins: [
       react(),
+      {
+        name: 'static-policy-pages',
+        apply: 'build',
+        generateBundle() {
+          for (const path of policyPaths) {
+            this.emitFile({type: 'asset', fileName: path.slice(1) + '/index.html', source: renderPolicy(path)});
+          }
+        },
+      },
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve

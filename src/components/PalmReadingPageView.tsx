@@ -1,7 +1,7 @@
+import { PolicyLinks } from './PolicyLinks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   Camera,
   Check,
   Copy,
@@ -34,7 +34,6 @@ import { PalmReferralCard } from './PalmReferralCard';
 interface PalmReadingPageViewProps {
   lang: Lang;
   settings: SiteSettings | null;
-  onOpenBooking: (palmNote?: string) => void;
   onGoBazi: () => void;
   onGoZiwei: () => void;
   member?: MemberProfile | null;
@@ -233,8 +232,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '近半年建議把金星環帶來的豐沛感知力收束在「1 個高質感代表作或主力服務」，避免因同時顧及太多情緒與雜務而內耗；每週預留半日靜心散步或接觸自然，能讓木形掌的直覺與決策力維持巔峰。',
-        upsellHook:
-          '手相已明確顯現金星環、30 歲後玉柱紋轉深與太陽線起勢，但「具體哪個季度利於自立門戶或跳槽、金星環帶來的桃花何時落實為正緣」，建議結合精準真太陽時八字大運與紫微官祿／夫妻宮四化合參定時。',
       },
       'zh-CN': {
         id: 'sample-1',
@@ -403,8 +400,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '近半年建议把金星环带来的丰沛感知力收束在「1 个高质感代表作或主力服务」，避免因同时顾及太多情绪与杂务而内耗；每周预留半日静心散步或接触自然，能让木形掌的直觉与决策力维持巅峰。',
-        upsellHook:
-          '手相已明确显现金星环、30 岁后玉柱纹转深与太阳线起势，但「具体哪个季度利于自立门户或跳槽、金星环带来的桃花何时落实为正缘」，建议结合精准真太阳时八字大运与紫微官禄/夫妻宫四化合参定时。',
       },
       'ja-JP': {
         id: 'sample-1',
@@ -516,8 +511,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '今後半年は取り組むテーマを一つに絞り込むほど金星帯の感性が一点に結晶します。週に一度は静かな自然の中で頭を休めると直感の精度がさらに高まります。',
-        upsellHook:
-          '金星帯と30歳以降の太陽線に大きな転機が表れていますが、「転職・独立のベストな月」や「良縁の具体的な時期」は真太陽時の四柱推命・紫微斗数と合わせて読むと精密に特定できます。',
       },
     },
   },
@@ -652,8 +645,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '未來半年面臨擴張或合作邀約時，切忌僅憑人情義氣口頭答應，務必白紙黑字釐清權責與分潤比例；同時留意肩頸與作息節奏，穩中求進最利守財。',
-        upsellHook:
-          '副事業線與元寶財庫已顯露新財源訊號，但是否適合「與特定合夥人共事」及「今年流年財帛宮有無暗礁」，建議搭配雙人合盤與八字流年詳批精準把關。',
       },
       'zh-CN': {
         id: 'sample-2',
@@ -767,8 +758,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '未来半年面临扩张或合作邀约时，切忌仅凭人情义气口头答应，务必白纸黑字厘清权责与分润比例；同时留意肩颈与作息节奏，稳中求进最利守财。',
-        upsellHook:
-          '副事业线与元宝财库已显露新财源信号，但是否适合「与特定合伙人共事」及「今年流年财帛宫有无暗礁」，建议搭配双人合盘与八字流年详批精准把关。',
       },
       'ja-JP': {
         id: 'sample-2',
@@ -876,8 +865,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '今後半年は新しい提携話が増えやすい時期。義理だけで引き受けず、役割と条件を明文化することで堅実に財を守れます。',
-        upsellHook:
-          '副業・協業の好機と元宝財庫が見えますが、パートナーとの相性や今年の財帛宮の注意点は、四柱推命・紫微斗数の個別鑑定で詳細に確認できます。',
       },
     },
   },
@@ -1013,8 +1000,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '近半年正處於事業線換軌與情感線轉清朗的交界期，建議多走出去接觸不同城市或跨圈層交流，別把自己困在熟悉卻消耗的小圈子；感情上相信神秘十字帶給你的第一直覺，舒服自然才是最長久的答案。',
-        upsellHook:
-          '手相已明確顯現明堂神秘十字、31 歲事業換軌與遠行紋，但「跨城轉型的最佳方位、這兩年紅鸞／天喜正緣落點在哪個流月」，建議結合精準真太陽時八字與紫微遷移／夫妻宮四化合參定時。',
       },
       'zh-CN': {
         id: 'sample-3',
@@ -1135,8 +1120,6 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '近半年正处于事业线换轨与感情线转清朗的交界期，建议多走出去接触不同城市或跨圈层交流，别把自己困在熟悉却消耗的小圈子；感情上相信神秘十字带给你的第一直觉，舒服自然才是最长久的答案。',
-        upsellHook:
-          '手相已明确显现明堂神秘十字、31 岁事业换轨与远行纹，但「跨城转型的最佳方位、这两年红鸾/天喜正缘落点在哪个流月」，建议结合精准真太阳时八字与紫微迁移/夫妻宫四化合参定时。',
       },
       'ja-JP': {
         id: 'sample-3',
@@ -1243,16 +1226,10 @@ const SAMPLE_CASES: SamplePalmCase[] = [
         ],
         nearTermAdvice:
           '今後半年は運命線の切り替わり期。慣れた環境にとどまらず、新しい街や異分野の集まりに足を運ぶほど神秘十字の直感が冴え渡ります。',
-        upsellHook:
-          '神秘十字線と31歳以降の転換点・旅行線が鮮明ですが、「最適な移転方位や良縁が実る具体的な月」は四柱推命・紫微斗数の遷移宮・夫妻宮と合わせて精密に読み解けます。',
       },
     },
   },
 ];
-
-function isSafeHttpUrl(url: string | undefined): url is string {
-  return Boolean(url && /^https?:\/\//i.test(url.trim()));
-}
 
 interface PalmErrorNotice {
   title: string;
@@ -1563,7 +1540,6 @@ function SongPalmDiagramSvg({
 export function PalmReadingPageView({
   lang,
   settings,
-  onOpenBooking,
   onGoBazi,
   onGoZiwei,
   member = null,
@@ -1581,8 +1557,6 @@ export function PalmReadingPageView({
   const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
   const [remainingUses, setRemainingUses] = useState<number>(0);
   const [codeError, setCodeError] = useState('');
-  const [showContactGuide, setShowContactGuide] = useState(false);
-  const [copiedContact, setCopiedContact] = useState(false);
   const [guideLightboxOpen, setGuideLightboxOpen] = useState(false);
 
   // Upload & analysis state
@@ -1627,7 +1601,7 @@ export function PalmReadingPageView({
     return settings?.pricePalmTw || 'NT$ 99';
   }, [lang, settings]);
 
-  const checkoutUrl = isSafeHttpUrl(settings?.palmCheckoutUrl) ? settings!.palmCheckoutUrl!.trim() : '';
+  const checkoutUrl = settings?.supportEmail && settings.palmCheckoutUrl;
 
   const ui = useMemo(() => {
     if (lang === 'ja-JP') {
@@ -1636,11 +1610,11 @@ export function PalmReadingPageView({
         title: '金星帯・六丘・元宝財庫まで、一掌に宿る気配を宣紙へ。',
         lead: '購入前に右側の宋式宣紙《手相精批初診書》実例と撮影見本をご確認いただけます。コード認証後に手のひら写真をアップすると、四大主線に加え金星帯・太陽線・財運線・六大星丘・流年節目を精密解析します。',
         priceNote: '精批初診アンロック',
-        deductNote: '7日以内の1対1命盤鑑定に全額充当可',
-        step1Title: '手順 1｜アンロックコードを取得',
-        step1Desc: '決済後に自動発行される専用コード（PALM-XXXX-XXXX）をお受け取りください。',
+        purchaseNote: '単発購入・自動更新なし・個別相談は含みません',
+        step1Title: '手順 1｜デジタルレポート',
+        step1Desc: '決済後に販売サイトで発行されるコードを入力し、写真を送信すると AI がレポートを作成します。',
+        closed: '現在販売休止中です。お持ちのコードは下で入力できます。',
         buyBtn: `今すぐ購入してコード取得（${priceLabel}）`,
-        contactBtn: `LINE / WeChat でコードを取得（${priceLabel}）`,
         step2Title: '手順 2｜コードを入力してアップロード解禁',
         codePlaceholder: '例：PALM-A8K2-9M4Q',
         verifyBtn: 'コードを認証して解禁',
@@ -1683,7 +1657,7 @@ export function PalmReadingPageView({
         reselectPhoto: '写真を選び直す',
         analyzeBtn: '高精細 AI 掌紋解析を開始・宋式レポート生成',
         analyzingBtn: '四大主線・金星帯・六丘・吉紋を精密解析中…',
-        privacyNote: '原始写真は今回の解析のみに使用し、サーバーには一切保存されません。不鮮明な写真の場合は回数を消費しません。',
+        privacyNote: '解析時に写真を Qwen に送信します。当サイトは写真を保存しません。提供元の保持方針はプライバシーをご覧ください。',
         sampleBadge: '実例サンプル（購入前に品質をご確認いただけます）',
         myReportTab: '私の手相精批初診書',
         sealTop: '観',
@@ -1714,8 +1688,6 @@ export function PalmReadingPageView({
           { label: '/ 財運', color: '#3B6E6C' },
         ],
         adviceTitle: '今後3〜6ヶ月の穏やかな行動指針',
-        upsellTitle: '本格命盤鑑定へステップアップ（初診料 全額充当）',
-        upsellBtn: '手相精批メモ付きで個別詳批を予約 →',
         copyReport: 'テキストをコピー',
         copiedReport: 'コピー済',
         printReport: 'PDF保存 / 印刷',
@@ -1727,13 +1699,13 @@ export function PalmReadingPageView({
       return {
         kicker: 'AI 精微掌纹观象 · 高阶轻付费初诊',
         title: '金星环、六大星丘与元宝库：宋式宣纸《手相精批初诊书》',
-        lead: '下单前可先预览右侧完整《手相精批初诊书》实测示例与标准拍手示范。解锁后上传掌心照片，即刻精析五行掌形、明堂气色、四大主线、金星环等五大辅线、六大星丘及流年节点；7 天内升级老师 1v1 详批可全额折抵。',
+        lead: '下单前可先预览右侧完整《手相精批初诊书》排版示例与标准拍手示范。解锁后上传掌心照片，即刻精析五行掌形、明堂气色、四大主线、金星环等五大辅线、六大星丘及流年节点。',
         priceNote: '精批初诊解锁价',
-        deductNote: '7 天内升级 1v1 八字紫微人工详批全额抵扣',
-        step1Title: '第一步｜下单获取专属解锁码（自动发卡）',
-        step1Desc: '下单后自动获取卡密（如 PALM-XXXX-XXXX），免加微信等待，随时自助上传测算。',
+        purchaseNote: '一次购买，不自动续费，不含人工咨询',
+        step1Title: '第一步｜手相数字报告',
+        step1Desc: '付款后由销售平台自动发码。输入解锁码并上传掌照后，AI 自动生成报告。',
+        closed: '暂未开放购买。已有解锁码可在下方输入。',
         buyBtn: `立即下单获取解锁码（${priceLabel}）`,
-        contactBtn: `联系客服获取解锁码（${priceLabel}）`,
         step2Title: '第二步｜输入解锁码开启上传',
         codePlaceholder: '输入已购卡密，如 PALM-A8K2-9M4Q',
         verifyBtn: '验证并解锁手相上传',
@@ -1776,7 +1748,7 @@ export function PalmReadingPageView({
         reselectPhoto: '重新选择照片',
         analyzeBtn: '开始高阶 AI 掌纹精析 · 生成宋式报告',
         analyzingBtn: '正在精读四大主线、金星环、六大星丘与稀有吉纹…',
-        privacyNote: '原始照片仅用于本次即时辨识，服务器不留存手掌照片；若上传非手掌或模糊图，本次不会扣除解锁次数。',
+        privacyNote: '分析时掌照将发送给通义千问（Qwen）。本站应用不保存照片，供应商留存说明见隐私政策。',
         sampleBadge: '真实生成示例 · 下单前可先预览成品质感',
         myReportTab: '我的手相精批初诊书',
         sealTop: '观',
@@ -1807,8 +1779,6 @@ export function PalmReadingPageView({
           { label: '/ 水星财', color: '#3B6E6C' },
         ],
         adviceTitle: '近 3–6 个月节奏与温柔建议',
-        upsellTitle: '专属贵宾通道 · 凭本报告全额折抵升级 1v1 详批',
-        upsellBtn: '带手相精批结论预约老师详批 →',
         copyReport: '复制报告文字',
         copiedReport: '已复制',
         printReport: '保存 PDF / 打印',
@@ -1819,13 +1789,13 @@ export function PalmReadingPageView({
     return {
       kicker: 'AI 精微掌紋觀象 · 高階輕付費初診',
       title: '金星環、六大星丘與元寶庫：宋式宣紙《手相精批初診書》',
-      lead: '下單前可先預覽右側完整《手相精批初診書》實測示例與標準拍手示範。解鎖後上傳掌心照片，即刻精析五行掌形、明堂氣色、四大主線、金星環等五大輔線、六大星丘及流年節點；7 天內升級老師 1v1 詳批可全額折抵。',
+      lead: '下單前可先預覽右側完整《手相精批初診書》排版示例與標準拍手示範。解鎖後上傳掌心照片，即刻精析五行掌形、明堂氣色、四大主線、金星環等五大輔線、六大星丘及流年節點。',
       priceNote: '精批初診解鎖價',
-      deductNote: '7 天內升級 1v1 八字紫微人工詳批全額抵扣',
-      step1Title: '第一步｜下單取得專屬解鎖碼（自動發卡）',
-      step1Desc: '下單後自動取得卡密（如 PALM-XXXX-XXXX），無需加微信苦等，隨時自助上傳測算。',
+      purchaseNote: '單次購買，不自動續費，不含人工諮詢',
+      step1Title: '第一步｜手相數位報告',
+      step1Desc: '付款後由銷售平台自動發碼。輸入解鎖碼並上傳掌照後，AI 自動產生報告。',
+      closed: '暫未開放購買。已有解鎖碼可在下方輸入。',
       buyBtn: `立即下單取得解鎖碼（${priceLabel}）`,
-      contactBtn: `聯繫客服取得解鎖碼（${priceLabel}）`,
       step2Title: '第二步｜輸入解鎖碼開啟上傳',
       codePlaceholder: '輸入已購卡密，如 PALM-A8K2-9M4Q',
       verifyBtn: '驗證並解鎖手相上傳',
@@ -1868,7 +1838,7 @@ export function PalmReadingPageView({
       reselectPhoto: '重新選擇照片',
       analyzeBtn: '開始高階 AI 掌紋精析 · 生成宋式報告',
       analyzingBtn: '正在精讀四大主線、金星環、六大星丘與稀有吉紋…',
-      privacyNote: '原始照片僅用於本次即時辨識，伺服器不留存手掌照片；若上傳非手掌或模糊圖，本次不會扣除解鎖次數。',
+      privacyNote: '分析時掌照將傳送給通義千問（Qwen）。本站應用不保存照片，供應商留存說明見隱私政策。',
       sampleBadge: '真實生成示例 · 下單前可先預覽成品質感',
       myReportTab: '我的手相精批初診書',
       sealTop: '觀',
@@ -1899,8 +1869,6 @@ export function PalmReadingPageView({
         { label: '/ 水星財', color: '#3B6E6C' },
       ],
       adviceTitle: '近 3–6 個月節奏與溫柔建議',
-      upsellTitle: '專屬貴賓通道 · 憑本報告全額折抵升級 1v1 詳批',
-      upsellBtn: '帶手相精批結論預約老師詳批 →',
       copyReport: '複製報告文字',
       copiedReport: '已複製',
       printReport: '保存 PDF / 列印',
@@ -2119,6 +2087,7 @@ export function PalmReadingPageView({
       }
 
       const nowStamp = Date.now();
+      setImagePayload(null);
       setUserReport(data.report);
       setSelectedView('mine');
       setJustGeneratedKey(nowStamp);
@@ -2193,34 +2162,6 @@ export function PalmReadingPageView({
       window.setTimeout(() => setCopiedReport(false), 1800);
     } catch {
       // Ignore clipboard restriction
-    }
-  };
-
-  const handleCopyContact = async (val: string) => {
-    try {
-      await navigator.clipboard.writeText(val);
-      setCopiedContact(true);
-      window.setTimeout(() => setCopiedContact(false), 1600);
-    } catch {
-      // Ignore
-    }
-  };
-
-  const handleUpgradeBooking = () => {
-    if (userReport) {
-      const rareSummary = (userReport.rareMarks || []).map((m) => m.name).slice(0, 2).join('、');
-      const venusInfo = userReport.auxiliaryLines?.find((a) => a.key === 'venusRing');
-      const detailBits = [
-        `掌形：${userReport.handElementType}`,
-        venusInfo ? `金星環：${ui.presenceLabels[venusInfo.presence]}` : '',
-        rareSummary ? `重點紋理：${rareSummary}` : '',
-        `重點關切：${userReport.upsellHook}`,
-      ]
-        .filter(Boolean)
-        .join('；');
-      onOpenBooking(`【已付費手相精批用戶 · 申請 ${priceLabel} 全額折抵】${detailBits}`);
-    } else {
-      onOpenBooking(`【諮詢手相精批初診與完整八字紫微合參詳批】`);
     }
   };
 
@@ -2414,14 +2355,14 @@ export function PalmReadingPageView({
             <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
               {ui.lead}
             </p>
-            {/* Unboxed Pricing & Deduction Metadata Line */}
+            {/* One-time digital report */}
             <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="text-[#B8ACD8]">{ui.priceNote}</span>
               <span className="font-mono tabular-nums text-base font-semibold text-[#F5C96B]">
                 {priceLabel}
               </span>
               <span className="text-[#A78BFA]/45" aria-hidden="true">·</span>
-              <span className="text-[#6EE7B7] font-medium">{ui.deductNote}</span>
+              <span className="text-[#6EE7B7] font-medium">{ui.purchaseNote}</span>
             </div>
           </div>
 
@@ -2446,7 +2387,7 @@ export function PalmReadingPageView({
                   <Lock className="w-4 h-4 text-[#D9483B]" />
                   <span>{ui.step1Title}</span>
                 </div>
-                <p className="text-xs text-[#4A3E66] leading-relaxed">{ui.step1Desc}</p>
+                {checkoutUrl && <p className="text-sm text-[#4A3E66] leading-relaxed">{ui.step1Desc}</p>}
 
                 {checkoutUrl ? (
                   <a
@@ -2459,59 +2400,9 @@ export function PalmReadingPageView({
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 ) : (
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowContactGuide((v) => !v)}
-                      className="btn-imperial-gold w-full h-11 px-4 rounded-xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-                    >
-                      <span>{ui.contactBtn}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                    {showContactGuide && (
-                      <div className="rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-3.5 space-y-2 text-xs text-[#4A3E66]">
-                        <p className="leading-relaxed">
-                          {lang === 'zh-CN'
-                            ? `付款 ${priceLabel} 后即可领取专属解锁码（站长也可在后台「外观文案与设置」填入微店/面包多/Stripe 自动发卡链接，实现全程免人工自动发码）：`
-                            : `付款 ${priceLabel} 後即可領取專屬解鎖碼（站長也可於後台「外觀文案與設定」填入微店／麵包多／Stripe 自動發卡連結，實現全程免人工自動發碼）：`}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          {settings?.wechatHandle?.trim() && (
-                            <button
-                              type="button"
-                              onClick={() => handleCopyContact(settings.wechatHandle.trim())}
-                              className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <span>WeChat: {settings.wechatHandle.trim()}</span>
-                              {copiedContact ? (
-                                <Check className="w-3 h-3 text-[#2D7A58]" />
-                              ) : (
-                                <Copy className="w-3 h-3 text-[#635682]" />
-                              )}
-                            </button>
-                          )}
-                          {settings?.lineHandle?.trim() && (
-                            <button
-                              type="button"
-                              onClick={() => handleCopyContact(settings.lineHandle.trim())}
-                              className="h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973]/60 font-mono text-[11px] text-[#1A0F33] inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <span>LINE: {settings.lineHandle.trim()}</span>
-                              <Copy className="w-3 h-3 text-[#635682]" />
-                            </button>
-                          )}
-                          {!settings?.wechatHandle?.trim() && !settings?.lineHandle?.trim() && (
-                            <span className="text-[11px] text-[#635682]">
-                              {lang === 'zh-CN'
-                                ? '请前往首页底部扫描 LINE / 微信二维码联系领取'
-                                : '請前往首頁底部掃描 LINE／微信二維碼聯繫領取'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <p className="text-sm font-medium text-[#58466b]">{ui.closed}</p>
                 )}
+                <PolicyLinks lang={lang} email={settings?.supportEmail} />
               </div>
 
               <div className="border-t border-[#E3D8C2]" />
@@ -2758,7 +2649,7 @@ export function PalmReadingPageView({
           <div className="rounded-xl bg-[#FCFBF8] border border-[#E6DFD3] px-4 py-3 space-y-2 text-[11px] text-[#6A655D]">
             <div className="flex items-start gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{ui.privacyNote}</span>
+              <span className="leading-relaxed">{ui.privacyNote} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></span>
             </div>
             <div className="pt-1.5 border-t border-[#EFE9DE] flex items-center gap-3 text-xs">
               <button
@@ -3123,24 +3014,6 @@ export function PalmReadingPageView({
                 </p>
               </section>
 
-              {/* High-Ticket VIP Upsell Bridge (Full Deduction to 1v1 Master Reading) */}
-              <section className="rounded-xl bg-[#1E1D1B] text-[#FCFBF8] p-5 space-y-3 no-print">
-                <div className="space-y-1">
-                  <div className="text-[11px] tracking-[0.12em] text-[#E5B3A9] font-medium">
-                    {ui.upsellTitle}
-                  </div>
-                  <p className="text-xs text-[#DDD6C9] leading-relaxed">
-                    {activeReport.upsellHook}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleUpgradeBooking}
-                  className="h-10 px-4 rounded-xl bg-[#B25749] hover:bg-[#9C493C] text-[#FCFBF8] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <span>{ui.upsellBtn}</span>
-                </button>
-              </section>
             </div>
           </article>
         </div>

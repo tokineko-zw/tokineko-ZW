@@ -1,3 +1,4 @@
+import { PolicyLinks } from './PolicyLinks';
 import React, { useEffect, useState } from 'react';
 import { Check, Gift, HeartHandshake, Loader2, Lock, Mail, Sparkles, User, X } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
@@ -229,6 +230,8 @@ export function MemberAuthModal({
                   : pick(lang, { tw: '將本次出生資料及命盤摘要保存七天', cn: '将本次出生资料及命盘摘要保存七天', ja: '出生情報と命盤の概要を7日間保存する' })}
             </label>
           )}
+
+          <PolicyLinks lang={lang} />
 
           {/* Optional Social OAuth Buttons (LINE & Google) */}
           {(providers.line || providers.google) && (

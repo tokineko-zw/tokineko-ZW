@@ -23,7 +23,7 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
   const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', resolve('tests/member-providers.mjs'), resolve('server.ts')], {
     cwd: dir,
     env: { NODE_ENV: 'production', PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
-      GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
+      PUBLIC_SUPPORT_EMAIL: 'billing@shop.invalid-domain.dev', GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
       RESEND_API_KEY: 'mock', MEMBER_EMAIL_FROM: 'test@example.org' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
@@ -42,6 +42,24 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
       break;
     } catch { await sleep(100); }
   }
+  await t.test('public policy HTML and contact work without JavaScript', async () => {
+    const sitemap = await (await fetch(origin + '/sitemap.xml')).text();
+    const home = await (await fetch(origin)).text();
+    for (const path of ['/terms','/privacy','/refund']) {
+      const response = await fetch(origin + path);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.ok(html.includes('mailto:billing@shop.invalid-domain.dev'));
+      assert.ok(html.includes('lang="en"'));
+      assert.doesNotMatch(html, /<script/i);
+      assert.ok(home.includes('href="' + path + '"'));
+      assert.ok(sitemap.includes(path + '</loc>'));
+    }
+    assert.equal((await fetch(origin + '/api/admin/links')).status, 401);
+    const { settings } = await (await fetch(origin + '/api/links')).json();
+    assert.equal(settings.supportEmail, 'billing@shop.invalid-domain.dev');
+    assert.equal(settings.palmCheckoutUrl, '');
+  });
   for (const path of ['/me', '/zh-TW/me/', '/ja/admin', '/zh-CN/c/sample']) {
     const res = await fetch(origin + path);
     assert.equal(res.status, 200, path);

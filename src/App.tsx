@@ -1,3 +1,4 @@
+import { PolicyLinks } from './components/PolicyLinks';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -454,7 +455,6 @@ function Site() {
   const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [bioPage, setBioPage] = useState<BioPageConfig>(FALLBACK_BIO_PAGE);
-  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const member = useMember();
   const [authResult, setAuthResult] = useState<ChartResultDraft>();
@@ -539,8 +539,8 @@ function Site() {
         'ja-JP': '無料紫微斗数命盤 · 十二宮三方四正と生年四化｜時猫観象',
       },
       palm: {
-        'zh-CN': '宋式宣纸手相初诊报告 · 掌纹五行气色解析与一对一预约｜时猫观象',
-        'zh-TW': '宋式宣紙手相初診報告 · 掌紋五行氣色解析與一對一預約｜時猫觀象',
+        'zh-CN': '宋式宣纸手相初诊报告 · 掌纹五行气色解析｜时猫观象',
+        'zh-TW': '宋式宣紙手相初診報告 · 掌紋五行氣色解析｜時猫觀象',
         'ja-JP': '宋式和紙・AI手相診断レポート · 掌紋五行解析｜時猫観象',
       },
       compatibility: {
@@ -1428,7 +1428,7 @@ function Site() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPrivacyModalOpen(true)}
+                      onClick={() => window.open('/privacy', '_blank', 'noopener,noreferrer')}
                       className="underline underline-offset-2 text-[#4A3E66] hover:text-[#1A0F33] transition-colors cursor-pointer"
                     >
                       {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私政策與刪除說明' : '隐私政策与删除说明'}
@@ -1829,7 +1829,7 @@ function Site() {
             onGoCompat={() => navigateTab('compatibility')}
             onOpenBooking={handleOpenBooking}
             onOpenCompatInvite={inviteFromChart}
-            onOpenPrivacy={() => setPrivacyModalOpen(true)}
+            onOpenPrivacy={() => window.open('/privacy', '_blank', 'noopener,noreferrer')}
             lang={lang}
             t={t}
           />
@@ -2010,7 +2010,6 @@ function Site() {
           <PalmReadingPageView
             lang={lang}
             settings={siteSettings}
-            onOpenBooking={(palmNote) => handleOpenBooking('annual_consult', palmNote)}
             onGoBazi={() => navigateTab('single')}
             onGoZiwei={() => navigateTab('ziwei')}
             member={member.user}
@@ -2096,17 +2095,7 @@ function Site() {
                 {t.nav.about}
               </button>
               <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
-              <button
-                type="button"
-                onClick={() => setPrivacyModalOpen(true)}
-                className="text-[#DDD4F6] hover:text-[#F5C96B] underline underline-offset-2 transition-colors cursor-pointer"
-              >
-                {lang === 'ja-JP'
-                  ? 'プライバシーポリシー・免責事項'
-                  : lang === 'zh-TW'
-                    ? '隱私政策與理性聲明'
-                    : '隐私政策与理性声明'}
-              </button>
+              <PolicyLinks lang={lang} email={siteSettings?.supportEmail} />
               <span aria-hidden="true" className="text-[#A78BFA]/45">·</span>
               <button
                 type="button"
@@ -2331,7 +2320,7 @@ function Site() {
       })()}
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
-      <CatConcierge
+      {activeTab !== 'palm' && <CatConcierge
         open={conciergeOpen}
         onToggle={setConciergeOpen}
         initialPrompt={conciergePrompt}
@@ -2339,7 +2328,7 @@ function Site() {
         settings={siteSettings}
         lang={lang}
         t={t}
-      />
+      />}
 
       {/* Complete Public Sample Master / Compatibility Report Modal */}
       {sampleReportModal.open && (
@@ -2375,114 +2364,6 @@ function Site() {
         </Suspense>
       )}
 
-      {/* Privacy Policy & Rational Cultural Reference Modal */}
-      {privacyModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[#1E1D1B]/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPrivacyModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={lang === 'ja-JP' ? 'プライバシーポリシー・免責事項' : lang === 'zh-TW' ? '隱私政策與理性聲明' : '隐私政策与理性声明'}
-        >
-          <div
-            className="w-full max-w-lg bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-6 space-y-4 shadow-xl max-h-[85vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-[#EDE8DF] pb-3">
-              <div className="inline-flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#6B8874]" />
-                <h3 className="text-base font-serif font-semibold text-[#1E1D1B]">
-                  {lang === 'ja-JP'
-                    ? 'プライバシーポリシーとご利用上の注意'
-                    : lang === 'zh-TW'
-                      ? '隱私保護政策與理性參考聲明'
-                      : '隐私保护政策与理性参考声明'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPrivacyModalOpen(false)}
-                className="p-1.5 rounded-lg text-[#6A655D] hover:text-[#1E1D1B] hover:bg-[#F6F3EC] transition-colors cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3.5 text-xs text-[#4A463F] leading-[1.85]">
-              <div className="space-y-1">
-                <div className="font-serif font-semibold text-[#1E1D1B]">
-                  {lang === 'ja-JP'
-                    ? '1. 出生情報の保存と削除'
-                    : lang === 'zh-TW'
-                      ? '一、生辰資料的儲存與刪除'
-                      : '一、生辰资料的保存与删除'}
-                </div>
-                <p>
-                  {lang === 'ja-JP'
-                    ? '計算はブラウザで行います。端末への保存を選ぶと、次回も毎日の運勢に利用できます。ログイン中の履歴はサーバーに7日間保存します。保存したプロフィールは別に保持します。新しい招待リンクの有効期間は作成から7日間です。以前のリンクは手動で取り消せます。招待リンクを知る人は出生情報を取得できます。'
-                    : lang === 'zh-TW'
-                      ? '排盤在瀏覽器中完成。勾選記住資料後，此裝置會保留本次輸入供每日運勢使用。登入後，伺服器保留 7 天排盤紀錄，可在會員中心刪除。手動儲存的檔案另行保留。新合盤邀請連結自建立起 7 天內有效，舊連結可手動撤銷。持有邀請連結者可取得生辰資料。'
-                      : '排盘在浏览器中完成。勾选记住资料后，此设备会保留本次输入供每日运势使用。登录后，服务器保留 7 天排盘记录，可在会员中心删除。手动保存的档案与合盘邀请另行保留，持有邀请链接者可获取生辰资料。'}
-                </p>
-                {localSelfInput && (
-                  <button type="button" className="underline" onClick={() => {
-                    clearLocalSelfInput();
-                    setLocalSelfInput(null);
-                  }}>
-                    {lang === 'ja-JP' ? 'この端末に保存した出生情報を削除'
-                      : lang === 'zh-TW' ? '清除此裝置記住的生辰資料' : '清除此设备记住的生辰资料'}
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <div className="font-serif font-semibold text-[#1E1D1B]">
-                  {lang === 'ja-JP'
-                    ? '2. 個別鑑定のご予約情報について'
-                    : lang === 'zh-TW'
-                      ? '二、主動預約詳批之聯絡資訊用途'
-                      : '二、主动预约详批之联络信息用途'}
-                </div>
-                <p>
-                  {lang === 'ja-JP'
-                    ? 'ご自身で「個別鑑定を予約」フォームを送信された場合のみ、鑑定の返信連絡を目的としてご連絡先と命盤要約を安全に保管し、第三者への提供は一切行いません。'
-                    : lang === 'zh-TW'
-                      ? '僅在您主動填寫並送出「預約一對一詳批」表單時，系統才會保存您留下的聯絡方式與排盤摘要，且僅用於預約確認與回覆，絕不對第三方揭露或作其他用途。'
-                      : '仅在您主动填写并提交「带盘预约详批」表单时，系统才会保存您留下的联络方式与命盘摘要，且仅用于预约联系与人工详批，绝不向第三方出售或披露。'}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <div className="font-serif font-semibold text-[#1E1D1B]">
-                  {lang === 'ja-JP'
-                    ? '3. 伝統文化の参考として理性的にご活用ください'
-                    : lang === 'zh-TW'
-                      ? '三、傳統文化參考與理性免責聲明'
-                      : '三、传统文化参考与理性免责声明'}
-                </div>
-                <p>
-                  {lang === 'ja-JP'
-                    ? '本サイトの内容は東洋の暦法・伝統文化に基づく自己理解のヒントであり、医療・心理相談・法律・投資判断の代替にはなりません。大切な決断はご自身の現実的状況を踏まえてご判断ください。'
-                    : lang === 'zh-TW'
-                      ? '本站所呈現之八字四柱、紫微斗數、雙人合盤與每日靈籤均屬東方傳統曆法文化科普與自我探索參考，不構成醫療診斷、心理諮商、法律意見或投資建議。請理性看待，切勿迷信。'
-                      : '本站所呈现之八字四柱、紫微斗数、双人合盘与每日灵签均属东方传统历法文化科普与自我探索参考，不构成医疗诊断、心理咨询、法律意见或投资建议。请保持理性思考。'}
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPrivacyModalOpen(false)}
-                className="h-9 px-5 rounded-lg bg-[#1E1D1B] text-[#FCFBF8] text-xs font-medium hover:bg-[#32302C] transition-colors cursor-pointer"
-              >
-                {lang === 'ja-JP' ? '理解しました' : lang === 'zh-TW' ? '我知道了' : '我知道了'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { digitalCheckout, policyNav, policyPaths, renderPolicy, supportEmail } from './server/policies';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -170,6 +171,7 @@ function createEmptyAnalytics(): BioAnalyticsData {
 }
 
 const RESERVED_SLUGS = new Set([
+  ...policyPaths.map(p => p.slice(1)),
   'api',
   'article',
   'articles',
@@ -1721,14 +1723,29 @@ async function startServer() {
   // ========================
   // Public Read APIs
   // ========================
+  for (const route of policyPaths) {
+    app.get(route, (_req, res) => {
+      res.set('Content-Language', 'zh-Hant, en').type('html').send(renderPolicy(route));
+    });
+  }
+
+  const publicSettings = (settings: SiteSettings) => ({
+    ...settings, supportEmail: supportEmail(),
+    palmCheckoutUrl: isQwenConfigured() ? digitalCheckout(settings.palmCheckoutUrl) : '',
+  });
+
   app.get('/api/settings', (_req, res) => {
-    const store = ensureStore();
-    res.json({ settings: store.settings });
+    res.json({ settings: publicSettings(ensureStore().settings) });
+  });
+
+  app.get('/api/admin/links', requireAdmin, (_req, res) => {
+    const { bioPage, settings } = ensureStore();
+    res.json({ bioPage, settings });
   });
 
   app.get('/api/links', (_req, res) => {
-    const store = ensureStore();
-    res.json({ bioPage: store.bioPage, settings: store.settings });
+    const { bioPage, settings } = ensureStore();
+    res.json({ bioPage, settings: publicSettings(settings) });
   });
 
   // Rate-limited server-side Master Report unlock code verification
@@ -2211,6 +2228,7 @@ async function startServer() {
     };
 
     const urls = [
+      ...policyPaths.map(p => `<url><loc>${escapeXml(baseUrl)}${p}</loc></url>`),
       ...localizedEntries('/', today, 'daily', ['1.0', '0.95', '0.95']),
       ...TOOL_PATHS.flatMap((p) =>
         localizedEntries(p, today, p === '/daily' ? 'daily' : p === '/about' ? 'monthly' : 'weekly', toolPriority[p])
@@ -2256,6 +2274,7 @@ async function startServer() {
       { path: `/${bioSlug}`, lastmod: today, freq: 'weekly', prio: '0.8' },
     ];
     const urls = [
+      ...policyPaths.map(p => `<url><loc>${escapeXml(baseUrl)}${p}</loc></url>`),
       ...corePaths.map(
         (u) =>
           `<url><loc>${escapeXml(baseUrl)}${escapeXml(u.path)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.prio}</priority></url>`
@@ -2862,7 +2881,7 @@ ${itemsXml}
     };
     store.settings = next;
     writeStore(store);
-    res.json({ settings: next });
+    res.json({ settings: next, publicSettings: publicSettings(next) });
   });
 
   app.put('/api/admin/links', requireAdmin, (req, res) => {
@@ -3680,14 +3699,17 @@ ${itemsXml}
 
       // Deduct 1 use only after valid palm analysis succeeds
       const freshStore = ensureStore();
-      const targetCode = freshStore.unlockCodes.find((c) => c.id === check.item.id);
-      let remainingUses = Math.max(0, check.item.maxUses - check.item.usedCount - 1);
-      if (targetCode) {
-        targetCode.usedCount += 1;
-        targetCode.lastUsedAt = new Date().toISOString();
-        remainingUses = Math.max(0, targetCode.maxUses - targetCode.usedCount);
-        writeStore(freshStore);
+      // Another redemption or revocation may have completed during model inference.
+      const latest = findUsableUnlockCode(freshStore, body.code);
+      if (!('item' in latest) || latest.item.id !== check.item.id) {
+        res.status(409).json({ error: '解鎖碼狀態已變更，請重新驗證。' });
+        return;
       }
+      const targetCode = latest.item;
+      targetCode.usedCount += 1;
+      targetCode.lastUsedAt = new Date().toISOString();
+      const remainingUses = targetCode.maxUses - targetCode.usedCount;
+      writeStore(freshStore);
 
       res.status(200).json({
         ok: true,
@@ -4816,7 +4838,7 @@ ${itemsXml}
         res
           .status(result.status)
           .set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': result.contentLanguage })
-          .end(result.html);
+          .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav()}</footer></noscript></body>`));
       } catch (e) {
         next(e);
       }
@@ -4865,7 +4887,7 @@ ${itemsXml}
           'Cache-Control': cacheControl,
           Vary: 'Accept-Encoding',
         })
-        .end(result.html);
+        .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav()}</footer></noscript></body>`));
     });
   }
 

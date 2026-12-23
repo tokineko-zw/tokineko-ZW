@@ -163,7 +163,6 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
      - \`ageMilestones\`：依相學「流年法」列出 **3 個關鍵人生年齡階段**，每項必填 \`ageRange\`、\`focus\`（4–8字主題）、\`note\`（30–58字趨勢解讀）。
      - \`specialMarks\`：2 至 3 條簡明重點摘錄。
      - \`nearTermAdvice\`：針對用戶關注方向（「${focusMap[params.focusArea]}」）的近 3–6 個月務實調適建議（70–115字）。
-     - \`upsellHook\`：自然銜接「八字 × 紫微 1v1 人工詳批」的溫柔收口（50–85字）。
 3. 嚴禁任何恐嚇、斷言病災凶厄、醫療診斷或宿命論語句。
 4. ${langDirective}`;
 
@@ -309,7 +308,6 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
         },
       },
       nearTermAdvice: { type: 'string' },
-      upsellHook: { type: 'string' },
     },
     required: [
       'isValidPalmPhoto',
@@ -326,7 +324,6 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
       'ageMilestones',
       'specialMarks',
       'nearTermAdvice',
-      'upsellHook',
     ],
     additionalProperties: false,
   };
@@ -517,7 +514,6 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
       ageMilestones: ageMilestones.length > 0 ? ageMilestones : undefined,
       specialMarks,
       nearTermAdvice: String(parsed.nearTermAdvice || '').trim().slice(0, 360),
-      upsellHook: String(parsed.upsellHook || '').trim().slice(0, 280),
     };
   };
 
@@ -534,15 +530,14 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
   let report = extractReport(parsed);
 
   // Guard against partial/truncated output: verify major line readings, all 5 auxiliary lines, and mounts are present
-  const hasFullLines =
+  const complete = (report: PalmReadingReport) =>
     Boolean(report.lines.lifeLine.reading) &&
     Boolean(report.lines.headLine.reading) &&
     Boolean(report.lines.heartLine.reading) &&
-    Boolean(report.lines.fateLine.reading);
-  const hasAuxAndMounts =
+    Boolean(report.lines.fateLine.reading) &&
     (report.auxiliaryLines?.length ?? 0) >= 5 && (report.mounts?.length ?? 0) >= 6;
 
-  if (!hasFullLines || !hasAuxAndMounts) {
+  if (!complete(report)) {
     const retryParsed = await runAttempt(
       '上一次輸出遺漏了四大主線完整解讀、五大進階輔線（venusRing, sunLine, mercuryLine, marriageLine, braceletLine）或六大星丘（jupiter, saturn, apollo, mercury, venus, luna）。本次請務必完整填寫每一個物件與陣列元素，並拉開四維評分跨度（最高與最低至少差距 20 分以上）。'
     );
@@ -551,5 +546,6 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
     }
   }
 
+  if (!complete(report)) throw new Error('INCOMPLETE_PALM_REPORT');
   return { isValidPalmPhoto: true, report };
 }
