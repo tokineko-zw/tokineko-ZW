@@ -36,3 +36,10 @@
 - 設定 RESEND_API_KEY 和 MEMBER_EMAIL_FROM 後會停用畫面測試碼。私密站以真實信箱驗證碼註冊或登入，不收密碼。正式 Node 站仍使用驗證碼註冊、密碼登入。
 - Google 登入需另外設定 APP_URL 為私密站來源（不加尾斜線），GOOGLE_CLIENT_ID 和 GOOGLE_CLIENT_SECRET。先在 Google 登記 APP_URL 加上 /api/auth/google/callback 的完整網址。不可共用正式站資料或將金鑰放進前端。
 - 外部服務的真實寄送、授權、回呼仍需在設定後驗收。預覽沒有金流、邀請獎勵或預約服務。
+
+### LINE 私密預覽
+
+- 已有 D1 資料庫只需套用新增的 `preview/drizzle/0001_line.sql`，勿重建資料表。新資料庫依檔名順序執行兩份遷移。
+- 將 `APP_URL` 設為私密預覽站的 HTTPS 來源，在 LINE Login 登記同一來源的 `/api/auth/line/callback`。設定 `LINE_CHANNEL_ID=2013382123`，將此登入頻道的 `LINE_CHANNEL_SECRET` 存入預覽服務密鑰。勿使用 Messaging API 密鑰。可選擇用 `LINE_OFFER_FRIEND=true` 提供加入好友選項。
+- 在 `/api/auth/providers` 確認 line 已啟用。既有會員先登入會員中心，再選「綁定 LINE 帳號」。用開發頻道允許的帳號完成授權，登出後以 LINE 再登入，核對命盤與備註。首次直接使用未綁定的 LINE 登入會建立獨立測試帳號。
+- 私密預覽不提供 CMS。正式 Node 服務第一次啟用管理員時，在伺服器安全設定 `ADMIN_PASSWORD` 並重新啟動。已設定的管理員可繼續登入。

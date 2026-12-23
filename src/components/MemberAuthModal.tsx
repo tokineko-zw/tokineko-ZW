@@ -155,7 +155,7 @@ export function MemberAuthModal({
               TOKINEKO MEMBER
             </div>
             <h2 className="text-lg font-serif font-semibold text-[#1E1D1B]">
-              {mode === 'register'
+              {providers.preview ? pick(lang,{tw:'登入或註冊',cn:'登录或注册',ja:'ログイン・新規登録'}) : mode === 'register'
                 ? pick(lang, { cn: '加入时猫观象会员', tw: '加入時猫觀象會員', ja: '時猫観象 会員登録' })
                 : pick(lang, { cn: '会员登录', tw: '會員登入', ja: '会員ログイン' })}
             </h2>
@@ -172,7 +172,7 @@ export function MemberAuthModal({
 
         <div className="p-5 space-y-4">
           {/* Context Banner */}
-          {reasonBanner && (
+          {!providers.preview && reasonBanner && (
             <div className="rounded-xl bg-[#FAF2EE] border border-[#E5CFC9] px-3.5 py-2.5 text-xs text-[#6E342B] leading-relaxed flex items-start gap-2">
               {reason === 'compat_invite' ? (
                 <HeartHandshake className="w-4 h-4 text-[#B25749] shrink-0 mt-0.5" />
@@ -183,7 +183,7 @@ export function MemberAuthModal({
             </div>
           )}
 
-          {/* Mode Tabs */}
+          {!providers.preview && (
           <div className="grid grid-cols-2 p-1 rounded-xl bg-[#ECE9F2] border border-[#DBD5E6] text-xs font-medium">
             <button
               type="button"
@@ -209,7 +209,7 @@ export function MemberAuthModal({
             >
               {pick(lang, { cn: '已有账号登录', tw: '已有帳號登入', ja: 'ログイン' })}
             </button>
-          </div>
+          </div>)}
 
           {providers.preview && <div className="rounded-xl p-3 text-sm leading-relaxed bg-[#EEEAF5] text-[#46385F]">
             {providers.testMailbox ? pick(lang, {
@@ -223,7 +223,10 @@ export function MemberAuthModal({
           {result && (mode === 'login' || providers.emailRegistration || providers.google || providers.line) && (
             <label className="flex gap-2 items-start bg-[#EEEAF5] rounded-xl p-3 text-xs leading-relaxed text-[#46385F]">
               <input type="checkbox" className="mt-0.5 accent-[#51416E]" checked={save} onChange={e => setSave(e.target.checked)} />
-              {result.vault
+              {providers.preview ? (result.kind === 'compat'
+                ? pick(lang,{tw:'已取得對方同意，保存雙方出生資料與合盤摘要（最多 7 天）',cn:'已取得对方同意，保存双方出生资料与合盘摘要（最多 7 天）',ja:'相手の同意を得て、二人の出生情報と相性結果を最長7日間保存します'})
+                : pick(lang,{tw:'保存本次出生資料與命盤摘要（最多 7 天）',cn:'保存本次出生资料与命盘摘要（最多 7 天）',ja:'出生情報と命盤の概要を最長7日間保存します'}))
+                : result.vault
                 ? pick(lang, { tw: '將本次出生資料長期存入命盤檔案庫，並保留七天紀錄', cn: '将本次出生资料长期存入命盘档案库，并保留七天记录', ja: '出生情報を命盤庫に保存し、履歴にも7日間残す' })
                 : result.kind === 'compat'
                   ? pick(lang, { tw: '已取得對方同意，將雙方出生資料及合盤摘要保存七天', cn: '已取得对方同意，将双方出生资料及合盘摘要保存七天', ja: '相手の同意を得て、二人の出生情報と相性の概要を7日間保存する' })
@@ -373,7 +376,7 @@ export function MemberAuthModal({
             </button>
           </form>}
 
-          {/* Member Perks Footer */}
+          {!providers.preview && (
           <div className="pt-2 border-t border-[#EDE8DF] grid grid-cols-1 gap-1.5 text-[11px] text-[#6A655D]">
             <div className="flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0" />
@@ -405,7 +408,7 @@ export function MemberAuthModal({
                 })}
               </span>
             </div>
-          </div>
+          </div>)}
         </div>
       </div>
     </div>

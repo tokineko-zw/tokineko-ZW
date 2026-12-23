@@ -153,35 +153,33 @@ export function MemberCenterView({
             </div>
             <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">
               {pick(lang, {
-                cn: '时猫观象会员中心 · 7天命盘保存 · 邀请与返利',
-                tw: '時猫觀象會員中心 · 7天命盤保存 · 邀請與返利',
-                ja: '時猫観象 会員マイページ · 7日間履歴保存＆招待還元',
+                cn: '我的命盘', tw: '我的命盤', ja: 'マイ命盤',
               })}
             </h1>
             <p className="text-xs sm:text-sm text-[#6A655D] max-w-lg mx-auto leading-relaxed">
               {pick(lang, {
-                cn: `免费注册后自动保留近 7 天排盘结果；邀请 ${providers.threshold} 位好友排盘免费领手相，好友解锁《大师详批》再享 ${providers.rebateRatePct}% 现金返利！`,
-                tw: `免費註冊後自動保留近 7 天排盤結果；邀請 ${providers.threshold} 位好友排盤免費領手相，好友解鎖《大師詳批》再享 ${providers.rebateRatePct}% 現金返利！`,
-                ja: `無料登録で過去7日間の命盤履歴を自動保存。友だち ${providers.threshold} 名招待で手相1回無料、さらに友だちが《大師詳批》を解禁すると ${providers.rebateRatePct}% が還元されます！`,
+                cn: '登录后可以查看最近的排盘、管理生辰档案，或从上次的命盘继续阅读。',
+                tw: '登入後可以查看最近的排盤、管理生辰檔案，或從上次的命盤繼續閱讀。',
+                ja: 'ログインすると、最近の命盤や保存した出生情報を確認できます。',
               })}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() => onOpenAuth('palm_referral', 'register')}
+              onClick={() => onOpenAuth('general', 'register')}
               className="h-11 px-7 rounded-xl bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <span>{pick(lang, { cn: '免费注册会员', tw: '免費註冊會員', ja: '無料会員登録' })}</span>
+              <span>{providers.preview ? pick(lang, {tw:'登入或註冊',cn:'登录或注册',ja:'ログイン・新規登録'}) : pick(lang, { cn: '免费注册会员', tw: '免費註冊會員', ja: '無料会員登録' })}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-            <button
+            {!providers.preview && (<button
               type="button"
               onClick={() => onOpenAuth('general', 'login')}
               className="h-11 px-6 rounded-xl border border-[#1E1D1B] bg-[#FCFBF8] hover:bg-[#1E1D1B] hover:text-[#FCFBF8] text-[#1E1D1B] text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             >
               {pick(lang, { cn: '已有账号登录', tw: '已有帳號登入', ja: 'ログイン' })}
-            </button>
+            </button>)}
           </div>
         </section>
       </div>
@@ -265,11 +263,11 @@ export function MemberCenterView({
               </span>
             </div>
             <div className="text-xs text-[#6A655D]">
-              {user.email || pick(lang, { cn: '已绑定社群账号', tw: '已綁定社群帳號', ja: 'SNS連携済み' })} ·{' '}
-              {pick(lang, { cn: '专属推广邀请码', tw: '專屬推廣邀請碼', ja: '招待コード' })}：
-              <span className="font-mono font-semibold text-[#B25749]">{referral.code}</span>
+              {user.email || pick(lang, { cn: '已绑定社群账号', tw: '已綁定社群帳號', ja: 'SNS連携済み' })}
+              {!providers.preview && <> · {pick(lang, { cn: '专属推广邀请码', tw: '專屬推廣邀請碼', ja: '招待コード' })}：
+              <span className="font-mono font-semibold text-[#B25749]">{referral.code}</span></>}
             </div>
-            {providers.google && user.email && (
+            {providers.google && user.email && !user.email.endsWith('.invalid') && (
               user.googleLinked
                 ? <p className="text-xs text-[#235E50]">{pick(lang,{tw:'Google 已綁定', cn:'Google 已绑定', ja:'Google 連携済み'})}</p>
                 : <button type="button" className="text-xs text-[#51416E] underline underline-offset-4 py-2"
@@ -319,6 +317,12 @@ export function MemberCenterView({
         </div>
       </section>
 
+      {providers.preview && (
+        <p className="rounded-xl border border-[#D6CBE5] bg-[#EEEAF5] px-4 py-3 text-sm leading-relaxed text-[#46385F]">
+          {pick(lang, {tw:'私密測試 · 命盤及檔案最多保留 7 天。帳號與資料到期日',cn:'私密测试 · 命盘及档案最多保留 7 天。账号与数据到期日',ja:'テスト用の命盤と登録情報は最長7日間保存されます。利用期限'})}
+          {' '}<time>{new Date(Date.parse(user.createdAt) + 7 * 86400000).toLocaleDateString(lang)}</time>
+        </p>
+      )}
       {latest && (
         <section className="jade-scroll-card rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -374,9 +378,9 @@ export function MemberCenterView({
               <Clock className="w-3.5 h-3.5 text-[#B25749]" />
               <span>
                 {pick(lang, {
-                  cn: '近 7 日排盘留存匣（到期自动清理，保护隐私）',
-                  tw: '近 7 日排盤留存匣（到期自動清理，保護隱私）',
-                  ja: '過去7日間の命盤・合盤履歴（7日後に自動消去）',
+                  cn: '排盘记录 · 最多保留 7 天',
+                  tw: '排盤紀錄 · 最多保留 7 天',
+                  ja: '命盤履歴 · 最長7日間保存',
                 })}
               </span>
             </div>
@@ -411,9 +415,9 @@ export function MemberCenterView({
           <div className="rounded-xl bg-[#F6F3EC]/70 border border-dashed border-[#D8D0C3] py-8 px-4 text-center space-y-2">
             <p className="text-xs text-[#6A655D]">
               {pick(lang, {
-                cn: '暂无近 7 天排盘记录。登录状态下排过的单人命盘或双人合盘（挚友/恋人/亲属/合伙）都会自动保存在这里 7 天。',
-                tw: '尚無近 7 天排盤紀錄。登入狀態下排過的單人命盤或雙人合盤（摯友／戀人／親屬／合夥）都會自動保存在這裡 7 天。',
-                ja: 'まだ保存された命盤がありません。ログイン中に作成した個人命盤や相性合盤（親友・恋人・家族など）は7日間ここに自動保存されます。',
+                cn: '还没有排盘记录。登录后完成排盘，就能在这里重新查看。',
+                tw: '還沒有排盤紀錄。登入後完成排盤，就能在這裡重新查看。',
+                ja: 'まだ履歴がありません。ログイン後に作成した命盤をここで確認できます。',
               })}
             </p>
           </div>
@@ -494,6 +498,7 @@ export function MemberCenterView({
         )}
       </section>
 
+      {!providers.preview && <>
       {/* 2. Grid: Left Palm Referral Unlock | Right Multi-Relation Compatibility Invites */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Palm Referral Card (7 cols) */}
@@ -974,6 +979,7 @@ export function MemberCenterView({
           </div>
         </div>
       </section>
+      </>}
     </div>
   );
 }

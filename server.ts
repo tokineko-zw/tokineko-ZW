@@ -2665,12 +2665,16 @@ ${itemsXml}
   app.get('/api/admin/status', (req, res) => {
     const store = ensureStore();
     const envPass = (process.env.ADMIN_PASSWORD || '').trim();
-    const mode = envPass ? 'env' : store.adminHash ? 'claimed' : 'needs_setup';
+    const mode = envPass ? 'env' : store.adminHash ? 'claimed' : IS_PROD ? 'unconfigured' : 'needs_setup';
     const authenticated = verifyToken(extractBearer(req));
     res.json({ mode, authenticated });
   });
 
   app.post('/api/admin/setup', (req, res) => {
+    if (IS_PROD) {
+      res.status(403).json({ error: 'Configure ADMIN_PASSWORD on the server' });
+      return;
+    }
     const envPass = (process.env.ADMIN_PASSWORD || '').trim();
     const store = ensureStore();
     if (envPass || store.adminHash) {

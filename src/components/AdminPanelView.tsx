@@ -240,9 +240,13 @@ export function AdminPanelView({
 
   useEffect(() => {
     fetch('/api/admin/status')
-      .then((r) => r.json())
-      .then((data: AdminAuthStatus) => setAuthStatus(data))
-      .catch(() => setAuthStatus({ mode: 'needs_setup', authenticated: false }));
+      .then(async r => {
+        if (!r.ok) throw new Error('Admin service unavailable');
+        const status = await r.json();
+        if (!['env','claimed','needs_setup','unconfigured'].includes(status.mode)) throw new Error('Invalid status');
+        setAuthStatus(status);
+      })
+      .catch(() => setAuthStatus({ mode: 'offline', authenticated: false }));
   }, []);
 
   const loadAnalytics = async (activeToken: string) => {
@@ -786,6 +790,19 @@ export function AdminPanelView({
   };
 
   // Standalone WordPress-Style Login Screen (/admin)
+  if (!token && (authStatus?.mode === 'offline' || authStatus?.mode === 'unconfigured')) {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6">
+        <section className="jade-scroll-card rounded-2xl p-6 max-w-md space-y-4">
+          <h1 className="font-serif text-xl">時貓觀象 · 網站管理</h1>
+          <p role="status">{authStatus.mode === 'offline'
+            ? '目前無法連線至管理服務，請確認所在環境是否提供後台。'
+            : '管理員尚未啟用。請由網站擁有者在伺服器設定 ADMIN_PASSWORD 後重新啟動。'}</p>
+          <button type="button" className="underline underline-offset-4" onClick={() => window.location.reload()}>重新檢查</button>
+        </section>
+      </main>
+    );
+  }
   if (!token) {
     const needsSetup = authStatus?.mode === 'needs_setup';
     return (

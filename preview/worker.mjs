@@ -35,8 +35,9 @@ async function api(req, env, url) {
   const set = (name,id,seconds=604800) => headers.append('Set-Cookie','__Host-tk-'+name+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds);
   const mail = !!(env.RESEND_API_KEY?.trim() && env.MEMBER_EMAIL_FROM?.trim());
   const google = !!(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim() && env.APP_URL === url.origin);
+  const line = env.APP_URL === url.origin && env.LINE_CHANNEL_ID?.trim() === '2013382123' && !!env.LINE_CHANNEL_SECRET?.trim();
   const test = !mail;
-  if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line:false,preview:true,testMailbox:test});
+  if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line,preview:true,testMailbox:test});
   if (path==='/api/geo-lang') return json({lang:'zh-TW'});
   if (path==='/api/links') return json({});
   if (path==='/api/articles') return json({articles:[]});
@@ -56,8 +57,8 @@ async function api(req, env, url) {
     const {results} = await sql('SELECT kind, body FROM preview_records WHERE owner=? AND expires>? ORDER BY updated DESC',u.id,now).all();
     const list = kind => results.filter(r=>r.kind===kind).map(r=>JSON.parse(r.body));
     const recentCharts = list('charts');
-    return json({user:{id:u.id,email:u.email.endsWith('.invalid')?TEST:u.email,displayName:u.name,createdAt:iso(u.created),
-      provider:u.google_id?'google':'email',googleLinked:!!u.google_id,avatarUrl:null,chartDone:!!recentCharts.length,
+    return json({user:{id:u.id,email:u.email.endsWith('@line.invalid')?null:u.email.endsWith('.invalid')?TEST:u.email,displayName:u.name,createdAt:iso(u.created),
+      provider:u.google_id?'google':u.line_id?'line':'email',lineLinked:!!u.line_id,googleLinked:!!u.google_id,avatarUrl:null,chartDone:!!recentCharts.length,
       payoutMethod:null,payoutAccount:null,recentCharts,savedProfiles:list('profiles'),
       invites:{total:0,completions:0,items:[]},rebates:{ratePct:20,totalCount:0,pendingCount:0,settledCount:0,items:[]},
       referral:{code:'',link:'',masterShareLink:'',threshold:2,maxRewards:3,qualified:0,pending:0,progress:0,rewards:[]}}});
@@ -76,7 +77,10 @@ async function api(req, env, url) {
     const relationType=pair?text(draft.relationType,24):undefined;
     const id=await digest(JSON.stringify([u.id,inputA,inputB,relationType]));
     await store(u,'charts',id,{inputA,inputB,kind:pair?'compat':'single',relationType,title:text(draft.title,120),subtitle:text(draft.subtitle,200),score:pair&&Number.isFinite(draft.score)?draft.score:undefined});
-    if (draft.vault && !pair) await store(u,'profiles',id,{input:inputA,label:inputA.name||inputA.date,relationTag:'other',isSelf:false,note:''});
+    // Saving the same birth data again must not reset an edited profile.
+    if (draft.vault && !pair && !await first("SELECT id FROM preview_records WHERE owner=? AND kind='profiles' AND id=?",u.id,id)) {
+      await store(u,'profiles',id,{input:inputA,label:inputA.name||inputA.date,relationTag:'other',isSelf:false,note:''});
+    }
     return true;
   }
   async function login(u,draft) {
@@ -133,21 +137,27 @@ async function api(req, env, url) {
     if (!await login(user,body.result)) return fail('INVALID_INPUT');
     return profile(user);
   }
-  if (path.startsWith('/api/auth/google/')) {
-    if (!google) return fail('OAUTH_UNAVAILABLE',503);
-    const redirect_uri=env.APP_URL+'/api/auth/google/callback';
-    const client_id=env.GOOGLE_CLIENT_ID.trim();
+  const oauth = path.match(/^\/api\/auth\/(google|line)\/(start|callback)$/);
+  if (oauth) {
+    const provider=oauth[1], useLine=provider==='line';
+    if (!(useLine ? line : google)) return fail('OAUTH_UNAVAILABLE',503);
+    const redirect_uri=env.APP_URL+'/api/auth/'+provider+'/callback';
+    const client_id=(useLine ? env.LINE_CHANNEL_ID : env.GOOGLE_CLIENT_ID).trim();
+    const client_secret=(useLine ? env.LINE_CHANNEL_SECRET : env.GOOGLE_CLIENT_SECRET).trim();
     if (path.endsWith('/start') && method==='POST') {
-      if (body.link && (!current || current.email.endsWith('.invalid'))) return fail('LOGIN_REQUIRED');
+      if (body.link && (!current || body.result || (!useLine && current.email.endsWith('.invalid')))) return fail('LOGIN_REQUIRED');
       const state=random(), nonce=random(), verifier=random()+random();
       const ret=url.searchParams.get('return')||'/';
       const lang=ret.match(/^\/(zh-TW|zh-CN|ja)(?:\/|$)/)?.[1]||'zh-TW';
-      await put('oauth:'+await digest(state+nonce),JSON.stringify({verifier,lang,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
+      await put('oauth:'+await digest(state+nonce),JSON.stringify({provider,verifier,lang,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
       set('oauth',nonce,600);
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
       const code_challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-      const params=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:'openid email profile',state,code_challenge,code_challenge_method:'S256',prompt:'select_account'});
-      return json({url:'https://accounts.google.com/o/oauth2/v2/auth?'+params});
+      const params=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:useLine?'profile':'openid email profile',state,code_challenge,code_challenge_method:'S256'});
+      if (!useLine) params.set('prompt','select_account');
+      if (useLine && env.LINE_OFFER_FRIEND==='true') params.set('bot_prompt','normal');
+      const authorize=useLine?'https://access.line.me/oauth2/v2.1/authorize':'https://accounts.google.com/o/oauth2/v2/auth';
+      return json({url:authorize+'?'+params});
     }
     if (path.endsWith('/callback') && method==='GET') {
       const state=url.searchParams.get('state'), code=url.searchParams.get('code');
@@ -158,26 +168,33 @@ async function api(req, env, url) {
         headers.set('Location','/'+(pending?.lang||'zh-TW')+'/me?'+query);
         return new Response(null,{status:303,headers});
       };
-      if (!pending || !code) return redirect('auth_error=state');
+      if (!pending || pending.provider!==provider || !code) return redirect('auth_error=state');
       try {
-        const token=await fetch('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(8000),body:new URLSearchParams({
-          client_id,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri,code,grant_type:'authorization_code',code_verifier:pending.verifier
+        const token=await fetch(useLine?'https://api.line.me/oauth2/v2.1/token':'https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(8000),body:new URLSearchParams({
+          client_id,client_secret,redirect_uri,code,grant_type:'authorization_code',code_verifier:pending.verifier
         })});
         const access=token.ok && (await token.json()).access_token;
         if (!access) return redirect('auth_error=oauth');
-        const info=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+access}});
+        const info=await fetch(useLine?'https://api.line.me/v2/profile':'https://openidconnect.googleapis.com/v1/userinfo',{signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+access}});
         const data=info.ok && await info.json();
+        const external=useLine?data.userId:data.sub;
+        if (typeof external!=='string' || !external.trim()) return redirect('auth_error=oauth');
         const email=text(data.email,255).toLowerCase();
-        if (!data.sub || data.email_verified!==true || !validEmail(email) || email.endsWith('.invalid')) return redirect('auth_error=oauth');
-        let user=await first('SELECT * FROM preview_users WHERE google_id=?',data.sub);
+        if (!useLine && (data.email_verified!==true || !validEmail(email) || email.endsWith('.invalid'))) return redirect('auth_error=oauth');
+        const column=useLine?'line_id':'google_id';
+        const identity=useLine?await digest(external):external;
+        let user=await first('SELECT * FROM preview_users WHERE '+column+'=?',identity);
         if (pending.link) {
-          if (user || !current || current.id!==pending.link || current.email!==email || current.google_id) return redirect('auth_error=link');
-          await run('UPDATE preview_users SET google_id=? WHERE id=? AND google_id IS NULL',data.sub,current.id);
-          return redirect('auth=linked');
+          const failure=useLine?'auth_error=line_link':'auth_error=link';
+          if (user || !current || current.id!==pending.link || (!useLine && current.email!==email) || current[column]) return redirect(failure);
+          const linked=await first('UPDATE preview_users SET '+column+'=? WHERE id=? AND '+column+' IS NULL RETURNING id',identity,current.id);
+          if (!linked) return redirect(failure);
+          return redirect(useLine?'auth=line_linked':'auth=linked');
         }
         if (!user) {
-          if (await first('SELECT id FROM preview_users WHERE email=?',email)) return redirect('auth_error=existing');
-          user=await first('INSERT INTO preview_users(id,email,name,google_id,created,expires) VALUES(?,?,?,?,?,?) RETURNING *',random(),email,text(data.name,24)||'Google',data.sub,now,now+7*DAY);
+          if (!useLine && await first('SELECT id FROM preview_users WHERE email=?',email)) return redirect('auth_error=existing');
+          const name=useLine?text(data.displayName,24)||'LINE':text(data.name,24)||'Google';
+          user=await first('INSERT INTO preview_users(id,email,name,'+column+',created,expires) VALUES(?,?,?,?,?,?) RETURNING *',random(),useLine?random()+'@line.invalid':email,name,identity,now,now+7*DAY);
         }
         if (!await login(user,pending.result)) return redirect('auth_error=invalid');
         return redirect(pending.result?'auth=saved':'auth=ok');

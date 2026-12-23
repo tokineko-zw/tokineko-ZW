@@ -867,7 +867,7 @@ function Site() {
   }, [singleInput]);
   const reviewBirth = Boolean(singleChart && engine?.needsBirthReview(singleChart));
   const fullChart = singleChart && !reviewBirth && !singleChart.input.unknownTime;
-  const inviteFromChart = !isSampleChart && fullChart ? openCompatInviteModal : undefined;
+  const inviteFromChart = !member.providers.preview && !isSampleChart && fullChart ? openCompatInviteModal : undefined;
   const compatResult = needsCompat && engine ? charts.compatibility(engine, compatA, compatB, relationType) : null;
 
   const handleOpenConcierge = (prompt?: string) => {
@@ -1428,10 +1428,10 @@ function Site() {
                       <ShieldCheck className="w-3.5 h-3.5 text-[#2D7A58] shrink-0" />
                       <span>
                         {lang === 'ja-JP'
-                          ? '性別・生年月日・出生地は必須（お名前は任意）· ブラウザで計算し、ログイン中は履歴を7日間保存します'
+                          ? '性別・生年月日・出生地は必須（お名前は任意）· ブラウザで計算し、ログイン中は履歴を最長7日間保存します'
                           : lang === 'zh-TW'
-                            ? '性別、出生日期與城市必填（姓名選填）· 本機計算，登入後保留 7 天紀錄'
-                            : '性别、出生日期与城市必填（姓名选填）· 本地计算，登录后保留 7 天记录'}
+                            ? '性別、出生日期與城市必填（姓名選填）· 本機計算，登入後紀錄最多保留 7 天'
+                            : '性别、出生日期与城市必填（姓名选填）· 本地计算，登录后记录最多保留 7 天'}
                       </span>
                     </span>
                     <button
@@ -2024,7 +2024,7 @@ function Site() {
             referralThreshold={member.providers.threshold}
             presetUnlockCode={presetPalmCode}
             onClearPresetCode={() => setPresetPalmCode(null)}
-            onOpenAuth={openAuthModal}
+            onOpenAuth={member.providers.preview ? undefined : openAuthModal}
             onRefreshMember={member.refresh}
           />
         )}
@@ -2185,11 +2185,11 @@ function Site() {
 
           <div className="pt-2 border-t border-[#A78BFA]/20 text-[11px] text-[#B8ACD8] leading-relaxed">
             {lang === 'ja-JP'
-              ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザで計算し、ログイン中は履歴を7日間保存します。医療・心理・法律・投資の助言を構成するものではありません。'
+              ? '本サイトの内容は東洋の伝統文化・暦法に基づく自己理解の参考情報です。個人生辰データはブラウザで計算し、ログイン中は履歴を最長7日間保存します。医療・心理・法律・投資の助言を構成するものではありません。'
               : lang === 'zh-CN'
-                ? '本网站内容属东方传统历法文化科普与自我探索参考，排盘在浏览器中完成，登录后保留 7 天记录，请理性看待，不构成医疗、心理咨询、法律或投资建议。'
+                ? '本网站内容属东方传统历法文化科普与自我探索参考，排盘在浏览器中完成，登录后记录最多保留 7 天，请理性看待，不构成医疗、心理咨询、法律或投资建议。'
                 : siteSettings?.disclaimerText?.trim() ||
-                  '本網站內容屬東方傳統曆法文化科普與自我探索參考，排盤在瀏覽器中完成，登入後保留 7 天紀錄，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
+                  '本網站內容屬東方傳統曆法文化科普與自我探索參考，排盤在瀏覽器中完成，登入後紀錄最多保留 7 天，請理性看待，不構成醫療、心理諮商、法律或投資建議。'}
           </div>
         </div>
       </footer>

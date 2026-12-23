@@ -8,6 +8,7 @@ const origin='https://preview.example.org';
 function setup() {
   const db=new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../preview/drizzle/0000_members.sql',import.meta.url),'utf8'));
+  db.exec(readFileSync(new URL('../preview/drizzle/0001_line.sql',import.meta.url),'utf8'));
   const DB={
     prepare(sql:string) {
       const stmt=db.prepare(sql);
@@ -44,6 +45,12 @@ test('test mailbox binds the code and saved charts to a single browser',async()=
   const u=(await a('auth/register',{email,code,result})).data.user;
   assert.equal(u.recentCharts.length,1);
   assert.equal(u.savedProfiles.length,1);
+  await a('member/profiles/'+u.savedProfiles[0].id,{label:'Edited',note:'Keep',isSelf:true},'PUT');
+  const saved=(await a('member/charts',result)).data.user.savedProfiles;
+  assert.equal(saved.length,1);
+  assert.equal(saved[0].note,'Keep');
+  assert.equal(saved[0].label,'Edited');
+  assert.equal(saved[0].isSelf,true);
   assert.equal((await a('auth/register',{email,code})).status,400);
   assert.equal((await a('auth/me')).data.user.id,u.id);
   const other=(await b('auth/register/code',{email})).data.testCode;
@@ -76,4 +83,50 @@ test('configured mail never returns the code, Google state is single use',async 
   assert.equal((await a(path)).location,'/zh-TW/me?auth=ok');
   assert.equal((await a(path)).location,'/zh-TW/me?auth_error=state');
   assert.equal((await a('auth/me')).data.user.provider,'google');
+});
+
+test('LINE preview binds the initiating session, preserves charts and prevents replay', async t=>{
+  const make=setup();
+  const env={APP_URL:origin,LINE_CHANNEL_ID:'2013382123',LINE_CHANNEL_SECRET:'mock-only',GOOGLE_CLIENT_ID:'mock',GOOGLE_CLIENT_SECRET:'mock'};
+  assert.equal((await make()('auth/providers')).data.line,false);
+  assert.equal((await make({...env,APP_URL:'https://other.example.org'})('auth/line/start',{})).status,503);
+  const a=make(env), b=make(env);
+  assert.equal((await a('auth/providers')).data.line,true);
+  assert.equal((await a('auth/line/start',{link:true})).status,400);
+  t.mock.method(globalThis,'fetch',async (url:string,init:RequestInit)=>{
+    if (url==='https://api.line.me/oauth2/v2.1/token') {
+      const body=init.body as URLSearchParams;
+      assert.ok(body.get('code_verifier'));
+      return Response.json({access_token:body.get('code')});
+    }
+    if (url==='https://api.line.me/v2/profile') return Response.json({userId:(init.headers as Record<string,string>).Authorization.slice(7),displayName:'Test'});
+    throw Error('Unexpected provider');
+  });
+  const email='preview@tokineko.invalid';
+  const code=(await a('auth/register/code',{email})).data.testCode;
+  const result={kind:'single',inputA:{date:'1995-08-16',calendar:'solar',hour:14,minute:30,city:'上海市'},vault:true};
+  const original=(await a('auth/register',{email,code,result})).data.user;
+  async function start(client:typeof a,link=false,id='lineA') {
+    const url=new URL((await client('auth/line/start?return=/zh-TW/me',{link})).data.url);
+    assert.equal(url.origin,'https://access.line.me');
+    assert.equal(url.searchParams.get('scope'),'profile');
+    assert.equal(url.searchParams.get('redirect_uri'),origin+'/api/auth/line/callback');
+    assert.equal(url.href.includes(env.LINE_CHANNEL_SECRET),false);
+    return 'auth/line/callback?code='+id+'&state='+url.searchParams.get('state');
+  }
+  const path=await start(a,true);
+  assert.match((await b(path)).location!,/auth_error=state/);
+  assert.match((await a(path)).location!,/auth=line_linked/);
+  assert.match((await a(path)).location!,/auth_error=state/);
+  assert.match((await a(await start(a,true,'lineB'))).location!,/auth_error=line_link/);
+  assert.match((await b((await start(b)).replace('line','google'))).location!,/auth_error=state/);
+  assert.match((await b(await start(b))).location!,/auth=ok/);
+  const u=(await b('auth/me')).data.user;
+  assert.equal(u.id,original.id);
+  assert.equal(u.savedProfiles.length,1);
+  assert.equal(u.recentCharts.length,1);
+  assert.equal(u.lineLinked,true);
+  const c=make(env);
+  assert.match((await c(await start(c,false,'lineC'))).location!,/auth=ok/);
+  assert.equal((await c('auth/me')).data.user.email,null);
 });

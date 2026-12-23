@@ -52,7 +52,7 @@ export interface SiteSettings {
 }
 
 export interface AdminAuthStatus {
-  mode: 'env' | 'claimed' | 'needs_setup';
+  mode: 'env' | 'claimed' | 'needs_setup' | 'unconfigured' | 'offline';
   authenticated: boolean;
 }
 

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 // Run the production route handlers in an isolated cwd. Never read or modify real member stores.
-test('production HTML, private responses and missing routes', { timeout: 30000 }, async (t) => {
+async function startServer(t: import('node:test').TestContext, password='') {
   const dir = await mkdtemp(join(tmpdir(), 'tokineko-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(join(dir, 'dist'));
@@ -22,7 +22,7 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
   const origin = 'http://127.0.0.1:' + address.port;
   const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', resolve('tests/member-providers.mjs'), resolve('server.ts')], {
     cwd: dir,
-    env: { NODE_ENV: 'production', PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
+    env: { NODE_ENV: 'production', ADMIN_PASSWORD: password, PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
       PUBLIC_SUPPORT_EMAIL: 'billing@shop.invalid-domain.dev', GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
       LINE_CHANNEL_ID: '123456', LINE_CHANNEL_SECRET: 'mock',
       RESEND_API_KEY: 'mock', MEMBER_EMAIL_FROM: 'test@example.org' },
@@ -43,6 +43,35 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
       break;
     } catch { await sleep(100); }
   }
+  return {origin,dir};
+}
+
+test('configured admin can sign in and read protected CMS data', async t => {
+  const {origin}=await startServer(t,'isolated-fixture');
+  const status=await (await fetch(origin+'/api/admin/status')).json();
+  assert.equal(status.mode,'env');
+  const login=await fetch(origin+'/api/admin/login',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:'isolated-fixture'})
+  });
+  assert.equal(login.status,200);
+  const {token}=await login.json();
+  const articles=await fetch(origin+'/api/admin/articles',{headers:{Authorization:'Bearer '+token}});
+  assert.equal(articles.status,200);
+  assert.ok(Array.isArray((await articles.json()).articles));
+});
+
+test('production HTML, private responses and missing routes', { timeout: 30000 }, async (t) => {
+  const {origin,dir} = await startServer(t);
+  await t.test('production does not allow browser admin setup', async () => {
+    const status = await (await fetch(origin + '/api/admin/status')).json();
+    assert.equal(status.mode, 'unconfigured');
+    assert.equal(status.authenticated, false);
+    const setup = await fetch(origin + '/api/admin/setup', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password:'test-only-local'})
+    });
+    assert.equal(setup.status, 403);
+    assert.equal((await fetch(origin + '/api/admin/articles')).status, 401);
+  });
   await t.test('public policy HTML and contact work without JavaScript', async () => {
     const sitemap = await (await fetch(origin + '/sitemap.xml')).text();
     const home = await (await fetch(origin)).text();

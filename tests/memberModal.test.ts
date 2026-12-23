@@ -21,3 +21,16 @@ test('member modal offers configured methods in all three languages and keeps pa
     assert.doesNotMatch(render('login', true), /one-time-code/);
   }
 });
+
+test('preview uses a single code flow without advertising referral payouts', () => {
+  const unused = async (): Promise<never> => { throw new Error('unexpected request'); };
+  const html = renderToStaticMarkup(createElement(MemberAuthModal, {
+    lang:'zh-TW', open:true, initialMode:'login', reason:'palm_referral',
+    onRegister:unused, onLogin:unused, onClose:()=>{},
+    providers:{preview:true,testMailbox:true,email:true,emailRegistration:true,google:false,line:true,
+      threshold:2,maxRewards:3,rebateRatePct:20,chartHistoryDays:7}
+  }));
+  assert.match(html,/使用 LINE/);
+  assert.match(html,/取得測試碼/);
+  assert.doesNotMatch(html,/現金返利|邀請好友|長期存入|已有帳號登入/);
+});
