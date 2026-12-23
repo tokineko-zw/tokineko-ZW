@@ -630,8 +630,12 @@ export function MasterPaywallCard({
     }
   };
 
+  const reportId = (id: string) => isSampleMode ? 'sample-' + id : id;
   const jumpToChapter = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(reportId(id))?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
   };
 
   // Keep every year in the print tree even when the screen only shows one.
@@ -799,7 +803,7 @@ export function MasterPaywallCard({
   if (!unlocked) {
     return (
       <aside
-        id="master-unlock-panel"
+        id={reportId('master-unlock-panel')}
         className="relative bg-[#FCFBF8] border border-[#DDD5C7] rounded-2xl p-5 sm:p-6 flex flex-col justify-between overflow-hidden h-full scroll-mt-20 print-card"
       >
         <div className="space-y-4">
@@ -967,8 +971,8 @@ export function MasterPaywallCard({
   // ========================
   return (
     <article
-      id="master-unlock-panel"
-      className="bg-[#FCFBF8] border border-[#D8CFC0] rounded-2xl p-5 sm:p-8 lg:p-10 space-y-10 scroll-mt-20 print-card"
+      id={reportId('master-unlock-panel')}
+      className="reading-report min-w-0 bg-[#FCFBF8] border border-[#D8CFC0] rounded-2xl p-3.5 sm:p-8 lg:p-10 space-y-10 scroll-mt-20 print-card"
     >
       {/* Editorial Masthead */}
       <header className="border-b border-[#DFD7C8] pb-6 space-y-4">
@@ -1036,7 +1040,7 @@ export function MasterPaywallCard({
               key={ch.id}
               type="button"
               onClick={() => jumpToChapter(ch.id)}
-              className="h-8 px-3 rounded-lg bg-[#F5F1E9] hover:bg-[#1E1D1B] text-[#4A463F] hover:text-[#FCFBF8] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-11 sm:h-8 px-3 rounded-lg bg-[#F5F1E9] hover:bg-[#1E1D1B] text-[#4A463F] hover:text-[#FCFBF8] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {ch.label}
             </button>
@@ -1046,7 +1050,7 @@ export function MasterPaywallCard({
 
       {/* ==================== OPENING SHOWCASE: 6-AXIS DESTINY COMBAT POWER HEXAGON ==================== */}
       <section
-        id="master-ch-0"
+        id={reportId('master-ch-0')}
         className="rounded-2xl bg-[#FAF7F1] border border-[#E2DACB] p-5 sm:p-7 space-y-6 scroll-mt-24"
       >
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5DEC9] pb-4">
@@ -1158,7 +1162,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 1: NATAL BLUEPRINT & ELEMENT REMEDY ==================== */}
-      <section id="master-ch-1" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-1')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[0].num} · {ui.chHeadings[0].sub}
@@ -1198,7 +1202,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 2: CAREER, TRACKS & WEALTH ==================== */}
-      <section id="master-ch-2" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-2')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[1].num} · {ui.chHeadings[1].sub}
@@ -1259,7 +1263,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 3: LOVE, MARRIAGE & NOBLE ALLIES ==================== */}
-      <section id="master-ch-3" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-3')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[2].num} · {ui.chHeadings[2].sub}
@@ -1298,7 +1302,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 4: HEALTH & INNER MIND ==================== */}
-      <section id="master-ch-4" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-4')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[3].num} · {ui.chHeadings[3].sub}
@@ -1326,7 +1330,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 5: 30-YEAR MACRO DAYUN ROADMAP ==================== */}
-      <section id="master-ch-5" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-5')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[4].num} · {ui.chHeadings[4].sub}
@@ -1389,7 +1393,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 6: 3-YEAR DEEP ANNUAL BREAKDOWN ==================== */}
-      <section id="master-ch-6" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-6')} className="space-y-4 scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EDE8DF] pb-3">
           <div className="space-y-1">
             <div className="text-xs font-serif text-[#B25749] tracking-widest">
@@ -1417,7 +1421,7 @@ export function MasterPaywallCard({
         ))}
       </section>
 
-      <section id="master-ch-7" className="space-y-4 scroll-mt-24">
+      <section id={reportId('master-ch-7')} className="space-y-4 scroll-mt-24">
         <div className="space-y-2 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[6].num} · {ui.chHeadings[6].sub}
@@ -1498,7 +1502,7 @@ export function MasterPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 8: LUCKY PLAYBOOK & FOLLOW-UP QUESTIONS ==================== */}
-      <section id="master-ch-8" className="space-y-5 scroll-mt-24">
+      <section id={reportId('master-ch-8')} className="space-y-5 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[7].num} · {ui.chHeadings[7].sub}

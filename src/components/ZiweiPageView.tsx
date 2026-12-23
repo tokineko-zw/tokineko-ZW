@@ -19,7 +19,7 @@ import { BirthInputFields, BirthReviewNote, UnknownTimeNote, RememberBirth } fro
 import { mutagenColor, ZiweiGridSection, ZiweiTermModal } from './ZiweiGridSection';
 
 interface ZiweiPageViewProps {
-  chart: FullChartResult;
+  chart: FullChartResult | null;
   draft: BirthInput;
   onDraftChange: (next: BirthInput) => void;
   hasGeneratedChart: boolean;
@@ -145,6 +145,7 @@ export function ZiweiPageView({
           };
 
   const coreFourPalaces = useMemo(() => {
+    if (!chart) return [];
     const palaces = chart.ziwei.palaces;
     const life = palaces[chart.ziwei.lifePalaceIndex] || findPalaceByPattern(palaces, /命宮|命宫/);
     const career = findPalaceByPattern(palaces, /官祿|官禄|事業|事业/);
@@ -176,12 +177,12 @@ export function ZiweiPageView({
         palace: spouse,
       },
     ];
-  }, [chart.ziwei.palaces, chart.ziwei.lifePalaceIndex, lang]);
+  }, [chart, lang]);
 
   // Extract natal SiHua (祿權科忌) palace distribution across all 12 palaces
   const siHuaEntries = useMemo(() => {
     const found: { mutagen: string; star: string; palaceName: string; branch: string }[] = [];
-    chart.ziwei.palaces.forEach((p) => {
+    chart?.ziwei.palaces.forEach((p) => {
       [...p.majorStars, ...p.minorStars].forEach((s) => {
         if (s.mutagen) {
           found.push({
@@ -199,9 +200,9 @@ export function ZiweiPageView({
         order.findIndex((k) => a.mutagen.includes(k)) -
         order.findIndex((k) => b.mutagen.includes(k))
     );
-  }, [chart.ziwei.palaces]);
+  }, [chart]);
 
-  if (!hasGeneratedChart || chart.input.unknownTime || needsBirthReview(chart)) {
+  if (!chart || !hasGeneratedChart || chart.input.unknownTime || needsBirthReview(chart)) {
     return (
       <div className="space-y-8 pt-2 max-w-4xl mx-auto">
         <header className="space-y-2 border-b border-[#A78BFA]/22 pb-5">
@@ -214,7 +215,7 @@ export function ZiweiPageView({
           </p>
         </header>
 
-        {hasGeneratedChart && (needsBirthReview(chart) ? <BirthReviewNote lang={lang} /> : <UnknownTimeNote lang={lang} />)}
+        {chart && hasGeneratedChart && (needsBirthReview(chart) ? <BirthReviewNote lang={lang} /> : <UnknownTimeNote lang={lang} />)}
         <form
           onSubmit={onSubmitBirth}
           className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"

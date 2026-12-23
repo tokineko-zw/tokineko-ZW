@@ -257,7 +257,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
     'w-full h-11 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-sm text-[#1A0F33] focus:outline-none focus:border-[#3B1973] focus:ring-2 focus:ring-[#3B1973]/15 transition-colors cursor-pointer [color-scheme:light]';
 
   return (
-    <div className="space-y-4">
+    <div className="birth-fields min-w-0 space-y-4">
       {heading && (
         <div className="text-sm font-serif font-semibold tracking-wide text-[#3B1973] border-b border-[#DFD4BE] pb-2">
           {heading}
@@ -374,7 +374,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
               <button
                 type="button"
                 onClick={handleQuickParse}
-                className="h-9 px-3.5 rounded-lg bg-[#3B1973] text-[#FAF7F2] text-xs font-semibold hover:bg-[#4B238E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-11 sm:h-9 px-3.5 rounded-lg bg-[#3B1973] text-[#FAF7F2] text-xs font-semibold hover:bg-[#4B238E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {labels.quickApply}
               </button>
@@ -383,7 +383,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </div>
         )}
 
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        <div className="birth-clock grid grid-cols-3 sm:grid-cols-5 gap-2">
           {/* Year */}
           <select
             id={`${idPrefix}-year`}
@@ -525,7 +525,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             </span>
           </div>}
 
-          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A3E66] hover:text-[#1A0F33] cursor-pointer select-none">
+          <label className="inline-flex min-h-11 sm:min-h-0 items-center gap-2 text-sm text-[#4A3E66] hover:text-[#1A0F33] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={unknownTime}
@@ -533,7 +533,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 ...value, unknownTime: e.target.checked, occurrence: undefined,
                 hour: e.target.checked ? 12 : -1, minute: e.target.checked ? 0 : -1,
               })}
-              className="w-3.5 h-3.5 accent-[#3B1973] rounded cursor-pointer"
+              className="size-4 shrink-0 accent-[#3B1973] rounded cursor-pointer"
             />
             <Clock className="w-3.5 h-3.5 text-[#D9483B]" />
             <span>{labels.unknownTimeLabel}</span>

@@ -612,8 +612,12 @@ export function CompatPaywallCard({
     }
   };
 
+  const reportId = (id: string) => isSampleMode ? 'sample-' + id : id;
   const jumpToChapter = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(reportId(id))?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
   };
 
   const renderYearSyncBlock = (yr: CompatYearSyncItem) => {
@@ -755,7 +759,7 @@ export function CompatPaywallCard({
   if (!unlocked) {
     return (
       <aside
-        id="compat-unlock-panel"
+        id={reportId('compat-unlock-panel')}
         className="relative bg-[#FCFBF8] border border-[#DDD5C7] rounded-2xl p-5 sm:p-6 flex flex-col justify-between overflow-hidden h-full scroll-mt-20 print-card"
       >
         <div className="space-y-4">
@@ -923,8 +927,8 @@ export function CompatPaywallCard({
   // ========================
   return (
     <article
-      id="compat-unlock-panel"
-      className="bg-[#FCFBF8] border border-[#D8CFC0] rounded-2xl p-5 sm:p-8 lg:p-10 space-y-10 scroll-mt-20 print-card"
+      id={reportId('compat-unlock-panel')}
+      className="reading-report min-w-0 bg-[#FCFBF8] border border-[#D8CFC0] rounded-2xl p-3.5 sm:p-8 lg:p-10 space-y-10 scroll-mt-20 print-card"
     >
       {/* Editorial Masthead */}
       <header className="border-b border-[#DFD7C8] pb-6 space-y-4">
@@ -1000,7 +1004,7 @@ export function CompatPaywallCard({
               key={ch.id}
               type="button"
               onClick={() => jumpToChapter(ch.id)}
-              className="h-8 px-3 rounded-lg bg-[#F5F1E9] hover:bg-[#1E1D1B] text-[#4A463F] hover:text-[#FCFBF8] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-11 sm:h-8 px-3 rounded-lg bg-[#F5F1E9] hover:bg-[#1E1D1B] text-[#4A463F] hover:text-[#FCFBF8] text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {ch.label}
             </button>
@@ -1010,7 +1014,7 @@ export function CompatPaywallCard({
 
       {/* ==================== OPENING SHOWCASE: DUAL-OVERLAY 6-AXIS COMBAT POWER COMPARISON ==================== */}
       <section
-        id="compat-ch-0"
+        id={reportId('compat-ch-0')}
         className="rounded-2xl bg-[#FAF7F1] border border-[#E2DACB] p-5 sm:p-7 space-y-6 scroll-mt-24"
       >
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5DEC9] pb-4">
@@ -1147,7 +1151,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 1: SIDE-BY-SIDE NATAL & XIYONG COMPARISON ==================== */}
-      <section id="compat-ch-1" className="space-y-4 scroll-mt-24">
+      <section id={reportId('compat-ch-1')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[0].num} · {ui.chHeadings[0].sub}
@@ -1250,7 +1254,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 2: 4-PILLAR INTERACTION MATRIX ==================== */}
-      <section id="compat-ch-2" className="space-y-4 scroll-mt-24">
+      <section id={reportId('compat-ch-2')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[1].num} · {ui.chHeadings[1].sub}
@@ -1318,7 +1322,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 3: ZIWEI PALACE-TO-PALACE COMPARISON ==================== */}
-      <section id="compat-ch-3" className="space-y-4 scroll-mt-24">
+      <section id={reportId('compat-ch-3')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[2].num} · {ui.chHeadings[2].sub}
@@ -1365,7 +1369,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 4: COMMUNICATION PLAYBOOK, TRIGGERS & REPAIR ==================== */}
-      <section id="compat-ch-4" className="space-y-4 scroll-mt-24">
+      <section id={reportId('compat-ch-4')} className="space-y-4 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[3].num} · {ui.chHeadings[3].sub}
@@ -1434,7 +1438,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 5: 3-YEAR SYNCHRONIZED FORECAST COMPARISON ==================== */}
-      <section id="compat-ch-5" className="space-y-5 scroll-mt-24">
+      <section id={reportId('compat-ch-5')} className="space-y-5 scroll-mt-24">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#EDE8DF] pb-3">
           <div className="space-y-1">
             <div className="text-xs font-serif text-[#B25749] tracking-widest">
@@ -1493,7 +1497,7 @@ export function CompatPaywallCard({
       </section>
 
       {/* ==================== CHAPTER 6: JOINT LUCKY KIT & MASTER QUESTIONS ==================== */}
-      <section id="compat-ch-6" className="space-y-5 scroll-mt-24">
+      <section id={reportId('compat-ch-6')} className="space-y-5 scroll-mt-24">
         <div className="space-y-1 border-b border-[#EDE8DF] pb-3">
           <div className="text-xs font-serif text-[#B25749] tracking-widest">
             {ui.chHeadings[5].num} · {ui.chHeadings[5].sub}

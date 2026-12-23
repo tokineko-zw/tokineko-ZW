@@ -701,7 +701,8 @@ export function BaziChartSection({
       {viewMode === 'pro' ? (
         <div className="space-y-5">
           {/* Pro Fine Chart Matrix Table */}
-          <div className="overflow-x-auto -mx-2 px-2">
+          <div className="pillar-scroll overflow-x-auto -mx-2 px-2" tabIndex={0} role="region"
+            aria-label={lang === 'ja-JP' ? '命式表（横にスクロール）' : lang === 'zh-TW' ? '命盤表，可左右滑動' : '命盘表，可左右滑动'}>
             <table
               className="w-full table-fixed sm:table-auto border-collapse text-center"
               style={{ minWidth: 54 + matrixColumns.length * 58 }}

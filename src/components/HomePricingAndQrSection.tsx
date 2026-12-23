@@ -380,7 +380,7 @@ export function HomePricingAndQrSection({
             {showRealQr && activeQrUrl ? (
               <div className="keep-light-media w-48 h-48 p-2 rounded-2xl bg-white border border-[#DFD4BE] overflow-hidden shadow-xs">
                 <img
-                  src={activeQrUrl}
+                  src={activeQrUrl} loading="lazy" decoding="async"
                   alt={`${channel === 'line' ? 'LINE' : 'WeChat'} QR`}
                   referrerPolicy="no-referrer"
                   onError={() =>

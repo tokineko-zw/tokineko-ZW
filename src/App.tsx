@@ -20,13 +20,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {
-  computeCompatibility,
-  needsBirthReview,
-  computeDualChart,
-  type BirthInput,
-  type RelationType,
-} from './lib/astroEngine';
+import type { BirthInput, FullChartResult, RelationType } from './lib/astroEngine';
+import { chartSession, loadEngine } from './lib/chartSession';
 import { placeLabel } from './lib/locations';
 import { I18N, type Lang } from './lib/i18n';
 import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
@@ -50,7 +45,7 @@ import {
 import type { AuthPromptReason } from './components/MemberAuthModal';
 import { CelestialBioBackdrop } from './components/CelestialBioBackdrop';
 import { memberReturnSource, visitKey } from './lib/memberReturn';
-import { PersonalDailyCard } from './components/PersonalDailyCard';
+
 import type { SampleReportTab } from './components/SampleReportModal';
 
 function isChunkFetchError(err: unknown): boolean {
@@ -132,6 +127,9 @@ class RouteErrorBoundary extends React.Component<
   }
 }
 
+const PersonalDailyCard = lazyWithRetry(() =>
+  import('./components/PersonalDailyCard').then(m => ({ default: m.PersonalDailyCard }))
+);
 const MemberAuthModal = lazyWithRetry(() =>
   import('./components/MemberAuthModal').then((m) => ({ default: m.MemberAuthModal }))
 );
@@ -229,19 +227,8 @@ const DEFAULT_PERSON_A: BirthInput = {
   city: '上海市',
 };
 
-const DEFAULT_PERSON_B: BirthInput = {
-  name: '',
-  gender: 'male',
-  calendar: 'solar',
-  date: '1993-11-22',
-  hour: 9,
-  minute: 15,
-  regionId: 'cn',
-  city: '北京市',
-};
-
 const EMPTY_A: BirthInput = { ...DEFAULT_PERSON_A, date: '', hour: -1, minute: -1 };
-const EMPTY_B: BirthInput = { ...DEFAULT_PERSON_B, date: '', hour: -1, minute: -1 };
+const EMPTY_B: BirthInput = { ...EMPTY_A, gender: 'male', city: '北京市' };
 
 
 const FALLBACK_BIO_PAGE: BioPageConfig = {
@@ -439,6 +426,16 @@ function hasRealSocialUrl(raw?: string): string | null {
 }
 
 export default function App() {
+  return (
+    <RouteErrorBoundary resetKey="chart-engine">
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <Site />
+      </Suspense>
+    </RouteErrorBoundary>
+  );
+}
+
+function Site() {
   const initialRoute = useMemo(() => parseRouteFromUrl(), []);
   const initialSavedLang = useMemo(() => readSavedLang(), []);
   const initialBrowserLang = useMemo(() => detectBrowserLang(), []);
@@ -634,7 +631,7 @@ export default function App() {
     vault = false
   ) => {
     const current = (activeTab === 'single' || activeTab === 'ziwei') && hasGeneratedChart && !isSampleChart && !reviewBirth;
-    setAuthResult(current ? { ...singleResult(singleInput), vault } :
+    setAuthResult(current && singleChart ? { ...singleResult(singleChart), vault } :
       activeTab === 'compatibility' ? guestCompat.current : undefined);
     setAuthReason(reason);
     setAuthMode(mode);
@@ -852,30 +849,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Submit, history and the result view share the same immutable input. Avoid
-  // calculating the ten-year cycles three times per submission.
-  const chartFor = useMemo(() => {
-    const charts = new WeakMap<BirthInput, ReturnType<typeof computeDualChart>>();
-    return (input: BirthInput) => {
-      const cached = charts.get(input);
-      if (cached) return cached;
-      const chart = computeDualChart(input, lang);
-      charts.set(input, chart);
-      return chart;
-    };
-  }, [lang]);
-  const singleChart = chartFor(singleInput);
+  const charts = useMemo(() => chartSession(lang), [lang]);
+  const needsCompat = (activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep'))
+    && Boolean(compatA.date && compatB.date);
+  const engine = hasGeneratedChart || needsCompat ? React.use(loadEngine()) : null;
+  const singleChart = hasGeneratedChart && engine ? charts.single(engine, singleInput) : null;
   useEffect(() => {
     setMasterUnlocked(false);
-  }, [singleChart.solarDateText, singleChart.input.name, singleChart.input.gender]);
-  const reviewBirth = needsBirthReview(singleChart);
-  const fullChart = !reviewBirth && !singleChart.input.unknownTime;
-  const inviteFromChart = hasGeneratedChart && !isSampleChart && fullChart ? openCompatInviteModal : undefined;
-  const needsCompat = activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep');
-  const compatResult = useMemo(
-    () => needsCompat ? computeCompatibility(compatA.date ? compatA : DEFAULT_PERSON_A, compatB.date ? compatB : DEFAULT_PERSON_B, relationType, lang) : null,
-    [needsCompat, compatA, compatB, relationType, lang]
-  );
+  }, [singleInput]);
+  const reviewBirth = Boolean(singleChart && engine?.needsBirthReview(singleChart));
+  const fullChart = singleChart && !reviewBirth && !singleChart.input.unknownTime;
+  const inviteFromChart = !isSampleChart && fullChart ? openCompatInviteModal : undefined;
+  const compatResult = needsCompat && engine ? charts.compatibility(engine, compatA, compatB, relationType) : null;
 
   const handleOpenConcierge = (prompt?: string) => {
     if (prompt) setConciergePrompt(prompt);
@@ -883,8 +868,9 @@ export default function App() {
   };
 
   const guestCompat = useRef<ChartResultDraft | undefined>(undefined);
-  const singleResult = (targetInput: BirthInput): ChartResultDraft => {
-    const ch = chartFor(targetInput);
+  const compatRequest = useRef(0);
+  const singleResult = (ch: FullChartResult): ChartResultDraft => {
+    const targetInput = ch.input;
     const persona = targetInput.unknownTime ? null : resolveChartPersona(ch, lang);
     const ownerLabel =
       targetInput.name?.trim() ||
@@ -905,19 +891,21 @@ export default function App() {
       ja: '保存できませんでした。ログイン状態と出生情報をご確認ください。'
     }));
   };
-  const persistSingleChartToHistory = (targetInput: BirthInput) => {
+  const persistSingleChartToHistory = async (targetInput: BirthInput) => {
     if (!member.user) return void member.reportChartDone();
     try {
-      void saveHistory(singleResult(targetInput));
+      void saveHistory(singleResult(charts.single(await loadEngine(), targetInput)));
     } catch {
       void member.reportChartDone();
     }
   };
 
-  const persistCompatChartToHistory = (a: BirthInput, b: BirthInput, rel: RelationType) => {
+  const persistCompatChartToHistory = async (a: BirthInput, b: BirthInput, rel: RelationType) => {
     guestCompat.current = undefined;
+    const request = ++compatRequest.current;
     try {
-      const res = computeCompatibility(a, b, rel, lang);
+      const res = charts.compatibility(await loadEngine(), a, b, rel);
+      if (!member.user && request !== compatRequest.current) return;
       const labelA = a.name?.trim() || (lang === 'ja-JP' ? 'ご本人(A)' : '甲方');
       const labelB = b.name?.trim() || (lang === 'ja-JP' ? 'お相手(B)' : '乙方');
       const result: ChartResultDraft = {
@@ -939,7 +927,10 @@ export default function App() {
     }
   };
   useEffect(() => {
-    if (member.user || activeTab !== 'compatibility') guestCompat.current = undefined;
+    if (member.user || activeTab !== 'compatibility') {
+      compatRequest.current++;
+      guestCompat.current = undefined;
+    }
   }, [member.user, activeTab]);
 
   const handleRestoreSavedChart = (item: SavedChartItem) => {
@@ -1308,18 +1299,22 @@ export default function App() {
             />
 
             {/* Returning-User Personal Daily Transit Strip (only renders when user has a saved/local chart) */}
-            <PersonalDailyCard
-              lang={lang}
-              variant="compact"
-              onDaily={() => navigateTab('daily')}
-              storageKey={dailyMemberKey}
-              primaryInput={primaryDailyInput}
-              primaryLabel={primaryDailyLabel}
-              profiles={savedProfiles}
-              selectedProfileId={primaryDailyProfile?.id || null}
-              onSelectProfile={(p) => setSelectedDailyProfileId(p.id)}
-              onOpenFullChart={handleOpenDailyFullChart}
-            />
+            {primaryDailyInput && (
+              <Suspense fallback={null}>
+                <PersonalDailyCard
+                  lang={lang}
+                  variant="compact"
+                  onDaily={() => navigateTab('daily')}
+                  storageKey={dailyMemberKey}
+                  primaryInput={primaryDailyInput}
+                  primaryLabel={primaryDailyLabel}
+                  profiles={savedProfiles}
+                  selectedProfileId={primaryDailyProfile?.id || null}
+                  onSelectProfile={(p) => setSelectedDailyProfileId(p.id)}
+                  onOpenFullChart={handleOpenDailyFullChart}
+                />
+              </Suspense>
+            )}
 
             {/* Layer 2 (30% Focal Zone): 01 · 靜心起盤 — 月華暖玉實色撞色卷軸 */}
             <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20 sm:scroll-mt-28 min-[1100px]:scroll-mt-20">
@@ -1484,7 +1479,7 @@ export default function App() {
             </button>
           </div>
         )}
-        {activeTab === 'single' && hasGeneratedChart && (
+        {activeTab === 'single' && singleChart && (
           <div className="space-y-6 pt-1">
             {/* Post-Submit Chart Reading Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
@@ -1692,13 +1687,13 @@ export default function App() {
                           <span className="w-3 h-px bg-[#CFC7BA]" aria-hidden="true" />
                           <h3 className="text-xs sm:text-sm font-serif font-semibold text-[#1E1D1B]">{item.title}</h3>
                         </div>
-                        <p className="text-xs text-[#3F3C36] leading-[1.8] whitespace-pre-line">{item.body}</p>
+                        <p className="text-[15px] sm:text-base text-[#3F3C36] leading-[1.85] whitespace-pre-line">{item.body}</p>
                       </article>
                     ))}
                   </div>
 
                   {/* Explicit BaZi × Ziwei Role Division & Tension Reconciliation */}
-                  <div className="rounded-xl bg-[#FAF4EA]/85 border border-[#E5D7C1] px-4 py-3 text-xs text-[#4A4035] leading-[1.8]">
+                  <div className="rounded-xl bg-[#FAF4EA]/85 border border-[#E5D7C1] px-4 py-3 text-[15px] text-[#4A4035] leading-[1.85]">
                     {singleChart.juniorReading.synergyNote}
                   </div>
                 </div>
@@ -1840,7 +1835,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'compatibility' && compatResult && (
+        {activeTab === 'compatibility' && (
           <CompatibilityView
             inputA={compatA}
             inputB={compatB}
@@ -1857,7 +1852,7 @@ export default function App() {
             t={t}
             autoGenerated={autoCompatGenerated}
             onSaveGuestResult={() => openAuthModal('general', 'register')}
-            onClearGuestResult={() => { guestCompat.current = undefined; }}
+            onClearGuestResult={() => { compatRequest.current++; guestCompat.current = undefined; }}
             onClearAutoGenerated={() => setAutoCompatGenerated(false)}
             invitedByName={invitedByName}
             isLoggedIn={Boolean(member.user)}
@@ -2273,7 +2268,7 @@ export default function App() {
       )}
 
       {/* Post-Chart Compatibility Friend Invite Modal */}
-      {compatInviteModalOpen && inviteFromChart && (
+      {compatInviteModalOpen && inviteFromChart && singleChart && (
         <RouteErrorBoundary resetKey={activeTab}>
           <Suspense fallback={null}>
             <CompatInviteModal

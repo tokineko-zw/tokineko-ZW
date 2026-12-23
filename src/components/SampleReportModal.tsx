@@ -118,20 +118,14 @@ export function SampleReportModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const sampleChart = useMemo(
-    () => (open ? computeDualChart(SAMPLE_PERSON_A[lang], lang) : null),
-    [open, lang]
-  );
+  const sample = useMemo(() => {
+    if (!open) return null;
+    if (tab === 'master') return { chart: computeDualChart(SAMPLE_PERSON_A[lang], lang) };
+    const result = computeCompatibility(SAMPLE_PERSON_A[lang], SAMPLE_PERSON_B[lang], 'romantic', lang);
+    return result.score === null ? null : { result };
+  }, [open, tab, lang]);
 
-  const sampleCompat = useMemo(
-    () =>
-      open
-        ? computeCompatibility(SAMPLE_PERSON_A[lang], SAMPLE_PERSON_B[lang], 'romantic', lang)
-        : null,
-    [open, lang]
-  );
-
-  if (!open || !sampleChart || !sampleCompat || sampleCompat.score === null) return null;
+  if (!sample) return null;
 
   const ui =
     lang === 'ja-JP'
@@ -179,36 +173,37 @@ export function SampleReportModal({
       aria-label={ui.title}
     >
       <div
-        className="w-full max-w-5xl max-h-[94vh] bg-[#13082B] border border-[#E5C17B]/40 rounded-2xl shadow-[0_24px_80px_rgba(4,1,12,0.85)] flex flex-col overflow-hidden"
+        className="w-full max-w-5xl max-h-[94dvh] bg-[#13082B] border border-[#E5C17B]/40 rounded-2xl shadow-[0_24px_80px_rgba(4,1,12,0.85)] flex flex-col overflow-y-auto overscroll-contain sm:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Sticky Top Header */}
-        <div className="px-4 sm:px-6 py-4 bg-[#190B36] border-b border-[#A78BFA]/25 flex flex-col gap-3 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5C96B] tracking-wider">
-                <Eye className="w-3.5 h-3.5" />
-                <span>{ui.badge}</span>
-              </div>
-              <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#FAF7F2]">
-                {ui.title}
-              </h2>
+        <div className="sticky top-0 z-10 px-4 sm:px-6 py-2 sm:pt-4 bg-[#190B36] flex items-center justify-between gap-3 shrink-0">
+          <div className="space-y-1 min-w-0">
+            <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5C96B] tracking-wider">
+              <Eye className="w-3.5 h-3.5" />
+              <span>{ui.badge}</span>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg text-[#CFC5EC] hover:text-[#FAF7F2] hover:bg-[#2B165C] transition-colors cursor-pointer shrink-0"
-              aria-label={ui.close}
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <h2 className="text-base sm:text-xl font-serif font-semibold text-[#FAF7F2]">
+              {ui.title}
+            </h2>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 min-w-11 grid place-items-center rounded-lg text-[#CFC5EC] hover:text-[#FAF7F2] hover:bg-[#2B165C] transition-colors cursor-pointer shrink-0"
+            aria-label={ui.close}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
+        <div className="px-4 sm:px-6 pb-4 bg-[#190B36] border-b border-[#A78BFA]/25 flex flex-col gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              aria-pressed={tab === 'master'}
               onClick={() => setTab('master')}
-              className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-11 sm:h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 tab === 'master'
                   ? 'bg-gradient-to-b from-[#F5C767] to-[#E5A737] text-[#140828]'
                   : 'bg-[#24114E]/80 border border-[#A78BFA]/30 text-[#DDD4F6] hover:text-[#FAF7F2]'
@@ -219,8 +214,9 @@ export function SampleReportModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'compat'}
               onClick={() => setTab('compat')}
-              className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-11 sm:h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 tab === 'compat'
                   ? 'bg-gradient-to-b from-[#F5C767] to-[#E5A737] text-[#140828]'
                   : 'bg-[#24114E]/80 border border-[#A78BFA]/30 text-[#DDD4F6] hover:text-[#FAF7F2]'
@@ -238,10 +234,10 @@ export function SampleReportModal({
         </div>
 
         {/* Scrollable Real Unlocked Dossier Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 bg-[#0D0520]">
-          {tab === 'master' ? (
+        <div key={tab} className="shrink-0 sm:flex-1 sm:min-h-0 sm:overflow-y-auto p-2 sm:p-5 bg-[#0D0520]">
+          {sample.chart ? (
             <MasterPaywallCard
-              chart={sampleChart}
+              chart={sample.chart}
               lang={lang}
               t={t}
               settings={settings}
@@ -258,7 +254,7 @@ export function SampleReportModal({
             />
           ) : (
             <CompatPaywallCard
-              result={sampleCompat}
+              result={sample.result}
               relationType="romantic"
               lang={lang}
               t={t}

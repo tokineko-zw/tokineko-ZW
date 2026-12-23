@@ -782,3 +782,42 @@
     border-color: #D6D0C5 !important;
   }
 }
+
+@media screen and (max-width: 639px) {
+  .birth-fields :is(select, input[type="text"]) {
+    font-size: 16px;
+    min-width: 0;
+    min-height: 44px;
+    scroll-margin-block: 6rem;
+  }
+
+  /* Keep date on one line, with equal space for hours and minutes below. */
+  .birth-clock {
+    grid-template-columns: 1.2fr .3fr .6fr .9fr;
+    grid-template-areas: "year month month day" "hour hour minute minute";
+  }
+  .birth-clock select { padding-inline: 4px; }
+  .birth-clock [id$="-year"] { grid-area: year; }
+  .birth-clock [id$="-month"] { grid-area: month; }
+  .birth-clock [id$="-day"] { grid-area: day; }
+  .birth-clock [id$="-hour"] { grid-area: hour; }
+  .birth-clock [id$="-minute"] { grid-area: minute; }
+
+  .reading-report :is(p, blockquote, li) {
+    font-size: max(1em, 15px);
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+  }
+
+  .pillar-scroll {
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline-start: 60px;
+  }
+  .pillar-scroll tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: #faf8f4;
+    box-shadow: 1px 0 #dfd9ce;
+  }
+}

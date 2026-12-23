@@ -267,7 +267,7 @@ export function HomeHeroPhilosophy({
                     className="keep-light-media w-10 h-10 rounded-full border-2 border-[#D9B468]/80 bg-[#FAF6EE] overflow-hidden shadow-md"
                   >
                     <img
-                      src={sp.image}
+                      src={sp.image} loading="lazy" decoding="async"
                       alt={sp.copy[lang].name}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-top mix-blend-multiply"
