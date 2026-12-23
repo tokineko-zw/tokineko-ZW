@@ -94,8 +94,8 @@ export function MemberAuthModal({
   const reasonBanner =
     reason === 'palm_referral'
       ? pick(lang, {
-          cn: `注册 / 登录后即可领取专属裂变链接：每邀请 ${providers.threshold} 位好友注册并完成 1 次排盘，免费解锁 1 次《手相精批初诊书》。`,
-          tw: `註冊／登入後即可領取專屬裂變連結：每邀請 ${providers.threshold} 位好友註冊並完成 1 次排盤，免費解鎖 1 次《手相精批初診書》。`,
+          cn: `注册 / 登录后即可领取专属邀请链接：每邀请 ${providers.threshold} 位好友注册并完成 1 次排盘，免费解锁 1 次《手相精批初诊书》。`,
+          tw: `註冊／登入後即可領取專屬邀請連結：每邀請 ${providers.threshold} 位好友註冊並完成 1 次排盤，免費解鎖 1 次《手相精批初診書》。`,
           ja: `登録・ログインすると招待リンクを発行できます。友だち ${providers.threshold} 名が登録＆命盤作成すると《手相精批初診書》が 1 回無料になります。`,
         })
       : reason === 'compat_invite'

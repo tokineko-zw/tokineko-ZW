@@ -32,8 +32,7 @@ import { I18N, type Lang } from './lib/i18n';
 import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
 import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './components/BrandMarks';
 import { BirthInputFields, RememberBirth, BirthReviewNote, UnknownTimeNote } from './components/BirthInputForm';
-import type { SsrRevealPayload } from './components/RarePatternMasterCard';
-import { evaluateChartRarity } from './lib/rarePatterns';
+import { isBirthDate } from './lib/birthDate';
 import { CatConcierge } from './components/CatConcierge';
 import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
 import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhilosophySections';
@@ -139,9 +138,6 @@ const MemberAuthModal = lazyWithRetry(() =>
 const CompatInviteModal = lazyWithRetry(() =>
   import('./components/CompatInviteModal').then((m) => ({ default: m.CompatInviteModal }))
 );
-const RarePatternSsrReveal = lazyWithRetry(() =>
-  import('./components/RarePatternSsrReveal').then((m) => ({ default: m.RarePatternSsrReveal }))
-);
 const BaziChartSection = lazyWithRetry(() =>
   import('./components/BaziChartSection').then((m) => ({ default: m.BaziChartSection }))
 );
@@ -243,6 +239,10 @@ const DEFAULT_PERSON_B: BirthInput = {
   regionId: 'cn',
   city: '北京市',
 };
+
+const EMPTY_A: BirthInput = { ...DEFAULT_PERSON_A, date: '', hour: -1, minute: -1 };
+const EMPTY_B: BirthInput = { ...DEFAULT_PERSON_B, date: '', hour: -1, minute: -1 };
+
 
 const FALLBACK_BIO_PAGE: BioPageConfig = {
   slug: 'tokineko',
@@ -586,12 +586,13 @@ export default function App() {
   }, [activeTab, articleSlug, lang]);
 
   const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
-  const [singleDraft, setSingleDraft] = useState<BirthInput>(DEFAULT_PERSON_A);
+  const [singleDraft, setSingleDraft] = useState<BirthInput>(EMPTY_A);
+  const [isSampleChart, setSampleChart] = useState(false);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
   const [singleFormOpen, setSingleFormOpen] = useState<boolean>(false);
 
-  const [compatA, setCompatA] = useState<BirthInput>(DEFAULT_PERSON_A);
-  const [compatB, setCompatB] = useState<BirthInput>(DEFAULT_PERSON_B);
+  const [compatA, setCompatA] = useState<BirthInput>(EMPTY_A);
+  const [compatB, setCompatB] = useState<BirthInput>(EMPTY_B);
   const [relationType, setRelationType] = useState<RelationType>('romantic');
 
   const [conciergeOpen, setConciergeOpen] = useState<boolean>(false);
@@ -611,14 +612,6 @@ export default function App() {
   useEffect(() => setSelectedDailyProfileId(null), [member.user?.id]);
   const [savingToVault, setSavingToVault] = useState<boolean>(false);
   const [vaultSavedToast, setVaultSavedToast] = useState<boolean>(false);
-  const [ssrReveal, setSsrReveal] = useState<(SsrRevealPayload & { open: boolean })>({
-    open: false,
-    patterns: [],
-    overallPercentileTop: 1,
-    oneInN: 100,
-    isPreview: false,
-  });
-
   const handleSelectLang = (nextLang: Lang) => {
     manualLangRef.current = true;
     setLang(nextLang);
@@ -640,7 +633,7 @@ export default function App() {
     mode: 'login' | 'register' = 'register',
     vault = false
   ) => {
-    const current = (activeTab === 'single' || activeTab === 'ziwei') && hasGeneratedChart && !reviewBirth;
+    const current = (activeTab === 'single' || activeTab === 'ziwei') && hasGeneratedChart && !isSampleChart && !reviewBirth;
     setAuthResult(current ? { ...singleResult(singleInput), vault } :
       activeTab === 'compatibility' ? guestCompat.current : undefined);
     setAuthReason(reason);
@@ -877,9 +870,10 @@ export default function App() {
   }, [singleChart.solarDateText, singleChart.input.name, singleChart.input.gender]);
   const reviewBirth = needsBirthReview(singleChart);
   const fullChart = !reviewBirth && !singleChart.input.unknownTime;
+  const inviteFromChart = hasGeneratedChart && !isSampleChart && fullChart ? openCompatInviteModal : undefined;
   const needsCompat = activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep');
   const compatResult = useMemo(
-    () => needsCompat ? computeCompatibility(compatA, compatB, relationType, lang) : null,
+    () => needsCompat ? computeCompatibility(compatA.date ? compatA : DEFAULT_PERSON_A, compatB.date ? compatB : DEFAULT_PERSON_B, relationType, lang) : null,
     [needsCompat, compatA, compatB, relationType, lang]
   );
 
@@ -948,27 +942,6 @@ export default function App() {
     if (member.user || activeTab !== 'compatibility') guestCompat.current = undefined;
   }, [member.user, activeTab]);
 
-  const maybeTriggerSsrReveal = (input: BirthInput) => {
-    if (input.unknownTime) return;
-    try {
-      const calculated = chartFor(input);
-      if (needsBirthReview(calculated)) return;
-      const rarity = evaluateChartRarity(calculated, calculated.bazi.shenShaFull || [], lang);
-      const ssrHits = rarity.patterns.filter((p) => p.tier === 'legendary' || p.tier === 'rare');
-      if (ssrHits.length > 0) {
-        setSsrReveal({
-          open: true,
-          patterns: ssrHits,
-          overallPercentileTop: rarity.overallPercentileTop,
-          oneInN: rarity.oneInN,
-          isPreview: false,
-        });
-      }
-    } catch {
-      // Never block chart rendering on reveal check
-    }
-  };
-
   const handleRestoreSavedChart = (item: SavedChartItem) => {
     if (item.kind === 'compat' && item.inputB) {
       setCompatA(item.inputA);
@@ -978,13 +951,13 @@ export default function App() {
       navigateTab('compatibility');
       return;
     }
+    setSampleChart(false);
     setSingleInput(item.inputA);
     setSingleDraft(item.inputA);
     setCompatA(item.inputA);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     navigateTab('single');
-    maybeTriggerSsrReveal(item.inputA);
   };
 
   const savedProfiles = member.user?.savedProfiles || [];
@@ -1000,7 +973,7 @@ export default function App() {
   }, [member.user?.recentCharts, historyTick]);
   const source = member.user ? memberReturnSource(member.user, selectedDailyProfileId, Date.now()) : null;
   const primaryDailyProfile = source?.profile;
-  const primaryDailyInput = source ? source.input : hasGeneratedChart ? singleInput : localSelfInput;
+  const primaryDailyInput = source ? source.input : hasGeneratedChart && !isSampleChart ? singleInput : localSelfInput;
   const primaryDailyLabel = source?.label || primaryDailyInput?.name?.trim() || undefined;
   const dailyMemberKey = member.user && primaryDailyProfile ? visitKey(member.user.id, primaryDailyProfile.id) : undefined;
 
@@ -1009,6 +982,7 @@ export default function App() {
   };
 
   const handleSaveCurrentChartToVault = async () => {
+    if (isSampleChart) return;
     if (!member.user) {
       openAuthModal('general', 'register', true);
       return;
@@ -1050,6 +1024,7 @@ export default function App() {
       ...profile.input,
       name: profile.input.name?.trim() || profile.label,
     };
+    setSampleChart(false);
     setSingleInput(nextInput);
     setSingleDraft(nextInput);
     setCompatA(nextInput);
@@ -1057,7 +1032,6 @@ export default function App() {
     setSingleFormOpen(false);
     persistSingleChartToHistory(nextInput);
     navigateTab('single');
-    maybeTriggerSsrReveal(nextInput);
   };
 
   const handleRunCompatPair = (
@@ -1076,6 +1050,7 @@ export default function App() {
   };
 
   const handleOpenDailyFullChart = (input: BirthInput) => {
+    setSampleChart(false);
     setSingleInput(input);
     setSingleDraft(input);
     setCompatA(input);
@@ -1086,7 +1061,10 @@ export default function App() {
 
   const handleSingleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!singleDraft.unknownTime && (singleDraft.hour < 0 || singleDraft.minute < 0)) return;
+    if (!isBirthDate(singleDraft.date, singleDraft.calendar, singleDraft.isLeapMonth)) return;
     if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
+    setSampleChart(false);
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
     if (new FormData(e.currentTarget as HTMLFormElement).has('rememberBirth')) {
@@ -1097,18 +1075,15 @@ export default function App() {
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
     persistSingleChartToHistory(singleDraft);
-    maybeTriggerSsrReveal(singleDraft);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenSampleChart = () => {
+    formTouchedRef.current = true;
+    setSampleChart(true);
     setSingleInput(DEFAULT_PERSON_A);
-    setSingleDraft(DEFAULT_PERSON_A);
-    setCompatA(DEFAULT_PERSON_A);
     setHasGeneratedChart(true);
     setSingleFormOpen(false);
-    persistSingleChartToHistory(DEFAULT_PERSON_A);
-    maybeTriggerSsrReveal(DEFAULT_PERSON_A);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1501,6 +1476,14 @@ export default function App() {
           </div>
         )}
 
+        {isSampleChart && hasGeneratedChart && (activeTab === 'single' || activeTab === 'ziwei') && (
+          <div className="flex flex-wrap items-center gap-3 text-sm text-[#EAD4AC]">
+            {pick(lang, { cn: '示例命盘 · 不会保存', tw: '範例命盤 · 不會儲存', ja: 'サンプル命盤（保存されません）' })}
+            <button type="button" className="underline underline-offset-4" onClick={() => setHasGeneratedChart(false)}>
+              {pick(lang, { cn: '填写我的出生资料', tw: '填寫我的出生資料', ja: '自分の出生情報を入力' })}
+            </button>
+          </div>
+        )}
         {activeTab === 'single' && hasGeneratedChart && (
           <div className="space-y-6 pt-1">
             {/* Post-Submit Chart Reading Header */}
@@ -1531,7 +1514,7 @@ export default function App() {
                   {singleChart.input.name || '命主'} · {reviewBirth ? singleChart.input.city : placeLabel(singleChart.trueSolar.cityLabel, lang)} ·{' '}
                   {reviewBirth ? singleChart.input.date : singleChart.solarDateText}
                 </div>
-                {fullChart && <button
+                {fullChart && !isSampleChart && <button
                   type="button"
                   onClick={() => openSharePoster()}
                   className="btn-imperial-gold inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
@@ -1545,7 +1528,7 @@ export default function App() {
                         : '生成分享海报'}
                   </span>
                 </button>}
-                {fullChart && <button
+                {fullChart && !isSampleChart && <button
                   type="button"
                   onClick={openCompatInviteModal}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/70 text-[#FAF7F2] text-xs font-medium hover:bg-[#2B165C] hover:border-[#F5C96B]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -1559,7 +1542,7 @@ export default function App() {
                         : '分享邀好友合盘'}
                   </span>
                 </button>}
-                <button
+                {!isSampleChart && <button
                   type="button"
                   onClick={handleSaveCurrentChartToVault}
                   disabled={savingToVault}
@@ -1583,7 +1566,7 @@ export default function App() {
                           ? '存入档案库'
                           : '存入檔案庫'}
                   </span>
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={() => setSingleFormOpen((v) => !v)}
@@ -1730,7 +1713,7 @@ export default function App() {
                   <ArrowRight className="size-4" />
                 </button>
                 {/* Next-Step Actions */}
-                <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                {!isSampleChart && <div className="pt-3 border-t border-[#EDE8DF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => handleOpenBooking('annual_consult')}
@@ -1752,12 +1735,17 @@ export default function App() {
                       {t.junior.ctaCompat}
                     </button>
                   </div>
-                </div>
+                </div>}
               </section>
 
               {/* Right 5 Cols (Full 12 Cols when Unlocked): Master Detailed Report */}
               <div className={masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-5'}>
-                <MasterPaywallCard
+                {isSampleChart ? (
+                  <button type="button" id="master-unlock-panel" className="btn-imperial-gold w-full rounded-xl p-4"
+                    onClick={() => handleOpenSampleReport('master')}>
+                    {pick(lang, { cn: '查看完整样本报告', tw: '查看完整樣本報告', ja: '鑑定書のサンプルを見る' })}
+                  </button>
+                ) : <MasterPaywallCard
                   chart={singleChart}
                   lang={lang}
                   t={t}
@@ -1767,7 +1755,7 @@ export default function App() {
                   onOpenConcierge={handleOpenConcierge}
                   onOpenBooking={handleOpenBooking}
                   onOpenSampleReport={() => handleOpenSampleReport('master')}
-                />
+                />}
               </div>
             </div>
 
@@ -1775,10 +1763,6 @@ export default function App() {
               chart={singleChart}
               lang={lang}
               unlocked={masterUnlocked}
-              onUnlockedChange={setMasterUnlocked}
-              onOpenBooking={handleOpenBooking}
-              onOpenConcierge={handleOpenConcierge}
-              onTriggerSsrReveal={(payload) => setSsrReveal({ ...payload, open: true })}
             />
 
             {/* MBTI64-Inspired Shareable Cartoon Spirit Persona & 5-Dimension Spectrum Card (After Quick Reading) */}
@@ -1786,7 +1770,7 @@ export default function App() {
               chart={singleChart}
               lang={lang}
               onAskConcierge={handleOpenConcierge}
-              onOpenShare={(spiritId) => openSharePoster(spiritId)}
+              onOpenShare={isSampleChart ? undefined : (spiritId) => openSharePoster(spiritId)}
             />
 
             </>}
@@ -1821,7 +1805,7 @@ export default function App() {
                   lang={lang}
                   initialSpiritId={shareSpiritId}
                   overrideShareUrl={shareOverrideUrl}
-                  onOpenCompatInvite={openCompatInviteModal}
+                  onOpenCompatInvite={inviteFromChart}
                 />
               </Suspense>
             )}
@@ -1849,7 +1833,7 @@ export default function App() {
             onGoBazi={() => navigateTab('single')}
             onGoCompat={() => navigateTab('compatibility')}
             onOpenBooking={handleOpenBooking}
-            onOpenCompatInvite={openCompatInviteModal}
+            onOpenCompatInvite={inviteFromChart}
             onOpenPrivacy={() => setPrivacyModalOpen(true)}
             lang={lang}
             t={t}
@@ -1878,7 +1862,7 @@ export default function App() {
             invitedByName={invitedByName}
             isLoggedIn={Boolean(member.user)}
             onOpenAuth={() => openAuthModal('palm_referral', 'register')}
-            onOpenCompatInvite={openCompatInviteModal}
+            onOpenCompatInvite={inviteFromChart}
             memberRefCode={member.user?.referral.code || null}
             settings={siteSettings}
             onOpenBooking={handleOpenBooking}
@@ -1898,7 +1882,7 @@ export default function App() {
             user={member.user}
             providers={member.providers}
             settings={siteSettings}
-            defaultNewInput={DEFAULT_PERSON_A}
+            defaultNewInput={EMPTY_A}
             onOpenAuth={openAuthModal}
             onLogout={member.logout}
             onRefresh={member.refresh}
@@ -1907,9 +1891,9 @@ export default function App() {
               navigateTab('palm');
             }}
             onGoPalm={() => navigateTab('palm')}
-            onGoSingle={() => navigateTab('single')}
+            onGoSingle={() => navigateTab('single', { resetChart: true })}
             onGoCompat={() => navigateTab('compatibility')}
-            onOpenCompatInvite={openCompatInviteModal}
+            onOpenCompatInvite={inviteFromChart}
             onRestoreChart={handleRestoreSavedChart}
             onDeleteChart={member.deleteChartHistory}
             onRevokeInvite={member.revokeInvite}
@@ -1933,7 +1917,7 @@ export default function App() {
             token={inviteToken}
             lang={lang}
             t={t}
-            defaultGuestInput={DEFAULT_PERSON_B}
+            defaultGuestInput={EMPTY_B}
             onComplete={(inviterInput, guestInput, rel, inviterLabel) => {
               setCompatA(inviterInput);
               setCompatB(guestInput);
@@ -2062,6 +2046,7 @@ export default function App() {
             savedProfiles={savedProfiles}
             onStartChartTool={(tool, presetInput) => {
               if (presetInput) {
+                setSampleChart(false);
                 setSingleInput(presetInput);
                 setSingleDraft(presetInput);
                 setCompatA(presetInput);
@@ -2288,7 +2273,7 @@ export default function App() {
       )}
 
       {/* Post-Chart Compatibility Friend Invite Modal */}
-      {compatInviteModalOpen && (
+      {compatInviteModalOpen && inviteFromChart && (
         <RouteErrorBoundary resetKey={activeTab}>
           <Suspense fallback={null}>
             <CompatInviteModal
@@ -2311,10 +2296,10 @@ export default function App() {
 
       {/* Chart-Attached Consultation Booking Modal */}
       {bookingModalOpen && (() => {
-        const isCompatBooking = compatResult !== null && compatResult.score !== null;
+        const isCompatBooking = Boolean(compatA.date && compatB.date) && compatResult !== null && compatResult.score !== null;
         const attachedChart = isCompatBooking
           ? compatResult.chartA
-          : hasGeneratedChart
+          : hasGeneratedChart && !isSampleChart
             ? singleChart
             : null;
         let effectiveQuestion = bookingPresetQuestion;
@@ -2355,32 +2340,10 @@ export default function App() {
         onToggle={setConciergeOpen}
         initialPrompt={conciergePrompt}
         onClearInitialPrompt={() => setConciergePrompt(undefined)}
-        chart={singleChart}
         settings={siteSettings}
         lang={lang}
         t={t}
       />
-
-      {/* Song-Dynasty Celestial SSR Reveal Animation Overlay for Ultra-Rare Ancient Formations */}
-      {ssrReveal.open && (
-        <RouteErrorBoundary resetKey={activeTab}>
-          <Suspense fallback={null}>
-            <RarePatternSsrReveal
-              open={ssrReveal.open}
-              patterns={ssrReveal.patterns}
-              overallPercentileTop={ssrReveal.overallPercentileTop}
-              oneInN={ssrReveal.oneInN}
-              lang={lang}
-              isPreview={ssrReveal.isPreview}
-              onClose={() => setSsrReveal((prev) => ({ ...prev, open: false }))}
-              onViewDetails={() => {
-                const el = document.getElementById('rare-pattern-ranking');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-            />
-          </Suspense>
-        </RouteErrorBoundary>
-      )}
 
       {/* Complete Public Sample Master / Compatibility Report Modal */}
       {sampleReportModal.open && (

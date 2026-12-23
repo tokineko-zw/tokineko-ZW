@@ -706,13 +706,6 @@ export function CompatibilityView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenSample = () => {
-    onUpdate(draftA, draftB, draftRel);
-    setHasGenerated(true);
-    setFormOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const copy =
     lang === 'ja-JP'
       ? {
@@ -720,7 +713,6 @@ export function CompatibilityView({
           stepTitle: 'ふたりの生年月日を入力して合盤を作成',
           stepDesc: '出生地の経度からそれぞれの真太陽時を補正し、四柱推命の双盤対照・五行補完・紫微斗数十二宮を同時に展開します。',
           relationLabel: '関係タイプを選択',
-          sampleBtn: 'サンプル合盤を先に見る',
           backToForm: '双方の生辰を再入力する',
           pillarMatchTitle: '四柱干支の合冲対照',
           pillarMatchSub: '年・月・日・時の四柱を重ね合わせ、干合・支合・相冲の共鳴点を映し出します。',
@@ -745,7 +737,6 @@ export function CompatibilityView({
             stepTitle: '填写双方生辰，排定双人合盘',
             stepDesc: '系统将按双方出生地分别校准真太阳时，同步排出完整的甲乙八字四柱、紫微十二宫方盘与五行互补分析。',
             relationLabel: '选择两人的关系场景',
-            sampleBtn: '先看一组示例双人合盘',
             backToForm: '重新填写双方生辰',
             pillarMatchTitle: '双方四柱干支合冲对照',
             pillarMatchSub: '逐柱比对年、月、日、时天干五合、地支六合与相冲张力。',
@@ -769,7 +760,6 @@ export function CompatibilityView({
             stepTitle: '填寫雙方生辰，排定雙人合盤',
             stepDesc: '系統將依雙方出生地分別校準真太陽時，同步排出完整的甲乙八字四柱、紫微十二宮方盤與五行互補分析。',
             relationLabel: '選擇兩人的關係場景',
-            sampleBtn: '先看一組示例雙人合盤',
             backToForm: '重新填寫雙方生辰',
             pillarMatchTitle: '雙方四柱干支合沖對照',
             pillarMatchSub: '逐柱比對年、月、日、時天干五合、地支六合與相沖張力。',
@@ -984,13 +974,6 @@ export function CompatibilityView({
           <div className="pt-4 border-t border-[#E3D8C2] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={(e) => { if (e.currentTarget.form?.reportValidity()) handleOpenSample(); }}
-                  className="h-9 px-3.5 rounded-lg bg-[#F1ECE1] border border-[#D9B468] hover:bg-[#EAE1D0] text-xs font-semibold text-[#3B1973] transition-colors cursor-pointer"
-                >
-                  {copy.sampleBtn} →
-                </button>
                 {onOpenSampleReport && (
                   <button
                     type="button"

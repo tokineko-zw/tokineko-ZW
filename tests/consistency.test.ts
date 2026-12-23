@@ -68,3 +68,28 @@ test('year and month pillars change across the displayed beginning of spring in 
   assert.match(jie, /^立春/);
   assert.equal(computeDualChart(after, 'zh-TW').bazi.solarTerms.prevJie, jie);
 });
+
+// Hong Kong Observatory Almanac 2024, Solar Terms (Hong Kong time, minute precision).
+test('Li Chun at 16:27 UTC+8 changes both pillars at the same instant across zones', () => {
+  for (const location of [
+    { regionId: 'tw', city: '台北市', hour: 16 },
+    { regionId: 'jp', city: '東京都（渋谷 / 新宿 / 港区）', hour: 17 },
+  ]) {
+    const at = { ...base, ...location, date: '2024-02-04' };
+    const before = computeDualChart({ ...at, minute: 26 }, 'zh-TW');
+    const after = computeDualChart({ ...at, minute: 28 }, 'zh-TW');
+    assert.match(before.bazi.solarTerms.nextJie, /^立春 2024-02-04 16:27/);
+    assert.equal(after.bazi.solarTerms.prevJie, before.bazi.solarTerms.nextJie);
+    assert.deepEqual(before.bazi.pillars.slice(0,2).map(p => p.gan+p.zhi), ['癸卯','乙丑']);
+    assert.deepEqual(after.bazi.pillars.slice(0,2).map(p => p.gan+p.zhi), ['甲辰','丙寅']);
+  }
+});
+
+// Hong Kong Observatory Almanac 2025, July 25, leap sixth month day one.
+test('leap month and solar inputs produce the same July 25 chart', () => {
+  const leap: BirthInput = { ...base, calendar: 'lunar', date: '2025-06-01', isLeapMonth: true };
+  const solar = { ...base, date: '2025-07-25' };
+  assert.equal(pillars(solar)[2], '乙未');
+  assert.deepEqual(pillars(leap), pillars(solar));
+  assert.notDeepEqual(pillars({ ...leap, isLeapMonth: false }), pillars(solar));
+});

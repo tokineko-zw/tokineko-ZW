@@ -23,7 +23,6 @@ import {
   type PosterRatio,
   type PosterTheme,
 } from '../lib/posterRenderer';
-import { evaluateChartRarity } from '../lib/rarePatterns';
 import { InstagramIcon, ThreadsIcon, XSocialIcon } from './BrandMarks';
 
 type SocialPlatform = 'xiaohongshu' | 'instagram' | 'threads' | 'x' | 'douyin';
@@ -192,20 +191,6 @@ export function ShareChartModal({
 
   const shareTargetUrl = overrideShareUrl || siteUrl;
 
-  const rarityTag = useMemo(() => {
-    try {
-      const rarity = evaluateChartRarity(chart, chart.bazi.shenShaFull || [], lang);
-      if (rarity.overallPercentileTop <= 15) {
-        return lang === 'ja-JP'
-          ? `希少度 TOP ${rarity.overallPercentileTop}%`
-          : `稀有度 TOP ${rarity.overallPercentileTop}%`;
-      }
-    } catch {
-      // Ignore rarity tag if unavailable
-    }
-    return undefined;
-  }, [chart, lang]);
-
   const qrCaption = overrideShareUrl
     ? lang === 'ja-JP'
       ? 'QR読取で相性合盤に参加'
@@ -237,7 +222,6 @@ export function ShareChartModal({
       siteUrl,
       qrUrl: shareTargetUrl,
       qrCaption,
-      rarityTag,
     })
       .then((url) => {
         if (!cancelled) {
@@ -251,7 +235,7 @@ export function ShareChartModal({
     return () => {
       cancelled = true;
     };
-  }, [open, chart, persona, activeSpirit, lang, ratio, theme, hidePrivacy, siteUrl, shareTargetUrl, qrCaption, rarityTag]);
+  }, [open, chart, persona, activeSpirit, lang, ratio, theme, hidePrivacy, siteUrl, shareTargetUrl, qrCaption]);
 
   if (!open) return null;
 
@@ -399,7 +383,6 @@ export function ShareChartModal({
           siteUrl,
           qrUrl: shareTargetUrl,
           qrCaption,
-          rarityTag,
         });
         setPosterUrl(finalUrl);
       } finally {

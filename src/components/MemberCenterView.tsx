@@ -50,7 +50,7 @@ interface MemberCenterViewProps {
   onGoPalm: () => void;
   onGoSingle: () => void;
   onGoCompat: () => void;
-  onOpenCompatInvite: () => void;
+  onOpenCompatInvite?: () => void;
   onRestoreChart: (item: SavedChartItem) => void;
   onDeleteChart: (id: string) => Promise<void>;
   onRevokeInvite: (token: string) => Promise<void>;
@@ -153,8 +153,8 @@ export function MemberCenterView({
             </div>
             <h1 className="text-2xl font-serif font-semibold text-[#1E1D1B]">
               {pick(lang, {
-                cn: '时猫观象会员中心 · 7天命盘留存 × 裂变与返利',
-                tw: '時猫觀象會員中心 · 7天命盤留存 × 裂變與返利',
+                cn: '时猫观象会员中心 · 7天命盘保存 · 邀请与返利',
+                tw: '時猫觀象會員中心 · 7天命盤保存 · 邀請與返利',
                 ja: '時猫観象 会員マイページ · 7日間履歴保存＆招待還元',
               })}
             </h1>
@@ -492,8 +492,8 @@ export function MemberCenterView({
               <Gift className="w-3.5 h-3.5" />
               <span>
                 {pick(lang, {
-                  cn: `手相裂变福利 · 每满 ${referral.threshold} 人免费解锁 1 次`,
-                  tw: `手相裂變福利 · 每滿 ${referral.threshold} 人免費解鎖 1 次`,
+                  cn: `手相邀请福利 · 每满 ${referral.threshold} 人免费解锁 1 次`,
+                  tw: `手相邀請福利 · 每滿 ${referral.threshold} 人免費解鎖 1 次`,
                   ja: `手相招待特典 · ${referral.threshold}名ごとに1回無料解放`,
                 })}
               </span>
@@ -744,12 +744,16 @@ export function MemberCenterView({
             )}
             <button
               type="button"
-              onClick={onOpenCompatInvite}
+              onClick={onOpenCompatInvite ?? onGoSingle}
               className="w-full h-11 px-4 rounded-xl bg-[#B25749] hover:bg-[#9B483B] text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <HeartHandshake className="w-4 h-4" />
               <span>
-                {pick(lang, {
+                {!onOpenCompatInvite ? pick(lang, {
+                  cn: '先排自己的完整命盘，再邀请好友合盘',
+                  tw: '先排自己的完整命盤，再邀請好友合盤',
+                  ja: '自分の命盤を作成してから相手を招待',
+                }) : pick(lang, {
                   cn: '生成合盘邀请函（朋友/亲属/恋人）',
                   tw: '產生合盤邀請函（朋友／親屬／戀人）',
                   ja: '相性合盤の招待リンクを作成',

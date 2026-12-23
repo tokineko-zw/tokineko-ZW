@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, QrCode, Send, X } from 'lucide-react';
-import type { FullChartResult } from '../lib/astroEngine';
 import type { SiteSettings } from '../lib/cmsTypes';
 import type { Lang, UIStrings } from '../lib/i18n';
 import { CatSealSquare, GoldCatIcon } from './BrandMarks';
@@ -17,7 +16,6 @@ interface CatConciergeProps {
   onToggle: (next: boolean) => void;
   initialPrompt?: string;
   onClearInitialPrompt: () => void;
-  chart: FullChartResult;
   settings?: SiteSettings | null;
   lang: Lang;
   t: UIStrings;
@@ -57,13 +55,11 @@ function getQuickPrompts(lang: Lang): string[] {
 
 function buildHandoffReply(
   query: string,
-  chart: FullChartResult,
   lang: Lang,
   lineHandle: string,
   wechatHandle: string
 ): string {
   const q = query.toLowerCase();
-  const dm = chart.bazi.dayMaster;
 
   const lineLabel = lineHandle ? `LINE（${lineHandle}）` : 'LINE';
   const wechatLabelCn = wechatHandle ? `微信（${wechatHandle}）` : '微信';
@@ -74,7 +70,7 @@ function buildHandoffReply(
       return `「華蓋」は美意識と静かな独りの時間を大切にする星、「太極貴人」は物事の本質を見つめる探究心、「七殺」は迷いを断ち切る推進力を表す伝統的な象徴です。詳しい読み解きは、下の ${lineLabel} または ${wechatLabelJp} よりお気軽にご相談ください。`;
     }
     if (q.includes('時') || q.includes('分から')) {
-      return `出生時刻が曖昧な場合は、まずお昼の12時で無料排盤をお試しください。過去の節目から時刻を絞る定盤のご相談は、下の ${lineLabel} または ${wechatLabelJp} にて個別に承っております。`;
+      return `出生時刻が曖昧な場合は、時刻不明を選び、年・月・日の三柱をご覧ください。過去の節目から時刻を絞る定盤のご相談は、下の ${lineLabel} または ${wechatLabelJp} にて個別に承っております。`;
     }
     return `ご連絡ありがとうございます。現在は少人数制で一件ずつ丁寧にお返事しております。お急ぎでない範囲で生年月日・ご相談テーマを下の ${lineLabel} または ${wechatLabelJp} へお送りください。`;
   }
@@ -87,8 +83,8 @@ function buildHandoffReply(
   }
   if (q.includes('时辰') || q.includes('時辰') || q.includes('不知道') || q.includes('不确定') || q.includes('不確定')) {
     return isCN
-      ? `拿不准出生时辰的话，先按中午 12 点免费排盘看年月日三柱即可。如需结合过往重要年份协助反推定盘，直接扫码添加下方${wechatLabelCn}或 ${lineLabel} 私信我，看到就会回复。`
-      : `拿不準出生時辰的話，先按中午 12 點免費排盤看年月日三柱即可。如需結合過往重要年份協助反推定盤，直接掃碼添加下方 ${lineLabel} 或${wechatLabelCn}私訊我，看到就會回覆。`;
+      ? `拿不准出生时辰的话，勾选「不确定出生时辰」，先看年、月、日三柱。如需结合过往重要年份协助反推定盘，直接扫码添加下方${wechatLabelCn}或 ${lineLabel} 私信我，看到就会回复。`
+      : `拿不準出生時辰的話，勾選「不確定出生時辰」，先看年、月、日三柱。如需結合過往重要年份協助反推定盤，直接掃碼添加下方 ${lineLabel} 或${wechatLabelCn}私訊我，看到就會回覆。`;
   }
   if (q.includes('预约') || q.includes('預約') || q.includes('私人') || q.includes('怎么约') || q.includes('怎麼約') || q.includes('价格') || q.includes('價格') || q.includes('详批') || q.includes('詳批')) {
     return isCN
@@ -96,8 +92,8 @@ function buildHandoffReply(
       : `目前採取佛系私人接單制，不走模板群發，每一份都會靜下心親自細看。想預約一對一詳批或合盤，直接添加下方 ${lineLabel} 或${wechatLabelCn}，備註「看盤」即可，空閒時會第一時間回覆你。`;
   }
   return isCN
-    ? `收到你的留言啦（当前命盘日主为「${dm}」）。站内窗口仅作小助手转达，若想针对你的实际情况细聊，建议直接添加下方${wechatLabelCn}或 ${lineLabel} 加我好友，发出生年月日时与想问的方向，看到便会亲自回复。`
-    : `收到你的留言囉（目前命盤日主為「${dm}」）。站內視窗僅作小助手轉達，若想針對你的實際情況細聊，建議直接添加下方 ${lineLabel} 或${wechatLabelCn}加我好友，傳送出生年月日時與想問的方向，看到便會親自回覆。`;
+    ? `这里是自动回复。若想针对你的实际情况细聊，建议直接添加下方${wechatLabelCn}或 ${lineLabel} 加我好友，发出生年月日时与想问的方向，看到便会亲自回复。`
+    : `這裡是自動回覆。若想針對你的實際情況細聊，建議直接添加下方 ${lineLabel} 或${wechatLabelCn}加我好友，傳送出生年月日時與想問的方向，看到便會親自回覆。`;
 }
 
 export function CatConcierge({
@@ -105,7 +101,6 @@ export function CatConcierge({
   onToggle,
   initialPrompt,
   onClearInitialPrompt,
-  chart,
   settings,
   lang,
   t,
@@ -148,7 +143,7 @@ export function CatConcierge({
   const sendText = (text: string) => {
     const clean = text.trim();
     if (!clean) return;
-    const reply = buildHandoffReply(clean, chart, lang, lineHandle, wechatHandle);
+    const reply = buildHandoffReply(clean, lang, lineHandle, wechatHandle);
     setMessages((prev) => [
       ...prev,
       { id: `u-${Date.now()}`, role: 'user', text: clean },

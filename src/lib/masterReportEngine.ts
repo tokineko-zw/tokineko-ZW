@@ -797,18 +797,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       : isCN
         ? `四柱地支作用关系：【${interactionList}】。原局核心神煞汇聚「${keyShenShaList || '清和稳健之象'}」。神煞本身无绝对好坏：吉神提示您天然自带的贵人通道与灵性天赋；煞星则代表「压力测试器」，越早建立清晰边界与制度防护，越能化煞为权。`
         : `四柱地支作用關係：【${interactionList}】。原局核心神煞匯聚「${keyShenShaList || '清和穩健之象'}」。神煞本身無絕對好壞：吉神提示您天然自帶的貴人通道與靈性天賦；煞星則代表「壓力測試器」，越早建立清晰邊界與制度防護，越能化煞為權。`,
-    rarePatternNote:
-      topPatterns.length > 0
-        ? isJP
-          ? `本命盤には古典希少格【${topPatterns.map((p) => p.name).join('・')}】が成立しています（全体上位約 ${rarity.overallPercentileTop}% 相当）。通常より大きな振れ幅と才能のピークを持ちやすいため、小さな成功で満足せず長期ブランドを育てる戦略が最も報われます。`
-          : isCN
-            ? `本命盘触发古籍稀有格局【${topPatterns.map((p) => p.name).join('、')}】（综合稀缺度约前 ${rarity.overallPercentileTop}%）。稀有格局往往对应更高的天花板与更鲜明的个人风格，切忌用平庸标准自我设限，走「高辨识度专业路线」收益最大。`
-            : `本命盤觸發古籍稀有格局【${topPatterns.map((p) => p.name).join('、')}】（綜合稀缺度約前 ${rarity.overallPercentileTop}%）。稀有格局往往對應更高的天花板與更鮮明的個人風格，切忌用平庸標準自我設限，走「高辨識度專業路線」收益最大。`
-        : isJP
-          ? '本命盤は極端な偏りが少ない「中庸調和型」。一発勝負の投機よりも、複利で効く専門スキルと信用資産を積み上げるほど後半生で大きく差がつきます。'
-          : isCN
-            ? '本命盘属于难得的「中庸平衡型」格局，少大起大落之险。比起高风险赌博，您的财富与成就最吃「复利效应」——选对一条喜用赛道深耕 3–5 年，后劲远超常人。'
-            : '本命盤屬於難得的「中庸平衡型」格局，少大起大落之險。比起高風險賭博，您的財富與成就最吃「複利效應」——選對一條喜用賽道深耕 3–5 年，後勁遠超常人。',
+    rarePatternNote: topPatterns[0]?.id !== 'balanced_signature' && topPatterns.length
+      ? topPatterns.map(p => p.name + '（' + p.triggerTag + '）').join(isJP ? '、' : '；')
+      : isJP ? '特定の格局に当てはまらないため、日主と月令の関係を中心に読みます。'
+        : isCN ? '未匹配到特定格局，可先看日主与出生月份的关系。' : '未匹配到特定格局，可先看日主與出生月份的關係。',
   };
 
   // Chapter 2: Career & Wealth

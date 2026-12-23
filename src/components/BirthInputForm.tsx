@@ -45,16 +45,13 @@ function getShichenLabel(hour: number, lang: Lang): string {
 }
 
 function parseDateParts(dateStr: string): { year: number; month: number; day: number } {
-  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(dateStr.trim());
-  if (!m) return { year: 1995, month: 8, day: 16 };
-  const year = Math.min(2035, Math.max(1920, Number(m[1]) || 1995));
-  const month = Math.min(12, Math.max(1, Number(m[2]) || 1));
-  const day = Math.min(31, Math.max(1, Number(m[3]) || 1));
+  // Empty pieces are intentional while the user selects fields in any order.
+  const [year = 0, month = 0, day = 0] = dateStr.split('-').map(Number);
   return { year, month, day };
 }
 
 function formatDateParts(year: number, month: number, day: number): string {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return [year, month, day].map(n => n ? String(n).padStart(2, '0') : '').join('-');
 }
 
 function formatLonShort(lon: number): string {
@@ -65,9 +62,9 @@ function formatLonShort(lon: number): string {
 export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }: BirthFieldsProps) {
   const activeRegion = REGIONS.find((r) => r.id === value.regionId) || REGIONS[0];
   const { year, month, day } = parseDateParts(value.date);
-  const leapMonth = useMemo(() => value.calendar === 'lunar' ? leapMonthOf(year) : 0, [year, value.calendar]);
+  const leapMonth = useMemo(() => year && value.calendar === 'lunar' ? leapMonthOf(year) : 0, [year, value.calendar]);
   const isLeap = Boolean(value.isLeapMonth && month === leapMonth);
-  const maxDays = useMemo(() => getMaxDays(year, month, value.calendar, isLeap), [year, month, value.calendar, isLeap]);
+  const maxDays = useMemo(() => year && month ? getMaxDays(year, month, value.calendar, isLeap) : 31, [year, month, value.calendar, isLeap]);
   const leapLabel = lang === 'zh-CN' ? '闰' : '閏';
   const monthOptions = Array.from({ length: 12 }, (_, idx) => idx + 1);
   if (leapMonth) monthOptions.splice(leapMonth, 0, -leapMonth);
@@ -86,16 +83,16 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   const leapMonthRule: LeapMonthRule = value.leapMonthRule === 'prev' ? 'prev' : 'split15';
 
   const tr = (tw: string, cn: string, ja: string) => lang === 'zh-TW' ? tw : lang === 'ja-JP' ? ja : cn;
-  const clock = useMemo(() => birthSolarTime({
+  const clock = useMemo(() => year && month && safeDay && (unknownTime || (value.hour >= 0 && value.minute >= 0)) ? birthSolarTime({
     ...value, date: formatDateParts(year, month, safeDay), isLeapMonth: isLeap,
-  }), [value, year, month, safeDay, isLeap]);
-  const isInChinaDst = !unknownTime && clock.inChinaDst;
-  const clockError = clock.status === 'gap'
+  }) : null, [value, year, month, safeDay, isLeap, unknownTime]);
+  const isInChinaDst = !unknownTime && clock?.inChinaDst;
+  const clockError = clock?.status === 'gap'
     ? tr('當地當天調快時鐘，沒有這個時間。請核對原始時間。', '当地当天调快时钟，没有这个时间。请核对原始时间。', '時計が進むため、この時刻は存在しません。出生記録をご確認ください。')
-    : clock.status === 'unavailable'
+    : clock?.status === 'unavailable'
       ? tr('無法讀取時區資料，請更新瀏覽器。', '无法读取时区资料，请更新浏览器。', 'タイムゾーン情報を読み取れません。ブラウザを更新してください。')
       : '';
-  const locationNotice = clock.locationMatch !== 'city'
+  const locationNotice = clock && clock.locationMatch !== 'city'
     ? tr('舊資料未能區分城市，請重新選擇出生城市。', '旧资料未能区分城市，请重新选择出生城市。', '以前の記録から都市を特定できません。出生都市を選び直してください。')
     : '';
 
@@ -132,8 +129,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
   };
 
   const updateDatePart = (nextYear: number, nextMonth: number, nextDay: number, nextCal = value.calendar, leap = isLeap) => {
-    const isLeapMonth = leap && nextCal === 'lunar' && leapMonthOf(nextYear) === nextMonth;
-    const clampedDay = Math.min(nextDay, getMaxDays(nextYear, nextMonth, nextCal, isLeapMonth));
+    const isLeapMonth = leap && nextYear > 0 && nextMonth > 0 && nextCal === 'lunar' && leapMonthOf(nextYear) === nextMonth;
+    const clampedDay = nextYear && nextMonth ? Math.min(nextDay, getMaxDays(nextYear, nextMonth, nextCal, isLeapMonth)) : nextDay;
     const date = formatDateParts(nextYear, nextMonth, clampedDay);
     setAdjustedDate(clampedDay !== nextDay ? date : '');
     onChange({
@@ -391,10 +388,12 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <select
             id={`${idPrefix}-year`}
             aria-label={tr('出生年份', '出生年份', '生年')}
-            value={year}
+            required
+            value={(year) || ''}
             onChange={(e) => updateDatePart(Number(e.target.value), month, safeDay)}
             className={`${selectClass} font-mono tabular-nums`}
           >
+            <option disabled value="">{labels.yearUnit}</option>
             {YEARS.map((y) => (
               <option key={y} value={y}>
                 {y}{labels.yearUnit}
@@ -406,13 +405,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <select
             id={`${idPrefix}-month`}
             aria-label={tr('出生月份', '出生月份', '出生月')}
-            value={isLeap ? -month : month}
+            required
+            value={(isLeap ? -month : month) || ''}
             onChange={(e) => {
               const selected = Number(e.target.value);
               updateDatePart(year, Math.abs(selected), safeDay, value.calendar, selected < 0);
             }}
             className={`${selectClass} font-mono tabular-nums`}
           >
+            <option disabled value="">{labels.monthUnit}</option>
             {monthOptions.map((m) => {
               const idx = Math.abs(m) - 1;
               const label =
@@ -431,10 +432,12 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <select
             id={`${idPrefix}-day`}
             aria-label={tr('出生日', '出生日', '出生日')}
-            value={safeDay}
+            required
+            value={(safeDay) || ''}
             onChange={(e) => updateDatePart(year, month, Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums`}
           >
+            <option disabled value="">{labels.dayUnit}</option>
             {Array.from({ length: maxDays }, (_, idx) => {
               const d = idx + 1;
               const label =
@@ -454,13 +457,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             id={`${idPrefix}-hour`}
             aria-label={tr('出生小時', '出生小时', '出生時')}
             ref={(select) => { select?.setCustomValidity(clockError); }}
-            value={value.hour}
+            required={!unknownTime}
+            value={unknownTime || value.hour < 0 ? '' : value.hour}
             disabled={unknownTime}
             onChange={(e) => update('hour', Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums col-span-2 sm:col-span-1 ${
               unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
             }`}
           >
+            <option disabled value="">{labels.hourUnit}</option>
             {HOURS.map((h) => (
               <option key={h} value={h}>
                 {String(h).padStart(2, '0')}{labels.hourUnit}
@@ -472,13 +477,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <select
             id={`${idPrefix}-minute`}
             aria-label={tr('出生分鐘', '出生分钟', '出生分')}
-            value={value.minute}
+            required={!unknownTime}
+            value={unknownTime || value.minute < 0 ? '' : value.minute}
             disabled={unknownTime}
             onChange={(e) => update('minute', Number(e.target.value))}
             className={`${selectClass} font-mono tabular-nums ${
               unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
             }`}
           >
+            <option disabled value="">{labels.minUnit}</option>
             {MINUTES.map((m) => (
               <option key={m} value={m}>
                 {String(m).padStart(2, '0')}{labels.minUnit}
@@ -497,7 +504,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
         {/* Unknown Birth Time Toggle + Quiet live confirmation line */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <div className="text-[11px] text-[#4A3E66] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {clock && <div className="text-[11px] text-[#4A3E66] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-sans text-[#D9483B] font-semibold">
               {value.calendar === 'lunar' ? labels.lunarTag : labels.solarTag}
             </span>
@@ -516,13 +523,16 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 ? (lang === 'ja-JP' ? '時刻未定（三柱）' : lang === 'zh-TW' ? '時辰未知（三柱）' : '时辰未知（三柱）')
                 : `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}`}
             </span>
-          </div>
+          </div>}
 
           <label className="inline-flex items-center gap-1.5 text-xs text-[#4A3E66] hover:text-[#1A0F33] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={unknownTime}
-              onChange={(e) => update('unknownTime', e.target.checked)}
+              onChange={(e) => onChange({
+                ...value, unknownTime: e.target.checked, occurrence: undefined,
+                hour: e.target.checked ? 12 : -1, minute: e.target.checked ? 0 : -1,
+              })}
               className="w-3.5 h-3.5 accent-[#3B1973] rounded cursor-pointer"
             />
             <Clock className="w-3.5 h-3.5 text-[#D9483B]" />
@@ -611,7 +621,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
         <div aria-live="polite" className="sm:col-span-2 rounded-xl border border-[#DFD4BE] bg-[#F8F5ED] px-3.5 py-3 text-xs text-[#49385F] space-y-2">
           {locationNotice && <p className="text-[#9E2B20]">{locationNotice}</p>}
           {clockError && <p role="alert" className="text-[#9E2B20]">{clockError}</p>}
-          {clock.offsets.length > 1 && (
+          {clock && clock.offsets.length > 1 && (
             <label className="block space-y-1">
               <span>{tr('當天時鐘撥慢，這個時間出現兩次。', '当天时钟拨慢，这个时间出现两次。', '時計が戻るため、この時刻は2回あります。')}</span>
               <select
@@ -625,7 +635,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
               </select>
             </label>
           )}
-          {clock.status === 'valid' && !locationNotice && !unknownTime && (
+          {clock?.status === 'valid' && !locationNotice && !unknownTime && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span>{tr('出生地當地時間', '出生地当地时间', '出生地の現地時刻')} · {formatUtcOffset(clock.utcOffsetMinutes)}</span>

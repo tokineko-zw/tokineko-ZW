@@ -33,8 +33,8 @@ export function PalmReferralCard({
               <Gift className="w-3.5 h-3.5" />
               <span>
                 {pick(lang, {
-                  cn: `好友裂变免单 · 邀请 ${threshold} 人免费解锁 1 次`,
-                  tw: `好友裂變免單 · 邀請 ${threshold} 人免費解鎖 1 次`,
+                  cn: `好友邀请免单 · 邀请 ${threshold} 人免费解锁 1 次`,
+                  tw: `好友邀請免單 · 邀請 ${threshold} 人免費解鎖 1 次`,
                   ja: `招待特典 · 友だち ${threshold} 名招待で 1 回無料`,
                 })}
               </span>

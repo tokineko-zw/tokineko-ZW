@@ -469,21 +469,31 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   // sect=2: 23:00-00:00 晚子時算當日日柱 (current); sect=1: 23:00 換次日日柱 (forward)
   ec.setSect(lateZiRule === 'forward' ? 1 : 2);
 
+  // lunar-javascript stores solar terms in UTC+8. Undo the rounded local
+  // solar correction before comparing instants. Day and hour stay local.
+  const termDate = new Date(Date.UTC(trueSolar.year, trueSolar.month - 1, trueSolar.day,
+    trueSolar.hour, trueSolar.minute - trueSolar.offsetMinutes - trueSolar.utcOffsetMinutes + 480));
+  const termLunar = Solar.fromYmdHms(termDate.getUTCFullYear(), termDate.getUTCMonth() + 1,
+    termDate.getUTCDate(), termDate.getUTCHours(), termDate.getUTCMinutes(), 0).getLunar();
+  const terms = termLunar.getEightChar();
+  // Palace calculations use the seasonal month and the local hour branch.
+  const palaceClock = { ...terms, getTimeZhi: () => ec.getTimeZhi() };
+
   const buildHidden = (hGans: string[], hSS: string[]) =>
     hGans.map((g, i) => ({ gan: g, tenGod: locTerm(hSS[i] || '', lang) }));
 
   const extShenShaCtx: ExtendedShenShaContext = {
-    yearGan: ec.getYearGan(),
-    yearZhi: ec.getYearZhi(),
-    monthGan: ec.getMonthGan(),
-    monthZhi: ec.getMonthZhi(),
+    yearGan: terms.getYearGan(),
+    yearZhi: terms.getYearZhi(),
+    monthGan: terms.getMonthGan(),
+    monthZhi: terms.getMonthZhi(),
     dayGan: ec.getDayGan(),
     dayZhi: ec.getDayZhi(),
     timeGan: ec.getTimeGan(),
     timeZhi: ec.getTimeZhi(),
     gender: input.gender,
-    yearNaYin: ec.getYearNaYin(),
-    yearXunKong: ec.getYearXunKong(),
+    yearNaYin: terms.getYearNaYin(),
+    yearXunKong: terms.getYearXunKong(),
     dayXunKong: ec.getDayXunKong(),
     lang,
     unknownTime,
@@ -500,30 +510,30 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
 
   const pillars: [PillarItem, PillarItem, PillarItem, PillarItem] = [
     {
-      gan: ec.getYearGan(),
-      zhi: ec.getYearZhi(),
-      ganElement: GAN_EL[ec.getYearGan()] || 'wood',
-      zhiElement: ZHI_EL[ec.getYearZhi()] || 'wood',
-      tenGod: locTerm(ec.getYearShiShenGan(), lang),
-      hiddenStems: buildHidden(ec.getYearHideGan(), ec.getYearShiShenZhi()),
-      naYin: locNaYin(ec.getYearNaYin(), lang),
-      lifeStage: locTerm(ec.getYearDiShi(), lang),
-      selfSeat: getTwelveStage(ec.getYearGan(), ec.getYearZhi(), lang),
-      xunKong: ec.getYearXunKong(),
-      pillarShenSha: computeColumnShenSha(ec.getYearGan(), ec.getYearZhi(), extShenShaCtx, 'year').map((s) => s.name),
+      gan: terms.getYearGan(),
+      zhi: terms.getYearZhi(),
+      ganElement: GAN_EL[terms.getYearGan()] || 'wood',
+      zhiElement: ZHI_EL[terms.getYearZhi()] || 'wood',
+      tenGod: getTenGod(ec.getDayGan(), terms.getYearGan(), lang),
+      hiddenStems: getHiddenStemsWithTenGod(ec.getDayGan(), terms.getYearZhi(), lang),
+      naYin: locNaYin(terms.getYearNaYin(), lang),
+      lifeStage: getTwelveStage(ec.getDayGan(), terms.getYearZhi(), lang),
+      selfSeat: getTwelveStage(terms.getYearGan(), terms.getYearZhi(), lang),
+      xunKong: terms.getYearXunKong(),
+      pillarShenSha: computeColumnShenSha(terms.getYearGan(), terms.getYearZhi(), extShenShaCtx, 'year').map((s) => s.name),
     },
     {
-      gan: ec.getMonthGan(),
-      zhi: ec.getMonthZhi(),
-      ganElement: GAN_EL[ec.getMonthGan()] || 'fire',
-      zhiElement: ZHI_EL[ec.getMonthZhi()] || 'fire',
-      tenGod: locTerm(ec.getMonthShiShenGan(), lang),
-      hiddenStems: buildHidden(ec.getMonthHideGan(), ec.getMonthShiShenZhi()),
-      naYin: locNaYin(ec.getMonthNaYin(), lang),
-      lifeStage: locTerm(ec.getMonthDiShi(), lang),
-      selfSeat: getTwelveStage(ec.getMonthGan(), ec.getMonthZhi(), lang),
-      xunKong: ec.getMonthXunKong(),
-      pillarShenSha: computeColumnShenSha(ec.getMonthGan(), ec.getMonthZhi(), extShenShaCtx, 'month').map((s) => s.name),
+      gan: terms.getMonthGan(),
+      zhi: terms.getMonthZhi(),
+      ganElement: GAN_EL[terms.getMonthGan()] || 'fire',
+      zhiElement: ZHI_EL[terms.getMonthZhi()] || 'fire',
+      tenGod: getTenGod(ec.getDayGan(), terms.getMonthGan(), lang),
+      hiddenStems: getHiddenStemsWithTenGod(ec.getDayGan(), terms.getMonthZhi(), lang),
+      naYin: locNaYin(terms.getMonthNaYin(), lang),
+      lifeStage: getTwelveStage(ec.getDayGan(), terms.getMonthZhi(), lang),
+      selfSeat: getTwelveStage(terms.getMonthGan(), terms.getMonthZhi(), lang),
+      xunKong: terms.getMonthXunKong(),
+      pillarShenSha: computeColumnShenSha(terms.getMonthGan(), terms.getMonthZhi(), extShenShaCtx, 'month').map((s) => s.name),
     },
     {
       gan: ec.getDayGan(),
@@ -581,9 +591,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   };
 
   const sanHuan: ExtraPillarItem[] = [
-    makeExtraPillar('taiYuan', '胎元', ec.getTaiYuan(), ec.getTaiYuanNaYin()),
-    makeExtraPillar('mingGong', lang === 'zh-CN' ? '命宫' : '命宮', ec.getMingGong(), ec.getMingGongNaYin()),
-    makeExtraPillar('shenGong', lang === 'zh-CN' ? '身宫' : '身宮', ec.getShenGong(), ec.getShenGongNaYin()),
+    makeExtraPillar('taiYuan', '胎元', terms.getTaiYuan(), terms.getTaiYuanNaYin()),
+    makeExtraPillar('mingGong', lang === 'zh-CN' ? '命宫' : '命宮', palaceClock.getMingGong(), palaceClock.getMingGongNaYin()),
+    makeExtraPillar('shenGong', lang === 'zh-CN' ? '身宫' : '身宮', palaceClock.getShenGong(), palaceClock.getShenGongNaYin()),
   ];
 
   const strength = analyzeDayMasterStrength(pillars, lang, unknownTime);
@@ -605,9 +615,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const interactions = analyzeInteractions(gans, zhis, lang);
   const legacyShenSha = analyzeShenSha(
     ec.getDayGan(),
-    ec.getYearGan(),
-    ec.getYearZhi(),
-    ec.getMonthZhi(),
+    terms.getYearGan(),
+    terms.getYearZhi(),
+    terms.getMonthZhi(),
     ec.getDayZhi(),
     gans,
     zhis,
@@ -616,9 +626,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const fullShenShaReport = analyzeChartShenShaFull(pillars, extShenShaCtx);
   const shenSha = Array.from(new Set([...legacyShenSha, ...fullShenShaReport.coreNames]));
 
-  const yun = ec.getYun(input.gender === 'male' ? 1 : 0);
-  const prevJieObj = lunarObj.getPrevJie();
-  const nextJieObj = lunarObj.getNextJie();
+  const yun = terms.getYun(input.gender === 'male' ? 1 : 0);
+  const prevJieObj = termLunar.getPrevJie();
+  const nextJieObj = termLunar.getNextJie();
   const startYunText =
     lang === 'ja-JP'
       ? `出生後 ${yun.getStartYear()}年${yun.getStartMonth()}ヶ月${yun.getStartDay()}日で立運`
@@ -627,8 +637,8 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
         : `出生後 ${yun.getStartYear()}年${yun.getStartMonth()}個月${yun.getStartDay()}天 起運`;
 
   const solarTerms: SolarTermsInfo = {
-    prevJie: prevJieObj ? `${prevJieObj.getName()} ${prevJieObj.getSolar().toYmdHms().slice(0, 16)}` : '—',
-    nextJie: nextJieObj ? `${nextJieObj.getName()} ${nextJieObj.getSolar().toYmdHms().slice(0, 16)}` : '—',
+    prevJie: prevJieObj ? `${prevJieObj.getName()} ${prevJieObj.getSolar().toYmdHms().slice(0, 16)} UTC+8` : '—',
+    nextJie: nextJieObj ? `${nextJieObj.getName()} ${nextJieObj.getSolar().toYmdHms().slice(0, 16)} UTC+8` : '—',
     startYunText,
     genderLabel: input.gender === 'male' ? '乾造' : '坤造',
   };
