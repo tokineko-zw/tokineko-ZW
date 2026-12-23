@@ -24,6 +24,7 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     cwd: dir,
     env: { NODE_ENV: 'production', PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
       PUBLIC_SUPPORT_EMAIL: 'billing@shop.invalid-domain.dev', GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
+      LINE_CHANNEL_ID: '123456', LINE_CHANNEL_SECRET: 'mock',
       RESEND_API_KEY: 'mock', MEMBER_EMAIL_FROM: 'test@example.org' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
@@ -164,6 +165,35 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     const profile = (await (await fetch(origin + '/api/auth/me', { headers: { cookie } })).json()).user;
     assert.equal(profile.id, original.id);
     assert.equal(profile.googleLinked, true);
+    assert.equal(profile.recentCharts.length, 2);
+  });
+
+  await t.test('LINE binding requires the original session and keeps saved charts', async () => {
+    const login = await post('login', { email: 'verified@example.org', password: 'local-test-only' });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const original = (await login.json()).user;
+    async function link(code: string, session: boolean) {
+      const start = await fetch(origin + '/api/auth/line/start?return=/me', {
+        method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: true }),
+      });
+      const state = new URL((await start.json()).url).searchParams.get('state');
+      const oauth = start.headers.get('set-cookie')!.split(';')[0];
+      const response = await fetch(origin + '/api/auth/line/callback?code=' + code + '&state=' + state,
+        { redirect: 'manual', headers: { cookie: session ? cookie + '; ' + oauth : oauth } });
+      return response.headers.get('location');
+    }
+    assert.equal(await link('verified', false), '/me?auth_error=line_link');
+    assert.equal(await link('verified', true), '/me?auth=line_linked');
+    assert.equal(await link('different', true), '/me?auth_error=line_link');
+    const start = await post('line/start', {});
+    const state = new URL((await start.json()).url).searchParams.get('state');
+    const callback = await fetch(origin + '/api/auth/line/callback?code=verified&state=' + state,
+      { redirect: 'manual', headers: { cookie: start.headers.get('set-cookie')!.split(';')[0] } });
+    const session = callback.headers.getSetCookie().find(c => c.startsWith('tk_session='))!.split(';')[0];
+    const profile = (await (await fetch(origin + '/api/auth/me', { headers: { cookie: session } })).json()).user;
+    assert.equal(profile.id, original.id);
+    assert.equal(profile.lineLinked, true);
     assert.equal(profile.recentCharts.length, 2);
   });
 

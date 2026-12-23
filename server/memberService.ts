@@ -1,4 +1,4 @@
-import { googleAuthConfig } from './googleAuth';
+import { googleAuthConfig, lineAuthConfig, lineAuthorizeUrl } from './googleAuth';
 import { registrationCodes } from './registrationCodes';
 /**
  * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
@@ -536,6 +536,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       avatarUrl: user.avatarUrl,
       provider: user.provider,
       googleLinked: Boolean(user.googleId),
+      lineLinked: Boolean(user.lineId),
       createdAt: user.createdAt,
       chartDone: Boolean(user.chartDoneAt),
       payoutMethod: user.payoutMethod || null,
@@ -646,7 +647,8 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   // ---------- Providers ----------
   const google = googleAuthConfig(process.env);
   const googleEnabled = Boolean(google);
-  const lineEnabled = Boolean(process.env.LINE_CHANNEL_ID && process.env.LINE_CHANNEL_SECRET);
+  const line = lineAuthConfig(process.env);
+  const lineEnabled = Boolean(line);
 
   app.get('/api/auth/providers', (_req, res) => {
     res.json({
@@ -1061,7 +1063,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     }
     const link = req.method === 'POST' && req.body?.link === true;
     const linkUser = link ? currentUserId(req) : null;
-    if (link && (!linkUser || provider !== 'google' || result)) {
+    if (link && (!linkUser || result)) {
       res.status(400).json({ error: 'LOGIN_REQUIRED' });
       return;
     }
@@ -1077,7 +1079,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       exp: Date.now() + 10 * 60_000,
     };
     setCookie(req, res, OAUTH_COOKIE, sign(payload), 10 * 60_000);
-    const redirectUri = provider === 'google' ? google!.redirectUri : `${deps.getBaseUrl(req)}/api/auth/line/callback`;
+    const redirectUri = provider === 'google' ? google!.redirectUri : line!.redirectUri;
     const url =
       provider === 'google'
         ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
@@ -1088,13 +1090,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
             state,
             prompt: 'select_account',
           })}`
-        : `https://access.line.me/oauth2/v2.1/authorize?${new URLSearchParams({
-            response_type: 'code',
-            client_id: process.env.LINE_CHANNEL_ID || '',
-            redirect_uri: redirectUri,
-            state,
-            scope: 'profile openid email',
-          })}`;
+        : lineAuthorizeUrl(line!, state);
     if (result) pendingResults.set(state, { expires: payload.exp, result });
     if (req.method === 'POST') res.json({ url });
     else res.redirect(url);
@@ -1129,7 +1125,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       fail('denied');
       return;
     }
-    const redirectUri = provider === 'google' ? google!.redirectUri : `${deps.getBaseUrl(req)}/api/auth/line/callback`;
+    const redirectUri = provider === 'google' ? google!.redirectUri : line!.redirectUri;
     try {
       let externalId = '';
       let email: string | null = null;
@@ -1175,29 +1171,20 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
             grant_type: 'authorization_code',
             code,
             redirect_uri: redirectUri,
-            client_id: process.env.LINE_CHANNEL_ID || '',
-            client_secret: process.env.LINE_CHANNEL_SECRET || '',
+            client_id: line!.clientId,
+            client_secret: line!.clientSecret,
           }),
         });
-        const tok = (await tokenRes.json()) as { access_token?: string; id_token?: string };
-        if (!tok.access_token) throw new Error('line_token');
+        const tok = (await tokenRes.json()) as { access_token?: string };
+        if (!tokenRes.ok || !tok.access_token) throw new Error('line_token');
         const profRes = await fetch('https://api.line.me/v2/profile', {
           headers: { Authorization: `Bearer ${tok.access_token}` },
         });
         const prof = (await profRes.json()) as { userId?: string; displayName?: string; pictureUrl?: string };
-        if (!prof.userId) throw new Error('line_profile');
+        if (!profRes.ok || typeof prof.userId !== 'string' || !prof.userId) throw new Error('line_profile');
         externalId = prof.userId;
         name = prof.displayName || '';
         avatar = prof.pictureUrl || null;
-        if (tok.id_token) {
-          const verifyRes = await fetch('https://api.line.me/oauth2/v2.1/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ id_token: tok.id_token, client_id: process.env.LINE_CHANNEL_ID || '' }),
-          });
-          const idInfo = (await verifyRes.json()) as { email?: string };
-          email = idInfo.email ? sanitizeEmail(idInfo.email) : null;
-        }
       }
 
       const store = readStore();
@@ -1205,14 +1192,15 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       let user = store.users.find((u) => u[idKey] === externalId);
       if (saved.linkUser) {
         const account = store.users.find(u => u.id === saved.linkUser);
-        if (provider !== 'google' || currentUserId(req) !== saved.linkUser || !account ||
-            !email || account.email !== email || user || account.googleId) {
-          fail('link');
+        if (currentUserId(req) !== saved.linkUser || !account || user || account[idKey] ||
+            (provider === 'google' && (!email || account.email !== email))) {
+          fail(provider === 'line' ? 'line_link' : 'link');
           return;
         }
-        account.googleId = externalId;
+        account[idKey] = externalId;
         writeStore(store);
-        res.redirect(ret + (ret.includes('?') ? '&' : '?') + 'auth=linked');
+        const status = provider === 'line' ? 'line_linked' : 'linked';
+        res.redirect(ret + (ret.includes('?') ? '&' : '?') + 'auth=' + status);
         return;
       }
       // Never link an existing password account by email alone.

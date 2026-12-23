@@ -469,7 +469,12 @@ function Site() {
     url.searchParams.delete('auth');
     url.searchParams.delete('auth_error');
     window.history.replaceState(window.history.state, '', url);
-    if (error === 'link') setNotice(pick(lang, {
+    if (error === 'line_link') setNotice(pick(lang, {
+      tw: '綁定未完成。請重新登入並確認此 LINE 帳號尚未綁定其他會員。',
+      cn: '绑定未完成。请重新登录并确认此 LINE 账号尚未绑定其他会员。',
+      ja: '連携できませんでした。再ログインし、別の会員に連携していない LINE アカウントをご利用ください。'
+    }));
+    else if (error === 'link') setNotice(pick(lang, {
       tw: '綁定未完成。請使用與會員信箱相同且未綁定的 Google 帳號。', cn: '绑定未完成。请使用与会员邮箱一致且未绑定的 Google 账号。', ja: '同じメールの未連携の Google アカウントを選んでください。'
     }));
     else if (error === 'existing') setNotice(pick(lang, {
@@ -480,6 +485,9 @@ function Site() {
     }));
     else if (status === 'linked' && member.user.googleLinked) setNotice(pick(lang, {
       tw:'下次可直接用 Google 登入', cn:'下次可直接用 Google 登录', ja:'次回から Google でログインできます'
+    }));
+    else if (status === 'line_linked' && member.user.lineLinked) setNotice(pick(lang, {
+      tw:'下次可直接用 LINE 登入', cn:'下次可直接用 LINE 登录', ja:'次回から LINE でログインできます'
     }));
     else if (status === 'saved') setNotice(savedText);
     else if (status === 'unsaved') setNotice(pick(lang, {

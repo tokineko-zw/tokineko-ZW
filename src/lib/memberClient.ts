@@ -77,6 +77,7 @@ export interface MemberProfile {
   avatarUrl: string | null;
   provider: 'email' | 'google' | 'line';
   googleLinked?: boolean;
+  lineLinked?: boolean;
   createdAt: string;
   chartDone: boolean;
   payoutMethod: string | null;

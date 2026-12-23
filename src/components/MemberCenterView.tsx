@@ -280,6 +280,17 @@ export function MemberCenterView({
                     {pick(lang,{tw:'綁定相同信箱的 Google 帳號', cn:'绑定相同邮箱的 Google 账号', ja:'同じメールの Google アカウントを連携'})}
                   </button>
             )}
+            {providers.line && (
+              user.lineLinked
+                ? <p className="text-xs text-[#235E50]">{pick(lang,{tw:'LINE 已綁定', cn:'LINE 已绑定', ja:'LINE 連携済み'})}</p>
+                : <button type="button" className="block text-xs text-[#51416E] underline underline-offset-4 py-2"
+                    onClick={async () => {
+                      try { await startMemberOAuth('line', undefined, true); }
+                      catch { setLinkError(authErrorMessage('NETWORK', lang)); }
+                    }}>
+                    {pick(lang,{tw:'綁定 LINE 帳號', cn:'绑定 LINE 账号', ja:'LINE アカウントを連携'})}
+                  </button>
+            )}
             {linkError && <p role="alert" className="text-xs text-[#9A3327]">{linkError}</p>}
           </div>
         </div>

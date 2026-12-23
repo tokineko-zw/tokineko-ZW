@@ -15,5 +15,11 @@ globalThis.fetch = async (input, init) => {
     const sub = init.headers.Authorization.slice(7);
     return Response.json({ sub, email: sub + '@example.org', email_verified: sub !== 'unverified' });
   }
+  if (url === 'https://api.line.me/oauth2/v2.1/token') {
+    return Response.json({ access_token: init.body.get('code') });
+  }
+  if (url === 'https://api.line.me/v2/profile') {
+    return Response.json({ userId: init.headers.Authorization.slice(7), displayName: 'Test' });
+  }
   throw new Error('Unexpected network request in isolated tests');
 };
