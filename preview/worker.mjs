@@ -1,0 +1,214 @@
+// Private preview only. No production data, passwords, rewards or purchases.
+const DAY = 86400000;
+const TEST = 'preview@tokineko.invalid';
+const random = () => crypto.randomUUID().replaceAll('-', '');
+const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,'0')).join('');
+const digest = async text => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+const text = (v, length = 64) => typeof v === 'string' ? v.trim().slice(0,length) : '';
+const validEmail = email => email.length <= 254 && /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(email);
+const iso = time => new Date(time).toISOString();
+const base = { threshold:2, maxRewards:3, rebateRatePct:20, chartHistoryDays:7 };
+
+function input(raw) {
+  if (!raw || !/^\d{4}-\d\d-\d\d$/.test(raw.date) || !['solar','lunar'].includes(raw.calendar)
+    || !Number.isInteger(raw.hour) || raw.hour < 0 || raw.hour > 23 || !Number.isInteger(raw.minute)
+    || raw.minute < 0 || raw.minute > 59 || !text(raw.city)) return null;
+  return {
+    date: raw.date, calendar:raw.calendar, hour:raw.hour, minute:raw.minute,
+    name:text(raw.name,24), regionId:text(raw.regionId,24), city:text(raw.city),
+    gender:raw.gender==='male'?'male':'female', unknownTime:raw.unknownTime===true,
+    isLeapMonth:raw.isLeapMonth===true, occurrence:raw.occurrence==='later'?'later':raw.occurrence==='earlier'?'earlier':undefined,
+    lateZiRule:raw.lateZiRule==='forward'?'forward':'current', ziweiSchool:raw.ziweiSchool==='zhongzhou'?'zhongzhou':'default',
+    leapMonthRule:raw.leapMonthRule==='prev'?'prev':'split15', applyChinaDst:typeof raw.applyChinaDst==='boolean'?raw.applyChinaDst:undefined,
+  };
+}
+
+async function api(req, env, url) {
+  const now = Date.now(), path = url.pathname, method = req.method;
+  const sql = (q,...args) => env.DB.prepare(q).bind(...args);
+  const first = (q,...args) => sql(q,...args).first();
+  const run = (q,...args) => sql(q,...args).run();
+  const headers = new Headers({'cache-control':'private, no-store','referrer-policy':'no-referrer'});
+  const json = (data,status=200) => Response.json(data,{status,headers});
+  const fail = (error,status=400) => json({error},status);
+  const cookie = name => (req.headers.get('Cookie')||'').split(/;\s*/).find(v=>v.startsWith('__Host-tk-'+name+'='))?.split('=')[1] || '';
+  const set = (name,id,seconds=604800) => headers.append('Set-Cookie','__Host-tk-'+name+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+seconds);
+  const mail = !!(env.RESEND_API_KEY?.trim() && env.MEMBER_EMAIL_FROM?.trim());
+  const google = !!(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim() && env.APP_URL === url.origin);
+  const test = !mail;
+  if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line:false,preview:true,testMailbox:test});
+  if (path==='/api/geo-lang') return json({lang:'zh-TW'});
+  if (path==='/api/links') return json({});
+  if (path==='/api/articles') return json({articles:[]});
+  let body={};
+  if (method!=='GET') {
+    if (req.headers.get('Origin')!==url.origin || !req.headers.get('Content-Type')?.startsWith('application/json')) return fail('INVALID_REQUEST',403);
+    const raw=await req.text();
+    if (raw.length>16384) return fail('INVALID_INPUT',413);
+    try { body=JSON.parse(raw||'{}'); } catch { return fail('INVALID_INPUT'); }
+    if (!body || typeof body!=='object') return fail('INVALID_INPUT');
+  }
+  const put = (key,value,ttl) => run('INSERT OR REPLACE INTO preview_state(key,value,expires) VALUES(?,?,?)',key,value,now+ttl);
+  const sessionKey = 'session:'+await digest(cookie('session'));
+  const current = cookie('session') && await first('SELECT u.* FROM preview_users u JOIN preview_state s ON u.id=s.value WHERE s.key=? AND s.expires>? AND u.expires>?',sessionKey,now,now);
+  async function profile(u) {
+    if (!u) return json({user:null});
+    const {results} = await sql('SELECT kind, body FROM preview_records WHERE owner=? AND expires>? ORDER BY updated DESC',u.id,now).all();
+    const list = kind => results.filter(r=>r.kind===kind).map(r=>JSON.parse(r.body));
+    const recentCharts = list('charts');
+    return json({user:{id:u.id,email:u.email.endsWith('.invalid')?TEST:u.email,displayName:u.name,createdAt:iso(u.created),
+      provider:u.google_id?'google':'email',googleLinked:!!u.google_id,avatarUrl:null,chartDone:!!recentCharts.length,
+      payoutMethod:null,payoutAccount:null,recentCharts,savedProfiles:list('profiles'),
+      invites:{total:0,completions:0,items:[]},rebates:{ratePct:20,totalCount:0,pendingCount:0,settledCount:0,items:[]},
+      referral:{code:'',link:'',masterShareLink:'',threshold:2,maxRewards:3,qualified:0,pending:0,progress:0,rewards:[]}}});
+  }
+  async function store(u,kind,id,data) {
+    const until = Math.min(u.expires,now+7*DAY);
+    const item = {...data,id,createdAt:iso(now),...(kind==='charts'?{expiresAt:iso(until)}:{updatedAt:iso(now)})};
+    await env.DB.batch([
+      sql('INSERT OR REPLACE INTO preview_records(owner,kind,id,body,updated,expires) VALUES(?,?,?,?,?,?)',u.id,kind,id,JSON.stringify(item),now,until),
+      sql('DELETE FROM preview_records WHERE owner=? AND kind=? AND id NOT IN (SELECT id FROM preview_records WHERE owner=? AND kind=? ORDER BY updated DESC LIMIT 30)',u.id,kind,u.id,kind)
+    ]);
+  }
+  async function save(u,draft) {
+    const inputA=input(draft?.inputA), pair=draft?.kind==='compat', inputB=pair?input(draft.inputB):undefined;
+    if (!inputA || (pair&&!inputB)) return false;
+    const relationType=pair?text(draft.relationType,24):undefined;
+    const id=await digest(JSON.stringify([u.id,inputA,inputB,relationType]));
+    await store(u,'charts',id,{inputA,inputB,kind:pair?'compat':'single',relationType,title:text(draft.title,120),subtitle:text(draft.subtitle,200),score:pair&&Number.isFinite(draft.score)?draft.score:undefined});
+    if (draft.vault && !pair) await store(u,'profiles',id,{input:inputA,label:inputA.name||inputA.date,relationTag:'other',isSelf:false,note:''});
+    return true;
+  }
+  async function login(u,draft) {
+    if (draft && !await save(u,draft)) return false;
+    const token=random();
+    if (current) await run('DELETE FROM preview_state WHERE key=?',sessionKey);
+    await put('session:'+await digest(token),u.id,u.expires-now);
+    set('session',token,Math.floor((u.expires-now)/1000));
+    return true;
+  }
+  if (path==='/api/auth/me' && method==='GET') return profile(current);
+  if (path==='/api/auth/logout' && method==='POST') {
+    await run('DELETE FROM preview_state WHERE key=?',sessionKey);
+    set('session','',0);
+    return json({ok:true});
+  }
+  if (path.startsWith('/api/auth/')) {
+    await env.DB.batch([sql('DELETE FROM preview_state WHERE expires<=?',now),sql('DELETE FROM preview_users WHERE expires<=?',now)]);
+  }
+  if (method==='POST' && ['/api/auth/register/code','/api/auth/register'].includes(path)) {
+    let address=text(body.email,255).toLowerCase();
+    if (test) {
+      if (address!==TEST) return fail('MAIL_UNAVAILABLE',503);
+      let device=cookie('test');
+      if (!device) {device=random();set('test',device);}
+      address=(await digest(device))+'@tokineko.invalid';
+    } else if (!validEmail(address) || address.endsWith('.invalid')) return fail('INVALID_EMAIL');
+    const key='code:'+await digest(address);
+    if (path.endsWith('/code')) {
+      const recent=await first('SELECT expires FROM preview_state WHERE key=?',key);
+      if (recent && recent.expires>now+540000) return fail('TOO_MANY_ATTEMPTS',429);
+      const quota=await first('INSERT INTO preview_state(key,value,expires,attempts) VALUES(?,?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=attempts+1 RETURNING attempts','mail:'+Math.floor(now/3600000),'',now+3600000);
+      if (quota.attempts>30) return fail('TOO_MANY_ATTEMPTS',429);
+      const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+      const nonce=random();
+      const inserted=await first('INSERT INTO preview_state(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,expires=excluded.expires,attempts=0 WHERE preview_state.expires<=? RETURNING key',key,await digest(nonce+code),now+600000,now+540000);
+      if (!inserted) return fail('TOO_MANY_ATTEMPTS',429);
+      if (!test) {
+        const response=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(8000),
+          headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({from:env.MEMBER_EMAIL_FROM,to:[address],subject:'TOKINEKO · 驗證碼 / Verification code',text:'TOKINEKO '+code+' · 10 分鐘內有效。請勿轉發。'})}).catch(()=>null);
+        if (!response?.ok) {await run('DELETE FROM preview_state WHERE key=?',key);return fail('MAIL_UNAVAILABLE',503);}
+      }
+      set('challenge',nonce,600);
+      return json(test?{testCode:code}:{ok:true});
+    }
+    const nonce=cookie('challenge');
+    if (!nonce || !/^\d{6}$/.test(body.code)) return fail('INVALID_CODE');
+    const attempt=await first('UPDATE preview_state SET attempts=attempts+1 WHERE key=? AND expires>? AND attempts<5 RETURNING attempts',key,now);
+    if (!attempt || !await first('DELETE FROM preview_state WHERE key=? AND value=? AND expires>? RETURNING key',key,await digest(nonce+body.code),now)) return fail('INVALID_CODE');
+    set('challenge','',0);
+    const existing=await first('SELECT * FROM preview_users WHERE email=?',address);
+    const user=existing || await first('INSERT INTO preview_users(id,email,name,created,expires) VALUES(?,?,?,?,?) RETURNING *',random(),address,text(body.displayName,24)|| (test?'測試會員':address.split('@')[0]),now,now+7*DAY);
+    if (!await login(user,body.result)) return fail('INVALID_INPUT');
+    return profile(user);
+  }
+  if (path.startsWith('/api/auth/google/')) {
+    if (!google) return fail('OAUTH_UNAVAILABLE',503);
+    const redirect_uri=env.APP_URL+'/api/auth/google/callback';
+    const client_id=env.GOOGLE_CLIENT_ID.trim();
+    if (path.endsWith('/start') && method==='POST') {
+      if (body.link && (!current || current.email.endsWith('.invalid'))) return fail('LOGIN_REQUIRED');
+      const state=random(), nonce=random(), verifier=random()+random();
+      const ret=url.searchParams.get('return')||'/';
+      const lang=ret.match(/^\/(zh-TW|zh-CN|ja)(?:\/|$)/)?.[1]||'zh-TW';
+      await put('oauth:'+await digest(state+nonce),JSON.stringify({verifier,lang,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
+      set('oauth',nonce,600);
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+      const code_challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+      const params=new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:'openid email profile',state,code_challenge,code_challenge_method:'S256',prompt:'select_account'});
+      return json({url:'https://accounts.google.com/o/oauth2/v2/auth?'+params});
+    }
+    if (path.endsWith('/callback') && method==='GET') {
+      const state=url.searchParams.get('state'), code=url.searchParams.get('code');
+      const record=await first('DELETE FROM preview_state WHERE key=? AND expires>? RETURNING value','oauth:'+await digest(state+cookie('oauth')),now);
+      set('oauth','',0);
+      const pending=record && JSON.parse(record.value);
+      const redirect=query=>{
+        headers.set('Location','/'+(pending?.lang||'zh-TW')+'/me?'+query);
+        return new Response(null,{status:303,headers});
+      };
+      if (!pending || !code) return redirect('auth_error=state');
+      try {
+        const token=await fetch('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(8000),body:new URLSearchParams({
+          client_id,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri,code,grant_type:'authorization_code',code_verifier:pending.verifier
+        })});
+        const access=token.ok && (await token.json()).access_token;
+        if (!access) return redirect('auth_error=oauth');
+        const info=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+access}});
+        const data=info.ok && await info.json();
+        const email=text(data.email,255).toLowerCase();
+        if (!data.sub || data.email_verified!==true || !validEmail(email) || email.endsWith('.invalid')) return redirect('auth_error=oauth');
+        let user=await first('SELECT * FROM preview_users WHERE google_id=?',data.sub);
+        if (pending.link) {
+          if (user || !current || current.id!==pending.link || current.email!==email || current.google_id) return redirect('auth_error=link');
+          await run('UPDATE preview_users SET google_id=? WHERE id=? AND google_id IS NULL',data.sub,current.id);
+          return redirect('auth=linked');
+        }
+        if (!user) {
+          if (await first('SELECT id FROM preview_users WHERE email=?',email)) return redirect('auth_error=existing');
+          user=await first('INSERT INTO preview_users(id,email,name,google_id,created,expires) VALUES(?,?,?,?,?,?) RETURNING *',random(),email,text(data.name,24)||'Google',data.sub,now,now+7*DAY);
+        }
+        if (!await login(user,pending.result)) return redirect('auth_error=invalid');
+        return redirect(pending.result?'auth=saved':'auth=ok');
+      } catch {return redirect('auth_error=oauth');}
+    }
+  }
+  if (!current) return fail('LOGIN_REQUIRED',401);
+  if (path==='/api/member/chart-complete' && method==='POST') return profile(current);
+  const match=path.match(/^\/api\/member\/(charts|profiles)(?:\/([a-f0-9]+))?$/);
+  if (!match) return fail('UNAVAILABLE',503);
+  const [,kind,id]=match;
+  if (id && method==='DELETE') {
+    await run('DELETE FROM preview_records WHERE owner=? AND kind=? AND id=?',current.id,kind,id);
+  } else if (!id && kind==='charts' && method==='POST') {
+    if (!await save(current,body)) return fail('INVALID_INPUT');
+  } else if (kind==='profiles' && ((!id && method==='POST') || (id && method==='PUT'))) {
+    const old=id && await first('SELECT body FROM preview_records WHERE owner=? AND kind=? AND id=?',current.id,kind,id);
+    if (id && !old) return fail('NOT_FOUND',404);
+    const item={...(old?JSON.parse(old.body):{}),...body};
+    const birth=input(item.input);
+    if (!birth) return fail('INVALID_INPUT');
+    await store(current,kind,id||random(),{input:birth,label:text(item.label,40)||birth.date,relationTag:text(item.relationTag,16)||'other',isSelf:!!item.isSelf,note:text(item.note,240)});
+  } else return fail('INVALID_INPUT');
+  return profile(current);
+}
+
+export default {
+  async fetch(req,env) {
+    const url=new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS?.fetch(req) ?? new Response('Not found',{status:404});
+    try { return await api(req,env,url); }
+    catch {return Response.json({error:'UNAVAILABLE'},{status:503,headers:{'cache-control':'no-store'}});}
+  }
+};

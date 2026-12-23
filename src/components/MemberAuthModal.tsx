@@ -38,7 +38,10 @@ export function MemberAuthModal({
   onAuthenticated,
 }: MemberAuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [email, setEmail] = useState('');
+  const [typedEmail, setEmail] = useState('');
+  const email = providers.testMailbox ? 'preview@tokineko.invalid' : typedEmail;
+  const [testCode, setTestCode] = useState('');
+  const useCode = mode === 'register' || providers.preview;
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +62,8 @@ export function MemberAuthModal({
     setError('');
     setSending(true);
     try {
-      await requestRegistrationCode(email.trim(), lang);
+      const sent = await requestRegistrationCode(email.trim(), lang);
+      setTestCode(providers.testMailbox ? sent.testCode || '' : '');
       setSeconds(60);
       setSent(true);
       setCode('');
@@ -119,8 +123,8 @@ export function MemberAuthModal({
     setSubmitting(true);
     try {
       const user =
-        mode === 'register'
-          ? await onRegister(email.trim(), password, displayName.trim(), code, selected)
+        useCode
+          ? await onRegister(email.trim(), providers.preview ? '' : password, displayName.trim(), code, selected)
           : await onLogin(email.trim(), password, selected);
       onAuthenticated?.(user, Boolean(selected));
       onClose();
@@ -206,6 +210,15 @@ export function MemberAuthModal({
             </button>
           </div>
 
+          {providers.preview && <div className="rounded-xl p-3 text-sm leading-relaxed bg-[#EEEAF5] text-[#46385F]">
+            {providers.testMailbox ? pick(lang, {
+              tw: '私密測試信箱 · 驗證碼會顯示在這裡，不會寄出郵件。僅限此瀏覽器，測試資料最多保留 7 天，請用虛構生辰。',
+              cn: '私密测试邮箱 · 验证码会显示在这里，不会发送邮件。仅限此浏览器，测试数据最多保留 7 天，请用虚构生辰。',
+              ja: 'テスト用メール。コードは画面に表示され、メール送信はありません。このブラウザ専用です。架空の生年月日をお使いください。保存は最長7日間です。'
+            }) : pick(lang, {tw:'測試站 · 信箱驗證後註冊或登入，資料最多保留 7 天。',cn:'测试站 · 邮箱验证后注册或登录，资料最多保留 7 天。',ja:'テスト用。メールで登録・ログイン。保存は最長7日間です。'})}
+            {!providers.google && <p>{pick(lang,{tw:'Google 登入尚未設定。',cn:'Google 登录尚未配置。',ja:'Google ログインは未設定です。'})}</p>}
+          </div>}
+
           {result && (mode === 'login' || providers.emailRegistration || providers.google || providers.line) && (
             <label className="flex gap-2 items-start bg-[#EEEAF5] rounded-xl p-3 text-xs leading-relaxed text-[#46385F]">
               <input type="checkbox" className="mt-0.5 accent-[#51416E]" checked={save} onChange={e => setSave(e.target.checked)} />
@@ -286,7 +299,7 @@ export function MemberAuthModal({
                   id="member-email" type="email"
                   required
                   autoComplete="email"
-                  value={email}
+                  value={email} readOnly={providers.testMailbox}
                   disabled={sending} onChange={(e) => { setEmail(e.target.value); setSent(false); setCode(''); }}
                   placeholder="you@example.com"
                   className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
@@ -294,7 +307,7 @@ export function MemberAuthModal({
               </div>
             </div>
 
-            {mode === 'register' && (
+            {useCode && (
               <div className="space-y-1">
                 <label htmlFor="member-code" className="text-xs text-[#51416E]">{pick(lang, {tw:'電子郵件驗證碼', cn:'邮箱验证码', ja:'メール確認コード'})}</label>
                 <div className="flex gap-2">
@@ -303,14 +316,18 @@ export function MemberAuthModal({
                     className="min-w-0 flex-1 h-10 px-3 rounded-xl border border-[#CFC7DD] text-sm tracking-widest" />
                   <button type="button" disabled={sending || submitting || !!seconds || !email.trim()} onClick={send}
                     className="rounded-xl bg-[#51416E] px-3 text-white text-xs disabled:opacity-60">
-                    {sending ? '…' : seconds ? seconds + ' s' : pick(lang, {tw:'寄送驗證碼', cn:'发送验证码', ja:'コードを送信'})}
+                    {sending ? '…' : seconds ? seconds + ' s' : providers.testMailbox ? pick(lang,{tw:'取得測試碼',cn:'获取测试码',ja:'コードを取得'}) : pick(lang, {tw:'寄送驗證碼', cn:'发送验证码', ja:'コードを送信'})}
                   </button>
                 </div>
-                {sent && <p role="status" className="text-xs text-[#51416E]">{pick(lang, {tw:'已寄出，10 分鐘內有效。請一併檢查垃圾郵件。', cn:'已发送，10 分钟内有效。请同时检查垃圾邮件。', ja:'送信しました。有効期限は10分です。迷惑メールもご確認ください。'})}</p>}
+                {testCode && providers.testMailbox && <p role="status" className="text-sm text-[#46385F]">
+                  {pick(lang,{tw:'測試碼（10 分鐘有效）',cn:'测试码（10 分钟有效）',ja:'テストコード（10分間有効）'})}
+                  <strong className="ml-2 font-mono tracking-widest">{testCode}</strong>
+                </p>}
+                {sent && !providers.testMailbox && <p role="status" className="text-xs text-[#51416E]">{pick(lang, {tw:'已寄出，10 分鐘內有效。請一併檢查垃圾郵件。', cn:'已发送，10 分钟内有效。请同时检查垃圾邮件。', ja:'送信しました。有効期限は10分です。迷惑メールもご確認ください。'})}</p>}
               </div>
             )}
 
-            <div className="space-y-1">
+            {!providers.preview && <div className="space-y-1">
               <label htmlFor="member-password" className="text-xs text-[#51416E] block">
                 {pick(lang, { cn: '密码（至少 8 位）', tw: '密碼（至少 8 位）', ja: 'パスワード（8文字以上）' })}
               </label>
@@ -327,7 +344,7 @@ export function MemberAuthModal({
                   className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#1E1D1B]"
                 />
               </div>
-            </div>
+            </div>}
 
             {error && (
               <div role="alert" className="rounded-xl bg-[#FDECE9] border border-[#E5B8B0] px-3 py-2 text-xs text-[#9A3327]">
@@ -337,7 +354,7 @@ export function MemberAuthModal({
 
             <button
               type="submit"
-              disabled={submitting || sending || !providers.email || (mode === 'register' && (!providers.emailRegistration || code.length !== 6))}
+              disabled={submitting || sending || !providers.email || (useCode && (!providers.emailRegistration || code.length !== 6))}
               className="w-full h-11 rounded-xl bg-[#51416E] hover:bg-[#403359] disabled:opacity-60 text-[#FCFBF8] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {submitting ? (
@@ -346,7 +363,7 @@ export function MemberAuthModal({
                 <Sparkles className="w-3.5 h-3.5" />
               )}
               <span>
-                {mode === 'register'
+                {providers.preview ? pick(lang,{tw:'驗證並進入會員中心',cn:'验证并进入会员中心',ja:'確認してマイページへ'}) : mode === 'register'
                   ? pick(lang, { cn: '立即注册并开启专属权益', tw: '立即註冊並開啟專屬權益', ja: '登録して特典を受け取る' })
                   : pick(lang, { cn: '登录会员', tw: '登入會員', ja: 'ログインする' })}
               </span>

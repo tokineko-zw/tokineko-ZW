@@ -8,14 +8,16 @@
 
 | 變數 | 用途 |
 | --- | --- |
-| APP_URL | 正式站使用 https://www.shimaolab.com，測試站使用自己的來源網址 |
+| APP_URL | 正式站使用 https://shimaolab.com，測試站使用自己的來源網址 |
 | SESSION_SECRET | 每個環境獨立產生的隨機長密鑰，重啟時保持一致 |
 | GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET | Google OAuth 網頁應用程式憑證 |
 | RESEND_API_KEY、MEMBER_EMAIL_FROM | Resend 寄信金鑰與已驗證網域的寄件地址 |
 
-在 Google OAuth 用戶端登記完整回呼網址 `https://www.shimaolab.com/api/auth/google/callback`。測試站需另行登記相應網址。請統一入口網域，讓回呼與開始登入使用同一主機。參閱 [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) 和 [Resend 寄信 API](https://resend.com/docs/api-reference/emails/send-email)。
+倉庫預設 Caddy 會將 www 轉到根網域。請以使用者實際停留的來源設定 APP_URL，僅填協定、主機與必要的埠號。若使用自訂網域，以下網址也要同步調整。
 
-重建前後端後檢查 `GET /api/auth/providers`。google 和 emailRegistration 分別表示對應變數已提供。仍須以測試帳號確認真實授權和投遞。未設定郵件服務時新信箱註冊會關閉，現有密碼登入保留。未設定 Google 時隱藏入口。既有信箱帳號先以原方式登入，再於會員中心綁定相同已驗證信箱的 Google 帳號。
+在 Google OAuth 用戶端登記完整回呼網址 `https://shimaolab.com/api/auth/google/callback`。測試站需另行登記相應網址。請統一入口網域，讓回呼與開始登入使用同一主機。參閱 [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) 和 [Resend 寄信 API](https://resend.com/docs/api-reference/emails/send-email)。
+
+重建前後端後檢查 `GET /api/auth/providers`。google 表示已提供用戶端憑證和有效來源網址，emailRegistration 表示已設定寄信金鑰與寄件地址。仍須以測試帳號確認真實授權和投遞。未設定郵件服務時新信箱註冊會關閉，現有密碼登入保留。未設定 Google 時隱藏入口。既有信箱帳號先以原方式登入，再於會員中心綁定相同已驗證信箱的 Google 帳號。
 
 ## 資料與驗收
 
@@ -25,3 +27,12 @@
 - 以不同帳號核對資料隔離，再測試取消授權、重寄、重複排盤和刪除。正式資料存放在 data/members-store.json，請限制存取、持久化並管理備份。
 - 目前採單一 Node 程序。待驗證資料及 OAuth 暫存命盤僅存記憶體，重啟需重新操作。擴展至多執行個體前應改用共用的限流、一次性驗證儲存與交易式會員資料庫。
 - npm test 使用隔離目錄和模擬外部服務。測試用的 tests/member-providers.mjs 僅供測試程序載入。
+
+## 私密預覽站
+
+預覽使用獨立的 Worker 與 D1，入口在 preview/worker.mjs，資料表定義在 preview/drizzle/。正式 Node 服務不會載入這個測試入口。預覽部署時將前端產物放在 dist/client，移除舊的 fetch 模擬程式，將 Worker 複製到 dist/server/index.js。保留原專案 ID，設定 d1 為 DB，移除 static，將 SQL 遷移放在預覽專案根目錄的 drizzle/。
+
+- 僅限擁有者。無寄信設定時只接受固定的 .invalid 測試信箱，以瀏覽器 Cookie 隔離帳號，畫面顯示測試碼。請使用虛構資料。登出後在原瀏覽器重新驗證可找回測試紀錄，清除 Cookie 後無法找回。帳號及紀錄最長 7 天後無法再存取，後續驗證請求會清理過期帳號。
+- 設定 RESEND_API_KEY 和 MEMBER_EMAIL_FROM 後會停用畫面測試碼。私密站以真實信箱驗證碼註冊或登入，不收密碼。正式 Node 站仍使用驗證碼註冊、密碼登入。
+- Google 登入需另外設定 APP_URL 為私密站來源（不加尾斜線），GOOGLE_CLIENT_ID 和 GOOGLE_CLIENT_SECRET。先在 Google 登記 APP_URL 加上 /api/auth/google/callback 的完整網址。不可共用正式站資料或將金鑰放進前端。
+- 外部服務的真實寄送、授權、回呼仍需在設定後驗收。預覽沒有金流、邀請獎勵或預約服務。

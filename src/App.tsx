@@ -2257,6 +2257,7 @@ function Site() {
                     setTimeout(() => setVaultSavedToast(false), 2600);
                   }
                 }
+                if (member.providers.preview && !pendingCompatAfterAuth) navigateTab('me');
                 if (pendingCompatAfterAuth) {
                   setPendingCompatAfterAuth(false);
                   setCompatInviteModalOpen(true);

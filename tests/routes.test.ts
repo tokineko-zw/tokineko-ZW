@@ -104,6 +104,7 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     async function attempt(code: string, wrongState = false) {
       const start = await post('google/start?return=/zh-TW/', { result: compat });
       const { url } = await start.json();
+      assert.equal(new URL(url).searchParams.get('redirect_uri'), origin + '/api/auth/google/callback');
       assert.ok(!url.includes(inputA.date));
       const state = new URL(url).searchParams.get('state');
       assert.ok(state);

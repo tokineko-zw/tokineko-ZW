@@ -95,6 +95,8 @@ export interface MemberProfile {
 export type ChartResultDraft = Omit<SavedChartItem, 'id' | 'createdAt' | 'expiresAt'> & { vault?: boolean };
 
 export interface AuthProviders {
+  preview?: boolean;
+  testMailbox?: boolean;
   emailRegistration?: boolean;
   email: boolean;
   google: boolean;
@@ -261,7 +263,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function requestRegistrationCode(email: string, lang: Lang) {
-  return api('/api/auth/register/code', { method: 'POST', body: JSON.stringify({ email, lang }) });
+  return api<{testCode?: string}>('/api/auth/register/code', { method: 'POST', body: JSON.stringify({ email, lang }) });
 }
 
 export async function startMemberOAuth(provider: 'google' | 'line', result?: ChartResultDraft, link = false) {

@@ -1,3 +1,4 @@
+import { googleAuthConfig } from './googleAuth';
 import { registrationCodes } from './registrationCodes';
 /**
  * TOKINEKO member accounts + palm referral (裂變) + compatibility invites
@@ -643,7 +644,8 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   });
 
   // ---------- Providers ----------
-  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const google = googleAuthConfig(process.env);
+  const googleEnabled = Boolean(google);
   const lineEnabled = Boolean(process.env.LINE_CHANNEL_ID && process.env.LINE_CHANNEL_SECRET);
 
   app.get('/api/auth/providers', (_req, res) => {
@@ -1075,11 +1077,11 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       exp: Date.now() + 10 * 60_000,
     };
     setCookie(req, res, OAUTH_COOKIE, sign(payload), 10 * 60_000);
-    const redirectUri = `${deps.getBaseUrl(req)}/api/auth/${provider}/callback`;
+    const redirectUri = provider === 'google' ? google!.redirectUri : `${deps.getBaseUrl(req)}/api/auth/line/callback`;
     const url =
       provider === 'google'
         ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-            client_id: process.env.GOOGLE_CLIENT_ID || '',
+            client_id: google!.clientId,
             redirect_uri: redirectUri,
             response_type: 'code',
             scope: 'openid email profile',
@@ -1127,7 +1129,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       fail('denied');
       return;
     }
-    const redirectUri = `${deps.getBaseUrl(req)}/api/auth/${provider}/callback`;
+    const redirectUri = provider === 'google' ? google!.redirectUri : `${deps.getBaseUrl(req)}/api/auth/line/callback`;
     try {
       let externalId = '';
       let email: string | null = null;
@@ -1136,12 +1138,13 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
 
       if (provider === 'google') {
         const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          signal: AbortSignal.timeout(8000),
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({
             code,
-            client_id: process.env.GOOGLE_CLIENT_ID || '',
-            client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
+            client_id: google!.clientId,
+            client_secret: google!.clientSecret,
             redirect_uri: redirectUri,
             grant_type: 'authorization_code',
           }),
@@ -1149,6 +1152,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         const tok = (await tokenRes.json()) as { access_token?: string };
         if (!tokenRes.ok || !tok.access_token) throw new Error('google_token');
         const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+          signal: AbortSignal.timeout(8000),
           headers: { Authorization: `Bearer ${tok.access_token}` },
         });
         const info = (await infoRes.json()) as {
