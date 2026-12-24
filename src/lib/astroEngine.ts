@@ -1,3 +1,4 @@
+import { compatibilityIndex, pairInsights } from './compatInsights';
 import { annualReading, monthReading, palaceReading } from './chartReadings';
 import { astro } from 'iztro';
 import { Solar } from 'lunar-javascript';
@@ -237,6 +238,7 @@ export interface CompatibilityResult {
   elementComplement: Record<ElementKey, number>;
   highlights: string[];
   freeSummary: string;
+  freeInsights: ReturnType<typeof pairInsights>;
   fullChapters: { title: string; content: string }[];
 }
 
@@ -1053,9 +1055,12 @@ export function computeCompatibility(
   relationType: RelationType,
   lang: Lang
 ): CompatibilityResult | PartialCompatibility {
-  const chartA = computeDualChart(inputA, lang);
-  const chartB = computeDualChart(inputB, lang);
+  return compareCharts(computeDualChart(inputA, lang), computeDualChart(inputB, lang), relationType, lang);
+}
 
+export function compareCharts(chartA: FullChartResult, chartB: FullChartResult, relationType: RelationType, lang: Lang): CompatibilityResult | PartialCompatibility {
+  const inputA = chartA.input;
+  const inputB = chartB.input;
   // The scoring model uses hour branches and Ziwei palaces. Never score a noon placeholder.
   if (inputA.unknownTime || inputB.unknownTime || needsBirthReview(chartA) || needsBirthReview(chartB)) {
     return { chartA, chartB, relationType, score: null };
@@ -1201,7 +1206,7 @@ export function computeCompatibility(
       highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）`);
     } else if (isDaySanHe) {
       score += 9;
-      highlights.push(lang === 'ja-JP' ? `日支三合（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支三合（${dayZhiA}${dayZhiB}）` : `夫妻宮日支三合（${dayZhiA}${dayZhiB}）`);
+      highlights.push(lang === 'ja-JP' ? `日支の三合のうち二支（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `夫妻宫日支三合组内两支（${dayZhiA}${dayZhiB}）` : `夫妻宮日支三合組內兩支（${dayZhiA}${dayZhiB}）`);
     } else if (isDayChong) {
       score -= 12;
       highlights.push(lang === 'ja-JP' ? `日支相冲（${dayZhiA}×${dayZhiB}）` : lang === 'zh-CN' ? `日支${dayZhiA}${dayZhiB}相冲・情感张力强` : `日支${dayZhiA}${dayZhiB}相沖・情感張力強`);
@@ -1272,7 +1277,7 @@ export function computeCompatibility(
       highlights.push(lang === 'ja-JP' ? `日支六合（${dayZhiA}×${dayZhiB}）・家庭基盤が安定` : lang === 'zh-CN' ? `夫妻宫日支六合（${dayZhiA}${dayZhiB}）・久处安稳` : `夫妻宮日支六合（${dayZhiA}${dayZhiB}）・久處安穩`);
     } else if (isDaySanHe) {
       score += 10;
-      highlights.push(lang === 'ja-JP' ? `日支三合（${dayZhiA}×${dayZhiB}）・暮らしの呼吸が合う` : lang === 'zh-CN' ? `夫妻宫日支三合（${dayZhiA}${dayZhiB}）・居家同心` : `夫妻宮日支三合（${dayZhiA}${dayZhiB}）・居家同心`);
+      highlights.push(lang === 'ja-JP' ? `日支の三合のうち二支（${dayZhiA}×${dayZhiB}）・暮らしの呼吸が合う` : lang === 'zh-CN' ? `夫妻宫日支三合组内两支（${dayZhiA}${dayZhiB}）・居家同心` : `夫妻宮日支三合組內兩支（${dayZhiA}${dayZhiB}）・居家同心`);
     } else if (isDayChong) {
       score -= 14;
       highlights.push(lang === 'ja-JP' ? `日支相冲・生活ルールの擦り合わせ必須` : lang === 'zh-CN' ? `夫妻宫${dayZhiA}${dayZhiB}相冲・婚后重分工` : `夫妻宮${dayZhiA}${dayZhiB}相沖・婚後重分工`);
@@ -1400,7 +1405,7 @@ export function computeCompatibility(
       highlights.push(lang === 'ja-JP' ? `月支六合（${monthZhiA}×${monthZhiB}）・事業環境が同調` : lang === 'zh-CN' ? `月支六合（${monthZhiA}${monthZhiB}）・事业方向同频` : `月支六合（${monthZhiA}${monthZhiB}）・事業方向同頻`);
     } else if (isMonthSanHe) {
       score += 10;
-      highlights.push(lang === 'ja-JP' ? `月支三合（${monthZhiA}×${monthZhiB}）・推進力が噛み合う` : lang === 'zh-CN' ? `月支三合（${monthZhiA}${monthZhiB}）・项目推进合拍` : `月支三合（${monthZhiA}${monthZhiB}）・項目推進合拍`);
+      highlights.push(lang === 'ja-JP' ? `月支の三合のうち二支（${monthZhiA}×${monthZhiB}）・推進力が噛み合う` : lang === 'zh-CN' ? `月支三合组内两支（${monthZhiA}${monthZhiB}）・项目推进合拍` : `月支三合組內兩支（${monthZhiA}${monthZhiB}）・項目推進合拍`);
     } else if (isMonthChong) {
       score -= 12;
       highlights.push(lang === 'ja-JP' ? '月支相冲・役割分担の明文化が必須' : lang === 'zh-CN' ? '月支相冲・权责与分工须先写清' : '月支相沖・權責與分工須先寫清');
@@ -1430,7 +1435,7 @@ export function computeCompatibility(
     else if (isDayChong || isHourChong) score -= 7;
   }
 
-  score = Math.max(50, Math.min(100, Math.round(score)));
+  score = compatibilityIndex(score, relationType);
 
   const nameA = inputA.name || 'A';
   const nameB = inputB.name || 'B';
@@ -1470,16 +1475,17 @@ export function computeCompatibility(
   const cy2 = cy0 + 2;
   const cyRange = `${cy0}–${cy2}`;
 
-  let freeSummary = '';
+  const focusPillar = relationType === 'family' ? 0
+    : ['business','friendship','situationship'].includes(relationType) ? 1 : 2;
+  const focusPair = chartA.bazi.pillars[focusPillar].zhi + chartB.bazi.pillars[focusPillar].zhi;
+  const freeInsights = pairInsights(chartA, chartB, relationType, lang,
+    liuHe.includes(focusPair) || sanHe.includes(focusPair),
+    liuChong.includes(focusPair) || liuHai.includes(focusPair) || (focusPillar === 2 && isDayXing),
+    focusPair[0] === focusPair[1], focusPillar, score);
+  const freeSummary = freeInsights.map(section => section.body).join(' ');
   let fullChapters: { title: string; content: string }[] = [];
 
   if (relationType === 'romantic') {
-    freeSummary = isJP
-      ? `【恋人相性】${nameA}様（日干${dmA}・命宮${lifeA}）と${nameB}様（日干${dmB}・命宮${lifeB}）の恋愛相性は ${score}%。夫妻宮（${spouseA} × ${spouseB}）の響き合いから、一緒にいるほど安心感と会話の心地よさが増す組み合わせです。愛情表現のテンポ差だけ意識して言葉にすると、より穏やかに愛を育めます。`
-      : isCN
-        ? `【恋人伴侣视角】${nameA}（日主${dmA}・命宫${lifeA}）与${nameB}（日主${dmB}・命宫${lifeB}）恋爱契合度为 ${score}%。从夫妻宫「${spouseA}」与「${spouseB}」的呼应来看，两人自带天然的情感吸引力与日常默契；唯独面对压力时表达情绪的速度不同，读懂彼此的「安抚方式」便能越处越甜。`
-        : `【戀人伴侶視角】${nameA}（日主${dmA}・命宮${lifeA}）與${nameB}（日主${dmB}・命宮${lifeB}）戀愛契合度為 ${score}%。從夫妻宮「${spouseA}」與「${spouseB}」的呼應來看，兩人自帶天然的情感吸引力與日常默契；唯獨面對壓力時表達情緒的速度不同，讀懂彼此的「安撫方式」便能越處越甜。`;
-
     fullChapters = isJP
       ? [
           { title: '一、恋愛の引力と夫妻宮の共鳴', content: `${nameA}様の夫妻宮「${spouseA}」と${nameB}様の夫妻宮「${spouseB}」は、日常のさりげない気遣いから信頼が深まる配置です。` },
@@ -1498,12 +1504,6 @@ export function computeCompatibility(
             { title: `三、${cyRange} 感情升溫節點`, content: `${cy0} 年秋後適合增加共同生活體驗；${cy1} 年在磨合中建立更深的信任邊界；${cy2} 年流年氣場和合，利於談及更長遠的未來。` },
           ];
   } else if (relationType === 'situationship') {
-    freeSummary = isJP
-      ? `【曖昧・進展視点】${nameA}様（${dmA}・${lifeA}）と${nameB}様（${dmB}・${lifeB}）の進展ポテンシャルは ${score}%。月支（${monthZhiA} × ${monthZhiB}）の空気感から、お互いに気になりつつも「相手の本音待ち」になりやすい配置です。駆け引きより、軽い誘いを一つ具体化すると一気に距離が縮まります。`
-      : isCN
-        ? `【暧昧推进视角】${nameA}（日主${dmA}・命宫${lifeA}）与${nameB}（日主${dmB}・命宫${lifeB}）的破冰升温指数为 ${score}%。结合月柱「${monthZhiA} × ${monthZhiB}」的交际磁场来看，两人之间并不缺好感，真正卡住关系的往往是双方都在悄悄观察、怕先表态会失衡；用轻松具体的邀约替代反复试探，最容易自然推进。`
-        : `【曖昧推進視角】${nameA}（日主${dmA}・命宮${lifeA}）與${nameB}（日主${dmB}・命宮${lifeB}）的破冰升溫指數為 ${score}%。結合月柱「${monthZhiA} × ${monthZhiB}」的交際磁場來看，兩人之間並不缺好感，真正卡住關係的往往是雙方都在悄悄觀察、怕先表態會失衡；用輕鬆具體的邀約替代反覆試探，最容易自然推進。`;
-
     fullChapters = isJP
       ? [
           { title: '一、相手の心の開き方と好意サイン', content: `${nameB}様の命宮「${lifeB}」は、急な距離詰めよりも「安心して話せるリズム」に心を開きやすい星です。返信速度だけで脈を測りすぎないことが鍵です。` },
@@ -1522,12 +1522,6 @@ export function computeCompatibility(
             { title: '三、推進視窗與及時止損邊界', content: `接下來 1–2 個季度是關鍵確認期：若對方在細節與時間投入上越來越主動，可順勢明確關係；若始終忽冷忽熱，也記得把精力收回到自己身上。` },
           ];
   } else if (relationType === 'marriage') {
-    freeSummary = isJP
-      ? `【結婚・長期視点】${nameA}様と${nameB}様の長期安定度は ${score}%。日支（${dayZhiA} × ${dayZhiB}）と時支（${hourZhiA} × ${hourZhiB}）の噛み合わせ、さらに五行の補完構造から見ると、派手さよりも「日常を共に整える力」が光る組み合わせです。家計・休養・家事のルールを早めに共有するほど揺るがない土台が築けます。`
-      : isCN
-        ? `【婚姻长久视角】${nameA}与${nameB}的长期居家稳固度为 ${score}%。合参日支夫妻宫（${dayZhiA} × ${dayZhiB}）与时支生活步调（${hourZhiA} × ${hourZhiB}），两人的底色重在「过日子的互相托底」而非一时浪漫；把财务观念、休假节奏与双方原生家庭边界先聊透，越往中后段越显安稳。`
-        : `【婚姻長久視角】${nameA}與${nameB}的長期居家穩固度為 ${score}%。合參日支夫妻宮（${dayZhiA} × ${dayZhiB}）與時支生活步調（${hourZhiA} × ${hourZhiB}），兩人的底色重在「過日子的互相托底」而非一時浪漫；把財務觀念、休假節奏與雙方原生家庭邊界先聊透，越往中後段越顯安穩。`;
-
     fullChapters = isJP
       ? [
           { title: '一、家庭生活の相性（日支 × 時支）', content: `日支「${dayZhiA}×${dayZhiB}」と時支「${hourZhiA}×${hourZhiB}」は、暮らしの役割分担が整うほど安心感が増す構造。お互いの「ひとりの時間」を尊重することが長続きの秘訣です。` },
@@ -1546,12 +1540,6 @@ export function computeCompatibility(
             { title: `三、${cyRange} 婚姻與家庭建設節奏`, content: `${cy0} 年適合重新校準家庭分工與生活儀式感；${cy1} 年利於居住環境升級或中長期理財規劃；${cy2} 年整體家運趨穩，默契度再上一階。` },
           ];
   } else if (relationType === 'friendship') {
-    freeSummary = isJP
-      ? `【友情・親友相性】${nameA}様（日干${dmA}・交友宮${friendsA}）と${nameB}様（日干${dmB}・交友宮${friendsB}）の友情シナジーは ${score}%。福徳宮（${fudeA} × ${fudeB}）の精神的な波長が近く、無理に気を使わなくても自然体で笑い合える知己の配置です。連絡頻度に縛られず、必要な時にすぐ駆けつけ合える心地よい絆が長く続きます。`
-      : isCN
-        ? `【友情挚友视角】${nameA}（日主${dmA}・交友宫${friendsA}）与${nameB}（日主${dmB}・交友宫${friendsB}）的友情契合度为 ${score}%。合参双方福德宫「${fudeA} × ${fudeB}」的精神趣味，你们是少有的「不必时刻寒暄、一见面就能瞬间接上话」的同频知己；既有聊废话的松弛感，也在低谷时能给彼此不评判的情绪托底。`
-        : `【友情摯友視角】${nameA}（日主${dmA}・交友宮${friendsA}）與${nameB}（日主${dmB}・交友宮${friendsB}）的友情契合度為 ${score}%。合參雙方福德宮「${fudeA} × ${fudeB}」的精神趣味，你們是少有的「不必時刻寒暄、一見面就能瞬間接上話」的同頻知己；既有聊日常的鬆弛感，也在低谷時能給彼此不評判的情緒托底。`;
-
     fullChapters = isJP
       ? [
           { title: '一、気が合う理由（交友宮 × 福徳宮の共鳴）', content: `${nameA}様の交友宮「${friendsA}」と${nameB}様の交友宮「${friendsB}」、さらに福徳宮「${fudeA}×${fudeB}」が呼応し、笑いのツボや美意識、誠実さの基準が自然と重なりやすい組み合わせです。` },
@@ -1570,12 +1558,6 @@ export function computeCompatibility(
             { title: `三、${cyRange} 結伴同行與互旺契機`, content: `${cy0}–${cy1} 年非常適合結伴旅行、看演出或一起嘗試新副業靈感；${cy2} 年雙方貴人運互帶，往往能在換跑道或人生重要選擇時給彼此最清醒的提醒。` },
           ];
   } else if (relationType === 'family') {
-    freeSummary = isJP
-      ? `【家族・親子親族視点】${nameA}様（日干${dmA}・田宅宮${homeA}）と${nameB}様（日干${dmB}・父母宮${parentsB}）の家族調和度は ${score}%。五行の生扶関係から、根底にある愛情と守り合う気持ちはとても深い二人です。心配ゆえの言葉を「信頼と応援」に言い換えるだけで、家庭の空気がぐっと温かく軽やかになります。`
-      : isCN
-        ? `【父母亲属・家人视角】${nameA}（日主${dmA}・田宅宫${homeA}）与${nameB}（日主${dmB}・父母宫${parentsB}）的亲缘和谐度为 ${score}%。从八字五行生扶与紫微家庭宫位来看，两人骨子里非常在乎彼此，只是表达爱的方式一个偏「叮嘱操心」、一个偏「报喜不报忧」；少三分控制与说教、多三分尊重边界，亲情最是滋养。`
-        : `【父母親屬・家人視角】${nameA}（日主${dmA}・田宅宮${homeA}）與${nameB}（日主${dmB}・父母宮${parentsB}）的親緣和諧度為 ${score}%。從八字五行生扶與紫微家庭宮位來看，兩人骨子裡非常在乎彼此，只是表達愛的方式一個偏「叮囑操心」、一個偏「報喜不報憂」；少三分控制與說教、多三分尊重邊界，親情最是滋養。`;
-
     fullChapters = isJP
       ? [
           { title: '一、親縁の絆と家庭宮（父母宮 × 田宅宮）の支え合い', content: `${nameA}様の父母宮「${parentsA}」・田宅宮「${homeA}」と、${nameB}様の父母宮「${parentsB}」・田宅宮「${homeB}」は、いざという時に無条件で味方になれる強い家族縁を示しています。` },
@@ -1594,12 +1576,6 @@ export function computeCompatibility(
             { title: `三、${cyRange} 家運溫養與相處建議`, content: `${cy0} 年宜多藉節日聚餐或輕鬆閒聊增進理解，不翻舊帳；${cy1}–${cy2} 年家宅氣場漸趨平和，多關注彼此作息健康、保持「親密有間」的距離最旺家運。` },
           ];
   } else {
-    freeSummary = isJP
-      ? `【ビジネス共創視点】${nameA}様（官禄宮${careerA}）と${nameB}様（官禄宮${careerB}）のパートナー適性は ${score}%。月支（${monthZhiA} × ${monthZhiB}）と五行の補完から、発想・推進と実務・守りの役割が綺麗に分かれやすい配置です。意思決定の最終責任と利益配分を最初に文書化しておくと、高い成果を長く維持できます。`
-      : isCN
-        ? `【事业合伙视角】${nameA}（官禄宫${careerA}）与${nameB}（官禄宫${careerB}）的合作契合度为 ${score}%。结合月柱「${monthZhiA} × ${monthZhiB}」与五行互补结构，两人在「对外开拓／创意策划」与「对内风控／落地执行」上容易形成互补；只要先明确决策拍板权与分润机制，合作效率远胜单打独斗。`
-        : `【事業合夥視角】${nameA}（官祿宮${careerA}）與${nameB}（官祿宮${careerB}）的合作契合度為 ${score}%。結合月柱「${monthZhiA} × ${monthZhiB}」與五行互補結構，兩人在「對外開拓／創意策劃」與「對內風控／落地執行」上容易形成互補；只要先明確決策拍板權與分潤機制，合作效率遠勝單打獨鬥。`;
-
     fullChapters = isJP
       ? [
           { title: '一、役割分担と官禄宮シナジー', content: `${nameA}様の官禄宮「${careerA}」と${nameB}様の官禄宮「${careerB}」は、企画・対外発信と運用・品質管理を分担することで強みが倍増する組み合わせです。` },
@@ -1627,6 +1603,7 @@ export function computeCompatibility(
     elementComplement,
     highlights,
     freeSummary,
+    freeInsights,
     fullChapters,
   };
 }

@@ -15,17 +15,18 @@ export function chartSession(lang: Lang) {
   const singles = new WeakMap<BirthInput, ReturnType<Engine['computeDualChart']>>();
   let pair: { a: BirthInput; b: BirthInput; relation: RelationType;
     result: ReturnType<Engine['computeCompatibility']> } | undefined;
+  function single(engine: Engine, input: BirthInput) {
+    const cached = singles.get(input);
+    if (cached) return cached;
+    const chart = engine.computeDualChart(input, lang);
+    singles.set(input, chart);
+    return chart;
+  }
   return {
-    single(engine: Engine, input: BirthInput) {
-      const cached = singles.get(input);
-      if (cached) return cached;
-      const chart = engine.computeDualChart(input, lang);
-      singles.set(input, chart);
-      return chart;
-    },
+    single,
     compatibility(engine: Engine, a: BirthInput, b: BirthInput, relation: RelationType) {
       if (pair && pair.a === a && pair.b === b && pair.relation === relation) return pair.result;
-      const result = engine.computeCompatibility(a, b, relation, lang);
+      const result = engine.compareCharts(single(engine, a), single(engine, b), relation, lang);
       pair = { a, b, relation, result };
       return result;
     },

@@ -790,8 +790,8 @@ export function CompatibilityView({
     lang === 'ja-JP'
       ? 'ブラウザで計算し、ログイン中は履歴を7日間保存します · 伝統文化参考'
       : lang === 'zh-CN'
-        ? '浏览器内计算，登录后保留 7 天记录 · 传统文化参考'
-        : '瀏覽器內計算，登入後保留 7 天紀錄 · 傳統文化參考';
+        ? '浏览器内计算，登录后记录最多保留 7 天 · 传统文化参考'
+        : '瀏覽器內計算，登入後紀錄最多保留 7 天 · 傳統文化參考';
 
   // Stage 1: Dedicated Dual-Birth Intake Form (actual排盤程序 before showing results)
   if (!hasGenerated || !result) {
@@ -805,6 +805,16 @@ export function CompatibilityView({
             {t.compatHero.title}
           </h1>
           <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">{copy.stepDesc}</p>
+          {!draftA.date && !draftB.date && !draftA.name && !draftB.name && (
+            <button type="button" className="px-3 py-2 text-sm text-[#F4D9A2] underline underline-offset-4"
+              onClick={() => {
+                const sample: BirthInput = { calendar:'solar', name:'A', date:'1995-08-16', gender:'female', hour:14, minute:32, regionId:'tw', city:'台北市' };
+                setDraftA(sample);
+                setDraftB({...sample, name:'B', date:'1991-10-05', gender:'male', hour:9, minute:10});
+              }}>
+              {lang === 'ja-JP' ? 'サンプルの出生情報を入力' : lang === 'zh-TW' ? '填入一組範例生辰' : '填入一组示例生辰'}
+            </button>
+          )}
         </div>
 
         <form
@@ -1138,8 +1148,8 @@ export function CompatibilityView({
                 lang === 'ja-JP'
                   ? `「時猫観象」で【${relText}】の四柱推命×紫微斗数相性合盤を診断したら ${result.score}% でした！（${spiritACopy.name} × ${spiritBCopy.name}）\nあなたも大切な人との相性を測ってみませんか：\n${shareUrl}`
                   : lang === 'zh-TW'
-                    ? `剛在「時猫觀象」測了【${relText}】八字 × 紫微雙人合盤，契合度高達 ${result.score}%！（${spiritACopy.name} × ${spiritBCopy.name}）\n快來測測你和朋友、家人或伴侶的命理默契：\n${shareUrl}`
-                    : `刚在「时猫观象」测了【${relText}】八字 × 紫微双人合盘，契合度高达 ${result.score}%！（${spiritACopy.name} × ${spiritBCopy.name}）\n快来测测你和朋友、家人或伴侣的命理默契：\n${shareUrl}`;
+                    ? `剛在「時猫觀象」測了【${relText}】八字 × 紫微雙人合盤，契合度為 ${result.score}%！（${spiritACopy.name} × ${spiritBCopy.name}）\n快來測測你和朋友、家人或伴侶的命理默契：\n${shareUrl}`
+                    : `刚在「时猫观象」测了【${relText}】八字 × 紫微双人合盘，契合度为 ${result.score}%！（${spiritACopy.name} × ${spiritBCopy.name}）\n快来测测你和朋友、家人或伴侣的命理默契：\n${shareUrl}`;
               try {
                 if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
                   await navigator.share({ title: `${nameA} × ${nameB} · ${relText}`, text, url: shareUrl });
@@ -1322,6 +1332,11 @@ export function CompatibilityView({
             </div>
           </div>
 
+          <div className="text-xs text-[#625875] leading-relaxed text-center max-w-md">
+            {lang === 'ja-JP' ? '50〜100% の相性指数です。関係ごとに重みが異なり、成功確率を示すものではありません。'
+              : lang === 'zh-TW' ? '契合指數範圍 50%–100%。不同關係採用不同權重，分數不代表成功機率。'
+              : '契合指数范围 50%–100%。不同关系采用不同权重，分数不代表成功概率。'}
+          </div>
           {result.highlights.length > 0 && (
             <div className="text-xs text-[#6A655D] text-center">{result.highlights.join(' · ')}</div>
           )}
@@ -1715,7 +1730,17 @@ export function CompatibilityView({
                 {t.compat.freeEn}
               </div>
             </div>
-            <p className="text-sm text-[#3F3C36] leading-relaxed">{result.freeSummary}</p>
+            <div className="divide-y divide-[#DCD6E6]">
+              {result.freeInsights.map(({title, body}, i) => (
+                <section key={i} className="py-4 first:pt-1 space-y-2">
+                  <h3 className="flex items-baseline gap-2 font-semibold text-[#413458]">
+                    <span aria-hidden="true" className="font-serif text-sm text-[#976539]">0{i+1}</span>
+                    {title}
+                  </h3>
+                  <p className="text-[15px] leading-[1.85] text-[#494257] break-words">{body}</p>
+                </section>
+              ))}
+            </div>
           </div>
 
           <div className="pt-3 border-t border-[#EDE8DF] flex items-center justify-between text-xs text-[#6A655D]">
