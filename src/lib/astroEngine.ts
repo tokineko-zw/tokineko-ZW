@@ -1435,7 +1435,40 @@ export function compareCharts(chartA: FullChartResult, chartB: FullChartResult, 
     else if (isDayChong || isHourChong) score -= 7;
   }
 
-  score = compatibilityIndex(score, relationType);
+  // Keep existing whole-chart signals as context. Give each relationship
+  // its own pillar comparisons before rounding. Cross-pillar links must
+  // include both directions, regardless of who entered their data first.
+  const a = chartA.bazi.pillars;
+  const b = chartB.bazi.pillars;
+  function affinity(x: PillarItem, y: PillarItem, stem: boolean) {
+    const pair = stem ? x.gan + y.gan : x.zhi + y.zhi;
+    if (stem) {
+      if (ganHePairs.includes(pair)) return 1;
+      if (ganChongPairs.includes(pair)) return -1;
+    } else {
+      if (liuHe.includes(pair)) return 1;
+      if (liuChong.includes(pair)) return -1;
+      if (liuHai.includes(pair)) return -.65;
+      if (sanHe.includes(pair)) return .65;
+      if (xingPairs.includes(pair)) return -.4;
+    }
+    const u = stem ? x.ganElement : x.zhiElement;
+    const v = stem ? y.ganElement : y.zhiElement;
+    if (u === v) return .3;
+    return GENERATES[u] === v || GENERATES[v] === u ? .45 : -.55;
+  }
+  const stem = (i: number) => affinity(a[i], b[i], true);
+  const branch = (i: number) => affinity(a[i], b[i], false);
+  const socialSpark = (affinity(a[2], b[1], true) + affinity(b[2], a[1], true)) / 2;
+  const focus: Record<RelationType, number> = {
+    romantic: 11 * stem(2) + 10 * branch(2),
+    marriage: 12 * branch(3) + 6 * branch(2) + 4 * stem(3),
+    business: 12 * stem(1) + 9 * branch(1),
+    friendship: 12 * stem(0) + 7 * branch(1) + 3 * branch(0),
+    family: 13 * branch(0) + 8 * stem(3),
+    situationship: 17 * socialSpark + 6 * branch(1),
+  };
+  score = compatibilityIndex(score, relationType, focus[relationType]);
 
   const nameA = inputA.name || 'A';
   const nameB = inputB.name || 'B';

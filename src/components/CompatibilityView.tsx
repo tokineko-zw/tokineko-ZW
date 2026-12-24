@@ -1059,6 +1059,14 @@ export function CompatibilityView({
       </section>
     );
   }
+  const focusLabels: Record<RelationType, string[]> = {
+    romantic: ['親密互動 · 日干與日支', '亲密互动 · 日干与日支', '親密さ · 日干と日支'],
+    marriage: ['共同生活 · 時柱與日支', '共同生活 · 时柱与日支', '共同生活 · 時柱と日支'],
+    business: ['合作節奏 · 月干與月支', '合作节奏 · 月干与月支', '協働のリズム · 月干と月支'],
+    friendship: ['交友默契 · 年柱與月支', '交友默契 · 年柱与月支', '友情 · 年柱と月支'],
+    family: ['家庭互動 · 年支與時干', '家庭互动 · 年支与时干', '家族関係 · 年支と時干'],
+    situationship: ['初識吸引 · 雙方日干與對方月干、月支', '初识吸引 · 双方日干与对方月干、月支', '第一印象 · 日干と相手の月干、双方の月支'],
+  };
   const dashOffset = circumference * (1 - result.score / 100);
 
   // Stage 2: Full Generated Dual-Chart Compatibility Result + Real Side-by-Side Charts
@@ -1333,6 +1341,7 @@ export function CompatibilityView({
           </div>
 
           <div className="text-xs text-[#625875] leading-relaxed text-center max-w-md">
+            <div className="text-sm font-medium mb-1">{focusLabels[result.relationType][lang === 'zh-TW' ? 0 : lang === 'zh-CN' ? 1 : 2]}</div>
             {lang === 'ja-JP' ? '50〜100% の相性指数です。関係ごとに重みが異なり、成功確率を示すものではありません。'
               : lang === 'zh-TW' ? '契合指數範圍 50%–100%。不同關係採用不同權重，分數不代表成功機率。'
               : '契合指数范围 50%–100%。不同关系采用不同权重，分数不代表成功概率。'}

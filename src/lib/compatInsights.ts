@@ -67,9 +67,9 @@ const glyphs = '木火土金水';
 const center: Record<RelationType, number> = {
   business:86, romantic:85, friendship:89, situationship:84, marriage:82, family:88,
 };
-export function compatibilityIndex(points: number, relation: RelationType) {
-  const delta = points - center[relation];
-  return Math.max(50, Math.min(100, Math.round(75 + 1.12 * delta / (1 + .012 * Math.abs(delta)))));
+export function compatibilityIndex(points: number, relation: RelationType, focus: number) {
+  const delta = .38 * (points - center[relation]) + focus;
+  return Math.max(50, Math.min(100, Math.round(75 + 1.16 * delta / (1 + (delta < 0 ? .018 : .010) * Math.abs(delta)))));
 }
 
 export function pairInsights(a: FullChartResult, b: FullChartResult, rel: RelationType, lang: Lang,
