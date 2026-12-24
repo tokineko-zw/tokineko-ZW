@@ -69,7 +69,10 @@ const center: Record<RelationType, number> = {
 };
 export function compatibilityIndex(points: number, relation: RelationType, focus: number) {
   const delta = .38 * (points - center[relation]) + focus;
-  return Math.max(50, Math.min(100, Math.round(75 + 1.16 * delta / (1 + (delta < 0 ? .018 : .010) * Math.abs(delta)))));
+  const offset = 1.16 * delta / (1 + (delta < 0 ? .018 : .010) * Math.abs(delta));
+  // Ease the two-point midpoint lift back to zero at both endpoints.
+  const lift = 2 * Math.max(0, 1 - (offset / 25) ** 4);
+  return Math.max(50, Math.min(100, Math.round(75 + offset + lift)));
 }
 
 export function pairInsights(a: FullChartResult, b: FullChartResult, rel: RelationType, lang: Lang,
