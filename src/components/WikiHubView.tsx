@@ -9,11 +9,12 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { computeDualChart, type BirthInput } from '../lib/astroEngine';
+import { computeDualChart, needsBirthReview, type BirthInput } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import type { SavedProfileItem } from '../lib/memberClient';
 import {
   WIKI_TOPICS,
+  searchWikiTopics,
   checkTopicMatchInChart,
   getWikiTopicBySlug,
   type WikiCategory,
@@ -57,7 +58,7 @@ export function WikiHubView({
     } else {
       document.title =
         lang === 'ja-JP'
-          ? '命理百科図鑑 · 四柱推命神煞・紫微主星 24選｜時猫観象'
+          ? '命理百科図鑑 · 四柱推命神煞・紫微主星｜時猫観象'
           : lang === 'zh-CN'
             ? '命理百科图鉴 · 八字神煞、十神格局与紫微主星详解｜时猫观象'
             : '命理百科圖鑑 · 八字神煞、十神格局與紫微主星詳解｜時猫觀象';
@@ -81,9 +82,10 @@ export function WikiHubView({
   }, [checkerProfileId, savedProfiles, checkerTargetInput, lang]);
 
   const liveMatch = useMemo(() => {
-    if (!activeTopic || !checkerTargetInput) return null;
+    if (!activeTopic || activeTopic.matchType === 'always_guide' || !checkerTargetInput || checkerTargetInput.unknownTime) return null;
     try {
       const chart = computeDualChart(checkerTargetInput, lang);
+      if (needsBirthReview(chart)) return null;
       const match = checkTopicMatchInChart(activeTopic, chart, lang);
       return { chart, match };
     } catch {
@@ -97,10 +99,10 @@ export function WikiHubView({
           kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科図鑑',
           hubTitle: '四柱推命 × 紫微斗数 命理百科',
           hubLead:
-            '華蓋星・天乙貴人・魁罡・桃花・七殺・紫微十四主星・真太陽時まで、古籍の原典と現代的な活かし方を体系的にまとめました。',
+            '通変星や紫微斗数の十四主星を身近な例で解説。命盤のどの柱や宮にあるかも確認できます。',
           searchPlaceholder: '星名やキーワードで検索（例：華蓋、七殺、紫微、真太陽時）',
           categories: {
-            all: 'すべて (24)',
+            all: 'すべて',
             shensha: '八字神煞',
             tengod: '通変星・格局',
             ziwei: '紫微主星',
@@ -116,14 +118,14 @@ export function WikiHubView({
           wealthTitle: '財運・資産形成',
           faqTitle: 'よくある質問',
           relatedTitle: '関連トピック',
-          checkerTitle: (name: string) => `あなたの命盤に「${name}」はある？`,
+          checkerTitle: (name: string) => `命盤と照合 · ${name}`,
           checkerGuideTitle: 'このテーマをご自身の命盤で今すぐ検証',
           checkerMatched: (who: string, locs: string[]) =>
-            `命中しました！${who}の原局にこの星が宿っています（位置：${locs.join('・')}）`,
+            `${who}の命盤での位置 · ${locs.join("・")}`,
           checkerNotMatched: (who: string) =>
-            `${who}の原局にはこの星はありませんでしたが、他の覚醒神煞や主星を詳しく確認できます。`,
+            `${who}の命盤に該当する位置はありません。`,
           checkerEmpty:
-            'まだ命盤を作成していません。生年月日を入力すると、この星や120神煞・紫微十二宮を無料で即時判定できます。',
+            '出生情報を入力して命盤を開きましょう。',
           openChartBtn: '自分の完全な命盤を開く',
           startFreeBtn: '無料で生辰を入力して判定する',
           switchProfileLabel: '保存済み命盤で切替判定:',
@@ -135,10 +137,10 @@ export function WikiHubView({
             kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科图鉴',
             hubTitle: '八字神煞 × 紫微主星 命理百科',
             hubLead:
-              '收录华盖、天乙贵人、魁罡、桃花、七杀、伤官配印、紫微主星与真太阳时等 24 篇核心专题，结合古籍出处与现代白话，并支持一键检测自己原局是否命中。',
+              '从日常例子读懂十神、神煞和紫微十四主星。点开词条，还能对照自己的命盘查看所在柱位或宫位。',
             searchPlaceholder: '搜索星曜、格局或关键词（如：华盖、七杀、紫微、真太阳时）',
             categories: {
-              all: '全部专题 (24)',
+              all: '全部专题',
               shensha: '八字神煞',
               tengod: '十神格局',
               ziwei: '紫微主星',
@@ -154,14 +156,14 @@ export function WikiHubView({
             wealthTitle: '财富脉络与变现',
             faqTitle: '常见问答 FAQ',
             relatedTitle: '延伸阅读条目',
-            checkerTitle: (name: string) => `测测我的命盘里有没有「${name}」？`,
+            checkerTitle: (name: string) => `对照命盘 · ${name}`,
             checkerGuideTitle: '立刻结合自己的生辰实测验证',
             checkerMatched: (who: string, locs: string[]) =>
-              `命中此星！${who}的原局确实带有此配置（坐落位置：${locs.join(' · ')}）`,
+              `${who}的命盘 · ${locs.join("、")}`,
             checkerNotMatched: (who: string) =>
-              `${who}的原局暂未出现此星，点击即可展开查看您原局真正觉醒的其他神煞与主星格局。`,
+              `${who}的命盘中未找到对应位置。`,
             checkerEmpty:
-              '只需输入出生年月日与城市，纯本地实时演算即可立刻知道自己原局有没有这颗星，并解锁 120 神煞与紫微十二宫。',
+              '输入出生资料，查看自己的命盘。',
             openChartBtn: '展开我的完整命盘',
             startFreeBtn: '免费排盘检测我的命盘',
             switchProfileLabel: '切换档案库命盘秒测：',
@@ -172,10 +174,10 @@ export function WikiHubView({
             kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科圖鑑',
             hubTitle: '八字神煞 × 紫微主星 命理百科',
             hubLead:
-              '收錄華蓋、天乙貴人、魁罡、桃花、七殺、傷官配印、紫微主星與真太陽時等 24 篇核心專題，結合古籍出處與現代白話，並支援一鍵檢測自己原局是否命中。',
+              '從日常例子讀懂十神、神煞和紫微十四主星。點開詞條，還能對照自己的命盤查看所在柱位或宮位。',
             searchPlaceholder: '搜尋星曜、格局或關鍵字（如：華蓋、七殺、紫微、真太陽時）',
             categories: {
-              all: '全部專題 (24)',
+              all: '全部專題',
               shensha: '八字神煞',
               tengod: '十神格局',
               ziwei: '紫微主星',
@@ -191,14 +193,14 @@ export function WikiHubView({
             wealthTitle: '財富脈絡與變現',
             faqTitle: '常見問答 FAQ',
             relatedTitle: '延伸閱讀條目',
-            checkerTitle: (name: string) => `測測我的命盤裡有沒有「${name}」？`,
+            checkerTitle: (name: string) => `對照命盤 · ${name}`,
             checkerGuideTitle: '立刻結合自己的生辰實測驗證',
             checkerMatched: (who: string, locs: string[]) =>
-              `命中此星！${who}的原局確實帶有此配置（坐落位置：${locs.join(' · ')}）`,
+              `${who}的命盤 · ${locs.join("、")}`,
             checkerNotMatched: (who: string) =>
-              `${who}的原局暫未出現此星，點擊即可展開查看您原局真正覺醒的其他神煞與主星格局。`,
+              `${who}的命盤中未找到對應位置。`,
             checkerEmpty:
-              '只需輸入出生年月日與城市，純本地即時演算即可立刻知道自己原局有沒有這顆星，並解鎖 120 神煞與紫微十二宮。',
+              '輸入出生資料，查看自己的命盤。',
             openChartBtn: '展開我的完整命盤',
             startFreeBtn: '免費排盤檢測我的命盤',
             switchProfileLabel: '切換檔案庫命盤秒測：',
@@ -206,20 +208,10 @@ export function WikiHubView({
             noResults: '沒有找到符合的百科條目，試試更換關鍵字或切換分類。',
           };
 
-  const filteredTopics = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return WIKI_TOPICS.filter((item) => {
-      if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
-      if (!q) return true;
-      const c = item.copy[lang];
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.subtitle.toLowerCase().includes(q) ||
-        c.plainSummary.toLowerCase().includes(q) ||
-        c.keywords.some((k) => k.toLowerCase().includes(q))
-      );
-    });
-  }, [selectedCategory, query, lang]);
+  const filteredTopics = useMemo(
+    () => searchWikiTopics(query, selectedCategory, lang),
+    [selectedCategory, query, lang]
+  );
 
   // ==================== DETAIL VIEW (/wiki/:slug) ====================
   if (activeTopic) {
@@ -302,11 +294,26 @@ export function WikiHubView({
                       {liveMatch.match.matched
                         ? ui.checkerMatched(checkerLabel, liveMatch.match.locations)
                         : ui.checkerNotMatched(checkerLabel)}
+                      {activeTopic.matchType === 'tengod' && (
+                        <span className="block mt-1 text-xs text-[#CFC5EC]">
+                          {lang === 'ja-JP' ? '天干と蔵干の通変星を照合します。格局の判定には他の条件も必要です。'
+                            : lang === 'zh-CN' ? '比对天干与藏干的十神。出现该十神，不代表格局成立。' : '比對天干與藏干的十神。出現該十神，不代表格局成立。'}
+                        </span>
+                      )}
+                      {activeTopic.matchType === 'ziwei_star' && (
+                        <span className="block mt-1 text-xs text-[#CFC5EC]">
+                          {lang === 'ja-JP' ? '十二宮すべてを調べます。命宮にある場合だけが命宮の主星です。'
+                            : lang === 'zh-CN' ? '这里查看全部十二宫。只有落在命宫，才称为坐命。' : '這裡查看全部十二宮。只有落在命宮，才稱為坐命。'}
+                        </span>
+                      )}
                     </span>
                   </p>
                 ) : (
                   <p className="text-xs sm:text-sm text-[#CFC5EC] leading-relaxed">
-                    {ui.checkerEmpty}
+                    {checkerTargetInput && activeTopic.matchType !== 'always_guide'
+                      ? lang === 'ja-JP' ? '照合できません。出生時刻と場所を確認してください。'
+                        : lang === 'zh-CN' ? '暂时无法比对，请确认出生时间和地点。' : '暫時無法比對，請確認出生時間和地點。'
+                      : ui.checkerEmpty}
                   </p>
                 )}
               </div>
@@ -491,6 +498,7 @@ export function WikiHubView({
             return (
               <button
                 key={cat}
+                aria-pressed={active}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
@@ -499,7 +507,7 @@ export function WikiHubView({
                     : 'text-[#CFC5EC] hover:text-[#FAF7F2]'
                 }`}
               >
-                {ui.categories[cat]}
+                {ui.categories[cat]} · {cat === 'all' ? WIKI_TOPICS.length : WIKI_TOPICS.filter(t => t.category === cat).length}
               </button>
             );
           })}
@@ -511,11 +519,22 @@ export function WikiHubView({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label={ui.searchPlaceholder}
             placeholder={ui.searchPlaceholder}
             className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-[#170A33]/85 border border-[#A78BFA]/30 text-xs text-[#FAF7F2] placeholder:text-[#9F92C2] focus:outline-none focus:border-[#F5C96B]"
           />
         </div>
       </div>
+
+      {(query.trim() || selectedCategory !== 'all') && (
+        <div className="flex items-center justify-between text-sm text-[#CFC5EC]">
+          <span role="status">{filteredTopics.length}{lang === 'ja-JP' ? ' 件' : ' 篇'}</span>
+          <button type="button" className="py-2 text-[#EAD4AC] hover:underline"
+            onClick={() => { setQuery(''); setSelectedCategory('all'); }}>
+            {lang === 'ja-JP' ? '条件をクリア' : lang === 'zh-CN' ? '清除筛选' : '清除篩選'}
+          </button>
+        </div>
+      )}
 
       {/* Encyclopedia Index Grid */}
       {filteredTopics.length === 0 ? (

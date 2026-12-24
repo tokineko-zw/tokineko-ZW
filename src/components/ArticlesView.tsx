@@ -730,10 +730,10 @@ export function ArticlesView({
               <BookOpen className="w-3.5 h-3.5" />
               <span>
                 {lang === 'ja-JP'
-                  ? '命理百科図鑑（24選）→'
+                  ? '命理百科図鑑→'
                   : lang === 'zh-TW'
-                    ? '命理百科圖鑑（24 篇）→'
-                    : '命理百科图鉴（24 篇）→'}
+                    ? '命理百科圖鑑→'
+                    : '命理百科图鉴→'}
               </span>
             </button>
           )}

@@ -1,3 +1,4 @@
+import { wikiReadings } from './wikiReadings';
 /**
  * Programmatic SEO Encyclopedia Topics (命理百科 / 專題圖鑑)
  * Pure TypeScript (zero asset imports) so both Express SSR (server.ts) and React client can share it.
@@ -872,7 +873,7 @@ const SEEDS: CompactTopicSeed[] = [
     matchType: 'tengod',
     matchTerms: ['七杀', '七殺', '偏官'],
     recommendedTool: 'single',
-    relatedSlugs: ['yangren', 'kuigang', 'shangguan'],
+    relatedSlugs: ['qisha-star', 'yangren', 'kuigang', 'shangguan'],
     tw: {
       name: '七殺格（偏官）',
       subtitle: '高壓淬鍊・敢於開創新局的決策者能量',
@@ -1237,7 +1238,7 @@ const SEEDS: CompactTopicSeed[] = [
     badgeText: '正印',
     rarity: ['底蘊貴人與內在安定之星', '底蕴贵人与内在安定之星', '知恵・守護・品格の星'],
     matchType: 'tengod',
-    matchTerms: ['正印'],
+    matchTerms: ['正印', '印綬', '印绶'],
     recommendedTool: 'single',
     relatedSlugs: ['wenchang-guiren', 'zhengguan', 'taiji-guiren'],
     tw: {
@@ -1898,7 +1899,29 @@ const SEEDS: CompactTopicSeed[] = [
   },
 ];
 
-export const WIKI_TOPICS: WikiTopicEntry[] = SEEDS.map(hydrateTopic);
+export const WIKI_TOPICS: WikiTopicEntry[] = [...SEEDS.map(hydrateTopic), ...wikiReadings];
+
+export function searchWikiTopics(query: string, category: WikiCategory | 'all', lang: Lang) {
+  const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const q = normalize(query);
+  const primary: WikiTopicEntry[] = [];
+  const secondary: WikiTopicEntry[] = [];
+  for (const topic of WIKI_TOPICS) {
+    if (category !== 'all' && category !== topic.category) continue;
+    const copies = Object.values(topic.copy);
+    const contains = (value: string) => normalize(value).includes(q);
+    if (!q || topic.matchTerms.some(contains) || copies.some(c => contains(c.name))) {
+      primary.push(topic);
+      continue;
+    }
+    const local = topic.copy[lang];
+    if (copies.some(c => c.keywords.some(contains)) ||
+        [local.subtitle, local.plainSummary, ...local.faqs.map(f => f.q)].some(contains)) {
+      secondary.push(topic);
+    }
+  }
+  return [...primary, ...secondary];
+}
 
 export function getWikiTopicBySlug(slug: string): WikiTopicEntry | undefined {
   const clean = slug.trim().toLowerCase();

@@ -1486,7 +1486,7 @@ function injectWikiHubSeoHtml(templateHtml: string, routeLang: Lang, baseUrl: st
       ? {
           title: '四柱推命・紫微斗数 命理百科図鑑（神煞・通変星・十四主星）｜時猫観象',
           description:
-            '華蓋星・天乙貴人・魁罡・桃花・七殺・紫微星・貪狼星・真太陽時など24の重要星と格局を古籍出典付きで徹底解説。生年月日から無料命盤で自分の原局に該当するか即判定できます。',
+            '華蓋星・天乙貴人・魁罡・桃花・七殺・紫微星・貪狼星・真太陽時などの重要星と格局を古籍出典付きで徹底解説。生年月日から無料命盤で自分の原局に該当するか即判定できます。',
           keywords: '四柱推命 百科,神煞 一覧,紫微斗数 主星,華蓋,天乙貴人,魁罡,真太陽時,時猫観象',
           h1: '四柱推命 × 紫微斗数 命理百科図鑑',
           lead: '古籍の原典と現代のキャリア・恋愛・財運の視点を結び、各星があなたの命盤に宿っているかを即時に確認できます。',
@@ -3253,7 +3253,7 @@ ${itemsXml}
       `${baseUrl}/zh-TW/wiki`,
       `${baseUrl}/ja/wiki`,
       `${baseUrl}/${bioSlug}`,
-      ...WIKI_TOPICS.slice(0, 24).map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
+      ...WIKI_TOPICS.map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
       ...store.articles
         .filter((a) => a.status === 'published')
         .slice(0, 60)
@@ -4794,7 +4794,7 @@ ${itemsXml}
     const homeHref = (p: string) => escapeHtml(`${baseUrl}${localizedPath(routeLang, p)}`);
     const wikiNavLabel =
       routeLang === 'ja-JP'
-        ? '命理百科図鑑 · 神煞・通変星・紫微主星 24選'
+        ? '命理百科図鑑 · 神煞・通変星・紫微主星'
         : routeLang === 'zh-TW'
           ? '命理百科圖鑑 · 八字神煞、十神格局與紫微主星詳解'
           : '命理百科图鉴 · 八字神煞、十神格局与紫微主星详解';

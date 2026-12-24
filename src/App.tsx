@@ -3,6 +3,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import {
   ArrowLeft,
   Bookmark,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -1164,6 +1165,12 @@ function Site() {
       mobileLabel: lang === 'ja-JP' ? 'コラム' : lang === 'zh-CN' ? '专栏' : '專欄',
       icon: FileText,
     },
+    {
+      id: 'wiki',
+      label: '命理百科',
+      mobileLabel: '百科',
+      icon: BookOpen,
+    },
   ];
 
   const brandLabel = siteSettings?.brandName && lang !== 'ja-JP' ? siteSettings.brandName : t.brandName;
@@ -1190,8 +1197,8 @@ function Site() {
             </span>
           </button>
 
-          {/* Zone 2: Clean Single-Line Text Nav Links (Desktop, 6 items) */}
-          <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-5 xl:gap-7 items-center text-sm">
+          {/* Zone 2: Clean Single-Line Text Nav Links (Desktop) */}
+          <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-3 xl:gap-5 items-center text-sm">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -2197,7 +2204,7 @@ function Site() {
       {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-6 no-print"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-7 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
