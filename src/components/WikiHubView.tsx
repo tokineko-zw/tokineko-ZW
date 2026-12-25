@@ -33,6 +33,13 @@ interface WikiHubViewProps {
 
 const CATEGORY_ORDER: ('all' | WikiCategory)[] = ['all', 'shensha', 'tengod', 'ziwei', 'timing'];
 
+function scrollToTop() {
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+}
+
 export function WikiHubView({
   lang,
   initialSlug,
@@ -228,9 +235,9 @@ export function WikiHubView({
             type="button"
             onClick={() => {
               onSlugChange(null);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              scrollToTop();
             }}
-            className="inline-flex items-center gap-1.5 text-xs text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
+            className="min-h-10 sm:min-h-9 inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{ui.backHub}</span>
@@ -259,16 +266,16 @@ export function WikiHubView({
           </header>
 
           {/* Plain-Language Overview */}
-          <p className="text-sm sm:text-[15px] text-[#281F3D] leading-[1.9] max-w-prose">
+          <p className="text-[15px] sm:text-base text-[#281F3D] leading-[1.9] max-w-prose">
             {copy.plainSummary}
           </p>
 
           {/* Classical Text Citation (Hairline top/bottom dividers — no thick left accent border) */}
           <blockquote className="py-4 border-y border-[#DFD4BE] space-y-1.5">
-            <div className="text-[11px] font-semibold tracking-[0.14em] text-[#8E6520]">
+            <div className="text-xs font-semibold tracking-[0.14em] text-[#8E6520]">
               {ui.classicLabel}
             </div>
-            <p className="font-serif text-sm sm:text-base text-[#362852] leading-[1.85]">
+            <p className="font-serif text-[15px] sm:text-base text-[#362852] leading-[1.85]">
               {copy.classicSource}
             </p>
           </blockquote>
@@ -277,7 +284,7 @@ export function WikiHubView({
           <section className="rounded-xl bg-[#1C0E3A] text-[#FAF7F2] p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#F5C96B]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5C96B]">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
                     {activeTopic.matchType === 'always_guide'
@@ -336,7 +343,7 @@ export function WikiHubView({
 
             {savedProfiles.length > 0 && activeTopic.matchType !== 'always_guide' && (
               <div className="pt-3 border-t border-[#A78BFA]/20 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#B8ACD8]">
+                <span className="inline-flex items-center gap-1 text-xs text-[#B8ACD8]">
                   <Users className="w-3.5 h-3.5 text-[#F5C96B]" />
                   {ui.switchProfileLabel}
                 </span>
@@ -347,7 +354,7 @@ export function WikiHubView({
                       key={p.id}
                       type="button"
                       onClick={() => setCheckerProfileId(p.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      className={`min-h-10 sm:min-h-9 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-[#F0B94B] text-[#140828] font-semibold'
                           : 'bg-[#2A1657] text-[#DDD4F6] hover:bg-[#381E73]'
@@ -367,10 +374,10 @@ export function WikiHubView({
               <h2 className="text-base font-serif font-semibold text-[#1B1230]">
                 {ui.strengthsTitle}
               </h2>
-              <ul className="space-y-2 text-xs sm:text-sm text-[#382E50] leading-relaxed">
+              <ul className="space-y-2.5 text-sm sm:text-[15px] text-[#382E50] leading-[1.75]">
                 {copy.strengths.map((line, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#2D7A58] font-semibold shrink-0">0{i + 1}.</span>
+                    <span className="text-[#2D7A58] font-semibold shrink-0 tabular-nums">0{i + 1}.</span>
                     <span>{line}</span>
                   </li>
                 ))}
@@ -381,10 +388,10 @@ export function WikiHubView({
               <h2 className="text-base font-serif font-semibold text-[#1B1230]">
                 {ui.cautionsTitle}
               </h2>
-              <ul className="space-y-2 text-xs sm:text-sm text-[#382E50] leading-relaxed">
+              <ul className="space-y-2.5 text-sm sm:text-[15px] text-[#382E50] leading-[1.75]">
                 {copy.cautions.map((line, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#B25749] font-semibold shrink-0">0{i + 1}.</span>
+                    <span className="text-[#B25749] font-semibold shrink-0 tabular-nums">0{i + 1}.</span>
                     <span>{line}</span>
                   </li>
                 ))}
@@ -395,16 +402,16 @@ export function WikiHubView({
           {/* 3-Domain Career / Love / Wealth Reading */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 border-t border-[#DFD4BE] pt-6">
             <div className="space-y-1.5">
-              <h3 className="text-sm font-serif font-semibold text-[#1B1230]">{ui.careerTitle}</h3>
-              <p className="text-xs sm:text-[13px] text-[#453B5E] leading-[1.8]">{copy.career}</p>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.careerTitle}</h3>
+              <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.career}</p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-sm font-serif font-semibold text-[#1B1230]">{ui.loveTitle}</h3>
-              <p className="text-xs sm:text-[13px] text-[#453B5E] leading-[1.8]">{copy.love}</p>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.loveTitle}</h3>
+              <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.love}</p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-sm font-serif font-semibold text-[#1B1230]">{ui.wealthTitle}</h3>
-              <p className="text-xs sm:text-[13px] text-[#453B5E] leading-[1.8]">{copy.wealth}</p>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.wealthTitle}</h3>
+              <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.wealth}</p>
             </div>
           </div>
 
@@ -417,8 +424,8 @@ export function WikiHubView({
               <div className="divide-y divide-[#E7DEC9]">
                 {copy.faqs.map((faq, idx) => (
                   <div key={idx} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
-                    <h3 className="text-sm font-serif font-semibold text-[#23183C]">{faq.q}</h3>
-                    <p className="text-xs sm:text-[13px] text-[#4A4063] leading-[1.8]">{faq.a}</p>
+                    <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#23183C]">{faq.q}</h3>
+                    <p className="text-sm text-[#4A4063] leading-[1.85]">{faq.a}</p>
                   </div>
                 ))}
               </div>
@@ -441,11 +448,11 @@ export function WikiHubView({
                     type="button"
                     onClick={() => {
                       onSlugChange(rel.slug);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      scrollToTop();
                     }}
                     className="velvet-card rounded-xl p-4 text-left space-y-1.5 hover:border-[#F5C96B]/60 transition-colors cursor-pointer"
                   >
-                    <div className="text-[11px] text-[#E5C17B]">
+                    <div className="text-xs text-[#E5C17B]">
                       {ui.categories[rel.category]} · {rel.rarityNote[lang]}
                     </div>
                     <div className="font-serif text-base font-semibold text-[#FAF7F2]">
@@ -492,7 +499,7 @@ export function WikiHubView({
 
       {/* Search + Interactive Segmented Category Filter */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#170A33]/85 border border-[#A78BFA]/25">
+        <div className="flex flex-nowrap overflow-x-auto md:flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#170A33]/85 border border-[#A78BFA]/25 ziwei-scroll-thin">
           {CATEGORY_ORDER.map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -501,7 +508,7 @@ export function WikiHubView({
                 aria-pressed={active}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`min-h-10 sm:min-h-9 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#F0B94B] text-[#140828] font-semibold'
                     : 'text-[#CFC5EC] hover:text-[#FAF7F2]'
@@ -521,7 +528,7 @@ export function WikiHubView({
             onChange={(e) => setQuery(e.target.value)}
             aria-label={ui.searchPlaceholder}
             placeholder={ui.searchPlaceholder}
-            className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-[#170A33]/85 border border-[#A78BFA]/30 text-xs text-[#FAF7F2] placeholder:text-[#9F92C2] focus:outline-none focus:border-[#F5C96B]"
+            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#170A33]/85 border border-[#A78BFA]/30 text-sm sm:text-xs text-[#FAF7F2] placeholder:text-[#9F92C2] focus:outline-none focus:border-[#F5C96B]"
           />
         </div>
       </div>
@@ -529,7 +536,7 @@ export function WikiHubView({
       {(query.trim() || selectedCategory !== 'all') && (
         <div className="flex items-center justify-between text-sm text-[#CFC5EC]">
           <span role="status">{filteredTopics.length}{lang === 'ja-JP' ? ' 件' : ' 篇'}</span>
-          <button type="button" className="py-2 text-[#EAD4AC] hover:underline"
+          <button type="button" className="min-h-10 px-2 inline-flex items-center text-[#EAD4AC] hover:underline cursor-pointer"
             onClick={() => { setQuery(''); setSelectedCategory('all'); }}>
             {lang === 'ja-JP' ? '条件をクリア' : lang === 'zh-CN' ? '清除筛选' : '清除篩選'}
           </button>
@@ -551,12 +558,12 @@ export function WikiHubView({
                 type="button"
                 onClick={() => {
                   onSlugChange(item.slug);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  scrollToTop();
                 }}
                 className="group velvet-card rounded-2xl p-5 text-left flex flex-col justify-between gap-4 hover:border-[#F5C96B]/60 transition-all cursor-pointer"
               >
                 <div className="space-y-2.5">
-                  <div className="text-[11px] text-[#E5C17B]">
+                  <div className="text-xs text-[#E5C17B]">
                     <span>{ui.categories[item.category]}</span>
                     <span aria-hidden="true" className="mx-1.5 text-[#A78BFA]/50">·</span>
                     <span className="text-[#C7BBE8]">{item.rarityNote[lang]}</span>

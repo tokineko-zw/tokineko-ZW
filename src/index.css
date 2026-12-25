@@ -25,6 +25,15 @@
   --color-ink-subtle: #5C566C;
   --color-hairline: #DED9E4;
 
+  /* M3 Semantic Surface Container Roles & Spring Motion Tokens */
+  --surface-container-low: rgba(24, 11, 54, 0.72);
+  --surface-container: rgba(33, 16, 70, 0.78);
+  --surface-container-high: #1E0F42;
+  --on-surface: #FAF7F2;
+  --on-surface-variant: #DDD4F6;
+  --motion-spring-spatial: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --motion-effect: cubic-bezier(0.2, 0, 0, 1);
+
   /* Starlight Typography on Deep Purple Cosmic Surfaces */
   --color-starlight: #FAF7F2;
   --color-starlight-muted: #DDD4F6;
@@ -109,7 +118,10 @@
   color: #140828;
   font-weight: 600;
   box-shadow: 0 10px 30px -6px rgba(217, 190, 141, 0.32);
-  transition: filter 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease, box-shadow 160ms ease;
+  transition: filter 160ms var(--motion-effect), transform 180ms var(--motion-spring-spatial), box-shadow 180ms var(--motion-effect);
+}
+.btn-imperial-gold:active {
+  transform: scale(0.98);
 }
 .btn-imperial-gold:hover {
   background-image: linear-gradient(180deg, #F4E3C4 0%, #D9BE8D 100%);
@@ -729,6 +741,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-imperial-gold:active {
+    transform: none;
+  }
   .animate-bamboo-shake,
   .celestial-spin-slow,
   .celestial-spin-reverse,
@@ -758,6 +776,28 @@
   }
   .cosmic-meteor {
     display: none;
+  }
+}
+
+/* Apple HIG Liquid Glass Accessibility: Reduce Transparency Degradation */
+@media (prefers-reduced-transparency: reduce) {
+  .velvet-card {
+    background-color: #180B36;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: rgba(196, 178, 250, 0.45);
+  }
+  .velvet-card-elevated {
+    background-color: #211046;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: rgba(196, 178, 250, 0.5);
+  }
+  .mobile-tab-bar {
+    background-color: #0E0522;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-top-color: rgba(196, 178, 250, 0.48);
   }
 }
 

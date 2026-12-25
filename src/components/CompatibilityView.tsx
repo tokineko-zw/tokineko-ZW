@@ -909,7 +909,7 @@ export function CompatibilityView({
                       key={`pickA-${pf.id}`}
                       type="button"
                       onClick={() => setDraftA({ ...pf.input, name: pf.input.name || pf.label })}
-                      className="h-6 px-2 rounded-md bg-white border border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973] text-[11px] text-[#4A3E66] transition-colors cursor-pointer"
+                      className="min-h-9 sm:min-h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973] text-xs text-[#4A3E66] transition-colors cursor-pointer"
                     >
                       {pf.label}
                     </button>
@@ -952,7 +952,7 @@ export function CompatibilityView({
                       key={`pickB-${pf.id}`}
                       type="button"
                       onClick={() => setDraftB({ ...pf.input, name: pf.input.name || pf.label })}
-                      className="h-6 px-2 rounded-md bg-white border border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973] text-[11px] text-[#4A3E66] transition-colors cursor-pointer"
+                      className="min-h-9 sm:min-h-8 px-3 rounded-lg bg-white border border-[#DFD4BE] hover:border-[#3B1973] hover:text-[#3B1973] text-xs text-[#4A3E66] transition-colors cursor-pointer"
                     >
                       {pf.label}
                     </button>
@@ -1098,7 +1098,7 @@ export function CompatibilityView({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="btn-imperial-gold h-8 px-3.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-imperial-gold min-h-10 sm:min-h-9 px-4 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             {lang === 'ja-JP' ? '無料登録して応援する →' : lang === 'zh-TW' ? '免費註冊助力好友 →' : '免费注册助力好友 →'}
           </button>

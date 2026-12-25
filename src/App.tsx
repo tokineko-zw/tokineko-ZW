@@ -1238,7 +1238,7 @@ function Site() {
                     type="button"
                     onClick={() => handleSelectLang(opt.code)}
                     aria-pressed={lang === opt.code}
-                    className={`min-w-7 min-h-9 px-1 sm:px-1.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`min-w-9 min-h-9 px-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                       lang === opt.code
                         ? 'text-[#EAD4AC] font-semibold'
                         : 'text-[#B8ACD8] hover:text-[#FAF7F2]'
@@ -1256,7 +1256,7 @@ function Site() {
               <button
                 type="button"
                 onClick={() => navigateTab('me')}
-                className={`relative h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`relative min-h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   activeTab === 'me'
                     ? 'bg-[#DDC296] text-[#140828] border-[#DDC296] font-semibold'
                     : 'bg-[#1D0E3D]/70 text-[#FAF7F2] border-[#A78BFA]/35 hover:border-[#EAD4AC]/70'
@@ -1273,14 +1273,14 @@ function Site() {
                 <button
                   type="button"
                   onClick={() => openAuthModal('general', 'login')}
-                  className="h-8 px-2.5 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/60 hover:bg-[#2B165C] hover:border-[#A78BFA]/60 text-[#FAF7F2] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-9 px-2.5 rounded-lg border border-[#A78BFA]/35 bg-[#1D0E3D]/60 hover:bg-[#2B165C] hover:border-[#A78BFA]/60 text-[#FAF7F2] text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <span>{lang === 'ja-JP' ? 'ログイン' : lang === 'zh-TW' ? '登入' : '登录'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal('general', 'register')}
-                  className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#DDC296] hover:bg-[#EDDBBB] text-[#140828] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_-6px_rgba(221,194,150,0.24)]"
+                  className="min-h-9 px-2.5 sm:px-3 rounded-lg bg-[#DDC296] hover:bg-[#EDDBBB] text-[#140828] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_-6px_rgba(221,194,150,0.24)]"
                 >
                   <User className="w-3.5 h-3.5 hidden sm:inline" />
                   <span>{lang === 'ja-JP' ? '会員登録' : lang === 'zh-TW' ? '免費註冊' : '免费注册'}</span>
@@ -2201,10 +2201,10 @@ function Site() {
         </div>
       </footer>
 
-      {/* Mobile Thumb-Zone Bottom Tab Bar (6 crisp public tabs) */}
+      {/* Mobile Thumb-Zone Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-7 no-print"
+        className="mobile-tab-bar sm:hidden fixed bottom-0 left-0 right-0 z-30 min-h-14 pb-[env(safe-area-inset-bottom)] bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-7 no-print"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -2215,20 +2215,20 @@ function Site() {
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => navigateTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-1 px-0.5 transition-colors cursor-pointer ${
                 isActive ? 'text-[#EAD4AC] font-semibold' : 'text-[#B8ACD8]'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="text-[10px] leading-none whitespace-nowrap">{item.mobileLabel}</span>
+              <Icon className="w-[18px] h-[18px] shrink-0" />
+              <span className="text-[11px] leading-none whitespace-nowrap max-w-full overflow-hidden text-ellipsis">{item.mobileLabel}</span>
             </button>
           );
         })}
       </nav>
 
-      {notice && <div role="status" className="fixed z-50 bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[90vw] bg-[#352752] rounded-xl border border-[#DDC296]/50 text-white px-5 py-3 text-sm shadow-lg">
-        {notice}
-        <button type="button" className="ml-3" aria-label={pick(lang,{tw:'關閉',cn:'关闭',ja:'閉じる'})} onClick={() => setNotice('')}>×</button>
+      {notice && <div role="status" className="fixed z-50 bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[90vw] bg-[#352752] rounded-xl border border-[#DDC296]/50 text-white pl-5 pr-2 py-2 text-sm shadow-lg inline-flex items-center gap-2">
+        <span>{notice}</span>
+        <button type="button" className="min-w-9 min-h-9 rounded-lg inline-flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer" aria-label={pick(lang,{tw:'關閉',cn:'关闭',ja:'閉じる'})} onClick={() => setNotice('')}>×</button>
       </div>}
       {/* Member Registration / Login Modal */}
       {authModalOpen && (
