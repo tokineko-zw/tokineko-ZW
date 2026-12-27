@@ -450,26 +450,6 @@ function Site() {
     initialRoute.urlLang !== null || initialSavedLang !== null
   );
   const browserLangDetectedRef = useRef<boolean>(initialBrowserLang !== null);
-  const chartBasis = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    let restoreClosed = false;
-    const reveal = () => {
-      if (chartBasis.current && !chartBasis.current.open) {
-        chartBasis.current.open = true;
-        restoreClosed = true;
-      }
-    };
-    const restore = () => {
-      if (restoreClosed && chartBasis.current) chartBasis.current.open = false;
-      restoreClosed = false;
-    };
-    window.addEventListener('beforeprint', reveal);
-    window.addEventListener('afterprint', restore);
-    return () => {
-      window.removeEventListener('beforeprint', reveal);
-      window.removeEventListener('afterprint', restore);
-    };
-  }, []);
   const moreDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 640px)');
@@ -1663,21 +1643,14 @@ function Site() {
             {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
             <Suspense fallback={<RouteLoadingFallback />}>
-            {fullChart ? <>
+            {!reviewBirth && <BaziChartSection key={JSON.stringify(singleInput)} chart={singleChart} t={t} lang={lang} compactFirst />}
+            {fullChart && <>
               <section className="rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/90 p-5 text-[#FAF7F2]">
                 <h2 className="font-serif text-lg text-[#EAD4AC]">
                   {lang === 'ja-JP' ? '命盤の要点' : lang === 'zh-CN' ? '命盘重点' : '命盤重點'}
                 </h2>
                 <p className="mt-2 leading-loose">{singleChart.juniorReading.corePortrait}</p>
               </section>
-              <details ref={chartBasis} className="chart-basis rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/80 text-[#FAF7F2]">
-                <summary className="cursor-pointer px-5 py-4 font-medium">
-                  {lang === 'ja-JP' ? '四柱・五行・大運の詳細' : lang === 'zh-CN' ? '查看四柱、五行与大运依据' : '查看四柱、五行與大運依據'}
-                </summary>
-                <BaziChartSection chart={singleChart} t={t} lang={lang} />
-              </details>
-            </> : !reviewBirth && <BaziChartSection chart={singleChart} t={t} lang={lang} />}
-            {fullChart && <>
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock (expands full-width once unlocked) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               <section className={`${masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-7'} bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 print-card`}>

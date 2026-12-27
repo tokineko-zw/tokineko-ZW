@@ -66,15 +66,18 @@ export function BaziChartSection({
   chart,
   t,
   lang: langProp,
+  compactFirst = false,
 }: {
   chart: FullChartResult;
   t: UIStrings;
   lang?: Lang;
+  compactFirst?: boolean;
 }) {
   const lang = langProp || inferLangFromStrings(t);
   const { bazi, trueSolar, lunarDateText } = chart;
 
   const [viewMode, setViewMode] = useState<'pro' | 'compact'>(() => {
+    if (compactFirst) return 'compact';
     try {
       return localStorage.getItem('tokineko.bazi.view') === 'pro' ? 'pro' : 'compact';
     } catch {
@@ -83,6 +86,7 @@ export function BaziChartSection({
   });
   function selectView(mode: typeof viewMode) {
     setViewMode(mode);
+    if (compactFirst) return;
     try {
       localStorage.setItem('tokineko.bazi.view', mode);
     } catch {
@@ -537,6 +541,59 @@ export function BaziChartSection({
     return analyzeGanZhiNotices(refs, lang);
   }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
 
+  const summaryBelow = compactFirst && viewMode === 'compact';
+  const overview = (
+    <div className="chart-summary rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B25749]">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{quickCardUi.kicker}</span>
+        </div>
+        <span className="text-[11px] text-[#665F54]">{chart.ruleMeta?.ageSystemLabel}</span>
+      </div>
+      {viewMode === 'compact' ? (
+        <div className="space-y-1.5 text-sm leading-relaxed text-[#40384F]">
+          <p>{chart.juniorReading.overviewLead}</p>
+          <p>{bazi.elementSummary}</p>
+        </div>
+      ) : <>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+            <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
+            <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+              <span style={{ color: elements[bazi.dayMasterElement].text }}>
+                {bazi.dayMaster}{elements[bazi.dayMasterElement].char}
+              </span>
+              {' · '}
+              {bazi.strength.levelLabel}
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+            <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
+            <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+              {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
+              <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
+                ({lang === 'ja-JP' ? '日柱の納音' : lang === 'zh-CN' ? '日柱纳音' : '日柱納音'} · {bazi.pillars[2].naYin})
+              </span>
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
+            <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
+            <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
+              {unknownTime ? quickCardUi.unknownCol : activeDaYun
+                ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
+                : '—'}
+              {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
+            </div>
+          </div>
+        </div>
+        <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
+          {chart.juniorReading.yearlyHint}
+        </p>
+      </>}
+    </div>
+  );
+
   return (
     <section className="bazi-chart jade-scroll-card rounded-2xl px-3 py-5 sm:p-6 space-y-5 print-card">
       {/* Header Row + View Mode Switcher */}
@@ -642,56 +699,7 @@ export function BaziChartSection({
         </div>
 
 
-        {/* 30-Second Plain-Language Overview Card (friendly entry before the dense fine matrix) */}
-        <div className="chart-summary rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B25749]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{quickCardUi.kicker}</span>
-            </div>
-            <span className="text-[11px] text-[#665F54]">{chart.ruleMeta?.ageSystemLabel}</span>
-          </div>
-          {viewMode === 'compact' ? (
-            <div className="space-y-1.5 text-sm leading-relaxed text-[#40384F]">
-              <p>{chart.juniorReading.overviewLead}</p>
-              <p>{bazi.elementSummary}</p>
-            </div>
-          ) : <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-                <div className="text-[11px] text-[#665F54]">{quickCardUi.dmLabel}</div>
-                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                  <span style={{ color: elements[bazi.dayMasterElement].text }}>
-                    {bazi.dayMaster}{elements[bazi.dayMasterElement].char}
-                  </span>
-                  {' · '}
-                  {bazi.strength.levelLabel}
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-                <div className="text-[11px] text-[#665F54]">{quickCardUi.favLabel}</div>
-                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                  {bazi.strength.favorableElements.map((el) => elements[el].char).join(' · ')}
-                  <span className="font-sans font-normal text-xs text-[#7C756A] ml-1.5">
-                    ({lang === 'ja-JP' ? '日柱の納音' : lang === 'zh-CN' ? '日柱纳音' : '日柱納音'} · {bazi.pillars[2].naYin})
-                  </span>
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#FCFBF8] border border-[#EAE4D9] px-3 py-2">
-                <div className="text-[11px] text-[#665F54]">{quickCardUi.luckLabel}</div>
-                <div className="font-serif font-semibold text-[#1E1D1B] mt-0.5">
-                  {unknownTime ? quickCardUi.unknownCol : activeDaYun
-                    ? `${activeDaYun.ganZhi} (${activeDaYun.startAge}–${activeDaYun.startAge + 9}${t.bazi.ageUnit})`
-                    : '—'}
-                  {activeLiuNian ? ` · ${activeLiuNian.year} ${activeLiuNian.ganZhi}` : ''}
-                </div>
-              </div>
-            </div>
-            <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
-              {chart.juniorReading.yearlyHint}
-            </p>
-          </>}
-        </div>
+        {!summaryBelow && overview}
 
         {/* Quiet 1-line Glossary Affordance Tip */}
         <div className="chart-help flex items-center gap-1.5 text-xs text-[#665F54]">
@@ -1519,6 +1527,8 @@ export function BaziChartSection({
           </details>
         </>}
       </div>
+
+      {summaryBelow && overview}
 
       {/* Full-Chart Classical ShenSha Holographic Atlas (120+ Stars Engine) */}
       {viewMode === 'pro' && shenShaFull.length > 0 && (
