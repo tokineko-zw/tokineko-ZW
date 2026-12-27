@@ -80,4 +80,13 @@ else {
       clockDiffOver31s:set.filter(r=>/[DH]/.test(r.diff)&&Math.abs(r.seconds)>31).length}));
   }
   if(process.argv.includes('--details')) for(const row of rows) if(row.diff||row.issue) console.log(JSON.stringify(row));
+  // Fail after printing the report so the failing sample can be replayed.
+  const failures=rows.filter(r=>{
+    const termDiff=/[YM]/.test(r.diff);
+    return r.unresolved || !Number.isFinite(r.seconds) ||
+      (/[DH]/.test(r.diff) && Math.abs(r.seconds)>31) ||
+      (termDiff ? r.issue!=='PILLAR_TERM_BOUNDARY_MISMATCH' || r.cycle!==null
+                : r.issue!==null || r.cycle!==true);
+  });
+  assert.equal(failures.length,0,'Unexpected audit results: '+JSON.stringify(failures.slice(0,3)));
 }

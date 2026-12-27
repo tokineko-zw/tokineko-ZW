@@ -10,6 +10,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       {
+        name: 'keep-chart-audit-offline',
+        generateBundle(_, bundle) {
+          for (const entry of Object.values(bundle)) {
+            if (entry.type !== 'chunk') continue;
+            for (const id of Object.keys(entry.modules)) {
+              if (/\/(?:@openfate\/|scripts\/openFateCheck\.ts\b)/i.test(id.replaceAll('\\', '/'))) {
+                this.error('Internal chart audit dependency in client bundle: ' + entry.fileName);
+              }
+            }
+          }
+        },
+      },
+      {
         name: 'static-policy-pages',
         apply: 'build',
         generateBundle() {

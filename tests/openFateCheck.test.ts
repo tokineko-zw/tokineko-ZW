@@ -77,3 +77,32 @@ test('hour and day boundary explanations require a successful replay',()=>{
   assert.equal(replay.localExplained,false);
   assert.equal(replay.unresolved,true);
 });
+
+test('the same Li Chun instant changes year and month together across cities',()=>{
+  // 2024 Li Chun is 08:27:07 UTC in lunar-javascript 1.7.9, regardless of local solar time.
+  for(const [regionId,city,hour] of [
+    ['tw','台北市',16],['use','New York',3],['euau','London',8],['jp','東京都',17]
+  ] as const){
+    for(const minute of [27,28]){
+      const c=chart({date:'2024-02-04',regionId,city,hour,minute});
+      assert.deepEqual(c.bazi.pillars.slice(0,2).map(p=>p.gan+p.zhi),
+        minute===27?['癸卯','乙丑']:['甲辰','丙寅'],city);
+      assert.equal(compareOpenFate(c)?.unresolved,false);
+    }
+  }
+});
+
+test('rounded local time drives the hour and selected day boundary together',()=>{
+  for(const lateZiRule of ['current','forward'] as const){
+    for(const [hour,minute,time,day,hourPillar] of [
+      [12,57,'12:59','己卯','庚午'],[12,58,'13:00','己卯','辛未'],
+      [22,57,'22:59','己卯','乙亥'],[22,58,'23:00',lateZiRule==='forward'?'庚辰':'己卯','丙子'],
+      [23,57,'23:59',lateZiRule==='forward'?'庚辰':'己卯','丙子'],[23,58,'00:00','庚辰','丙子']
+    ] as const){
+      const c=chart({hour,minute,lateZiRule});
+      assert.equal(c.trueSolar.formatted.slice(-5),time);
+      assert.deepEqual(c.bazi.pillars.slice(2).map(p=>p.gan+p.zhi),[day,hourPillar]);
+      assert.equal(compareOpenFate(c)?.unresolved,false);
+    }
+  }
+});
