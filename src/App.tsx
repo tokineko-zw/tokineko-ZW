@@ -1,6 +1,7 @@
 import { PolicyLinks } from './components/PolicyLinks';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Ellipsis,
   ArrowLeft,
   Bookmark,
   BookOpen,
@@ -449,6 +450,37 @@ function Site() {
     initialRoute.urlLang !== null || initialSavedLang !== null
   );
   const browserLangDetectedRef = useRef<boolean>(initialBrowserLang !== null);
+  const chartBasis = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    let restoreClosed = false;
+    const reveal = () => {
+      if (chartBasis.current && !chartBasis.current.open) {
+        chartBasis.current.open = true;
+        restoreClosed = true;
+      }
+    };
+    const restore = () => {
+      if (restoreClosed && chartBasis.current) chartBasis.current.open = false;
+      restoreClosed = false;
+    };
+    window.addEventListener('beforeprint', reveal);
+    window.addEventListener('afterprint', restore);
+    return () => {
+      window.removeEventListener('beforeprint', reveal);
+      window.removeEventListener('afterprint', restore);
+    };
+  }, []);
+  const moreDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 640px)');
+    const close = () => moreDialog.current?.close();
+    desktop.addEventListener('change', close);
+    window.addEventListener('popstate', close);
+    return () => {
+      desktop.removeEventListener('change', close);
+      window.removeEventListener('popstate', close);
+    };
+  }, []);
   const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
@@ -1173,6 +1205,9 @@ function Site() {
     },
   ];
 
+  const moreLabel = lang === 'ja-JP' ? 'その他' : '更多';
+  const extraItems = navItems.slice(4);
+  const currentExtra = extraItems.find(item => item.id === activeTab);
   const brandLabel = siteSettings?.brandName && lang !== 'ja-JP' ? siteSettings.brandName : t.brandName;
   const brandSubLabel = siteSettings?.brandSub?.trim() && lang !== 'ja-JP' ? siteSettings.brandSub.trim() : t.brandSub;
 
@@ -1319,7 +1354,6 @@ function Site() {
               onStartReading={() => {
                 document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              onGoCompat={() => navigateTab('compatibility')}
             />
 
             {/* Returning-User Personal Daily Transit Strip (only renders when user has a saved/local chart) */}
@@ -1629,7 +1663,20 @@ function Site() {
             {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
             <Suspense fallback={<RouteLoadingFallback />}>
-            {!reviewBirth && <BaziChartSection chart={singleChart} t={t} lang={lang} />}
+            {fullChart ? <>
+              <section className="rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/90 p-5 text-[#FAF7F2]">
+                <h2 className="font-serif text-lg text-[#EAD4AC]">
+                  {lang === 'ja-JP' ? '命盤の要点' : lang === 'zh-CN' ? '命盘重点' : '命盤重點'}
+                </h2>
+                <p className="mt-2 leading-loose">{singleChart.juniorReading.corePortrait}</p>
+              </section>
+              <details ref={chartBasis} className="chart-basis rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/80 text-[#FAF7F2]">
+                <summary className="cursor-pointer px-5 py-4 font-medium">
+                  {lang === 'ja-JP' ? '四柱・五行・大運の詳細' : lang === 'zh-CN' ? '查看四柱、五行与大运依据' : '查看四柱、五行與大運依據'}
+                </summary>
+                <BaziChartSection chart={singleChart} t={t} lang={lang} />
+              </details>
+            </> : !reviewBirth && <BaziChartSection chart={singleChart} t={t} lang={lang} />}
             {fullChart && <>
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock (expands full-width once unlocked) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1672,8 +1719,8 @@ function Site() {
                       [
                         {
                           num: '壹',
-                          title: lang === 'ja-JP' ? '月干から見る行動の傾向' : lang === 'zh-CN' ? '从月干看做事习惯' : '從月干看做事習慣',
-                          body: singleChart.juniorReading.corePortrait,
+                          title: lang === 'ja-JP' ? '日干の強弱の読み方' : lang === 'zh-CN' ? '怎样理解日主强弱' : '怎樣理解日主強弱',
+                          body: singleChart.juniorReading.synergyNote,
                         },
                         {
                           num: '貳',
@@ -1716,10 +1763,6 @@ function Site() {
                     ))}
                   </div>
 
-                  {/* Explicit BaZi × Ziwei Role Division & Tension Reconciliation */}
-                  <div className="rounded-xl bg-[#FAF4EA]/85 border border-[#E5D7C1] px-4 py-3 text-[15px] text-[#4A4035] leading-[1.85]">
-                    {singleChart.juniorReading.synergyNote}
-                  </div>
                 </div>
 
                 <button
@@ -2212,10 +2255,10 @@ function Site() {
 
       {/* Mobile Thumb-Zone Bottom Tab Bar */}
       <nav
-        aria-label="Mobile Navigation"
-        className="mobile-tab-bar sm:hidden fixed bottom-0 left-0 right-0 z-30 min-h-14 pb-[env(safe-area-inset-bottom)] bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-7 no-print"
+        aria-label={lang === 'ja-JP' ? 'メインメニュー' : lang === 'zh-CN' ? '主导航' : '主導航'}
+        className="mobile-tab-bar sm:hidden fixed bottom-0 left-0 right-0 z-30 min-h-14 pb-[env(safe-area-inset-bottom)] bg-[#0E0522]/88 backdrop-blur-md border-t border-[#A78BFA]/24 grid grid-cols-5 no-print"
       >
-        {navItems.map((item) => {
+        {navItems.slice(0, 4).map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
@@ -2228,12 +2271,37 @@ function Site() {
                 isActive ? 'text-[#EAD4AC] font-semibold' : 'text-[#B8ACD8]'
               }`}
             >
-              <Icon className="w-[18px] h-[18px] shrink-0" />
-              <span className="text-[11px] leading-none whitespace-nowrap max-w-full overflow-hidden text-ellipsis">{item.mobileLabel}</span>
+              <Icon className="size-5 shrink-0" />
+              <span className="text-xs leading-none whitespace-nowrap max-w-full overflow-hidden text-ellipsis">{item.mobileLabel}</span>
             </button>
           );
         })}
+        <button type="button" aria-haspopup="dialog" aria-controls="mobile-more"
+          onClick={() => moreDialog.current?.showModal()}
+          className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs ${currentExtra ? 'font-semibold text-[#EAD4AC]' : 'text-[#B8ACD8]'}`}>
+          <Ellipsis className="size-5" />
+          {moreLabel}{currentExtra && <span className="sr-only"> · {currentExtra.label}</span>}
+        </button>
       </nav>
+      <dialog ref={moreDialog} id="mobile-more" aria-labelledby="more-title"
+        onClick={e => { if (e.target === e.currentTarget) moreDialog.current?.close(); }}
+        className="fixed inset-x-0 top-auto bottom-0 mx-auto mb-0 w-full max-w-none rounded-t-3xl bg-[#211638] text-[#FAF7F2] backdrop:bg-black/50 no-print">
+        <div className="px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between">
+            <h2 id="more-title" className="font-serif text-lg">{moreLabel}</h2>
+            <button type="button" className="grid size-12 place-items-center"
+              aria-label={lang === 'ja-JP' ? '閉じる' : lang === 'zh-CN' ? '关闭' : '關閉'}
+              onClick={() => moreDialog.current?.close()}><X className="size-5" /></button>
+          </div>
+          {extraItems.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
+              className="flex w-full items-center gap-3 border-t border-white/15 py-4 aria-[current=page]:text-[#EAD4AC]"
+              onClick={() => { moreDialog.current?.close(); navigateTab(id); }}>
+              <Icon className="size-5" />{label}{activeTab === id && <Check className="ml-auto size-5" />}
+            </button>
+          ))}
+        </div>
+      </dialog>
 
       {notice && <div role="status" className="fixed z-50 bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[90vw] bg-[#352752] rounded-xl border border-[#DDC296]/50 text-white pl-5 pr-2 py-2 text-sm shadow-lg inline-flex items-center gap-2">
         <span>{notice}</span>

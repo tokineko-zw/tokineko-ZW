@@ -243,7 +243,7 @@ export function PersonalDailyCard({
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-2 flex-wrap">
                   喜用
-                  {fortune.favorableElements.map(el => <ElementMark key={el} element={el} size={17} />)}
+                  {fortune.favorableElements.map(el => <ElementMark key={el} element={el} />)}
                 </span>
               </>
             )}

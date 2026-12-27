@@ -10,30 +10,24 @@ export const elements = {
 
 export const ELEMENT_ORDER: ElementKey[] = ['wood', 'fire', 'earth', 'metal', 'water'];
 
-// Tapered strokes and negative space keep the silhouettes legible at small sizes.
+export const ELEMENT_STROKE = 2.2;
 export const elementArt: Record<ElementKey, { fill: string; d: string; stroke?: string; strokeWidth?: number }[]> = {
   wood: [
-    { fill: '#65917B', d: 'M13 17Q11 6 26 2Q21 13 13 17M11 19Q3 16 2 7Q10 9 11 19' },
-    { fill: '#275F4E', d: 'M5 30Q15 13 26 9Q13 19 7 31ZM14 17Q20 9 31 13Q24 17 14 17M12 19Q23 18 27 28Q17 26 12 19M12 16Q6 10 12 1Q15 9 12 16' },
+    { fill:'#D8E8D9', stroke:'#306B55', d:'M7 25Q3 8 27 4Q28 26 7 25Z M4 29L21 11M13 20V13M13 20H21' },
   ],
   fire: [
-    { fill: '#B34430', d: 'M16 1C26 10 16 13 22 17Q25 14 24 10C34 23 23 30 16 30S0 23 9 11Q8 16 11 17C9 11 18 9 16 1' },
-    { fill: '#E38B6D', d: 'M17 12C20 17 12 19 20 22L22 19C25 27 19 30 16 30S7 25 12 19Q15 17 17 12' },
-    { fill: '#FFF3DD', d: 'M16 21Q21 28 16 30Q11 28 16 21' },
+    { fill:'#F6C2A5', stroke:'#AE402E', d:'M15 3Q23 8 21 17L25 12C32 24 22 29 16 29S1 24 8 12L11 17Q17 10 15 3Z' },
+    { fill:'#B34430', d:'M16 17Q25 27 16 29Q7 27 16 17' },
   ],
   earth: [
-    { fill: '#E2BD65', d: 'M1 24Q6 21 11 9Q14 2 17 9L26 24Z' },
-    { fill: '#C29530', d: 'M4 26Q12 21 18 14Q21 10 23 15Q26 21 31 24Q20 23 15 26Z' },
-    { d: 'M2 24Q6 21 11 9Q14 2 17 9L19 13M9 23Q15 20 19 14Q21 11 23 15Q26 21 30 24M5 28H24', fill: 'none', stroke: '#88611A', strokeWidth: 1.6 },
+    { fill:'#F2D38A', stroke:'#906716', d:'M3 24L13 7L19 17L22 13L29 24Z M13 24L19 17M6 28H26' },
   ],
   metal: [
-    { fill: '#59686F', d: 'M19 4A13.2 13.2 0 1 0 28 13C28.4 23 20 29 11.8 25.5A10.7 10.7 0 0 1 19 4Z' },
-    { fill: '#A1AFB3', d: 'M18 6A10 10 0 0 0 7.2 20Q6 9 18 6M12 24Q24 26 26 13A10 10 0 0 1 12 24' },
-    { fill: '#52616B', d: 'M23.5 1Q24.4 7.6 31 8.5Q24.4 9.4 23.5 16Q22.6 9.4 16 8.5Q22.6 7.6 23.5 1Z' },
+    { fill:'#E4EAEC', stroke:'#59686F', d:'M17 4A12 12 0 1 0 28 15A11 11 0 0 1 17 4Z' },
+    { fill:'#59686F', d:'M23 2Q24 8 30 9Q24 10 23 16Q22 10 16 9Q22 8 23 2Z' },
   ],
   water: [
-    { fill: '#1C272C', d: 'M1 18C9 16 10 3 23 6Q29 7 30 13Q26 9 22 12C17 18 15 27 1 24C13 23 14 13 21 9C13 9 12 21 1 18' },
-    { fill: '#435558', d: 'M11 28C20 25 20 16 25 15Q29 14 31 20C21 14 25 29 11 28M21 28Q26 21 31 25Z' },
+    { fill:'none', stroke:'#28434B', d:'M3 12Q8 6 16 11T29 10M3 19Q8 13 16 18T29 17M3 26Q8 20 16 25T29 24' },
   ],
 };
 

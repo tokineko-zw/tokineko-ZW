@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Feather, HeartHandshake, MoonStar, ScrollText } from 'lucide-react';
+import { ArrowRight, Feather, MoonStar, ScrollText } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import type { SiteSettings } from '../lib/cmsTypes';
 import { CatSealSquare } from './BrandMarks';
@@ -10,7 +10,6 @@ interface HomeHeroPhilosophyProps {
   brandName: string;
   settings?: SiteSettings | null;
   onStartReading: () => void;
-  onGoCompat: () => void;
 }
 
 interface HeroCopy {
@@ -22,8 +21,6 @@ interface HeroCopy {
   lead: string;
   ctaPrimary: string;
   ctaPrimarySub: string;
-  ctaSecondary: string;
-  ctaSecondarySub: string;
   cardTitle: string;
   cardEn: string;
   cardSeal: string;
@@ -56,8 +53,6 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     lead: '輸入出生日期、時間與城市，即可查看八字與紫微命盤。系統會依出生地校正真太陽時，無須註冊。',
     ctaPrimary: '開始排盤',
     ctaPrimarySub: '無須註冊 · 寫下生辰即可展開星圖',
-    ctaSecondary: '查看雙人合盤',
-    ctaSecondarySub: '比較彼此五行與相處節奏',
     cardTitle: '時猫星曆 · 觀象劄記',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '觀象',
@@ -100,8 +95,6 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     lead: '输入出生日期、时间与城市，即可查看八字与紫微命盘。系统会依出生地校正真太阳时，无需注册。',
     ctaPrimary: '开始排盘',
     ctaPrimarySub: '无需注册 · 写下生辰即可展开星图',
-    ctaSecondary: '查看双人合盘',
-    ctaSecondarySub: '比较彼此五行与相处节奏',
     cardTitle: '時猫星历 · 观象札记',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '观象',
@@ -144,8 +137,6 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     lead: '生年月日・時刻・出生地を入力するだけで、四柱推命と紫微斗数の命盤を作成できます。真太陽時を自動補正、登録不要です。',
     ctaPrimary: '命盤を作成する',
     ctaPrimarySub: '登録不要 · 入力するだけで即座に鑑定',
-    ctaSecondary: '二人の相性を観る',
-    ctaSecondarySub: '五行とコミュニケーションの調和を比較',
     cardTitle: '時猫星暦 · 観象覚書',
     cardEn: 'HOROLOGICAL NOTES',
     cardSeal: '観象',
@@ -186,7 +177,6 @@ export function HomeHeroPhilosophy({
   brandName,
   settings,
   onStartReading,
-  onGoCompat,
 }: HomeHeroPhilosophyProps) {
   const c = PHILOSOPHY_COPY[lang];
   const canUseCustomHero = lang !== 'ja-JP';
@@ -242,18 +232,6 @@ export function HomeHeroPhilosophy({
               <div className="text-[11px] text-[#B8ACD8] pl-0.5">{c.ctaPrimarySub}</div>
             </div>
 
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={onGoCompat}
-                className="w-full sm:w-auto h-12 px-7 rounded-xl border border-[#A78BFA]/40 bg-[#1E0F42]/55 backdrop-blur-sm text-[#F3EEFF] text-sm font-medium hover:bg-[#2B165C] hover:border-[#F5C96B]/55 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
-              >
-                <HeartHandshake className="w-4 h-4 text-[#F5C96B]" />
-                <span>{c.ctaSecondary}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#DDD4F6]" />
-              </button>
-              <div className="text-[11px] text-[#B8ACD8] pl-0.5">{c.ctaSecondarySub}</div>
-            </div>
           </div>
 
           {/* Illustrated Spirit Avatars Preview Strip above the fold (Warm Jade Portrait Frames) */}

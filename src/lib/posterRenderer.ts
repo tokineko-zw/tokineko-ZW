@@ -1,4 +1,4 @@
-import { elementArt, elements as ELEMENT_HEX, ELEMENT_ORDER } from './elementVisuals';
+import { elementArt, ELEMENT_STROKE, elements as ELEMENT_HEX, ELEMENT_ORDER } from './elementVisuals';
 import QRCode from 'qrcode';
 import type {
   CompatibilityResult,
@@ -51,7 +51,8 @@ function paintElement(ctx: CanvasRenderingContext2D, el: ElementKey, x: number, 
     }
     if (part.stroke) {
       ctx.strokeStyle = part.stroke;
-      ctx.lineWidth = part.strokeWidth ?? 1;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = part.strokeWidth ?? ELEMENT_STROKE;
       ctx.stroke(path);
     }
   }

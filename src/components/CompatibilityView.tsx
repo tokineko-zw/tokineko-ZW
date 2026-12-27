@@ -422,7 +422,7 @@ function DualBaziSideBySideCard({
                     />
                   </div>
                 </div>
-                <ElementMark element={el} size={17} />
+                <ElementMark element={el} />
                 <div className="flex items-center gap-1.5">
                   <div className="flex-1 h-2 rounded-full bg-[#EAE4D9] overflow-hidden">
                     <div
