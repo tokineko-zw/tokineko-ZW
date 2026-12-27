@@ -110,7 +110,7 @@ export function BaziChartSection({
   const [activeTerm, setActiveTerm] = useState<TermExplanation | null>(null);
   const [showStrengthScope, setShowStrengthScope] = useState<boolean>(false);
   const [expandedShenShaCols, setExpandedShenShaCols] = useState<Record<string, boolean>>({});
-  const [shenShaFilter, setShenShaFilter] = useState<'all' | ShenShaCategory>('all');
+  const [shenShaFilter, setShenShaFilter] = useState<'all' | 'stacked' | ShenShaCategory>('all');
   const [showAllHits, setShowAllHits] = useState(false);
   const [showFullShenShaCatalog, setShowFullShenShaCatalog] = useState<boolean>(false);
   const [catalogSearch, setCatalogSearch] = useState<string>('');
@@ -173,12 +173,13 @@ export function BaziChartSection({
   }, [lang]);
 
   const filteredChartShenSha = useMemo(() => {
+    if (shenShaFilter === 'stacked') return shenShaFull.filter(item => item.pillars.length > 1);
     if (shenShaFilter === 'all') return shenShaFull;
     return shenShaFull.filter((item) => item.category === shenShaFilter);
   }, [shenShaFull, shenShaFilter]);
 
   const stackedShenShaCount = useMemo(
-    () => shenShaFull.filter((s) => s.count >= 2).length,
+    () => shenShaFull.filter((s) => s.pillars.length > 1).length,
     [shenShaFull]
   );
 
@@ -1554,11 +1555,17 @@ export function BaziChartSection({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <h3 className="text-base font-serif font-semibold text-[#302640]">
               {lang==='ja-JP'?'命盤の神煞':lang==='zh-CN'?'本盘神煞':'本盤神煞'} · {shenShaFull.length}
-              {stackedShenShaCount>0 && <span className="ml-3 text-xs font-normal text-[#75563A]">
-                {lang==='ja-JP'?'重複':lang==='zh-CN'?'多柱重现':'多柱重現'} {stackedShenShaCount}
-              </span>}
             </h3>
-
+            {stackedShenShaCount > 0 && (
+              <button type="button" aria-pressed={shenShaFilter === 'stacked'}
+                onClick={() => {
+                  setShenShaFilter(shenShaFilter === 'stacked' ? 'all' : 'stacked');
+                  setShowAllHits(false);
+                }}
+                className="min-h-11 rounded-lg px-2 text-xs text-[#51416E] underline underline-offset-4 hover:bg-[#EEECF4] aria-pressed:bg-[#51416E] aria-pressed:text-white aria-pressed:no-underline">
+                {lang === 'ja-JP' ? '複数の柱' : lang === 'zh-CN' ? '多柱重现' : '多柱重現'} {stackedShenShaCount}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

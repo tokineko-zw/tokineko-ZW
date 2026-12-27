@@ -28,8 +28,8 @@ export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: 
     <>
     {rare.length>0 && <>
       <button type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog"
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full rounded-xl border border-[#DDC296]/45 bg-[#281B42] px-4 py-3 text-left text-sm text-[#F5E8D1]">
-        <strong className="font-serif text-base text-[#EAD4AC]">{rare[0].tier==='legendary'?'SSR':'SR'} · {rare[0].name}</strong>
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full rounded-xl border border-starlight-muted/25 bg-velvet-elevated px-4 py-3 text-left text-sm text-starlight-muted hover:border-starlight-muted/60">
+        <strong className={rare[0].tier === "legendary" ? "text-base text-gold" : "text-base text-[#C9BDF1]"}>{rare[0].tier==='legendary'?'SSR':'SR'} · {rare[0].name}</strong>
         <span>{copy('稀有度估值','稀有度估值','希少度の目安')} {rare[0].occurrencePct}%</span>
         <span className="ml-auto">{copy('揭曉星卡','揭晓星卡','星札を見る')} {rare.length>1?'×'+rare.length:''} →</span>
       </button>

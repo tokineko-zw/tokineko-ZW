@@ -135,15 +135,15 @@ function getGradeBadge(tier: RarityTier, lang: Lang): {
     return {
       grade: 'SSR',
       label: lang === 'ja-JP' ? '稀世の孤本' : lang === 'zh-CN' ? '稀世孤本' : '稀世孤本',
-      accent: '#E2B466',
-      glow: 'rgba(226, 180, 102, 0.34)',
+      accent: '#E2C997',
+      glow: 'rgba(226, 201, 151, 0.24)',
     };
   }
   return {
     grade: 'SR',
     label: lang === 'ja-JP' ? '万象珍蔵' : lang === 'zh-CN' ? '万象珍藏' : '萬象珍藏',
-    accent: '#CFA068',
-    glow: 'rgba(207, 160, 104, 0.26)',
+    accent: '#C9BDF1',
+    glow: 'rgba(184, 159, 242, 0.3)',
   };
 }
 
@@ -237,7 +237,7 @@ export function RarePatternSsrReveal({
   const ui =
     lang === 'ja-JP'
       ? {
-          kicker: isPreview ? '稀世古格・SSR降瑞プレビュー' : '観象台・稀世古格を検出',
+          kicker: isPreview ? '稀世古格・SSR降瑞プレビュー' : '時猫観象・命格の星札',
           chargingTitle: '星軌合契 · 稀世古格が降臨します…',
           chargingSub: `希少度の目安 ${displayPct}%`,
           tapSkip: 'タップで今すぐ開く',
@@ -245,34 +245,34 @@ export function RarePatternSsrReveal({
           ratioStat: `約 1 / ${activePattern.oneInN.toLocaleString()}`,
           overallStat: `総合希少度の目安 ${displayPct}%（1/${displayOneInN.toLocaleString()}）`,
           collectBtn: isPreview ? 'プレビューを閉じる' : '判定の根拠を見る',
-          replayBtn: '演出を再再生',
+          replayBtn: '演出をもう一度',
           closeLabel: '閉じる',
           muteLabel: muted ? '効果音をオン' : '効果音をミュート',
         }
       : lang === 'zh-CN'
         ? {
-            kicker: isPreview ? '稀世古格 · SSR 降瑞演示' : '观象台 · 侦测到稀世古格',
-            chargingTitle: '星轨合契 · 天象降瑞…',
+            kicker: isPreview ? '稀世古格 · SSR 降瑞演示' : '时猫观象 · 命格星笺',
+            chargingTitle: '星轨相合，命格将现',
             chargingSub: `综合稀有度估值 ${displayPct}%`,
             tapSkip: '点击任意处立即揭晓',
             topStat: `单项稀有度估值 ${activePattern.occurrencePct}%`,
             ratioStat: `约 1 / ${activePattern.oneInN.toLocaleString()}`,
             overallStat: `综合估值 ${displayPct}% · 约 1 / ${displayOneInN.toLocaleString()}`,
             collectBtn: isPreview ? '结束演示返回命盘' : '查看判断依据',
-            replayBtn: '重播降瑞动画',
+            replayBtn: '重播星卡',
             closeLabel: '关闭',
             muteLabel: muted ? '开启音效' : '静音',
           }
         : {
-            kicker: isPreview ? '稀世古格 · SSR 降瑞演示' : '觀象台 · 偵測到稀世古格',
-            chargingTitle: '星軌合契 · 天象降瑞…',
+            kicker: isPreview ? '稀世古格 · SSR 降瑞演示' : '時貓觀象 · 命格星箋',
+            chargingTitle: '星軌相合，命格將現',
             chargingSub: `綜合稀有度估值 ${displayPct}%`,
             tapSkip: '點擊任意處立即揭曉',
             topStat: `單項稀有度估值 ${activePattern.occurrencePct}%`,
             ratioStat: `約 1 / ${activePattern.oneInN.toLocaleString()}`,
             overallStat: `綜合估值 ${displayPct}% · 約 1 / ${displayOneInN.toLocaleString()}`,
             collectBtn: isPreview ? '結束演示返回命盤' : '查看判斷依據',
-            replayBtn: '重播降瑞動畫',
+            replayBtn: '重播星卡',
             closeLabel: '關閉',
             muteLabel: muted ? '開啟音效' : '靜音',
           };
@@ -300,15 +300,10 @@ export function RarePatternSsrReveal({
       role="dialog"
       aria-modal="true"
       aria-label={activePattern.name}
-      className="fixed inset-0 m-0 h-dvh w-full max-w-none max-h-none border-0 z-[90] open:flex items-center justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain select-none"
-      style={{
-        background:
-          'radial-gradient(ellipse 75% 65% at 50% 42%, rgba(52, 38, 28, 0.94) 0%, rgba(19, 15, 24, 0.97) 58%, rgba(10, 9, 14, 0.99) 100%)',
-        backdropFilter: 'blur(10px)',
-      }}
+      className="star-reveal fixed inset-0 m-0 h-dvh w-full max-w-none max-h-none border-0 z-[90] open:flex items-start justify-center p-4 sm:p-6 overflow-y-auto overscroll-contain select-none"
       onClick={phase !== 'reveal' ? handleSkipToReveal : undefined}
     >
-      {/* Floating Antique-Gold Mineral Embers */}
+      {/* Starlight */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         {EMBERS.map((em, i) => (
           <span
@@ -319,8 +314,8 @@ export function RarePatternSsrReveal({
               bottom: em.bottom,
               width: `${em.size}px`,
               height: `${em.size}px`,
-              background: i % 3 === 0 ? '#E8C57B' : i % 3 === 1 ? '#D8826B' : '#F8EBCD',
-              boxShadow: '0 0 8px rgba(232, 197, 123, 0.7)',
+              background: i % 3 === 0 ? gradeMeta.accent : i % 3 === 1 ? '#BDB1EC' : '#EEEAFB',
+              boxShadow: '0 0 8px rgba(201, 179, 255, 0.5)',
               animationDelay: em.delay,
               animationDuration: em.dur,
             }}
@@ -338,7 +333,7 @@ export function RarePatternSsrReveal({
           onClick={() => { silent.current=!muted; setMuted(!muted); }}
           aria-label={ui.muteLabel}
           title={ui.muteLabel}
-          className="w-11 h-11 rounded-full border border-[#E2C287]/25 bg-[#1B1722]/75 text-[#E8DCC8] hover:border-[#E2C287]/65 hover:text-[#FFF8EB] transition-colors inline-flex items-center justify-center cursor-pointer"
+          className="w-11 h-11 rounded-full border border-[#D4C8EB]/25 bg-velvet/80 text-[#DDD4F6] hover:border-[#D4C8EB]/65 hover:text-[#FFF8EB] transition-colors inline-flex items-center justify-center cursor-pointer"
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
@@ -347,7 +342,7 @@ export function RarePatternSsrReveal({
           onClick={onClose}
           aria-label={ui.closeLabel}
           title={ui.closeLabel}
-          className="w-11 h-11 rounded-full border border-[#E2C287]/25 bg-[#1B1722]/75 text-[#E8DCC8] hover:border-[#E2C287]/65 hover:text-[#FFF8EB] transition-colors inline-flex items-center justify-center cursor-pointer"
+          className="w-11 h-11 rounded-full border border-[#D4C8EB]/25 bg-velvet/80 text-[#DDD4F6] hover:border-[#D4C8EB]/65 hover:text-[#FFF8EB] transition-colors inline-flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -357,7 +352,7 @@ export function RarePatternSsrReveal({
       {/* STAGE 1 & 2: CELESTIAL ASTROLABE CONVERGENCE + GOLDEN BURST         */}
       {/* =================================================================== */}
       {phase !== 'reveal' && (
-        <div className="relative flex flex-col items-center justify-center text-center max-w-md w-full py-10">
+        <div className="relative my-auto flex flex-col items-center justify-center text-center max-w-md w-full pt-14 pb-5">
           {/* Concentric Song Armillary Astrolabe */}
           <div className="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
             {/* Outer 12-Branch Ring */}
@@ -371,7 +366,7 @@ export function RarePatternSsrReveal({
                 cy="140"
                 r="130"
                 fill="none"
-                stroke="#E2B466"
+                stroke={gradeMeta.accent}
                 strokeOpacity="0.45"
                 strokeWidth="1"
               />
@@ -380,7 +375,7 @@ export function RarePatternSsrReveal({
                 cy="140"
                 r="112"
                 fill="none"
-                stroke="#E2B466"
+                stroke={gradeMeta.accent}
                 strokeOpacity="0.28"
                 strokeWidth="0.75"
                 strokeDasharray="3 5"
@@ -397,7 +392,7 @@ export function RarePatternSsrReveal({
                     textAnchor="middle"
                     fontSize="10"
                     fontFamily="'Noto Serif SC', serif"
-                    fill="#E9CA8D"
+                    fill={gradeMeta.accent}
                     fillOpacity="0.78"
                   >
                     {b}
@@ -417,7 +412,7 @@ export function RarePatternSsrReveal({
                 cy="110"
                 r="92"
                 fill="none"
-                stroke="#C96452"
+                stroke="#B1A1DD"
                 strokeOpacity="0.6"
                 strokeWidth="1.2"
                 strokeDasharray="10 6"
@@ -425,14 +420,14 @@ export function RarePatternSsrReveal({
               <polygon
                 points="110,22 186,154 34,154"
                 fill="none"
-                stroke="#E2B466"
+                stroke={gradeMeta.accent}
                 strokeOpacity="0.35"
                 strokeWidth="0.9"
               />
               <polygon
                 points="110,198 186,66 34,66"
                 fill="none"
-                stroke="#E2B466"
+                stroke={gradeMeta.accent}
                 strokeOpacity="0.35"
                 strokeWidth="0.9"
               />
@@ -444,7 +439,7 @@ export function RarePatternSsrReveal({
                 className="absolute inset-0 rounded-full blur-xl"
                 style={{ background: gradeMeta.glow }}
               />
-              <div className="relative w-20 h-20 rounded-2xl border border-[#E6BE78]/75 bg-gradient-to-br from-[#B25749] to-[#7D3025] flex flex-col items-center justify-center shadow-2xl">
+              <div className="relative w-20 h-20 rounded-2xl border border-[#E2C997]/75 bg-gradient-to-br from-[#51416E] to-[#211046] flex flex-col items-center justify-center shadow-2xl">
                 <span className="font-serif text-3xl font-semibold text-[#FFF7E6] leading-none">
                   {spirit?.sealChar ?? activePattern.name[0]}
                 </span>
@@ -461,22 +456,22 @@ export function RarePatternSsrReveal({
                   className="pointer-events-none absolute w-80 h-80 rounded-full animate-ssr-burst"
                   style={{
                     background:
-                      'radial-gradient(circle, rgba(255,248,228,0.98) 0%, rgba(232,188,107,0.72) 45%, rgba(178,87,73,0) 76%)',
+                      'radial-gradient(circle, rgba(242,237,255,0.54) 0%, rgba(178,150,245,0.28) 45%, rgba(159,130,224,0) 76%)',
                   }}
                 />
-                <div className="pointer-events-none absolute w-56 h-56 rounded-full border-2 border-[#F7DFAA] animate-ssr-shockwave" />
+                <div className="pointer-events-none absolute w-56 h-56 rounded-full border border-[#DCD0FA]/60 animate-ssr-shockwave" />
               </>
             )}
           </div>
 
           <div className="mt-6 space-y-2">
-            <div className="text-xs tracking-[0.22em] text-[#D9B472] font-medium">
+            <div className="text-xs tracking-[0.22em] text-[#E2C997] font-medium">
               {ui.kicker}
             </div>
             <h2 className="text-xl sm:text-2xl font-serif font-semibold text-[#FFF8EC] tracking-wide">
               {ui.chargingTitle}
             </h2>
-            <p className="text-xs text-[#C7BCAE] tabular-nums">{ui.chargingSub}</p>
+            <p className="text-xs text-[#DDD4F6] tabular-nums">{ui.chargingSub}</p>
             <button type="button" className="min-h-11 text-sm text-[#EAD4AC]">{ui.tapSkip}</button>
           </div>
         </div>
@@ -494,23 +489,23 @@ export function RarePatternSsrReveal({
           <div className="text-center space-y-2">
             <div className="inline-flex items-center justify-center gap-3">
               <span
-                className="animate-seal-stamp inline-flex items-center justify-center px-2.5 py-0.5 rounded border border-[#E6BE78]/70 bg-[#9E3B2E] font-mono text-xs font-semibold tracking-[0.18em] text-[#FFF6E5]"
-                style={{ boxShadow: `0 0 24px ${gradeMeta.glow}` }}
+                className="animate-seal-stamp inline-flex items-center justify-center px-2.5 py-0.5 rounded border border-[#E2C997]/70 bg-velvet font-mono text-xs font-semibold tracking-[0.18em] text-[#FFF6E5]"
+                style={{ color: gradeMeta.accent, borderColor: gradeMeta.accent, boxShadow: `0 0 24px ${gradeMeta.glow}` }}
               >
                 {gradeMeta.grade}
               </span>
-              <span className="text-xs tracking-[0.18em] text-[#E6BE78] font-medium">
+              <span className="text-xs tracking-[0.18em] text-[#E2C997] font-medium">
                 {gradeMeta.label}
               </span>
               <span className="text-[#786D5F]" aria-hidden="true">·</span>
-              <span className="text-xs text-[#C8BDB0]">{ui.kicker}</span>
+              <span className="text-xs text-[#CEC3E6]">{ui.kicker}</span>
             </div>
 
-            <h2 className="text-2xl sm:text-4xl font-serif font-semibold text-[#FFF9EE] tracking-wide">
+            <h2 className="text-2xl sm:text-4xl font-serif font-semibold text-[#FAF7F2] tracking-wide">
               {activePattern.name}
             </h2>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#E2C287]">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-[#D4C8EB]">
               <span>{ui.topStat}</span>
               <span className="text-[#786D5F]" aria-hidden="true">·</span>
               <span>{ui.ratioStat}</span>
@@ -529,38 +524,38 @@ export function RarePatternSsrReveal({
                 onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
                 className="relative w-40 sm:w-60 animate-ssr-card-in"
               >
-                {/* Soft Luminous Moon-Gold Back Halo */}
+                {/* Soft halo */}
                 <div
                   className="pointer-events-none absolute -inset-5 rounded-3xl blur-2xl opacity-75"
                   style={{
-                    background: `radial-gradient(circle, ${gradeMeta.glow} 0%, rgba(178, 87, 73, 0.14) 55%, transparent 78%)`,
+                    background: `radial-gradient(circle, ${gradeMeta.glow} 0%, rgba(158, 127, 227, 0.12) 55%, transparent 78%)`,
                   }}
                 />
 
                 {/* 3D Tilt Container */}
                 <div
-                  className="relative rounded-2xl p-2.5 bg-gradient-to-br from-[#E6C586] via-[#C39552] to-[#8F6532] shadow-2xl transition-transform duration-200 ease-out"
+                  className="relative rounded-2xl p-[3px] bg-gradient-to-br from-[#EBDEF9] via-[#76618F] to-[#C6AC7B] shadow-2xl transition-transform duration-200 ease-out"
                   style={{
                     transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
                   }}
                 >
-                  <div className="relative rounded-xl bg-[#FAF8F2] overflow-hidden border border-[#D8C5A0]">
-                    {/* Moving Metallic Antique-Gold Foil Shimmer */}
+                  <div className="relative rounded-xl bg-paper overflow-hidden border border-[#D8C5A0]">
+                    {/* Single sweep of light */}
                     <div
                       className="pointer-events-none absolute inset-y-0 w-24 z-10 animate-ssr-foil"
                       style={{
                         background:
-                          'linear-gradient(90deg, transparent 0%, rgba(255, 246, 214, 0.55) 50%, transparent 100%)',
+                          'linear-gradient(90deg, transparent 0%, rgba(245, 243, 255, 0.36) 50%, transparent 100%)',
                       }}
                     />
 
                     {/* 3:4 Song-Gongbi Spirit Painting */}
-                    <div className="aspect-[3/4] w-full bg-[#FAF8F2] p-2">
+                    <div className="aspect-[3/4] w-full bg-paper p-2">
                       {spirit && spiritCopy ? (
                         <SpiritCardArtwork key={spirit.id} spirit={spirit} alt={spiritCopy.name} className="rounded-lg" />
                       ) : (
-                        <div aria-hidden="true" className="relative grid h-full place-items-center rounded-lg border border-[#BFA478] bg-[#F3EDDE]">
-                          <svg viewBox="0 0 160 192" className="absolute inset-0 w-full h-full" fill="none" stroke="#9C835C">
+                        <div aria-hidden="true" className="relative grid h-full place-items-center rounded-lg border border-[#C5BCD6] bg-paper-warm">
+                          <svg viewBox="0 0 160 192" className="absolute inset-0 w-full h-full" fill="none" stroke="#837299">
                             <circle cx="80" cy="96" r="73" strokeDasharray="1 6" />
                             <circle cx="80" cy="96" r="62" opacity=".55" />
                             <path d="M15 148Q52 106 81 148T145 140M15 155Q55 118 81 155T145 147" stroke="#679287" />
@@ -572,12 +567,12 @@ export function RarePatternSsrReveal({
                     </div>
 
                     {/* Archival Bottom Caption Strip Inside Card */}
-                    <div className="px-3.5 py-2.5 border-t border-[#E6DEC9] bg-[#F7F3E8] flex items-center justify-between gap-2">
+                    <div className="px-2 py-2 border-t border-[#DED9E4] bg-[#F8F7FC] flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-serif text-sm font-semibold text-[#1E1D1B] truncate">
-                          {spiritCopy?.name ?? activePattern.name}
+                        <div className="font-serif text-sm font-semibold text-[#2D263D] truncate">
+                          {spiritCopy?.name ?? activePattern.name.split(/[（(]/)[0]}
                         </div>
-                        <div className="text-[11px] text-[#7A6F62] truncate">
+                        <div className="text-[11px] text-[#5C566C] truncate">
                           {spiritCopy?.shortTrait ?? activePattern.categoryLabel}
                         </div>
                       </div>
@@ -591,11 +586,11 @@ export function RarePatternSsrReveal({
             </div>
 
             {/* Right: Classical Inscription & Rarity Appraisal */}
-            <div className="md:col-span-7 space-y-5 text-left bg-[#1B1721]/78 border border-[#E2C287]/22 rounded-2xl p-5 sm:p-6">
-              <div className="space-y-1.5 border-b border-[#E2C287]/16 pb-4">
+            <div className="md:col-span-7 space-y-5 text-left bg-velvet-elevated/70 border border-[#D4C8EB]/22 rounded-2xl p-5 sm:p-6">
+              <div className="space-y-1.5 border-b border-[#D4C8EB]/16 pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-[#E2B466] font-medium">{activePattern.categoryLabel}</span>
-                  <span className="font-mono tabular-nums text-[#BFB4A6]">
+                  <span className="text-[#E2C997] font-medium">{activePattern.categoryLabel}</span>
+                  <span className="font-mono tabular-nums text-[#CEC3E6]">
                     {activePattern.classicalBasis}
                   </span>
                 </div>
@@ -604,14 +599,14 @@ export function RarePatternSsrReveal({
                 </p>
               </div>
 
-              {unlocked && <p className="text-xs sm:text-sm text-[#D8CFC2] leading-[1.85]">
+              {unlocked && <p className="text-xs sm:text-sm text-[#DDD4F6] leading-[1.85]">
                 {activePattern.masterReading}
               </p>}
 
               {/* Quantitative Rarity Callout Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E2C287]/16 text-xs">
-                <div className="text-[#E6C586] font-mono tabular-nums">{ui.overallStat}</div>
-                <div className="text-[#A89E91]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#D4C8EB]/16 text-xs">
+                <div className="text-[#E2C997] font-mono tabular-nums">{ui.overallStat}</div>
+                <div className="text-[#C5B9DF]">
                   {spiritCopy?.traits.join(' · ') ?? activePattern.triggerTag}
                 </div>
               </div>
@@ -619,7 +614,7 @@ export function RarePatternSsrReveal({
               {/* Multi-Pattern Switcher (when chart hits multiple rare ancient patterns or in preview) */}
               {patterns.length > 1 && (
                 <div className="pt-2 space-y-2">
-                  <div className="text-[11px] text-[#A89E91]">
+                  <div className="text-[11px] text-[#C5B9DF]">
                     {lang === 'ja-JP'
                       ? `全 ${patterns.length} 件の希少古格を切替`
                       : lang === 'zh-CN'
@@ -640,8 +635,8 @@ export function RarePatternSsrReveal({
                           }}
                           aria-pressed={active} className={`min-h-11 max-w-full px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#E2B466] text-[#1A1614] font-semibold'
-                              : 'bg-[#292332] text-[#D8CFC2] hover:bg-[#362E41] border border-[#E2C287]/20'
+                              ? 'bg-[#E2C997] text-[#1A1614] font-semibold'
+                              : 'bg-[#292332] text-[#DDD4F6] hover:bg-[#362E41] border border-[#D4C8EB]/20'
                           }`}
                         >
                           {p.name} · {p.occurrencePct}%
@@ -662,7 +657,7 @@ export function RarePatternSsrReveal({
                 onClose();
                 if (!isPreview && onViewDetails) onViewDetails();
               }}
-              className="h-11 px-6 rounded-xl bg-gradient-to-r from-[#C89448] to-[#B25749] text-[#FFF9F0] text-sm font-medium hover:brightness-110 transition-all inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-lg"
+              className="h-11 px-6 rounded-xl bg-gold-cta text-velvet text-sm font-medium hover:brightness-110 transition-all inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shadow-lg"
             >
               <span>{ui.collectBtn}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -671,7 +666,7 @@ export function RarePatternSsrReveal({
             <button
               type="button"
               onClick={() => setReplaySeed((s) => s + 1)}
-              className="h-11 px-4 rounded-xl border border-[#E2C287]/35 bg-[#1F1A26]/80 text-[#EAE0D0] text-xs font-medium hover:border-[#E2C287]/75 hover:text-[#FFF8EC] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="h-11 px-4 rounded-xl border border-[#D4C8EB]/35 bg-velvet/80 text-[#EAE0D0] text-xs font-medium hover:border-[#D4C8EB]/75 hover:text-[#FFF8EC] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span>{ui.replayBtn}</span>
