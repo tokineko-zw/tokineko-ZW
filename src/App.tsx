@@ -1643,7 +1643,7 @@ function Site() {
             {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
             <Suspense fallback={<RouteLoadingFallback />}>
-            {!reviewBirth && <BaziChartSection key={JSON.stringify(singleInput)} chart={singleChart} t={t} lang={lang} compactFirst />}
+            {!reviewBirth && <BaziChartSection journalOwner={isSampleChart ? undefined : member.user ? "member-"+member.user.id : "guest"} key={JSON.stringify(singleInput)} chart={singleChart} t={t} lang={lang} compactFirst />}
             {fullChart && <>
               <section className="rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/90 p-5 text-[#FAF7F2]">
                 <h2 className="font-serif text-lg text-[#EAD4AC]">

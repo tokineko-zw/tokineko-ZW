@@ -146,3 +146,15 @@
     .chart-dialog>div>div:first-child {position:sticky;top:0;z-index:1;background:var(--color-paper);padding:.5rem 1rem}
   }
 }
+
+.ziwei-theme .bazi-chart .pillar-symbol[data-linked] {
+  background:#e9e3f5;
+  outline:1px dashed #796591;
+  outline-offset:-1px;
+}
+.ziwei-theme .bazi-chart .pillar-symbol[aria-pressed=true] {
+  background:#e0d7f0;
+  outline:2px solid #51416e;
+  outline-offset:-2px;
+}
+.ziwei-theme .bazi-chart .pillar-symbol:focus-visible {box-shadow:0 0 0 3px #a58a57}

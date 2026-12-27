@@ -1,4 +1,7 @@
 import './bazi-chart.css';
+import { ChartJournal } from './ChartJournal';
+import { explainLink } from '../lib/pillarLearning';
+import type { PillarRelation } from '../lib/baziProCalc';
 import { SeasonNote } from './SeasonNote';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, HelpCircle, Search, Sparkles, X } from 'lucide-react';
@@ -67,11 +70,13 @@ export function BaziChartSection({
   chart,
   t,
   lang: langProp,
+  journalOwner,
   compactFirst = false,
 }: {
   chart: FullChartResult;
   t: UIStrings;
   lang?: Lang;
+  journalOwner?: string;
   compactFirst?: boolean;
 }) {
   const lang = langProp || inferLangFromStrings(t);
@@ -107,6 +112,7 @@ export function BaziChartSection({
   const [selectedDaYunIdx, setSelectedDaYunIdx] = useState<number>(defaultDaYunIdx);
   const [selectedLiuNianYear, setSelectedLiuNianYear] = useState<number | null>(currentYear);
   const [selectedLiuYueIdx, setSelectedLiuYueIdx] = useState<number | null>(null);
+  const [focus,setFocus] = useState<{key:string;part:'gan'|'zhi'} | null>(null);
   const [activeTerm, setActiveTerm] = useState<TermExplanation | null>(null);
   const [showStrengthScope, setShowStrengthScope] = useState<boolean>(false);
   const [expandedShenShaCols, setExpandedShenShaCols] = useState<Record<string, boolean>>({});
@@ -122,6 +128,7 @@ export function BaziChartSection({
   };
 
   useEffect(() => {
+    setFocus(null);
     setSelectedDaYunIdx(defaultDaYunIdx);
     const dy = bazi.daYun[defaultDaYunIdx];
     const hasCurrentYear = dy?.liuNian?.some((ln) => ln.year === currentYear);
@@ -366,7 +373,7 @@ export function BaziChartSection({
   const termBtnClass =
     'cursor-pointer hover:underline decoration-dotted underline-offset-4 hover:text-[#B25749] hover:decoration-[#B25749] transition-colors focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:text-[#B25749]';
 
-  function pillarButton(pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi', day = false) {
+  function pillarButton(key:string, pillar: Pick<MatrixColumn, 'gan' | 'zhi' | 'ganElement' | 'zhiElement'>, title: string, part: 'gan' | 'zhi', day = false) {
     const symbol = pillar[part];
     const row = part === 'gan' ? ui.rows.stem : ui.rows.branch;
     if (symbol === '？') {
@@ -375,12 +382,17 @@ export function BaziChartSection({
     const element = part === 'gan' ? pillar.ganElement : pillar.zhiElement;
     const label = t.bazi.elements[element];
     const context = ui.contextInPillar(title, pillar.gan + pillar.zhi);
+    const selected = focused?.key === key && part === focus?.part;
+    const linked = focus?.part === part && focusedLinks.some(link=>link.indices.some(i=>readingCols[i].key===key));
     return (
       <button
         type="button"
         title={symbol + ' · ' + label}
         aria-label={[title, row, symbol, label].join(' · ')}
-        onClick={() => openTerm(row, context + ' · ' + symbol + '（' + label + '）')}
+        data-linked={linked || undefined}
+        aria-pressed={key.startsWith('sh-') ? undefined : selected}
+        onClick={() => key.startsWith('sh-') ? openTerm(row,context+' · '+symbol+'（'+label+'）') :
+          setFocus(selected ? null : {key,part})}
         data-day-master={day && part === 'gan' || undefined}
         className="pillar-symbol mx-auto flex w-11 min-h-[60px] flex-col items-center justify-center gap-1 rounded-lg cursor-pointer hover:bg-[#EDE4D5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#275F4E] transition-colors"
       >
@@ -515,36 +527,72 @@ export function BaziChartSection({
   }, [bazi.pillars, bazi.sanHuan, showSanHuan, unknownTime, quickCardUi.unknownCol, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, t.bazi.ageUnit, ui.transitLabels]);
 
   // Real-time 干支留意 across Natal 4 (or 3 if unknownTime) pillars + active DaYun/LiuNian/LiuYue
-  const liveNotices = useMemo(() => {
-    const refs: GanZhiColRef[] = bazi.pillars
-      .filter((_, idx) => !(unknownTime && idx === 3))
-      .map((p, idx) => ({
-        label: t.bazi.pillars[idx],
-        gan: p.gan,
-        zhi: p.zhi,
-        isTransit: false,
-      }));
-    if (activeDaYun) {
-      refs.push({ label: ui.transitLabels.daYun, gan: activeDaYun.gan, zhi: activeDaYun.zhi, isTransit: true });
-    }
-    if (activeLiuNian) {
-      refs.push({
-        label: `${activeLiuNian.year}${ui.transitLabels.liuNian}`,
-        gan: activeLiuNian.gan,
-        zhi: activeLiuNian.zhi,
-        isTransit: true,
-      });
-    }
-    if (activeLiuYue) {
-      refs.push({
-        label: `${activeLiuYue.monthLabel}${ui.transitLabels.liuYue}`,
-        gan: activeLiuYue.gan,
-        zhi: activeLiuYue.zhi,
-        isTransit: true,
-      });
-    }
-    return analyzeGanZhiNotices(refs, lang);
-  }, [bazi.pillars, activeDaYun, activeLiuNian, activeLiuYue, t.bazi.pillars, ui.transitLabels, lang]);
+  const copy = (cn:string,tw:string,ja:string) => lang==='zh-CN'?cn:lang==='zh-TW'?tw:ja;
+  const readingCols = matrixColumns.filter(c=>c.kind!=='sanhuan' && c.gan!=='？').map(c=>({
+    ...c, title:c.key.startsWith('ln-') ? activeLiuNian?.year+' '+c.title :
+      c.key.startsWith('lm-') ? c.subLabel+' '+c.title : c.title,
+  }));
+  const links:PillarRelation[]=[];
+  const refs:GanZhiColRef[]=readingCols.map(c=>({label:c.title,gan:c.gan,zhi:c.zhi,isTransit:c.kind==='transit'}));
+  const liveNotices=analyzeGanZhiNotices(refs,lang,link=>links.push(link));
+  const index=readingCols.findIndex(c=>c.key===focus?.key ||
+    (c.kind==='transit' && c.key.slice(0,3)===focus?.key.slice(0,3)));
+  const focused=readingCols[index];
+  useEffect(()=>{
+    if(focus && (!focused || (viewMode==='compact' && focused.kind==='transit'))) setFocus(null);
+  },[focus,index,focused?.kind,viewMode]);
+  const focusedLinks=links.filter(link=>link.part===focus?.part && link.indices.includes(index));
+  const yearLinks=links.filter(link=>link.indices.some(i=>readingCols[i].key.startsWith('ln-')));
+  const relationButton=(link:PillarRelation)=>(
+    <button key={link.label} type="button" className="min-h-11 text-left underline underline-offset-4 decoration-[#998AB5]"
+      onClick={()=>setActiveTerm(explainLink(link,readingCols,lang))}>{link.label}</button>
+  );
+  const readNotice=(label:string)=>{
+    const link=links.find(item=>item.label===label);
+    if(link)setActiveTerm(explainLink(link,readingCols,lang));
+    else openTerm(label);
+  };
+  const selection=focused && focus && (
+    <div className="flex items-center flex-wrap gap-x-3 px-3 bg-[#EEECF4] text-[#493762] rounded-xl text-sm" aria-live="polite">
+      <button type="button" className="font-semibold min-h-11 underline underline-offset-4"
+        onClick={()=>openTerm(focus.part==='gan'?ui.rows.stem:ui.rows.branch,
+          ui.contextInPillar(focused.title,focused.gan+focused.zhi)+' · '+focused[focus.part])}>
+        {focused.title} · {focused[focus.part]} <BookOpen className="inline w-4 h-4"/>
+      </button>
+      {focusedLinks.length ? focusedLinks.map(relationButton) : copy('当前范围无对应关系','當前範圍無對應關係','該当する関係なし')}
+      <button className="ml-auto w-11 h-11" type="button" aria-label={ui.modalClose} onClick={()=>setFocus(null)}><X className="mx-auto w-4 h-4"/></button>
+    </div>
+  );
+  const yearPanel=activeDaYun && (
+    <div className="rounded-xl border border-[#DED9E4] px-3 py-1.5 text-sm text-[#493762]">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <select className="min-h-11 font-semibold bg-transparent" aria-label={ui.transitLabels.liuNian}
+          value={activeLiuNian?.year ?? ''}
+          onChange={event=>{
+            const year=Number(event.target.value);
+            const cycle=bazi.daYun.findIndex(d=>d.liuNian.some(y=>y.year===year));
+            if(cycle>=0)setSelectedDaYunIdx(cycle);
+            setSelectedLiuNianYear(cycle>=0?year:null);
+            setSelectedLiuYueIdx(null);
+          }}>
+          <option value="">{copy('只看大运','只看大運','大運のみ')}</option>
+          {bazi.daYun.map(d=><optgroup key={d.startYear} label={d.ganZhi+' · '+d.startYear+'–'+d.endYear}>
+            {d.liuNian.map(y=><option key={y.year} value={y.year}>{y.year} · {y.ganZhi}</option>)}
+          </optgroup>)}
+        </select>
+        <span>{ui.transitLabels.daYun} {activeDaYun.ganZhi}</span>
+        {activeLiuNian && <button type="button" className="min-h-11 underline underline-offset-4"
+          onClick={()=>openTerm(activeLiuNian.tenGod,activeLiuNian.year+' · '+activeLiuNian.ganZhi+' · '+ui.transitLabels.liuNian)}>
+          {activeLiuNian.tenGod} · {activeLiuNian.age}{t.bazi.ageUnit}</button>}
+        {activeLiuYue && <span>{activeLiuYue.monthLabel} {activeLiuYue.ganZhi}</span>}
+      </div>
+      {activeLiuNian && <div aria-live="polite" className="flex flex-wrap items-center gap-x-3 border-t border-[#DED9E4]">
+        <span className="text-xs">{activeLiuNian.year} · {ui.transitLabels.liuNian}</span>
+        {yearLinks.length?yearLinks.map(relationButton):<span className="py-2">{copy('未见直接合冲刑害','未見直接合沖刑害','該当する関係なし')}</span>}
+      </div>}
+    </div>
+  );
+  const journal = journalOwner && <ChartJournal key={JSON.stringify([journalOwner,chart.input])} owner={journalOwner} input={chart.input} year={activeLiuNian?.year} lang={lang}/>;
 
   const summaryBelow = compactFirst && viewMode === 'compact';
   const overview = (
@@ -593,7 +641,7 @@ export function BaziChartSection({
           </div>
         </div>
         <p className="text-xs text-[#4A463F] leading-relaxed pt-0.5">
-          {chart.juniorReading.yearlyHint}
+          {(unknownTime || activeLiuNian?.year===currentYear) && chart.juniorReading.yearlyHint}
         </p>
       </>}
     </div>
@@ -709,8 +757,7 @@ export function BaziChartSection({
         {/* Quiet 1-line Glossary Affordance Tip */}
         <div className="chart-help flex items-center gap-1.5 text-xs text-[#665F54]">
           <BookOpen className="w-3.5 h-3.5 text-[#B25749] shrink-0" />
-          <span>{viewMode === 'pro' ? ui.clickHint : lang === 'ja-JP' ? '柱や干支を選ぶと用語の説明が開きます。'
-            : lang === 'zh-CN' ? '点选柱名或干支，查看白话解释。' : '點選柱名或干支，查看白話解釋。'}</span>
+          <span>{copy('点干支看联动，再点取消。点关系名看本盘实例与出处。','點干支看聯動，再點取消。點關係名看本盤實例與出處。','干支をタップして関係を表示。もう一度で解除。関係名から実例と出典を確認できます。')}</span>
         </div>
       </div>
 
@@ -719,6 +766,7 @@ export function BaziChartSection({
       {/* ======================== */}
       {viewMode === 'pro' ? (
         <div className="space-y-5">
+          {selection}
           {/* Pro Fine Chart Matrix Table */}
           <div className="pillar-scroll overflow-x-auto -mx-2 px-2" tabIndex={0} role="region"
             aria-label={lang === 'ja-JP' ? '命式表（横にスクロール）' : lang === 'zh-TW' ? '命盤表，可左右滑動' : '命盘表，可左右滑动'}>
@@ -811,7 +859,7 @@ export function BaziChartSection({
                             col.kind === 'day' ? 'bg-[#F6EFE4]' : col.kind === 'transit' ? 'bg-[#F9F6F0]/70' : ''
                           }`}
                         >
-                          {pillarButton(col, col.title, part, col.kind === 'day')}
+                          {pillarButton(col.key, col, col.title, part, col.kind === 'day')}
                         </td>
                       ))}
                     </tr>
@@ -1098,7 +1146,7 @@ export function BaziChartSection({
                         {idx > 0 && <span className="text-[#CFC7BA]" aria-hidden="true">·</span>}
                         <button
                           type="button"
-                          onClick={() => openTerm(item, ui.stemRel)}
+                          onClick={() => readNotice(item)}
                           className={`${termBtnClass} text-left`}
                         >
                           {item}
@@ -1119,7 +1167,7 @@ export function BaziChartSection({
                         {idx > 0 && <span className="text-[#A8C8B8]" aria-hidden="true">·</span>}
                         <button
                           type="button"
-                          onClick={() => openTerm(item, ui.branchHarm)}
+                          onClick={() => readNotice(item)}
                           className="cursor-pointer underline decoration-dotted decoration-[#9EC2B1] underline-offset-4 hover:text-[#144732] transition-colors text-left"
                         >
                           {item}
@@ -1140,7 +1188,7 @@ export function BaziChartSection({
                         {idx > 0 && <span className="text-[#D4B5A5]" aria-hidden="true">·</span>}
                         <button
                           type="button"
-                          onClick={() => openTerm(item, ui.branchClash)}
+                          onClick={() => readNotice(item)}
                           className="cursor-pointer underline decoration-dotted decoration-[#CFA896] underline-offset-4 hover:text-[#6E351D] transition-colors text-left"
                         >
                           {item}
@@ -1171,6 +1219,7 @@ export function BaziChartSection({
                   (activeLiuNian?.year!==currentYear || activeLiuYue) && (
                   <button type="button" className="min-h-11 px-3 rounded-lg text-sm font-medium text-[#395F55] underline underline-offset-4"
                     onClick={()=>{
+                      setFocus(null);
                       setSelectedDaYunIdx(defaultDaYunIdx);
                       setSelectedLiuNianYear(currentYear);
                       setSelectedLiuYueIdx(null);
@@ -1280,6 +1329,7 @@ export function BaziChartSection({
               </div>
             )}
 
+            {yearPanel}
             {/* Tier 3: 流月 (12 Solar-Term Months inside Selected LiuNian) */}
             {activeLiuNian && activeLiuNian.liuYue.length > 0 && (
               <div className="space-y-2">
@@ -1380,8 +1430,8 @@ export function BaziChartSection({
                 </div>
 
                 <div className="py-2 flex flex-col items-center gap-2">
-                  {pillarButton(pillar, t.bazi.pillars[idx], 'gan', idx === 2)}
-                  {pillarButton(pillar, t.bazi.pillars[idx], 'zhi')}
+                  {pillarButton(`natal-${idx}`, pillar, t.bazi.pillars[idx], 'gan', idx === 2)}
+                  {pillarButton(`natal-${idx}`, pillar, t.bazi.pillars[idx], 'zhi')}
                 </div>
               </div>
             );
@@ -1389,6 +1439,8 @@ export function BaziChartSection({
         </div>
       )}
 
+      {viewMode === 'compact' && <>{selection}{yearPanel}</>}
+      {journal}
       {/* Day Master Strength & Weighted Five-Element Balance + TiaoHou Reference */}
       <div className="space-y-3 pt-3 border-t border-[#EDE8DF]">
         {viewMode === 'pro' && <>

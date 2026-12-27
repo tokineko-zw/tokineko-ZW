@@ -324,10 +324,15 @@ const ZHI_SAN_HUI: [string, string, string, string][] = [
   ['寅', '卯', '辰', '木'], ['巳', '午', '未', '火'], ['申', '酉', '戌', '金'], ['亥', '子', '丑', '水'],
 ];
 
-/**
- * Comprehensive Wenzhen-style 干支留意 (GanZhi Relations & Transit Alerts).
- */
-export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang): GanZhiNoticeResult {
+export type RelationKind = 'stemJoin' | 'stemClash' | 'season' | 'trine' | 'half' | 'pair' | 'clash' | 'punish' | 'self' | 'harm' | 'break';
+export interface PillarRelation {
+  kind: RelationKind;
+  label: string;
+  part: 'gan' | 'zhi';
+  indices: number[];
+}
+
+export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang, onRelation?: (link: PillarRelation) => void): GanZhiNoticeResult {
   const isTW = lang === 'zh-TW';
   const isJA = lang === 'ja-JP';
   const stemRelations = new Set<string>();
@@ -338,71 +343,79 @@ export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang): GanZhiNo
   const gans = cols.map((c) => c.gan);
   const zhis = cols.map((c) => c.zhi);
 
+  function record(group: Set<string>, kind: RelationKind, symbols: string | string[], label: string) {
+    group.add(label);
+    if (!onRelation) return;
+    const part = group === stemRelations ? 'gan' : 'zhi';
+    const indices = cols.flatMap((col, i) => symbols.includes(col[part]) ? [i] : []);
+    onRelation({kind, label, part, indices});
+  }
+
   // Stem He & Clash (use 相合 rather than asserting full 化氣成格)
   for (const [a, b, el] of GAN_HE_PAIRS) {
     if (gans.includes(a) && gans.includes(b)) {
-      stemRelations.add(isJA ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
+      record(stemRelations, 'stemJoin', [a, b], isJA ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
     }
   }
   for (const [a, b] of GAN_CLASH_PAIRS) {
     if (gans.includes(a) && gans.includes(b)) {
-      stemRelations.add(isJA ? `${a}${b}相剋` : isTW ? `${a}${b}相沖` : `${a}${b}相冲`);
+      record(stemRelations, 'stemClash', [a, b], isJA ? `${a}${b}相剋` : isTW ? `${a}${b}相沖` : `${a}${b}相冲`);
     }
   }
 
   // Branch SanHui & SanHe & Six He
   for (const [a, b, c, el] of ZHI_SAN_HUI) {
     if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
-      branchHarmonies.add(isTW ? `${a}${b}${c}三會${el}局` : `${a}${b}${c}三会${el}局`);
+      record(branchHarmonies, 'season', [a, b, c], isTW ? `${a}${b}${c}三會${el}局` : `${a}${b}${c}三会${el}局`);
     }
   }
   for (const [a, b, c, el] of ZHI_SAN_HE) {
     if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
-      branchHarmonies.add(`${a}${b}${c}三合${el}局`);
+      record(branchHarmonies, 'trine', [a, b, c], `${a}${b}${c}三合${el}局`);
     } else if (zhis.includes(a) && zhis.includes(b)) {
-      branchHarmonies.add(`${a}${b}半合${el}`);
+      record(branchHarmonies, 'half', [a, b], `${a}${b}半合${el}`);
     } else if (zhis.includes(b) && zhis.includes(c)) {
-      branchHarmonies.add(`${b}${c}半合${el}`);
+      record(branchHarmonies, 'half', [b, c], `${b}${c}半合${el}`);
     }
   }
   for (const [a, b, el] of ZHI_SIX_HE) {
     if (zhis.includes(a) && zhis.includes(b)) {
-      branchHarmonies.add(isJA ? `${a}${b}支合(${el})` : `${a}${b}六合${el}`);
+      record(branchHarmonies, 'pair', [a, b], isJA ? `${a}${b}支合(${el})` : `${a}${b}六合${el}`);
     }
   }
 
   // Branch Clash, Punishment, Harm, Destruction
   for (const [a, b] of ZHI_CHONG) {
     if (zhis.includes(a) && zhis.includes(b)) {
-      branchClashes.add(isTW ? `${a}${b}六沖` : `${a}${b}六冲`);
+      record(branchClashes, 'clash', [a, b], isTW ? `${a}${b}六沖` : `${a}${b}六冲`);
     }
   }
   if (zhis.includes('寅') && zhis.includes('巳') && zhis.includes('申')) {
-    branchClashes.add('寅巳申三刑');
+    record(branchClashes, 'punish', '寅巳申', '寅巳申三刑');
   } else {
-    if (zhis.includes('寅') && zhis.includes('巳')) branchClashes.add('寅巳相刑');
-    if (zhis.includes('巳') && zhis.includes('申')) branchClashes.add('巳申相刑');
+    if (zhis.includes('寅') && zhis.includes('巳')) record(branchClashes, 'punish', '寅巳', '寅巳相刑');
+    if (zhis.includes('巳') && zhis.includes('申')) record(branchClashes, 'punish', '巳申', '巳申相刑');
   }
   if (zhis.includes('丑') && zhis.includes('戌') && zhis.includes('未')) {
-    branchClashes.add('丑戌未三刑');
+    record(branchClashes, 'punish', '丑戌未', '丑戌未三刑');
   } else {
-    if (zhis.includes('丑') && zhis.includes('戌')) branchClashes.add('丑戌相刑');
-    if (zhis.includes('戌') && zhis.includes('未')) branchClashes.add('戌未相刑');
+    if (zhis.includes('丑') && zhis.includes('戌')) record(branchClashes, 'punish', '丑戌', '丑戌相刑');
+    if (zhis.includes('戌') && zhis.includes('未')) record(branchClashes, 'punish', '戌未', '戌未相刑');
   }
-  if (zhis.includes('子') && zhis.includes('卯')) branchClashes.add('子卯相刑');
+  if (zhis.includes('子') && zhis.includes('卯')) record(branchClashes, 'punish', '子卯', '子卯相刑');
   for (const selfZ of ['辰', '午', '酉', '亥']) {
     if (zhis.filter((z) => z === selfZ).length >= 2) {
-      branchClashes.add(`${selfZ}${selfZ}自刑`);
+      record(branchClashes, 'self', [selfZ], `${selfZ}${selfZ}自刑`);
     }
   }
   for (const [a, b] of ZHI_HAI) {
     if (zhis.includes(a) && zhis.includes(b)) {
-      branchClashes.add(`${a}${b}相害`);
+      record(branchClashes, 'harm', [a, b], `${a}${b}相害`);
     }
   }
   for (const [a, b] of ZHI_PO) {
     if (zhis.includes(a) && zhis.includes(b)) {
-      branchClashes.add(`${a}${b}相破`);
+      record(branchClashes, 'break', [a, b], `${a}${b}相破`);
     }
   }
 
