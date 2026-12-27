@@ -1315,13 +1315,11 @@ function Site() {
 
       {/* Main Content Container */}
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pb-14 overflow-x-clip">
-        {member.providers.preview && ['single','compatibility','palm','me'].includes(activeTab) && (
+        {member.providers.preview && ['single','compatibility','palm','me'].includes(activeTab) && !(activeTab === 'palm' && !member.providers.palmReady) && (
           <aside className="mb-4 rounded-xl bg-[#21133E] px-4 py-2 text-xs leading-relaxed text-[#EAD4AC] no-print">
             {lang === 'ja-JP' ? '非公開テスト · 招待は閲覧権限のある方のみ · テストコード '
               : lang === 'zh-CN' ? '私密预览 · 邀请仅限有访问权限的用户 · 测试码 ' : '私密預覽 · 邀請僅限有存取權限的用戶 · 測試碼 '}
             <code>V2-PREVIEW</code>
-            {activeTab === 'palm' && !member.providers.palmReady && (lang === 'ja-JP' ? ' · AI未設定。写真の送信はお控えください。'
-              : lang === 'zh-CN' ? ' · AI 尚未配置，请先不要上传照片。' : ' · AI 尚未設定，請先不要上傳照片。')}
           </aside>
         )}
         {activeTab === 'single' && !hasGeneratedChart && (
@@ -2048,6 +2046,7 @@ function Site() {
 
         {activeTab === 'palm' && (
           <PalmReadingPageView
+            localOnly={member.providers.preview && !member.providers.palmReady}
             lang={lang}
             settings={siteSettings}
             onGoBazi={() => navigateTab('single')}

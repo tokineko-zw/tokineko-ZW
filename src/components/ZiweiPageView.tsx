@@ -389,7 +389,7 @@ export function ZiweiPageView({
       )}
 
       {/* Primary Interactive 4x4 Ziwei Twelve-Palace Chart */}
-      <ZiweiGridSection chart={chart} t={t} lang={lang} onInspectTerm={setActiveTerm} />
+      <ZiweiGridSection key={JSON.stringify(chart.input)} chart={chart} t={t} lang={lang} onInspectTerm={setActiveTerm} />
 
       {/* Dedicated Ziwei Core Four Palaces & Natal SiHua Digest */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">

@@ -1,3 +1,4 @@
+import { palmPhotoHint, replacePalmPhoto } from '../lib/palmPhoto';
 import { PolicyLinks } from './PolicyLinks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -32,6 +33,7 @@ import type { AuthPromptReason } from './MemberAuthModal';
 import { PalmReferralCard } from './PalmReferralCard';
 
 interface PalmReadingPageViewProps {
+  localOnly?: boolean;
   lang: Lang;
   settings: SiteSettings | null;
   onGoBazi: () => void;
@@ -1246,10 +1248,12 @@ const MIN_IMAGE_DIM = 320;
  * Validates format, size, and minimum resolution, then downscales client-side
  * to <= 1080px JPEG so mobile photos upload fast while preserving fine creases.
  */
+type PalmPhoto = {base64:string; mimeType:string; previewUrl:string; hint:ReturnType<typeof palmPhotoHint>};
+
 function compressPalmImageFile(
   file: File,
   lang: Lang
-): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
+): Promise<PalmPhoto> {
   const errCopy = (titleTw: string, titleCn: string, titleJa: string, detailTw: string, detailCn: string, detailJa: string) => ({
     title: lang === 'ja-JP' ? titleJa : lang === 'zh-CN' ? titleCn : titleTw,
     detail: lang === 'ja-JP' ? detailJa : lang === 'zh-CN' ? detailCn : detailTw,
@@ -1352,25 +1356,29 @@ function compressPalmImageFile(
           );
           return;
         }
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-        const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
-        if (base64.length < 200) {
-          reject(
-            errCopy(
-              '圖片壓縮異常',
-              '图片压缩异常',
-              '画像の処理に失敗しました',
-              '生成的圖片資料為空，請重新選擇或拍攝照片後上傳。',
-              '生成的图片数据为空，请重新选择或拍摄照片后上传。',
-              '画像データを生成できませんでした。写真を選び直してください。'
-            )
-          );
-          return;
-        }
-        resolve({ base64, mimeType: 'image/jpeg', previewUrl: dataUrl });
+        try {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
+          if (base64.length < 200) {
+            reject(
+              errCopy(
+                '圖片壓縮異常',
+                '图片压缩异常',
+                '画像の処理に失敗しました',
+                '生成的圖片資料為空，請重新選擇或拍攝照片後上傳。',
+                '生成的图片数据为空，请重新选择或拍摄照片后上传。',
+                '画像データを生成できませんでした。写真を選び直してください。'
+              )
+            );
+            return;
+          }
+          const centre = ctx.getImageData(Math.floor(width/4),Math.floor(height/4),
+            Math.max(1,Math.floor(width/2)),Math.max(1,Math.floor(height/2)));
+          resolve({ base64, mimeType: 'image/jpeg', previewUrl: dataUrl, hint:palmPhotoHint(width,height,centre.data) });
+        } catch { reject(null); }
       };
       img.src = String(reader.result || '');
     };
@@ -1538,6 +1546,7 @@ function SongPalmDiagramSvg({
 }
 
 export function PalmReadingPageView({
+  localOnly = false,
   lang,
   settings,
   onGoBazi,
@@ -1562,11 +1571,16 @@ export function PalmReadingPageView({
   // Upload & analysis state
   const [handSide, setHandSide] = useState<PalmHandSide>('right');
   const [gender, setGender] = useState<'female' | 'male'>('female');
-  const [imagePayload, setImagePayload] = useState<{
-    base64: string;
-    mimeType: string;
-    previewUrl: string;
-  } | null>(null);
+  const [imagePayload, setImagePayload] = useState<PalmPhoto | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const say = (tw:string, cn:string, ja:string) => lang==='ja-JP'?ja:lang==='zh-CN'?cn:tw;
+  const advice = {
+    small:say('建議改用原圖，讓手掌佔滿畫面，短邊至少 600 像素。','建议改用原图，让手掌占满画面，短边至少 600 像素。','手を大きく写し、短辺が600ピクセル以上の写真をおすすめします。'),
+    dark:say('畫面中央偏暗。請移到窗邊，讓光線均勻照到掌心。','画面中央偏暗。请移到窗边，让光线均匀照到掌心。','中央が暗めです。窓辺で手のひらを均一に照らしてください。'),
+    bright:say('畫面中央偏亮。請關閉閃光燈，避開反光。','画面中央偏亮。请关闭闪光灯，避开反光。','中央が明るすぎます。フラッシュを切り、反射を避けてください。'),
+    flat:say('畫面中央明暗差異小。請對焦掌心，確認細紋看得清楚。','画面中央明暗差异小。请对焦掌心，确认细纹看得清楚。','中央の濃淡が弱めです。手のひらにピントを合わせてください。'),
+    review:say('請確認指尖和手腕都在畫面內，掌紋清晰可見。','请确认指尖和手腕都在画面内，掌纹清晰可见。','指先から手首まで写り、手の線が見えるか確認してください。'),
+  };
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<PalmErrorNotice | null>(null);
 
@@ -1601,7 +1615,7 @@ export function PalmReadingPageView({
     return settings?.pricePalmTw || 'NT$ 99';
   }, [lang, settings]);
 
-  const checkoutUrl = settings?.supportEmail && settings.palmCheckoutUrl;
+  const checkoutUrl = !localOnly && settings?.supportEmail && settings.palmCheckoutUrl;
 
   const ui = useMemo(() => {
     if (lang === 'ja-JP') {
@@ -1901,7 +1915,7 @@ export function PalmReadingPageView({
     if (verifyingCode) return;
     const trimmed = rawCode.trim();
     if (!trimmed) {
-      setCodeError('請先輸入已購解鎖碼');
+      setCodeError(say('請先輸入解鎖碼','请先输入解锁码','コードを入力してください'));
       return;
     }
     setCodeInput(trimmed.toUpperCase());
@@ -1920,26 +1934,26 @@ export function PalmReadingPageView({
         error?: string;
       };
       if (!res.ok || !data.ok) {
-        setCodeError(data.error || '解鎖碼無效，請核對後再試');
+        setCodeError(data.error || say('請核對解鎖碼後再試','请核对解锁码后再试','コードを確認してください'));
         return;
       }
       setVerifiedCode(data.code || trimmed.toUpperCase());
       setRemainingUses(data.remainingUses ?? 1);
       setAnalyzeError(null);
     } catch {
-      setCodeError('網路連線異常，請稍後重試');
+      setCodeError(say('網路連線異常，請稍後重試','网络连接异常，请稍后重试','通信エラーです。もう一度お試しください。'));
     } finally {
       setVerifyingCode(false);
     }
   };
 
   useEffect(() => {
-    if (presetUnlockCode) {
+    if (presetUnlockCode && !localOnly) {
       void verifyCodeString(presetUnlockCode);
       onClearPresetCode?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presetUnlockCode]);
+  }, [presetUnlockCode, localOnly]);
 
   const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1950,17 +1964,18 @@ export function PalmReadingPageView({
     const file = e.target.files?.[0];
     // Reset input value so re-selecting the same photo after an error triggers onChange again
     e.target.value = '';
-    if (!file) return;
+    if (!file || analyzing || preparing) return;
+    setPreparing(true);
+    setJustGeneratedKey(0);
     setAnalyzeError(null);
     try {
-      const compressed = await compressPalmImageFile(file, lang);
-      setImagePayload(compressed);
+      await replacePalmPhoto(() => compressPalmImageFile(file, lang), setImagePayload);
     } catch (err) {
       const structured =
         err && typeof err === 'object' && 'title' in err && 'detail' in err
           ? (err as { title: string; detail: string })
           : {
-              title: lang === 'ja-JP' ? 'アップロードに失敗しました' : lang === 'zh-CN' ? '照片上传失败' : '照片上傳失敗',
+              title: say('無法讀取照片','无法读取照片','写真を読み込めません'),
               detail:
                 err instanceof Error
                   ? err.message
@@ -1976,11 +1991,11 @@ export function PalmReadingPageView({
         canReselect: true,
         stamp: Date.now(),
       });
-    }
+    } finally { setPreparing(false); }
   };
 
   const handleAnalyzePalm = async () => {
-    if (!verifiedCode || !imagePayload || analyzing) return;
+    if (localOnly || preparing || remainingUses<=0 || !verifiedCode || !imagePayload || analyzing) return;
     setAnalyzing(true);
     setAnalyzeError(null);
     const controller = new AbortController();
@@ -2353,21 +2368,70 @@ export function PalmReadingPageView({
               {ui.title}
             </h1>
             <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
-              {ui.lead}
+              {localOnly ? say('可先在本機檢查照片，或閱讀下方三份手相範例。','可先在本机检查照片，或阅读下方三份手相示例。','端末での写真チェックと3件の鑑定例をご覧いただけます。') : ui.lead}
             </p>
+            <button type="button" className="min-h-11 text-sm text-[#EAD4AC] underline underline-offset-4"
+              onClick={()=>{setSelectedView('sample-0');reportFolioRef.current?.scrollIntoView({block:'start'});}}>
+              {say('先看手相報告範例','先看手相报告示例','鑑定例を見る')} ↓
+            </button>
             {/* One-time digital report */}
-            <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+            {!localOnly && <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="text-[#B8ACD8]">{ui.priceNote}</span>
               <span className="font-mono tabular-nums text-base font-semibold text-[#F5C96B]">
                 {priceLabel}
               </span>
               <span className="text-[#A78BFA]/45" aria-hidden="true">·</span>
               <span className="text-[#6EE7B7] font-medium">{ui.purchaseNote}</span>
-            </div>
+            </div>}
           </div>
 
+          <fieldset disabled={analyzing || preparing} className="jade-scroll-card min-w-0 rounded-2xl p-5 space-y-3">
+            <h2 className="font-serif font-semibold text-[#302841]">{say('拍照前，先看這三點','拍照前，先看这三点','撮影のポイント')}</h2>
+            <p className="text-sm leading-6">{say('單手自然張開，拍全指尖到手腕。避開強光，對焦掌心。','单手自然张开，拍全指尖到手腕。避开强光，对焦掌心。','片手を自然に広げ、指先から手首まで入れます。強い光を避け、手のひらにピントを合わせます。')}</p>
+            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="hidden" />
+            {imagePayload && <img src={imagePayload.previewUrl} alt={say('手掌預覽','手掌预览','手のひらのプレビュー')} className="w-full h-60 object-contain rounded-xl bg-[#EBE8F1]" />}
+            <div role="status" className="text-sm leading-6 text-[#56466C]">
+              {preparing ? say('正在本機檢查…','正在本机检查…','端末で確認中…') : imagePayload ? advice[imagePayload.hint] : ui.uploadHint}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={()=>fileInputRef.current?.click()} className="min-h-11 flex-1 rounded-xl border border-[#88779E] text-sm font-medium flex items-center justify-center gap-2 px-3">
+                <Camera className="size-4" />{imagePayload ? ui.reselectPhoto : say('選照片，在本機檢查','选照片，在本机检查','写真を端末で確認')}
+              </button>
+              {imagePayload && <button type="button" className="min-h-11 px-3 text-sm underline" onClick={()=>{setImagePayload(null);setAnalyzeError(null);}}>
+                {say('移除照片','移除照片','写真を削除')}
+              </button>}
+            </div>
+            <p className="text-xs leading-5 text-[#594C70]">{localOnly
+              ? say('目前僅開放本機檢查與範例閱讀，照片不會送出。','目前仅开放本机检查与示例阅读，照片不会发送。','端末での確認と見本の閲覧のみ可能です。写真は送信されません。')
+              : say('選圖不會上傳或扣次。解鎖後，按下分析才會送出照片。','选图不会上传或扣次。解锁后，按下分析才会发送照片。','選択だけでは送信も回数の消費もありません。解除後に分析を押すと送信されます。')}</p>
+              {analyzeError && (
+                <div
+                  key={analyzeError.stamp}
+                  role="alert"
+                  className="animate-error-shake rounded-xl bg-[#FDEEEB] border border-[#E2B5AC] px-3.5 py-3 text-xs text-[#8E352A] flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B25749]" />
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="font-semibold text-[#7A2B21]">{analyzeError.title}</div>
+                    <p className="text-[11.5px] leading-relaxed text-[#8E352A]/95">{analyzeError.detail}</p>
+                    {analyzeError.canReselect && (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="pt-0.5 text-[11px] font-medium text-[#B25749] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Upload className="w-3 h-3" />
+                        <span>{ui.reselectPhoto}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+          </fieldset>
+
           {/* Viral Referral Free-Unlock Channel (Invite 2 Friends -> 1 Free Palm Reading) */}
-          {!verifiedCode && onOpenAuth && (
+          {!localOnly && !verifiedCode && onOpenAuth && (
             <PalmReferralCard
               lang={lang}
               member={member}
@@ -2379,7 +2443,7 @@ export function PalmReadingPageView({
           )}
 
           {/* Paid Unlock Gate OR Unlocked Upload Studio */}
-          {!verifiedCode ? (
+          {localOnly ? null : !verifiedCode ? (
             <div className="jade-scroll-card rounded-2xl p-5 space-y-5">
               {/* Step 1: Checkout / Get Unlock Code */}
               <div className="space-y-2.5">
@@ -2456,12 +2520,14 @@ export function PalmReadingPageView({
                     <span>{ui.unlockedTitle}</span>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-[#635682]">
-                    {verifiedCode} · {ui.remainingLabel}：{remainingUses}
+                    ••••{verifiedCode.slice(-3)} · {ui.remainingLabel}：{remainingUses}
                   </div>
                 </div>
                 <button
-                  type="button"
+                  type="button" disabled={analyzing || preparing}
                   onClick={() => {
+                    setImagePayload(null);
+                    setAnalyzeError(null);
                     setVerifiedCode(null);
                     setCodeInput('');
                     setCodeError('');
@@ -2480,9 +2546,10 @@ export function PalmReadingPageView({
                     {(['left', 'right'] as const).map((side) => (
                       <button
                         key={side}
+                        disabled={analyzing} aria-pressed={handSide === side}
                         type="button"
                         onClick={() => setHandSide(side)}
-                        className={`h-8 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        className={`min-h-11 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                           handSide === side
                             ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
                             : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/65'
@@ -2500,9 +2567,10 @@ export function PalmReadingPageView({
                     {(['female', 'male'] as const).map((g) => (
                       <button
                         key={g}
+                        disabled={analyzing} aria-pressed={gender === g}
                         type="button"
                         onClick={() => setGender(g)}
-                        className={`h-8 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        className={`min-h-11 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                           gender === g
                             ? 'bg-[#3B1973] text-[#FAF7F2] shadow-2xs'
                             : 'text-[#4A3E66] hover:text-[#1A0F33] hover:bg-white/65'
@@ -2517,79 +2585,6 @@ export function PalmReadingPageView({
               <p className="text-[11px] text-[#7A7367] -mt-1.5 leading-relaxed">
                 {handSide === 'right' ? ui.handActiveHintRight : ui.handActiveHintLeft}
               </p>
-
-              {/* Palm Photo Upload Zone */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              {!imagePayload ? (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full rounded-xl border border-dashed border-[#CFC7BA] bg-[#F6F3EC]/70 hover:border-[#B25749] hover:bg-[#F6F3EC] p-5 text-center space-y-2 transition-colors cursor-pointer"
-                >
-                  <Camera className="w-6 h-6 text-[#B25749] mx-auto" />
-                  <div className="text-xs font-medium text-[#1E1D1B]">{ui.uploadPrompt}</div>
-                  <p className="text-[11px] text-[#6A655D] leading-relaxed">{ui.uploadHint}</p>
-                </button>
-              ) : (
-                <div className="rounded-xl border border-[#DFD9CE] bg-[#F6F3EC]/60 p-3 flex items-center gap-3.5">
-                  <img
-                    src={imagePayload.previewUrl}
-                    alt="Palm preview"
-                    className="w-20 h-24 rounded-lg object-cover border border-[#DFD9CE] shrink-0"
-                  />
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="text-xs font-medium text-[#1E1D1B]">
-                      {handSide === 'left' ? ui.leftHand : ui.rightHand} ·{' '}
-                      {lang === 'ja-JP' ? '準備完了' : lang === 'zh-CN' ? '已就绪' : '已就緒'}
-                    </div>
-                    <p className="text-[11px] text-[#6A655D]">
-                      {lang === 'ja-JP'
-                        ? '下の見本のように掌紋が鮮明に写っているかご確認ください。'
-                        : lang === 'zh-CN'
-                          ? '可对照下方标准拍手范例，确认主纹与细纹清晰对焦。'
-                          : '可對照下方標準拍手範例，確認主紋與細紋清晰對焦。'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-[11px] text-[#B25749] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Upload className="w-3 h-3" />
-                      <span>{ui.reselectPhoto}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {analyzeError && (
-                <div
-                  key={analyzeError.stamp}
-                  role="alert"
-                  className="animate-error-shake rounded-xl bg-[#FDEEEB] border border-[#E2B5AC] px-3.5 py-3 text-xs text-[#8E352A] flex items-start gap-2.5"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#B25749]" />
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <div className="font-semibold text-[#7A2B21]">{analyzeError.title}</div>
-                    <p className="text-[11.5px] leading-relaxed text-[#8E352A]/95">{analyzeError.detail}</p>
-                    {analyzeError.canReselect && (
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="pt-0.5 text-[11px] font-medium text-[#B25749] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Upload className="w-3 h-3" />
-                        <span>{ui.reselectPhoto}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
 
               {justGeneratedKey > 0 && userReport && !analyzing && !analyzeError && (
                 <div
@@ -2621,10 +2616,11 @@ export function PalmReadingPageView({
                 </div>
               )}
 
+              {!imagePayload && !preparing && <p className="text-sm text-[#594C70]">{say('請先在上方選一張照片。','请先在上方选一张照片。','上で写真を選んでください。')}</p>}
               <button
                 type="button"
                 onClick={handleAnalyzePalm}
-                disabled={!imagePayload || analyzing || remainingUses <= 0}
+                disabled={localOnly || preparing || !imagePayload || analyzing || remainingUses <= 0}
                 className="w-full h-11 px-4 rounded-xl bg-[#B25749] hover:bg-[#9C493C] disabled:opacity-55 text-[#FCFBF8] text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {analyzing ? (
@@ -2696,8 +2692,9 @@ export function PalmReadingPageView({
                   <button
                     key={sample.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedView(key)}
-                    className={`h-8 px-3 rounded-lg text-xs transition-colors cursor-pointer ${
+                    className={`min-h-11 px-3 rounded-lg text-xs transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1E1D1B] text-[#FCFBF8] font-medium'
                         : 'bg-[#FCFBF8] border border-[#DFD9CE] text-[#5C574F] hover:text-[#1E1D1B]'
