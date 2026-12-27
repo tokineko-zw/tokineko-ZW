@@ -1,23 +1,48 @@
+import { RarePatternSsrReveal } from './RarePatternSsrReveal';
 import { monthPattern } from '../lib/monthPattern';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import { evaluateChartRarity } from '../lib/rarePatterns';
 
-export function RarePatternMasterCard({ chart, lang, unlocked }: {
+export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: {
+  consumeReveal?: () => boolean;
   chart: FullChartResult;
   lang: Lang;
   unlocked: boolean;
 }) {
-  const patterns = useMemo(() => evaluateChartRarity(chart, chart.bazi.shenShaFull || [], lang)
-    .patterns.filter(p => p.id !== 'balanced_signature'), [chart, lang]);
+  const report = useMemo(() => evaluateChartRarity(chart, chart.bazi.shenShaFull || [], lang), [chart, lang]);
+  const patterns = report.patterns.filter(p => p.id !== 'balanced_signature');
+  const rare = patterns.filter(p => p.tier === 'legendary' || p.tier === 'rare');
+  const [open, setOpen] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (consumeReveal?.() && rare.length && !chart.input.unknownTime) setOpen(true);
+  }, [consumeReveal, rare.length, chart.input.unknownTime]);
   if (chart.input.unknownTime) return null;
   const m = monthPattern(chart.bazi.pillars, lang);
   if (!m && !patterns.length) return null;
   const copy = (tw:string, cn:string, ja:string) => lang==='ja-JP' ? ja : lang==='zh-CN' ? cn : tw;
 
   return (
-    <details className="rounded-2xl border border-[#DDD4F6]/20 bg-[#1D1039]/70 px-5 py-4 text-[#FAF7F2]">
+    <>
+    {rare.length>0 && <>
+      <button type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full rounded-xl border border-[#DDC296]/45 bg-[#281B42] px-4 py-3 text-left text-sm text-[#F5E8D1]">
+        <strong className="font-serif text-base text-[#EAD4AC]">{rare[0].tier==='legendary'?'SSR':'SR'} · {rare[0].name}</strong>
+        <span>{copy('稀有度估值','稀有度估值','希少度の目安')} {rare[0].occurrencePct}%</span>
+        <span className="ml-auto">{copy('揭曉星卡','揭晓星卡','星札を見る')} {rare.length>1?'×'+rare.length:''} →</span>
+      </button>
+      {open && <RarePatternSsrReveal open patterns={rare} lang={lang} unlocked={unlocked}
+        overallPercentileTop={report.overallPercentileTop} oneInN={report.oneInN}
+        onClose={()=>setOpen(false)} onViewDetails={()=>{
+          if (details.current) {
+            details.current.open=true;
+            details.current.scrollIntoView({block:'center'});
+          }
+        }}/>}
+    </>}
+    <details ref={details} className="rounded-2xl border border-[#DDD4F6]/20 bg-[#1D1039]/70 px-5 py-4 text-[#FAF7F2]">
       <summary className="cursor-pointer font-semibold leading-6">
         {lang === 'ja-JP' ? '格局と判定の根拠' : lang === 'zh-TW' ? '格局與判斷依據' : '格局与判断依据'}
         {m && <span className="ml-3 text-[#EAD4AC]">月令 · {m.name}</span>}
@@ -36,11 +61,13 @@ export function RarePatternMasterCard({ chart, lang, unlocked }: {
         {patterns.map(p => (
           <li key={p.id} className="py-3 text-sm leading-relaxed">
             <span className="font-semibold text-[#EAD4AC]">{p.name}</span>
+            <span className="ml-2 text-xs text-[#D8C9EC]">{copy('稀有度估值','稀有度估值','希少度の目安')} {p.occurrencePct}%</span>
             <div className="text-[#DDD4F6]">{p.triggerTag}</div>
             {unlocked && <p className="mt-2">{p.masterReading}</p>}
           </li>
         ))}
       </ul>
     </details>
+    </>
   );
 }

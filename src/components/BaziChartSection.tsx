@@ -111,6 +111,7 @@ export function BaziChartSection({
   const [showStrengthScope, setShowStrengthScope] = useState<boolean>(false);
   const [expandedShenShaCols, setExpandedShenShaCols] = useState<Record<string, boolean>>({});
   const [shenShaFilter, setShenShaFilter] = useState<'all' | ShenShaCategory>('all');
+  const [showAllHits, setShowAllHits] = useState(false);
   const [showFullShenShaCatalog, setShowFullShenShaCatalog] = useState<boolean>(false);
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogFilter, setCatalogFilter] = useState<'all' | ShenShaCategory>('all');
@@ -127,6 +128,8 @@ export function BaziChartSection({
     setSelectedLiuNianYear(hasCurrentYear ? currentYear : dy?.liuNian?.[0]?.year ?? null);
     setSelectedLiuYueIdx(null);
     setExpandedShenShaCols({});
+    setShowAllHits(false);
+    setShenShaFilter("all");
   }, [chart.solarDateText, chart.input.gender, defaultDaYunIdx, bazi.daYun, currentYear]);
 
   const shenShaFull = bazi.shenShaFull || [];
@@ -1549,44 +1552,12 @@ export function BaziChartSection({
       {viewMode === 'pro' && shenShaFull.length > 0 && (
         <div className="pt-4 border-t border-[#EDE8DF] space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-serif font-semibold text-[#1E1D1B]">
-                  {lang === 'ja-JP'
-                    ? `全盤神煞ホログラム譜（収録 ${shenShaCatalogTotal} 星煞）`
-                    : lang === 'zh-CN'
-                      ? `全盘神煞全息谱（收录 ${shenShaCatalogTotal} 星煞）`
-                      : `全盤神煞全息譜（收錄 ${shenShaCatalogTotal} 星煞）`}
-                </span>
-                <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums text-[11px] text-[#7C756A]">
-                  {lang === 'ja-JP'
-                    ? `本盤検出 ${shenShaFull.length} 星`
-                    : lang === 'zh-CN'
-                      ? `本盘命见 ${shenShaFull.length} 星`
-                      : `本盤命見 ${shenShaFull.length} 星`}
-                </span>
-                {stackedShenShaCount > 0 && (
-                  <>
-                    <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#B25749] font-medium">
-                      {lang === 'ja-JP'
-                        ? `重畳星煞 ${stackedShenShaCount} 種`
-                        : lang === 'zh-CN'
-                          ? `含重叠星煞 ${stackedShenShaCount} 项`
-                          : `含重疊星煞 ${stackedShenShaCount} 項`}
-                    </span>
-                  </>
-                )}
-              </div>
-              <p className="text-[11px] text-[#7C756A]">
-                {lang === 'ja-JP'
-                  ? '《三命通会》《淵海子平》等の典籍查法に基づき四柱全体を走査。星名クリックで白話解説と查法口訣を表示。'
-                  : lang === 'zh-CN'
-                    ? '按《三命通会》《渊海子平》古籍查法遍历四柱，点击任意神煞可查看白话详解与传统口诀。'
-                    : '按《三命通會》《淵海子平》古籍查法遍歷四柱，點擊任意神煞可查看白話詳解與傳統口訣。'}
-              </p>
-            </div>
+            <h3 className="text-base font-serif font-semibold text-[#302640]">
+              {lang==='ja-JP'?'命盤の神煞':lang==='zh-CN'?'本盘神煞':'本盤神煞'} · {shenShaFull.length}
+              {stackedShenShaCount>0 && <span className="ml-3 text-xs font-normal text-[#75563A]">
+                {lang==='ja-JP'?'重複':lang==='zh-CN'?'多柱重现':'多柱重現'} {stackedShenShaCount}
+              </span>}
+            </h3>
 
             <button
               type="button"
@@ -1602,14 +1573,14 @@ export function BaziChartSection({
                 {lang === 'ja-JP'
                   ? `${shenShaCatalogTotal} 神煞典籍一覧`
                   : lang === 'zh-CN'
-                    ? `查阅 ${shenShaCatalogTotal} 神煞典籍总览`
-                    : `查閱 ${shenShaCatalogTotal} 神煞典籍總覽`}
+                    ? `神煞图鉴 · ${shenShaCatalogTotal}`
+                    : `神煞圖鑑 · ${shenShaCatalogTotal}`}
               </span>
             </button>
           </div>
 
           {/* Category Filter Bar */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#EDE8DF] pb-2 text-xs">
+          <div className="flex items-center gap-4 overflow-x-auto border-b border-[#DDD7E8] text-xs">
             {(['all', 'noble', 'talent', 'charm', 'special', 'trial'] as const).map((cat) => {
               const count =
                 cat === 'all'
@@ -1622,8 +1593,8 @@ export function BaziChartSection({
                   key={cat}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setShenShaFilter(cat)}
-                  className={`chart-filter min-h-11 pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                  onClick={() => {setShenShaFilter(cat); setShowAllHits(false);}}
+                  className={`chart-filter min-h-11 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'border-[#76618F] text-[#4C3967] font-semibold'
                       : 'border-transparent text-[#7C756A] hover:text-[#1E1D1B]'
@@ -1639,8 +1610,8 @@ export function BaziChartSection({
           </div>
 
           {/* Detected ShenSha Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {filteredChartShenSha.map((item) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-3 gap-y-1">
+            {filteredChartShenSha.slice(0,showAllHits ? undefined : 6).map((item) => {
               const isStacked = item.count >= 2;
               const polarityColor =
                 item.polarity === 'ji'
@@ -1672,10 +1643,10 @@ export function BaziChartSection({
                       }：${item.pillars.join(' · ')}${isStacked ? (lang === 'ja-JP' ? `（計 ${item.count} 重）` : `（共 ${item.count} 重）`) : ''}`
                     )
                   }
-                  className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer group ${
+                  className={`min-h-11 min-w-0 text-left rounded-md border px-2 py-1 transition-colors cursor-pointer group ${
                     isStacked
                       ? 'bg-[#EDE9F5] border-[#C9BEDD] hover:border-[#8F7BAE]'
-                      : 'bg-white/50 border-[#E3DFEB] hover:border-[#B6A9CE] hover:bg-white'
+                      : 'border-transparent hover:border-[#B6A9CE] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
@@ -1689,13 +1660,18 @@ export function BaziChartSection({
                       <span className={polarityColor}>{polarityChar}</span>
                     </div>
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-[#7C756A]">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-[#635975]">
                     <span className="truncate">{item.pillars.join(' · ')}</span>
                   </div>
                 </button>
               );
             })}
           </div>
+          {filteredChartShenSha.length>6 && <button type="button" aria-expanded={showAllHits}
+            onClick={()=>setShowAllHits(v=>!v)}
+            className="w-full min-h-11 border-t border-[#DDD7E8] text-sm font-medium text-[#51416E]">
+            {showAllHits ? (lang==='ja-JP'?'閉じる':'收起') : (lang==='ja-JP'?'残りを表示':lang==='zh-CN'?'展开其余':'展開其餘')+' '+(filteredChartShenSha.length-6)}
+          </button>}
         </div>
       )}
 

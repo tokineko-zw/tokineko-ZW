@@ -605,6 +605,7 @@ function Site() {
 
   const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
   const [singleDraft, setSingleDraft] = useState<BirthInput>(EMPTY_A);
+  const pendingReveal = useRef<BirthInput | null>(null);
   const [isSampleChart, setSampleChart] = useState(false);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
   const [singleFormOpen, setSingleFormOpen] = useState<boolean>(false);
@@ -1076,6 +1077,7 @@ function Site() {
     if (!singleDraft.unknownTime && (singleDraft.hour < 0 || singleDraft.minute < 0)) return;
     if (!isBirthDate(singleDraft.date, singleDraft.calendar, singleDraft.isLeapMonth)) return;
     if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
+    pendingReveal.current = activeTab === 'single' && !singleDraft.unknownTime ? singleDraft : null;
     setSampleChart(false);
     setSingleInput(singleDraft);
     setCompatA(singleDraft);
@@ -1793,6 +1795,11 @@ function Site() {
             </div>
 
             <RarePatternMasterCard
+              consumeReveal={() => {
+                const requested = !isSampleChart && pendingReveal.current === singleInput;
+                pendingReveal.current = null;
+                return requested;
+              }}
               chart={singleChart}
               lang={lang}
               unlocked={masterUnlocked}

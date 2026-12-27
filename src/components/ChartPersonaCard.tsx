@@ -108,7 +108,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
   return (
     <section
       aria-label={ui.kicker}
-      className="relative overflow-hidden rounded-3xl border border-[#DDD5C7] bg-[#FCFBF8] shadow-[0_16px_42px_-26px_rgba(30,29,27,0.14)] print-card"
+      className="relative overflow-hidden rounded-2xl border border-[#DDD5C7] bg-[#FCFBF8] shadow-[0_16px_42px_-26px_rgba(30,29,27,0.14)] print-card"
     >
       {/* Subtle Notebook Graph-Grid Backdrop echoing MBTI64 charm in Song Rice Paper */}
       <div
@@ -130,7 +130,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
       />
 
       {/* Card Header Strip + View Mode Toggle */}
-      <div className="relative px-5 sm:px-8 pt-5 pb-3.5 border-b border-[#E8E2D7] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="relative px-4 sm:px-5 py-2 border-b border-[#E8E2D7] flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-[#4A463F]">
           <Sparkles className="w-3.5 h-3.5 shrink-0" style={{ color: activeSpirit.accentColor }} />
           <span className="font-serif font-semibold tracking-wider text-[#1E1D1B]">{ui.kicker}</span>
@@ -144,13 +144,14 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
         <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#F1ECE2] border border-[#E2DACD]">
           <button
             type="button"
+            aria-pressed={viewMode==='unlocked'}
             onClick={() => {
               setViewMode('unlocked');
               if (!unlockedIdSet.has(selectedSpiritId)) {
                 setSelectedSpiritId(persona.primarySpirit.id);
               }
             }}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`min-h-11 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               viewMode === 'unlocked'
                 ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
                 : 'text-[#6A655D] hover:text-[#1E1D1B]'
@@ -160,8 +161,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
           </button>
           <button
             type="button"
-            onClick={() => setViewMode('album')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+            aria-pressed={viewMode==='album'} onClick={() => setViewMode('album')}
+            className={`min-h-11 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               viewMode === 'album'
                 ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
                 : 'text-[#6A655D] hover:text-[#1E1D1B]'
@@ -172,12 +173,12 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
         </div>
       </div>
 
-      {/* Main MBTI64-Inspired 2-Column Stage */}
-      <div className="relative px-5 sm:px-8 py-6 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-center">
+      {/* Compact portrait and optional profile */}
+      <div className="relative p-4 sm:p-5 grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[128px_minmax(0,1fr)] gap-3 sm:gap-5 items-start">
         {/* Left Column: Archetype Headline + Plain Note + 5 Dual-Pole Colored Spectrum Bars */}
-        <div className="lg:col-span-7 space-y-5 order-2 lg:order-1">
+        <div className="contents">
           {/* Archetype Title Block */}
-          <div className="space-y-2">
+          <div aria-live="polite" className="col-start-2 row-start-1 space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#7C756A]">
               <span className="font-medium">{ui.yourType}</span>
               <span className="font-mono tracking-[0.16em]" style={{ color: activeSpirit.accentColor }}>
@@ -187,16 +188,19 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
               <span>{catLabels[activeSpirit.category]}</span>
               <span aria-hidden="true">·</span>
               <span>{persona.dayMasterLabel}</span>
+              <span className="text-[#875322] font-medium tabular-nums">
+                {getSpiritRarityLabel(activeSpirit.rarityTier,lang)} {activeSpirit.rarityHint}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2
-                className="font-serif text-3xl sm:text-4xl font-semibold tracking-wide"
+                className="font-serif text-xl sm:text-2xl font-semibold tracking-wide"
                 style={{ color: activeSpirit.accentColor }}
               >
                 {activeCopy.name}
               </h2>
-              <span className="font-serif text-base sm:text-lg font-medium text-[#1E1D1B]">
+              <span className="font-serif text-sm sm:text-base font-medium text-[#1E1D1B]">
                 {activeCopy.archetype}
               </span>
             </div>
@@ -208,23 +212,21 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             <p className="text-sm text-[#3F3C36] font-medium leading-relaxed">
               「{activeCopy.tagline}」
             </p>
-            <p className="text-xs sm:text-[13px] text-[#5C564E] leading-[1.85]">
-              {activeCopy.plainNote}
-            </p>
+
           </div>
 
           {/* Unlocked Spirits Switcher */}
-          <div className="space-y-2 pt-1">
+          <div className="col-span-full min-w-0 space-y-1">
             <div className="text-[11px] text-[#8C7A62]">{ui.unlockedTitle}</div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 overflow-x-auto pb-1">
               {persona.unlockedSpirits.map((sp) => {
                 const isSelected = sp.id === activeSpirit.id;
                 return (
                   <button
                     key={sp.id}
                     type="button"
-                    onClick={() => setSelectedSpiritId(sp.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap border ${
+                    aria-pressed={isSelected} onClick={() => setSelectedSpiritId(sp.id)}
+                    className={`min-h-11 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap border ${
                       isSelected
                         ? 'text-[#FCFBF8] border-transparent shadow-xs'
                         : 'bg-[#FCFBF8]/90 text-[#4A463F] border-[#DFD9CE] hover:border-[#B25749]/60 hover:text-[#1E1D1B]'
@@ -238,21 +240,18 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             </div>
           </div>
 
-          {/* 5 MBTI64-Style Dual-Pole Horizontal Mineral Spectrum Bars */}
-          <div className="pt-3 border-t border-dashed border-[#DFD9CE] space-y-3.5">
-            <div className="flex items-center justify-center gap-3 text-[11px] text-[#8C7A62] tracking-wider">
-              <span className="h-px flex-1 bg-[#E5DFD5]" aria-hidden="true" />
-              <span>{ui.spectrumTitle}</span>
-              <span className="h-px flex-1 bg-[#E5DFD5]" aria-hidden="true" />
-            </div>
-
+          <details className="col-span-full min-w-0 border-t border-[#DFD9CE]">
+            <summary className="min-h-11 py-3 cursor-pointer text-sm font-medium text-[#51416E]">
+              {activeCopy.name} · {ui.spectrumTitle}
+            </summary>
+            <p className="mb-3 text-sm text-[#5C564E] leading-relaxed">{activeCopy.plainNote}</p>
             <div className="space-y-3">
               {persona.dimensions.map((dim) => {
                 const leftDominant = dim.leftPct >= dim.rightPct;
                 return (
                   <div
                     key={dim.id}
-                    className="grid grid-cols-[74px_1fr_74px] sm:grid-cols-[88px_1fr_88px] items-center gap-2.5 sm:gap-3.5"
+                    className="grid grid-cols-[64px_minmax(0,1fr)_64px] sm:grid-cols-[88px_1fr_88px] items-center gap-2.5 sm:gap-3.5"
                   >
                     {/* Left Pole */}
                     <div className="text-right leading-tight">
@@ -303,15 +302,15 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                 );
               })}
             </div>
-          </div>
+          </details>
         </div>
 
-        {/* Right Column: Full Illustrated Watercolor Cartoon Character + Song Vertical Tabs */}
-        <div className="lg:col-span-5 order-1 lg:order-2 flex items-center justify-center relative">
-          <div className="relative w-full max-w-[300px] sm:max-w-[320px] flex items-center justify-center">
+        {/* Portrait */}
+        <div className="col-start-1 row-start-1 flex items-center justify-center relative">
+          <div className="relative w-full max-w-[128px] flex items-center justify-center">
             {/* Soft Watercolor Aura Halo behind Character */}
             <div
-              className="pointer-events-none absolute w-56 h-56 sm:w-64 sm:h-64 rounded-full blur-2xl"
+              className="pointer-events-none absolute w-20 h-24 rounded-full blur-2xl"
               style={{ backgroundColor: activeSpirit.haloTint }}
               aria-hidden="true"
             />
@@ -324,48 +323,17 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                 className="select-none transition-opacity duration-300"
               />
 
-              {/* Subtle Top-Left Literary Quote Mark */}
-              <span
-                className="pointer-events-none absolute top-3 left-3 font-serif text-3xl leading-none opacity-35 select-none"
-                style={{ color: activeSpirit.accentColor }}
-                aria-hidden="true"
-              >
-                “
-              </span>
             </div>
 
-            {/* Subtle Song Editorial Vertical Margin Bookmarks */}
-            <div
-              className="hidden sm:flex flex-col gap-2 absolute -right-4 top-6 select-none"
-              aria-hidden="true"
-            >
-              {ui.verticalTabs.map((label, idx) => (
-                <span
-                  key={label}
-                  className="px-1.5 py-2 rounded-r-md text-[10px] tracking-[0.18em] text-[#FCFBF8] font-serif shadow-xs"
-                  style={{
-                    writingMode: 'vertical-rl',
-                    backgroundColor:
-                      idx === 0
-                        ? activeSpirit.accentColor
-                        : idx === 1
-                          ? '#7A6A55'
-                          : '#9A9082',
-                  }}
-                >
-                  {label}
-                </span>
-              ))}
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Expandable 12-ShenSha Collection Album Drawer (Unlocked vs Remaining) */}
+      {/* Expandable ShenSha Collection Album Drawer (Unlocked vs Remaining) */}
       {viewMode === 'album' && (
-        <div className="relative px-5 sm:px-8 pb-6 pt-4 border-t border-[#E8E2D7] bg-[#F8F5EE]/75 space-y-4">
+        <div className="relative px-3 sm:px-5 py-3 border-t border-[#E8E2D7] bg-[#F8F5EE]/75 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[#EDE8DF] border border-[#E2DACD]">
+            <div className="flex min-w-0 max-w-full overflow-x-auto items-center gap-1 p-0.5 rounded-lg bg-[#EDE8DF] border border-[#E2DACD]">
               {categories.map((cat) => {
                 const isActive = albumCategory === cat;
                 const catCount =
@@ -376,8 +344,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => setAlbumCategory(cat)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    aria-pressed={isActive} onClick={() => setAlbumCategory(cat)}
+                    className={`min-h-11 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-[#FCFBF8] text-[#1E1D1B] shadow-2xs'
                         : 'text-[#6A655D] hover:text-[#1E1D1B]'
@@ -406,7 +374,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-[310px] overflow-y-auto pr-1">
             {albumSpirits.map((sp) => {
               const isUnlocked = unlockedIdSet.has(sp.id);
               const isSelected = sp.id === activeSpirit.id;
@@ -417,8 +385,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                 <button
                   key={sp.id}
                   type="button"
-                  onClick={() => setSelectedSpiritId(sp.id)}
-                  className={`rounded-xl border p-2 text-left transition-all flex flex-col items-center gap-1.5 cursor-pointer ${
+                  aria-pressed={isSelected} onClick={() => setSelectedSpiritId(sp.id)}
+                  className={`min-w-0 rounded-lg border p-1.5 text-left transition-all flex items-center gap-1.5 cursor-pointer ${
                     isSelected
                       ? 'bg-[#FCFBF8] border-[#B25749] shadow-xs'
                       : isUnlocked
@@ -426,21 +394,21 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
                         : 'bg-[#F5F1E9]/70 border-[#E8E2D7] opacity-75 hover:opacity-100'
                   }`}
                 >
-                  <div className="w-full aspect-[3/4] rounded-lg bg-[#FAF8F2] overflow-hidden flex items-center justify-center p-0.5">
+                  <div className="w-9 sm:w-12 shrink-0 aspect-[3/4] rounded-lg bg-[#FAF8F2] overflow-hidden flex items-center justify-center p-0.5">
                     <SpiritCardArtwork
                       spirit={sp}
                       alt={spCopy.name}
                       className={`transition-all ${isUnlocked ? '' : 'grayscale-[45%] opacity-80'}`}
                     />
                   </div>
-                  <div className="w-full text-center space-y-0.5">
+                  <div className="min-w-0 text-left space-y-0.5">
                     <div
-                      className="font-serif text-xs font-semibold truncate"
+                      className="font-serif text-xs font-semibold break-words"
                       style={{ color: isUnlocked ? sp.accentColor : '#6A655D' }}
                     >
                       {spCopy.name}
                     </div>
-                    <div className="text-[10px] truncate">
+                    <div className="text-[11px] leading-snug break-words">
                       {isUnlocked ? (
                         <span className={isRare ? 'text-[#B25749] font-medium' : 'text-[#2E7D5B]'}>
                           {isRare && sp.rarityHint
@@ -462,7 +430,7 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
       )}
 
       {/* Quiet Footer Metadata Strip (Zero Pills: Clean Typographic Separators) */}
-      <div className="relative px-5 sm:px-8 py-3.5 border-t border-[#E8E2D7] bg-[#F6F3EC]/65 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div className="relative px-4 sm:px-5 py-2 border-t border-[#E8E2D7] bg-[#F6F3EC]/65 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         <div className="text-[#4A463F]">
           <span className="font-medium text-[#1E1D1B]">{activeCopy.shortTrait}</span>
           <span className="mx-2 text-[#CFC7BA]" aria-hidden="true">·</span>

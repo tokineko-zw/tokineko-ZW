@@ -38,8 +38,8 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
 
   // Curated horizontal strip on home page: 12 painted ancient celestial deities first + top ultra-rare stars
   const previewStripSpirits = useMemo(() => {
-    const painted = SPIRIT_PROFILES.filter((s) => Boolean(s.image));
-    const rareEmblems = SPIRIT_PROFILES.filter((s) => !s.image && s.category === 'rare').slice(0, 6);
+    const painted = SPIRIT_PROFILES.filter((s) => Boolean(s.image)).slice(0, 12);
+    const rareEmblems = SPIRIT_PROFILES.filter(s => s.category === 'rare' && !painted.includes(s)).slice(0, 6);
     return [...painted, ...rareEmblems];
   }, []);
 
@@ -133,6 +133,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
               <button
                 key={spirit.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setActiveId(spirit.id)}
                 className={`group shrink-0 inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg border transition-all text-left cursor-pointer ${
                   isSelected
@@ -279,7 +280,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
             </div>
 
             {/* Scrollable Editorial Grid */}
-            <div className="p-5 sm:p-7 overflow-y-auto bg-[#12072B]/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <div className="p-3 sm:p-4 overflow-y-auto bg-[#12072B]/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 items-start">
               {filteredSpirits.length === 0 ? (
                 <div className="col-span-full py-12 text-center text-xs text-[#B8ACD8]">
                   {ui.emptyText}
@@ -289,17 +290,17 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                   const c = spirit.copy[lang];
                   const isRare = spirit.rarityTier === 'legendary' || spirit.rarityTier === 'rare';
                   return (
-                    <article
+                    <details
                       key={spirit.id}
-                      className={`rounded-2xl border p-4 flex flex-col gap-3 transition-colors bg-[#1D0E3D]/85 ${
+                      className={`group rounded-xl border p-2.5 transition-colors bg-[#1D0E3D]/85 ${
                         isRare
                           ? 'border-[#E5C17B]/65 shadow-[0_8px_24px_-12px_rgba(245,201,107,0.28)] hover:border-[#F5C96B]'
                           : 'border-[#A78BFA]/24 hover:border-[#A78BFA]/55'
                       }`}
                     >
-                      <div className="flex items-start gap-3.5">
+                      <summary className="flex items-center gap-3 cursor-pointer list-none">
                         {/* Song-Painting Artwork Inner Frame: Crisp Moonlit Warm Jade */}
-                        <div className="keep-light-media w-20 aspect-[3/4] rounded-xl border border-[#D9B468]/75 bg-[#FAF6EE] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                        <div className="keep-light-media w-12 aspect-[3/4] rounded-xl border border-[#D9B468]/75 bg-[#FAF6EE] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
                           <SpiritCardArtwork spirit={spirit} alt={c.name} />
                         </div>
 
@@ -312,16 +313,14 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                               {spirit.rarityHint ? ` ${spirit.rarityHint}` : ''}
                             </span>
                           </div>
-                          <h4 className="font-serif text-lg font-semibold leading-snug text-[#FAF7F2]">
+                          <h4 className="font-serif text-base font-semibold leading-snug text-[#FAF7F2]">
                             {c.name}
                           </h4>
                           <div className="text-xs font-medium text-[#E5C17B]">{c.archetype}</div>
-                          <p className="text-[11px] text-[#DDD4F6] leading-relaxed pt-0.5">
-                            「{c.tagline}」
-                          </p>
                         </div>
-                      </div>
-
+                        <span aria-hidden="true" className="ml-auto text-[#D6B986] group-open:rotate-180">⌄</span>
+                      </summary>
+                      <p className="text-sm my-2 text-[#E5C17B]">「{c.tagline}」</p>
                       <p className="text-xs text-[#DDD4F6] leading-relaxed border-t border-[#A78BFA]/20 pt-2.5 flex-1">
                         {c.plainNote}
                       </p>
@@ -329,7 +328,7 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
                       <div className="text-[11px] text-[#B8ACD8] pt-1">
                         {c.traits.join(' · ')}
                       </div>
-                    </article>
+                    </details>
                   );
                 })
               )}
