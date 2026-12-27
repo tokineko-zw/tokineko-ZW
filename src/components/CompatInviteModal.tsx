@@ -23,6 +23,7 @@ import {
 
 interface CompatInviteModalProps {
   open: boolean;
+  preview?: boolean;
   onClose: () => void;
   chart: FullChartResult;
   lang: Lang;
@@ -46,6 +47,7 @@ const RELATION_OPTIONS: {
 
 export function CompatInviteModal({
   open,
+  preview,
   onClose,
   chart,
   lang,
@@ -346,6 +348,7 @@ export function CompatInviteModal({
                 </p>
               )}
 
+              {!preview && <>
               {/* Editable Caption */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-[#1E1D1B] block">
@@ -433,10 +436,17 @@ export function CompatInviteModal({
                   </button>
                 )}
               </div>
+              </>}
             </div>
           )}
 
-          {/* Dual Viral Bonus Hint */}
+          {preview ? (
+            <p className="text-xs text-[#6A655D]">{pick(lang, {
+              cn:'预览链接仅限有权访问本站的人使用，不发放奖励。请勿公开生辰。',
+              tw:'預覽連結僅限有權存取本站的人使用，不發放獎勵。請勿公開生辰。',
+              ja:'閲覧権限のある方のみ利用できます。特典はありません。出生情報を公開しないでください。'
+            })}</p>
+          ) : (
           <div className="rounded-xl bg-[#FAF2EE]/80 border border-[#E5CFC9] px-3.5 py-2.5 text-[11px] text-[#6E342B] leading-relaxed flex items-start gap-2">
             <Gift className="w-3.5 h-3.5 text-[#B25749] shrink-0 mt-0.5" />
             <span>
@@ -446,7 +456,7 @@ export function CompatInviteModal({
                 ja: 'W特典：この相性リンクから友だちが合盤＆無料登録すると、「2名招待で手相1回無料」のカウントにも自動加算されます！',
               })}
             </span>
-          </div>
+          </div>)}
         </div>
       </div>
     </div>

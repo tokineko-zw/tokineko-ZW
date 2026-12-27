@@ -223,15 +223,17 @@ async function performSingleRequest(
   return parsed;
 }
 
-export async function chatCompletionQwen(options: QwenChatOptions): Promise<QwenChatResult> {
-  const apiKey = getQwenApiKey();
+export async function chatCompletionQwen(options: QwenChatOptions,
+  connection?: { apiKey: string; model: string }
+): Promise<QwenChatResult> {
+  const apiKey = connection?.apiKey ?? getQwenApiKey();
   if (!apiKey) {
     throw new Error('QWEN_API_KEY_MISSING');
   }
 
-  const baseUrl = getQwenBaseUrl();
+  const baseUrl = connection ? DEFAULT_DASHSCOPE_BASE_URL : getQwenBaseUrl();
   const endpoint = `${baseUrl}/chat/completions`;
-  const model = options.model || getQwenModel();
+  const model = options.model || connection?.model || getQwenModel();
   const timeoutMs = options.timeoutMs ?? 60_000;
 
   const baseBody: Record<string, unknown> = {

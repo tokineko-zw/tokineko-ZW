@@ -498,10 +498,10 @@ export function MemberCenterView({
         )}
       </section>
 
-      {!providers.preview && <>
       {/* 2. Grid: Left Palm Referral Unlock | Right Multi-Relation Compatibility Invites */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Palm Referral Card (7 cols) */}
+        {!providers.preview && (
         <section className="lg:col-span-7 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B25749]">
@@ -672,10 +672,10 @@ export function MemberCenterView({
               </a>
             </div>
           </div>
-        </section>
+        </section>)}
 
         {/* Compatibility Invite Hub Card (5 cols) */}
-        <section className="lg:col-span-5 bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5">
+        <section className={`${providers.preview ? 'lg:col-span-12' : 'lg:col-span-5'} bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5`}>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8C7A62]">
@@ -788,6 +788,7 @@ export function MemberCenterView({
         </section>
       </div>
 
+      {!providers.preview && <>
       {/* 3. Master Detailed Report Affiliate Rebate Program (邀請好友解鎖大師詳批返利) */}
       <section className="rounded-2xl bg-gradient-to-br from-[#FAF4EA] via-[#FCFBF8] to-[#FAF2EE] border border-[#DFCCA8] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[#EAE0CE] pb-4">

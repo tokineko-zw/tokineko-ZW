@@ -1,3 +1,5 @@
+import { SEED_ARTICLES } from '../server/seedArticles.ts';
+import { services } from './services.mjs';
 // Private preview only. No production data, passwords, rewards or purchases.
 const DAY = 86400000;
 const TEST = 'preview@tokineko.invalid';
@@ -37,15 +39,20 @@ async function api(req, env, url) {
   const google = !!(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim() && env.APP_URL === url.origin);
   const line = env.APP_URL === url.origin && env.LINE_CHANNEL_ID?.trim() === '2013382123' && !!env.LINE_CHANNEL_SECRET?.trim();
   const test = !mail;
-  if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line,preview:true,testMailbox:test});
+  if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line,preview:true,testMailbox:test,palmReady:!!env.DASHSCOPE_API_KEY?.trim()});
   if (path==='/api/geo-lang') return json({lang:'zh-TW'});
   if (path==='/api/links') return json({});
-  if (path==='/api/articles') return json({articles:[]});
+  if (path==='/api/articles' && method==='GET') {
+    return json({articles:SEED_ARTICLES.filter(article=>article.status==='published')
+      .sort((a,b)=>b.createdAt.localeCompare(a.createdAt))});
+  }
   let body={};
   if (method!=='GET') {
     if (req.headers.get('Origin')!==url.origin || !req.headers.get('Content-Type')?.startsWith('application/json')) return fail('INVALID_REQUEST',403);
+    const limit=path==='/api/palm/analyze' ? 6*1024*1024 : 16384;
+    if (Number(req.headers.get('Content-Length'))>limit) return fail('INVALID_INPUT',413);
     const raw=await req.text();
-    if (raw.length>16384) return fail('INVALID_INPUT',413);
+    if (raw.length>limit) return fail('INVALID_INPUT',413);
     try { body=JSON.parse(raw||'{}'); } catch { return fail('INVALID_INPUT'); }
     if (!body || typeof body!=='object') return fail('INVALID_INPUT');
   }
@@ -57,10 +64,12 @@ async function api(req, env, url) {
     const {results} = await sql('SELECT kind, body FROM preview_records WHERE owner=? AND expires>? ORDER BY updated DESC',u.id,now).all();
     const list = kind => results.filter(r=>r.kind===kind).map(r=>JSON.parse(r.body));
     const recentCharts = list('charts');
+    const invites=list('invite');
     return json({user:{id:u.id,email:u.email.endsWith('@line.invalid')?null:u.email.endsWith('.invalid')?TEST:u.email,displayName:u.name,createdAt:iso(u.created),
       provider:u.google_id?'google':u.line_id?'line':'email',lineLinked:!!u.line_id,googleLinked:!!u.google_id,avatarUrl:null,chartDone:!!recentCharts.length,
       payoutMethod:null,payoutAccount:null,recentCharts,savedProfiles:list('profiles'),
-      invites:{total:0,completions:0,items:[]},rebates:{ratePct:20,totalCount:0,pendingCount:0,settledCount:0,items:[]},
+      invites:{total:invites.length,completions:invites.reduce((n,i)=>n+i.completions,0),
+        items:invites.map(({token,displayName,relationType,createdAt,expiresAt})=>({token,displayName,relationType,createdAt,expiresAt}))},rebates:{ratePct:20,totalCount:0,pendingCount:0,settledCount:0,items:[]},
       referral:{code:'',link:'',masterShareLink:'',threshold:2,maxRewards:3,qualified:0,pending:0,progress:0,rewards:[]}}});
   }
   async function store(u,kind,id,data) {
@@ -201,6 +210,8 @@ async function api(req, env, url) {
       } catch {return redirect('auth_error=oauth');}
     }
   }
+  const response=await services({env,url,path,method,body,current,now,sql,first,run,json,fail,profile,random,input,text,iso});
+  if (response) return response;
   if (!current) return fail('LOGIN_REQUIRED',401);
   if (path==='/api/member/chart-complete' && method==='POST') return profile(current);
   const match=path.match(/^\/api\/member\/(charts|profiles)(?:\/([a-f0-9]+))?$/);
@@ -224,6 +235,13 @@ async function api(req, env, url) {
 export default {
   async fetch(req,env) {
     const url=new URL(req.url);
+    if (req.method==='GET' && /^\/c\/[a-f0-9]{32}\/?$/.test(url.pathname)) {
+      const page=await env.ASSETS.fetch(new URL('/',url).href);
+      const headers=new Headers(page.headers);
+      headers.set('Referrer-Policy','no-referrer');
+      headers.set('Cache-Control','private, no-store');
+      return new Response(page.body,{status:page.status,headers});
+    }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS?.fetch(req) ?? new Response('Not found',{status:404});
     try { return await api(req,env,url); }
     catch {return Response.json({error:'UNAVAILABLE'},{status:503,headers:{'cache-control':'no-store'}});}

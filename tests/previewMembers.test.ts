@@ -130,3 +130,79 @@ test('LINE preview binds the initiating session, preserves charts and prevents r
   assert.match((await c(await start(c,false,'lineC'))).location!,/auth=ok/);
   assert.equal((await c('auth/me')).data.user.email,null);
 });
+
+test('preview serves public articles only and never dispatches bookings',async t=>{
+  const api=setup()();
+  const network=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected outbound request');});
+  const {articles}= (await api('articles')).data;
+  assert.equal(articles.length,12);
+  assert.ok(articles.every((a:any)=>a.status==='published' && a.content && a.slug));
+  assert.equal((await api('bookings',{})).status,400);
+  const res=await api('bookings',{contactValue:'demo@example.org',serviceType:'compat_deep',contactChannel:'email'});
+  assert.equal(res.status,201);
+  assert.match(res.data.referenceCode,/^TEST-[A-F0-9]{12}$/);
+  assert.equal(network.mock.callCount(),0);
+});
+
+test('preview invite requires a member, can be opened, counted, revoked only by owner and expires',async t=>{
+  const client=setup(), owner=client(), guest=client();
+  const email='preview@tokineko.invalid';
+  const body={nickname:'alias',relationType:'business',input:{name:'private',date:'1995-08-16',calendar:'solar',hour:14,minute:30,city:'台北市',regionId:'tw'}};
+  assert.equal((await guest('invites',body)).status,401);
+  for(const api of [owner,guest]){
+    const code=(await api('auth/register/code',{email})).data.testCode;
+    await api('auth/register',{email,code});
+  }
+  const {token,url}= (await owner('invites',body)).data;
+  assert.match(token,/^[a-f0-9]{32}$/);
+  assert.equal(url,origin+'/c/'+token);
+  const path='invites/'+token;
+  assert.equal((await guest('member/'+path,undefined,'DELETE')).data.user.invites.total,0);
+  const invite=(await guest(path)).data;
+  assert.equal(invite.input.name,'alias');
+  assert.equal(invite.relationType,'business');
+  assert.equal((await guest(path+'/complete',{})).status,200);
+  assert.equal((await owner('auth/me')).data.user.invites.completions,1);
+  assert.equal((await owner('member/'+path,undefined,'DELETE')).data.user.invites.total,0);
+  assert.equal((await guest(path)).status,404);
+  const again=(await owner('invites',body)).data.token;
+  const later=Date.now()+8*86400000;
+  t.mock.method(Date,'now',()=>later);
+  assert.equal((await guest('invites/'+again)).status,404);
+});
+
+test('preview test code only, separate atomic report and palm quotas',async()=>{
+  const api=setup()(), code='V2-PREVIEW';
+  assert.equal((await api('unlock/verify',{code:'invalid'})).status,403);
+  const redemptions=await Promise.all(Array.from({length:22},()=>api('unlock/verify',{code})));
+  assert.equal(redemptions.filter(r=>r.status===200).length,20);
+  assert.equal(redemptions.filter(r=>r.status===429).length,2);
+  assert.equal((await api('palm/verify-code',{code})).data.remainingUses,5);
+  assert.equal((await api('palm/analyze',{code})).status,400);
+  assert.equal((await api('palm/analyze',{code,imageBase64:'A'.repeat(18000),mimeType:'image/jpeg'})).status,503);
+  assert.equal((await api('palm/verify-code',{code})).data.remainingUses,5);
+});
+
+test('preview palm calls configured provider, rejects non-palms and charges once for a complete report',async t=>{
+  const api=setup()({DASHSCOPE_API_KEY:'fake'});
+  const body={code:'V2-PREVIEW',imageBase64:'A'.repeat(160),mimeType:'image/jpeg'};
+  let valid=false;
+  const sections=(names:string[])=>names.map(key=>({key,name:key,note:'demo',reading:'demo'}));
+  const network=t.mock.method(globalThis,'fetch',async (url:string, init:RequestInit)=>{
+    assert.equal(url,'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
+    assert.equal(new Headers(init.headers).get('Authorization'),'Bearer fake');
+    const content=JSON.stringify({isValidPalmPhoto:valid,
+      lines:Object.fromEntries(['lifeLine','headLine','heartLine','fateLine'].map(k=>[k,{reading:'demo'}])),
+      auxiliaryLines:sections(['venusRing','sunLine','mercuryLine','marriageLine','braceletLine']),
+      mounts:sections(['jupiter','saturn','apollo','mercury','venus','luna'])});
+    return Response.json({choices:[{message:{content}}]});
+  });
+  assert.equal((await api('palm/analyze',body)).status,422);
+  assert.equal((await api('palm/verify-code',body)).data.remainingUses,5);
+  valid=true;
+  const res=await api('palm/analyze',body);
+  assert.equal(res.status,200);
+  assert.equal(res.data.remainingUses,4);
+  assert.equal(res.data.report.lines.lifeLine.reading,'demo');
+  assert.equal(network.mock.callCount(),2);
+});

@@ -97,6 +97,7 @@ export type ChartResultDraft = Omit<SavedChartItem, 'id' | 'createdAt' | 'expire
 
 export interface AuthProviders {
   preview?: boolean;
+  palmReady?: boolean;
   testMailbox?: boolean;
   emailRegistration?: boolean;
   email: boolean;

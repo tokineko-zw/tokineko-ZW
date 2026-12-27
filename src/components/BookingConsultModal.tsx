@@ -13,6 +13,7 @@ import { useQrCodeSrc } from '../lib/qrGenerator';
 
 interface BookingConsultModalProps {
   open: boolean;
+  preview?: boolean;
   onClose: () => void;
   chart?: FullChartResult | null;
   defaultService?: BookingServiceType;
@@ -33,6 +34,7 @@ function isSafeImageUrl(url: string | undefined): boolean {
 
 export function BookingConsultModal({
   open,
+  preview,
   onClose,
   chart,
   defaultService = 'master_report',
@@ -324,9 +326,9 @@ export function BookingConsultModal({
               id="booking-modal-title"
               className="text-lg sm:text-xl font-serif font-semibold text-[#1E1D1B]"
             >
-              {submittedRef ? ui.doneTitle : ui.title}
+              {submittedRef && !preview ? ui.doneTitle : ui.title}
             </h2>
-            {!submittedRef && (
+            {!submittedRef && !preview && (
               <p className="text-xs text-[#6A655D] leading-relaxed">{ui.subtitle}</p>
             )}
           </div>
@@ -342,7 +344,16 @@ export function BookingConsultModal({
 
         {/* Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-          {submittedRef ? (
+          {preview && <p className="rounded-xl bg-[#F6F3EC] p-3 text-sm text-[#493660]">
+            {lang === 'ja-JP' ? 'テスト専用です。架空の情報を使用してください。担当者には通知されません。'
+              : lang === 'zh-CN' ? '仅供测试，请填写虚构资料。不会通知顾问或安排正式预约。'
+                : '僅供測試，請填寫虛構資料。不會通知顧問或安排正式預約。'}
+          </p>}
+          {submittedRef && preview ? (
+            <p role="status" className="font-mono text-center text-[#493660]">
+              {lang === 'ja-JP' ? 'テスト受付済み' : lang === 'zh-CN' ? '测试单已保存' : '測試單已儲存'} · {submittedRef}
+            </p>
+          ) : submittedRef ? (
             <div className="space-y-5">
               <div className="rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">

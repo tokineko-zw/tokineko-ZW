@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { chatCompletionQwen, extractJsonObjectFromText } from './qwenClient';
 import type { Lang } from '../src/lib/i18n';
 import type {
@@ -107,7 +106,7 @@ function normalizeMountKey(rawKey: unknown, rawName: unknown): PalmMountReading[
   return null;
 }
 
-export async function analyzePalmImage(params: AnalyzePalmParams): Promise<AnalyzePalmOutcome> {
+export async function analyzePalmImage(params: AnalyzePalmParams, connection?: Parameters<typeof chatCompletionQwen>[1]): Promise<AnalyzePalmOutcome> {
   const langDirective =
     params.lang === 'zh-CN'
       ? '请全程使用自然优雅、具古典宋韵的简体中文输出所有字段，兼具相学专业深度与白话易懂感，温柔克制、绝不恐吓制造焦虑。'
@@ -345,7 +344,11 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // Leave time for the preview client to receive the result before its 65 s deadline.
+  const deadline = connection ? Date.now() + 55000 : Infinity;
   const callModelOnce = async (prompt: string): Promise<Record<string, unknown>> => {
+    const remaining = deadline - Date.now();
+    if (remaining < 2000) throw new Error('PALM_DEADLINE');
     const result = await chatCompletionQwen({
       messages: [
         {
@@ -362,8 +365,8 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
         strict: true,
       },
       enableThinking: false,
-      timeoutMs: 120_000,
-    });
+      timeoutMs: Math.min(remaining, 120_000),
+    }, connection);
     return extractJsonObjectFromText(result.text);
   };
 
@@ -487,7 +490,7 @@ export async function analyzePalmImage(params: AnalyzePalmParams): Promise<Analy
       : rareMarks.map((r) => ({ name: r.name, meaning: r.meaning })).slice(0, 3);
 
     return {
-      id: `palm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      id: `palm-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
       createdAt: new Date().toISOString(),
       handSide: params.handSide,
       gender: params.gender,
