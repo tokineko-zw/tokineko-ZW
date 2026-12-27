@@ -52,3 +52,28 @@ test('resolved offset applies only once across folds, half-hour zones and histor
     assert.equal(compareOpenFate(chart(invalid)),null);
   }
 });
+
+test('Li Chun: show raw differences but suppress legacy fallback when year/month use another clock',()=>{
+  for(const [regionId,city] of [['use','New York'],['euau','London']]){
+    const result=compareOpenFate(chart({date:'2024-02-04',regionId,city}))!;
+    assert.deepEqual(result.pillars.map(p=>p.same),[false,false,true,true]);
+    assert.equal(result.timingIssue,'PILLAR_TERM_BOUNDARY_MISMATCH');
+    assert.equal(result.start,null);
+    assert.equal(result.firstCycle,undefined);
+    assert.equal(result.termExplained,true);
+    assert.equal(result.localExplained,false);
+    assert.equal(result.unresolved,false);
+  }
+});
+
+test('hour and day boundary explanations require a successful replay',()=>{
+  const r=compareOpenFate(chart({hour:12,minute:58}))!;
+  assert.equal(r.localExplained,true);
+  assert.equal(r.termExplained,false);
+  assert.equal(r.unresolved,false);
+  const inconsistent=chart({hour:12,minute:58});
+  inconsistent.bazi.pillars[3].gan='甲';
+  const replay=compareOpenFate(inconsistent)!;
+  assert.equal(replay.localExplained,false);
+  assert.equal(replay.unresolved,true);
+});

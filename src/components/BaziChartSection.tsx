@@ -46,6 +46,23 @@ function inferLangFromStrings(t: UIStrings): Lang {
   return 'zh-TW';
 }
 
+// Native top layer keeps focus inside the active dialog and restores it on close.
+function ChartDialog({ children, titleId, dismiss }: {
+  children: React.ReactNode; titleId: string; dismiss: () => void;
+}) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} aria-labelledby={titleId} className="chart-dialog"
+    onCancel={event => { event.preventDefault(); dismiss(); }}
+    onClick={event => { if (event.target === event.currentTarget) dismiss(); }}>
+    {children}
+  </dialog>;
+}
+
 export function BaziChartSection({
   chart,
   t,
@@ -98,18 +115,6 @@ export function BaziChartSection({
   const openTerm = (rawTerm: string, contextNote?: string) => {
     setActiveTerm(lookupBaziTerm(rawTerm, lang, contextNote));
   };
-
-  useEffect(() => {
-    if (!activeTerm && !showFullShenShaCatalog) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (activeTerm) setActiveTerm(null);
-        else if (showFullShenShaCatalog) setShowFullShenShaCatalog(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTerm, showFullShenShaCatalog]);
 
   useEffect(() => {
     setSelectedDaYunIdx(defaultDaYunIdx);
@@ -553,7 +558,7 @@ export function BaziChartSection({
                 type="button"
                 aria-pressed={showSanHuan}
                 onClick={() => setShowSanHuan((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-11 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   showSanHuan
                     ? 'bg-[#315C50] text-[#FAF7F2] border-[#315C50]'
                     : 'bg-[#F1ECE1] text-[#40534C] border-[#DFD4BE] hover:border-[#315C50] hover:text-[#315C50]'
@@ -569,7 +574,7 @@ export function BaziChartSection({
                 type="button"
                 aria-pressed={viewMode === 'compact'}
                 onClick={() => selectView('compact')}
-                className={`min-h-10 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-11 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'compact'
                     ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
                     : 'text-[#40534C] hover:text-[#262D29]'
@@ -581,7 +586,7 @@ export function BaziChartSection({
                 type="button"
                 aria-pressed={viewMode === 'pro'}
                 onClick={() => selectView('pro')}
-                className={`min-h-10 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-11 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'pro'
                     ? 'bg-[#315C50] text-[#FAF7F2] shadow-2xs'
                     : 'text-[#40534C] hover:text-[#262D29]'
@@ -620,7 +625,7 @@ export function BaziChartSection({
           {viewMode === 'pro' && chart.ruleMeta?.lateZiLabel && !unknownTime && (
             <>
               <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
-              <span className="font-sans text-[#8C7A62]">{chart.ruleMeta.lateZiLabel}</span>
+              <span className="font-sans text-[#5C566C]">{chart.ruleMeta.lateZiLabel}</span>
             </>
           )}
           {viewMode === 'pro' && (
@@ -1043,7 +1048,7 @@ export function BaziChartSection({
           <div className="rounded-xl bg-[#F6F3EC]/70 border border-[#E5DFD5] p-4 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-serif font-semibold text-[#1E1D1B]">{ui.noticeTitle}</span>
-              <span className="text-[11px] font-mono tabular-nums text-[#8C7A62]">
+              <span className="text-[11px] font-mono tabular-nums text-[#5C566C]">
                 {[
                   activeDaYun ? `${ui.transitLabels.daYun} ${activeDaYun.ganZhi}` : null,
                   activeLiuNian ? `${activeLiuNian.year} ${activeLiuNian.ganZhi}` : null,
@@ -1164,18 +1169,19 @@ export function BaziChartSection({
                     <button
                       key={i}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => {
                         setSelectedDaYunIdx(i);
                         setSelectedLiuNianYear(dy.liuNian[0]?.year ?? null);
                         setSelectedLiuYueIdx(null);
                       }}
-                      className={`shrink-0 px-3 py-2 rounded-xl border text-center min-w-[76px] transition-all ${
+                      className={`transit-choice shrink-0 px-3 py-2 rounded-xl border text-center min-w-[76px] transition-all ${
                         isSelected
                           ? 'border-[#C83E32] bg-[#FDECE9]/55 shadow-2xs'
                           : 'border-[#E5DFD5] bg-[#F6F3EC]/50 hover:border-[#C7B9A5]'
                       }`}
                     >
-                      <div className="text-[10px] text-[#7C756A] truncate">{dy.tenGod}</div>
+                      <div className="text-xs text-[#5C566C]">{dy.tenGod}</div>
                       <div className="font-serif text-base font-semibold tracking-wide my-0.5">
                         <span style={{ color: elements[gEl].text }}>{dy.gan}</span>
                         <span style={{ color: elements[zEl].text }}>{dy.zhi}</span>
@@ -1183,7 +1189,7 @@ export function BaziChartSection({
                       <div className="text-[10px] font-mono tabular-nums text-[#4A463F]">
                         {dy.startYear}
                       </div>
-                      <div className="text-[10px] font-mono tabular-nums text-[#9A9389]">
+                      <div className="text-xs font-mono tabular-nums text-[#5C566C]">
                         {dy.startAge}
                         {t.bazi.ageUnit}
                       </div>
@@ -1219,6 +1225,7 @@ export function BaziChartSection({
                       <button
                         key={ln.year}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => {
                           if (isSelected) {
                             setSelectedLiuNianYear(null);
@@ -1228,7 +1235,7 @@ export function BaziChartSection({
                             setSelectedLiuYueIdx(null);
                           }
                         }}
-                        className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-center min-w-[64px] transition-all ${
+                        className={`transit-choice shrink-0 px-2.5 py-1.5 rounded-lg border text-center min-w-[64px] transition-all ${
                           isSelected
                             ? 'year-active border-[#998AB5] bg-[#EAE6F3] shadow-2xs'
                             : 'border-[#E8E2D7] bg-[#FCFBF8] hover:border-[#C7B9A5]'
@@ -1239,7 +1246,7 @@ export function BaziChartSection({
                           <span style={{ color: elements[gEl].text }}>{ln.gan}</span>
                           <span style={{ color: elements[zEl].text }}>{ln.zhi}</span>
                         </div>
-                        <div className="text-[9px] text-[#8C847A] truncate">
+                        <div className="text-xs text-[#5C566C]">
                           {ln.tenGod} · {ln.age}
                           {t.bazi.ageUnit}
                         </div>
@@ -1267,7 +1274,7 @@ export function BaziChartSection({
                     {ui.liuYueTitle}（{activeLiuNian.year} {activeLiuNian.ganZhi}）
                   </button>
                 </div>
-                <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.3rem),1fr))] gap-1.5">
                   {activeLiuNian.liuYue.map((lm, mIdx) => {
                     const isSelected = selectedLiuYueIdx === mIdx;
                     const gEl = STEM_ELEMENT[lm.gan] || 'earth';
@@ -1276,22 +1283,23 @@ export function BaziChartSection({
                       <button
                         key={mIdx}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedLiuYueIdx(isSelected ? null : mIdx)}
-                        className={`px-1.5 py-1.5 rounded-lg border text-center transition-all ${
+                        className={`transit-choice px-1.5 py-1.5 rounded-lg border text-center transition-all ${
                           isSelected
                             ? 'border-[#2E7D5B] bg-[#E3F3EB] shadow-2xs'
                             : 'border-[#EBE5DA] bg-[#FCFBF8] hover:border-[#C7B9A5]'
                         }`}
                       >
-                        <div className="text-[10px] text-[#7C756A] truncate">
+                        <div className="text-xs text-[#5C566C]">
                           {lm.monthLabel}
-                          <span className="text-[9px] opacity-75 ml-0.5">{lm.jieQiHint}</span>
+                          <span className="block text-xs">{lm.jieQiHint}</span>
                         </div>
                         <div className="font-serif text-sm font-semibold my-0.5">
                           <span style={{ color: elements[gEl].text }}>{lm.gan}</span>
                           <span style={{ color: elements[zEl].text }}>{lm.zhi}</span>
                         </div>
-                        <div className="text-[9px] text-[#8C847A] truncate">{lm.tenGod}</div>
+                        <div className="text-xs text-[#5C566C]">{lm.tenGod}</div>
                       </button>
                     );
                   })}
@@ -1365,7 +1373,7 @@ export function BaziChartSection({
               <button
                 type="button"
                 onClick={() => setShowStrengthScope((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] text-[#8C7A62] hover:text-[#B25749] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] text-[#5C566C] hover:text-[#B25749] transition-colors cursor-pointer"
                 aria-expanded={showStrengthScope}
               >
                 <HelpCircle className="w-3.5 h-3.5" />
@@ -1564,7 +1572,7 @@ export function BaziChartSection({
                 setCatalogFilter('all');
                 setShowFullShenShaCatalog(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D0C3] bg-[#F0EDF6] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#3F3C36] transition-colors cursor-pointer shrink-0"
+              className="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8D0C3] bg-[#F0EDF6] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#3F3C36] transition-colors cursor-pointer shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#B25749]" />
               <span>
@@ -1590,8 +1598,9 @@ export function BaziChartSection({
                 <button
                   key={cat}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setShenShaFilter(cat)}
-                  className={`pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`chart-filter min-h-11 pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'border-[#76618F] text-[#4C3967] font-semibold'
                       : 'border-transparent text-[#7C756A] hover:text-[#1E1D1B]'
@@ -1615,7 +1624,7 @@ export function BaziChartSection({
                   ? 'text-[#2E7D5B]'
                   : item.polarity === 'sha'
                     ? 'text-[#B25749]'
-                    : 'text-[#8C7A62]';
+                    : 'text-[#5C566C]';
               const polarityChar =
                 item.polarity === 'ji'
                   ? '吉'
@@ -1669,15 +1678,9 @@ export function BaziChartSection({
 
       {/* Searchable 120 Classical ShenSha Encyclopedia Modal */}
       {showFullShenShaCatalog && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="shensha-catalog-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E1D1B]/45 backdrop-blur-[2px]"
-          onClick={() => setShowFullShenShaCatalog(false)}
-        >
+        <ChartDialog titleId="shensha-catalog-modal-title" dismiss={() => setShowFullShenShaCatalog(false)}>
           <div
-            className="w-full max-w-3xl max-h-[84vh] flex flex-col rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.38)] overflow-hidden"
+            className="w-full max-w-3xl max-h-[86dvh] flex flex-col rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.38)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1716,7 +1719,8 @@ export function BaziChartSection({
               <div className="relative">
                 <Search className="w-4 h-4 text-[#9A9389] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="text"
+                  type="search"
+                  aria-label={lang === 'ja-JP' ? '神煞を検索' : lang === 'zh-CN' ? '搜索神煞' : '搜尋神煞'}
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
                   placeholder={
@@ -1726,7 +1730,7 @@ export function BaziChartSection({
                         ? '搜索神煞名称、口诀或含义（如：华盖、天乙、三奇、魁罡、桃花）'
                         : '搜尋神煞名稱、口訣或含義（如：華蓋、天乙、三奇、魁罡、桃花）'
                   }
-                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#FCFBF8] border border-[#DDD5C7] text-xs text-[#1E1D1B] placeholder:text-[#9A9389] focus:outline-none focus:border-[#B25749]"
+                  className="w-full min-h-11 pl-9 pr-3 rounded-lg bg-white border border-[#81778F] text-base text-[#2D263D] placeholder:text-[#5C566C]"
                 />
               </div>
 
@@ -1738,8 +1742,9 @@ export function BaziChartSection({
                       <button
                         key={cat}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setCatalogFilter(cat)}
-                        className={`pb-0.5 border-b-2 transition-colors cursor-pointer ${
+                        className={`chart-filter min-h-11 pb-0.5 border-b-2 transition-colors cursor-pointer ${
                           active
                             ? 'border-[#76618F] text-[#4C3967] font-semibold'
                             : 'border-transparent text-[#7C756A] hover:text-[#1E1D1B]'
@@ -1750,7 +1755,7 @@ export function BaziChartSection({
                     );
                   })}
                 </div>
-                <span className="font-mono tabular-nums text-[11px] text-[#7C756A]">
+                <span role="status" className="font-mono tabular-nums text-xs text-[#5C566C]">
                   {catalogEntries.length} / {shenShaCatalogTotal}
                 </span>
               </div>
@@ -1781,7 +1786,7 @@ export function BaziChartSection({
                         <span className="font-serif font-semibold text-sm text-[#1E1D1B]">
                           {loc.name}
                         </span>
-                        <span className="text-[11px] text-[#8C7A62]">
+                        <span className="text-[11px] text-[#5C566C]">
                           {shenShaCategoryLabels[meta.category]}
                         </span>
                         <span className="text-[#CFC7BA]" aria-hidden="true">·</span>
@@ -1799,7 +1804,7 @@ export function BaziChartSection({
                               : `本盤命見 · ${hit.pillars.join('·')}${hit.count >= 2 ? ` ×${hit.count}` : ''}`}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-[#ABA396]">
+                        <span className="text-[11px] text-[#5C566C]">
                           {lang === 'ja-JP' ? '本盤未見' : lang === 'zh-CN' ? '本盘未见' : '本盤未見'}
                         </span>
                       )}
@@ -1817,22 +1822,16 @@ export function BaziChartSection({
               )}
             </div>
           </div>
-        </div>
+        </ChartDialog>
       )}
 
       {/* Song-Editorial Term Explanation & Classical Citation Modal */}
       {activeTerm && (() => {
         const matchedSpirit = activeTerm.spiritId ? SPIRIT_MAP[activeTerm.spiritId] : null;
         return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bazi-term-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1E1D1B]/40 backdrop-blur-[2px]"
-            onClick={() => setActiveTerm(null)}
-          >
+          <ChartDialog titleId="bazi-term-modal-title" dismiss={() => setActiveTerm(null)}>
             <div
-              className="w-full max-w-lg rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.35)] overflow-hidden"
+              className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-2xl bg-[#FCFBF8] border border-[#DDD5C7] shadow-[0_24px_60px_-20px_rgba(30,29,27,0.35)]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -1886,7 +1885,7 @@ export function BaziChartSection({
 
                 {/* Classical Source Citation */}
                 <div className="rounded-xl bg-[#F6F3EC]/85 border border-[#E6DFD3] p-4 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#8C7A62]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5C566C]">
                     <BookOpen className="w-3.5 h-3.5 text-[#B25749]" />
                     <span>{ui.modalSourceLabel}</span>
                     <span aria-hidden="true" className="text-[#CFC7BA]">·</span>
@@ -1910,7 +1909,7 @@ export function BaziChartSection({
                 )}
               </div>
             </div>
-          </div>
+          </ChartDialog>
         );
       })()}
     </section>

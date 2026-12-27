@@ -459,17 +459,14 @@ function analyzeShenSha(
   return Array.from(found);
 }
 
-export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
-  const unknownTime = Boolean(input.unknownTime);
-  const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
-  const ziweiSchool: ZiweiSchool = input.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
-  const leapMonthRule: LeapMonthRule = input.leapMonthRule === 'prev' ? 'prev' : 'split15';
+// Shared with the offline cross-check so it uses the same civil/solar time split as the UI.
+export function pillarClocks(input: BirthInput) {
   const trueSolar = birthSolarTime(input);
   const solarObj = Solar.fromYmdHms(trueSolar.year, trueSolar.month, trueSolar.day, trueSolar.hour, trueSolar.minute, 0);
   const lunarObj = solarObj.getLunar();
   const ec = lunarObj.getEightChar();
   // sect=2: 23:00-00:00 晚子時算當日日柱 (current); sect=1: 23:00 換次日日柱 (forward)
-  ec.setSect(lateZiRule === 'forward' ? 1 : 2);
+  ec.setSect(input.lateZiRule === 'forward' ? 1 : 2);
 
   // lunar-javascript stores solar terms in UTC+8. Undo the rounded local
   // solar correction before comparing instants. Day and hour stay local.
@@ -478,6 +475,15 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const termLunar = Solar.fromYmdHms(termDate.getUTCFullYear(), termDate.getUTCMonth() + 1,
     termDate.getUTCDate(), termDate.getUTCHours(), termDate.getUTCMinutes(), 0).getLunar();
   const terms = termLunar.getEightChar();
+  return { trueSolar, solarObj, lunarObj, ec, termLunar, terms };
+}
+
+export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
+  const unknownTime = Boolean(input.unknownTime);
+  const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
+  const ziweiSchool: ZiweiSchool = input.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
+  const leapMonthRule: LeapMonthRule = input.leapMonthRule === 'prev' ? 'prev' : 'split15';
+  const { trueSolar, solarObj, lunarObj, ec, termLunar, terms } = pillarClocks(input);
   // Palace calculations use the seasonal month and the local hour branch.
   const palaceClock = { ...terms, getTimeZhi: () => ec.getTimeZhi() };
 
