@@ -2,7 +2,7 @@
 // No network or customer data. Fixed seed, fixed city order, 10,000 distinct civil inputs.
 import { Solar } from 'lunar-javascript';
 import { pillarClocks } from '../src/lib/astroEngine.ts';
-import { compareOpenFate } from '../src/lib/openFateCheck.ts';
+import { compareOpenFate } from './openFateCheck.ts';
 import { birthSolarTime } from '../src/lib/birthDate.ts';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import assert from 'node:assert/strict';

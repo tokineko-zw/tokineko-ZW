@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeDualChart, type BirthInput } from '../src/lib/astroEngine';
-import { compareOpenFate } from '../src/lib/openFateCheck';
+import { compareOpenFate } from '../scripts/openFateCheck';
 
 const birth: BirthInput = { calendar:'solar', date:'1995-08-16', gender:'female', name:'A',
   regionId:'tw', city:'台北市', hour:14, minute:32 };

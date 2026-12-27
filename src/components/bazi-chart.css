@@ -141,24 +141,6 @@
   body:has(.chart-dialog[open]) {overflow:hidden}
   .chart-dialog button[aria-label] {min-width:44px;min-height:44px;display:grid;place-items:center}
   .chart-dialog input[type=search] {font-size:1rem}
-  .ziwei-theme .bazi-chart .engine-comparison {
-    color:var(--color-ink);
-    background:var(--color-paper-warm);
-    border:1px solid var(--color-hairline);
-    border-radius:14px;
-    overflow-wrap:anywhere;
-    font-variant-numeric:tabular-nums;
-  }
-  .engine-comparison summary {min-height:48px;cursor:pointer;color:var(--color-royal-purple)}
-  .engine-comparison summary:focus-visible {outline:2px solid var(--color-royal-purple);outline-offset:2px}
-  .engine-comparison table {table-layout:fixed}
-  .ziwei-theme .bazi-chart .engine-comparison table :is(th,td) {
-    font-size:.9375rem;
-    padding:.5rem .25rem;
-    border-bottom:1px solid var(--color-hairline);
-  }
-  .engine-comparison .different {background:#f8eedc;box-shadow:inset 3px 0 #90601c}
-  .engine-comparison .different th::before {content:"≠ ";font-weight:bold;color:#714709}
   @media (max-height:580px), (max-width:480px) {
     .chart-dialog>div {overflow:auto;display:block}
     .chart-dialog>div>div:first-child {position:sticky;top:0;z-index:1;background:var(--color-paper);padding:.5rem 1rem}

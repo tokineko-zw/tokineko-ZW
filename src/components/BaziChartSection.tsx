@@ -1,4 +1,3 @@
-import { OpenFatePanel } from './OpenFatePanel';
 import './bazi-chart.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, HelpCircle, Search, Sparkles, X } from 'lucide-react';
@@ -642,7 +641,6 @@ export function BaziChartSection({
           )}
         </div>
 
-        {viewMode === 'pro' && <OpenFatePanel chart={chart} lang={lang} />}
 
         {/* 30-Second Plain-Language Overview Card (friendly entry before the dense fine matrix) */}
         <div className="chart-summary rounded-xl bg-[#F6F3EC]/85 border border-[#E5DFD5] p-3.5 sm:p-4 space-y-2">

@@ -1,9 +1,9 @@
 import { calculateBaziChart, generatePillarsFromSolar } from '@openfate/bazi-engine';
-import type { FullChartResult } from './astroEngine';
+import type { FullChartResult } from '../src/lib/astroEngine';
 
 const positions = ['year', 'month', 'day', 'hour'] as const;
 
-// This module is loaded only on demand. It never writes to the source chart or member history.
+// Internal audit only. It never writes to the source chart or member history.
 export function compareOpenFate(chart: Pick<FullChartResult, 'input' | 'trueSolar'> & {
   bazi: { pillars: ReadonlyArray<{ gan: string; zhi: string }> };
 }) {
@@ -59,5 +59,3 @@ export function compareOpenFate(chart: Pick<FullChartResult, 'input' | 'trueSola
       jieName: timing.jieName, intervalSeconds: timing.intervalSeconds } : null,
   };
 }
-
-export type OpenFateComparison = NonNullable<ReturnType<typeof compareOpenFate>>;

@@ -14,7 +14,6 @@ const shell=await readFile('dist/index.html','utf8');
 await build({entryPoints:['preview/worker.mjs'],bundle:true,format:'esm',target:'es2022',
   platform:'browser',outfile:join(checkout,'dist/server/index.js')});
 await cp('dist/assets',join(root,'assets'),{recursive:true});
-await cp('dist/openfate-licenses.txt',join(root,'openfate-licenses.txt'));
 for (const file of await readdir(root,{recursive:true})) {
   if (file.endsWith('index.html') && await readFile(join(root,file),'utf8')===old)
     await writeFile(join(root,file),shell);
