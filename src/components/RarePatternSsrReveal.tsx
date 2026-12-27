@@ -1,3 +1,4 @@
+import { PillarOrbit, constellationTitle, type OrbitPillar } from './PillarOrbit';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2, VolumeX, RotateCcw, X, ArrowRight } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
@@ -9,6 +10,7 @@ type RevealPhase = 'charge' | 'flash' | 'reveal';
 
 interface RarePatternSsrRevealProps {
   open: boolean;
+  pillars: OrbitPillar[];
   unlocked?: boolean;
   patterns: RarePatternItem[];
   overallPercentileTop: number;
@@ -149,6 +151,7 @@ function getGradeBadge(tier: RarityTier, lang: Lang): {
 
 export function RarePatternSsrReveal({
   open,
+  pillars,
   patterns,
   overallPercentileTop,
   oneInN,
@@ -381,22 +384,26 @@ export function RarePatternSsrReveal({
                 strokeDasharray="3 5"
               />
               {BRANCH_RING.map((b, idx) => {
+                const lit = pillars.some(p => p.zhi === b);
                 const rad = ((idx * 30 - 90) * Math.PI) / 180;
                 const x = 140 + Math.cos(rad) * 121;
                 const y = 140 + Math.sin(rad) * 121;
                 return (
-                  <text
-                    key={b}
+                  <g key={b}>
+                    {lit && <circle cx={x} cy={y} r="8" fill={gradeMeta.accent} />}
+                    <text
                     x={x}
                     y={y + 4}
                     textAnchor="middle"
                     fontSize="10"
                     fontFamily="'Noto Serif SC', serif"
-                    fill={gradeMeta.accent}
-                    fillOpacity="0.78"
+                    fill={lit ? '#180B36' : gradeMeta.accent}
+                    fontWeight={lit ? 700 : 400}
+                    fillOpacity={lit ? 1 : 0.78}
                   >
                     {b}
                   </text>
+                  </g>
                 );
               })}
             </svg>
@@ -498,7 +505,7 @@ export function RarePatternSsrReveal({
                 {gradeMeta.label}
               </span>
               <span className="text-[#786D5F]" aria-hidden="true">·</span>
-              <span className="text-xs text-[#CEC3E6]">{ui.kicker}</span>
+              <span className="text-xs text-[#CEC3E6]">{constellationTitle(patterns.length, lang) || ui.kicker}</span>
             </div>
 
             <h2 className="text-2xl sm:text-4xl font-serif font-semibold text-[#FAF7F2] tracking-wide">
@@ -517,12 +524,13 @@ export function RarePatternSsrReveal({
           {/* Center Stage: 3D Tiltable Xuan-Paper Song-Gongbi Spirit Card + Archival Details */}
           <div className="w-full grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
             {/* Left: Framed 3:4 Song-Gongbi Spirit Card with Antique-Gold Foil Shimmer */}
-            <div className="md:col-span-5 flex justify-center">
+            <div className="md:col-span-5 relative flex items-center justify-center">
+              <PillarOrbit key={activePattern.id} pillars={pillars} legendary={gradeMeta.grade === 'SSR'} lang={lang} />
               <div
                 key={`${activePattern.id}-${replaySeed}`}
                 onMouseMove={handleCardPointerMove}
                 onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
-                className="relative w-40 sm:w-60 animate-ssr-card-in"
+                className="relative w-40 sm:w-60 max-w-[68%] animate-ssr-card-in"
               >
                 {/* Soft halo */}
                 <div
@@ -639,7 +647,7 @@ export function RarePatternSsrReveal({
                               : 'bg-[#292332] text-[#DDD4F6] hover:bg-[#362E41] border border-[#D4C8EB]/20'
                           }`}
                         >
-                          {p.name} · {p.occurrencePct}%
+                          {p.tier === 'legendary' ? 'SSR' : 'SR'} · {p.name} · {p.occurrencePct}%
                         </button>
                       );
                     })}

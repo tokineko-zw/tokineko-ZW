@@ -33,7 +33,7 @@ export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: 
         <span>{copy('稀有度估值','稀有度估值','希少度の目安')} {rare[0].occurrencePct}%</span>
         <span className="ml-auto">{copy('揭曉星卡','揭晓星卡','星札を見る')} {rare.length>1?'×'+rare.length:''} →</span>
       </button>
-      {open && <RarePatternSsrReveal open patterns={rare} lang={lang} unlocked={unlocked}
+      {open && <RarePatternSsrReveal open pillars={chart.bazi.pillars} patterns={rare} lang={lang} unlocked={unlocked}
         overallPercentileTop={report.overallPercentileTop} oneInN={report.oneInN}
         onClose={()=>setOpen(false)} onViewDetails={()=>{
           if (details.current) {
