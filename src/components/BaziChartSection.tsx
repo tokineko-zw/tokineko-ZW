@@ -1,4 +1,5 @@
 import './bazi-chart.css';
+import { SeasonNote } from './SeasonNote';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, HelpCircle, Search, Sparkles, X } from 'lucide-react';
 import type { ElementKey, FullChartResult } from '../lib/astroEngine';
@@ -1150,7 +1151,7 @@ export function BaziChartSection({
             </div>
           </div>
 
-          {/* 3-Tier Interactive DaYun → LiuNian → LiuYue Timeline (Signature Wenzhen UX) */}
+          {/* 3-Tier Interactive DaYun → LiuNian → LiuYue Timeline */}
           {!unknownTime && <div className="space-y-4 pt-2 border-t border-[#EDE8DF]">
             {/* Tier 1: 十年大運 */}
             <div className="space-y-2">
@@ -1162,6 +1163,17 @@ export function BaziChartSection({
                 >
                   {t.bazi.dayunTitle}
                 </button>
+                {bazi.daYun[defaultDaYunIdx]?.liuNian.some(ln=>ln.year===currentYear) &&
+                  (activeLiuNian?.year!==currentYear || activeLiuYue) && (
+                  <button type="button" className="min-h-11 px-3 rounded-lg text-sm font-medium text-[#395F55] underline underline-offset-4"
+                    onClick={()=>{
+                      setSelectedDaYunIdx(defaultDaYunIdx);
+                      setSelectedLiuNianYear(currentYear);
+                      setSelectedLiuYueIdx(null);
+                    }}>
+                    {lang==='ja-JP'?'今年に戻る':'回到今年'} · {currentYear}
+                  </button>
+                )}
                 <span className="text-[11px] text-[#8C847A]">
                   {bazi.solarTerms.startYunText} · {chart.ruleMeta?.ageSystemLabel}
                 </span>
@@ -1177,6 +1189,7 @@ export function BaziChartSection({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => {
+                        if (isSelected) return;
                         setSelectedDaYunIdx(i);
                         setSelectedLiuNianYear(dy.liuNian[0]?.year ?? null);
                         setSelectedLiuYueIdx(null);
@@ -1312,6 +1325,8 @@ export function BaziChartSection({
                 </div>
               </div>
             )}
+            {activeDaYun && <SeasonNote lang={lang} pillars={bazi.pillars} names={t.bazi.pillars}
+              cycle={activeDaYun} year={activeLiuNian} month={activeLiuYue} />}
           </div>}
         </div>
       ) : (

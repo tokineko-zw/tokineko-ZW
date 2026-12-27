@@ -279,3 +279,17 @@ export function workReading(day: string, month: string, hour: string, lang: Lang
     followUp.theme[lang] + ' · ' + followUp.action[lang],
   ].join(' ');
 }
+
+// Use the same ten-god profiles as annual reports for every selected period.
+export function periodReading(day: string, stem: string, lang: Lang) {
+  const profile = gods[getTenGod(day, stem, 'zh-CN')];
+  if (!profile) return null;
+  return {
+    god: getTenGod(day, stem, lang),
+    theme: profile.theme[lang],
+    work: profile.work[lang],
+    relationship: profile.relationship[lang],
+    action: profile.action[lang],
+    caution: profile.caution[lang],
+  };
+}
