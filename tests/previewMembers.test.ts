@@ -135,7 +135,13 @@ test('preview serves public articles only and never dispatches bookings',async t
   const api=setup()();
   const network=t.mock.method(globalThis,'fetch',()=>{throw Error('unexpected outbound request');});
   const {articles}= (await api('articles')).data;
-  assert.equal(articles.length,12);
+  assert.equal(articles.length,21);
+  assert.equal(new Set(articles.map((a:any)=>a.slug)).size,articles.length);
+  for(const lang of ['zh-CN','zh-TW','ja-JP']) {
+    const posts = articles.filter((a:any)=>a.lang===lang && /^(read-a-rare-card|partner-deadline|chart-journal)-/.test(a.slug));
+    assert.equal(posts.length,3);
+    assert.ok(posts.every((a:any)=>a.content.includes('## ') && a.seoDescription && a.keywords.length));
+  }
   assert.ok(articles.every((a:any)=>a.status==='published' && a.content && a.slug));
   assert.equal((await api('bookings',{})).status,400);
   const res=await api('bookings',{contactValue:'demo@example.org',serviceType:'compat_deep',contactChannel:'email'});

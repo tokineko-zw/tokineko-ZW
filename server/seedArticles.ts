@@ -1,6 +1,8 @@
+import { READING_NOTES } from './readingNotes';
 import type { CmsArticle } from '../src/lib/cmsTypes';
 
 export const SEED_ARTICLES: CmsArticle[] = [
+  ...READING_NOTES,
   {
     id: 'art-true-solar-time-cn',
     slug: 'why-true-solar-time-matters-zh-cn',

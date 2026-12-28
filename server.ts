@@ -1,3 +1,4 @@
+import { READING_NOTES } from './server/readingNotes';
 import { SEED_ARTICLES } from './server/seedArticles';
 import { resolveLineContact, LINE_OFFICIAL_ID } from './src/lib/lineOfficial';
 import 'dotenv/config';
@@ -124,7 +125,7 @@ interface CmsStoreData {
   scheduler: AutoSchedulerConfig;
 }
 
-const CURRENT_SEED_VERSION = 4;
+const CURRENT_SEED_VERSION = 5;
 
 function createDefaultSeoAuto(): StoredSeoAutoConfig {
   return {
@@ -395,7 +396,9 @@ function ensureStore(): CmsStoreData {
   if (prevVersion < CURRENT_SEED_VERSION) {
     const existingIds = new Set(articles.map((a) => a.id));
     const existingSlugs = new Set(articles.map((a) => a.slug));
-    const newSeeds = SEED_ARTICLES.filter(
+    // Version 5 only adds the new column. Do not republish deleted articles on existing v4 sites.
+    const additions = prevVersion < 4 ? SEED_ARTICLES : READING_NOTES;
+    const newSeeds = additions.filter(
       (a) => !existingIds.has(a.id) && !existingSlugs.has(a.slug)
     );
     if (newSeeds.length > 0) {

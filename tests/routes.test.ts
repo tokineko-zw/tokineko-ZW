@@ -289,3 +289,24 @@ test('visitor language uses first valid region and allows browser fallback', asy
   assert.deepEqual(await geo({'cf-ipcountry':'HK','x-country-code':'JP'}), {country:'HK',lang:'zh-TW',source:'header'});
   assert.deepEqual(await geo({}), {country:'DEFAULT',lang:'zh-CN',source:'fallback'});
 });
+
+test('v5 column adds only new articles, preserving edited drafts and prior deletions', async t => {
+  const {origin,dir}=await startServer(t);
+  const file=join(dir,'data/cms-store.json');
+  const store=JSON.parse(await readFile(file,'utf8'));
+  const edited=store.articles.find((a:any)=>a.slug==='chart-journal-zh-cn');
+  store.articles=[{...edited,id:'edited',title:'Editorial draft',status:'draft'}];
+  store.seedVersion=4;
+  await writeFile(file,JSON.stringify(store));
+  const {articles}=await (await fetch(origin+'/api/articles')).json();
+  assert.equal(articles.length,8);
+  const migrated=JSON.parse(await readFile(file,'utf8'));
+  assert.equal(migrated.seedVersion,5);
+  assert.deepEqual(migrated.articles.find((a:any)=>a.id==='edited'),store.articles[0]);
+  for (const article of articles) {
+    const response=await fetch(origin+'/article/'+article.slug);
+    assert.equal(response.status,200);
+    assert.ok((await response.text()).includes(article.title));
+  }
+  assert.equal((await (await fetch(origin+'/api/articles')).json()).articles.length,8);
+});
