@@ -71,7 +71,7 @@ export function ShareCompatModal({
     const dmA = result.chartA.bazi.dayMaster;
     const dmB = result.chartB.bazi.dayMaster;
     if (lang === 'ja-JP') {
-      return `【時猫観象 TOKINEKO】${relationLabel}の四柱推命 × 紫微斗数 相性合盤スコアは ${result.score}% でした✨\n日主：${dmA} × ${dmB}｜星霊：${spiritA} × ${spiritB}\n\n大切な人との相性を無料で診断：\n${targetQrUrl}\n#時猫観象 #四柱推命 #紫微斗数 #相性診断`;
+      return `【時猫観象 TOKINEKO】${relationLabel}の四柱推命 × 紫微斗数 相性合盤スコアは ${result.score}% でした✨\n日主：${dmA} × ${dmB}｜星霊：${spiritA} × ${spiritB}\n\n相性診断の無料版を見る：\n${targetQrUrl}\n#時猫観象 #四柱推命 #紫微斗数 #相性診断`;
     }
     if (lang === 'zh-TW') {
       return `剛在「時猫觀象」測了【${relationLabel}】八字 × 紫微雙人合盤，契合度 ${result.score}% ✨\n\n▫️ 雙方日主：${dmA} × ${dmB}\n▫️ 核心星靈：${spiritA} × ${spiritB}\n\n掃海報右下角 QR Code 或點連結，一起測測你和朋友／伴侶的命盤默契：\n${targetQrUrl}\n\n#時猫觀象 #雙人合盤 #八字合婚 #紫微斗數 #命理配對`;

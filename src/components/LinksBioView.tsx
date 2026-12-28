@@ -208,17 +208,17 @@ type LocalizedLinkCopy = { title: string; subtitle: string; badge?: string };
 const STANDARD_BIO_LINKS_I18N: Record<string, Record<Lang, LocalizedLinkCopy>> = {
   'bio-compat': {
     'zh-TW': {
-      title: '免費測雙人合盤 · 觀二人相處溫度',
+      title: '雙人合盤 · 免費速覽，完整報告付費',
       subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥五行互補與契合度',
       badge: '人氣必測',
     },
     'zh-CN': {
-      title: '免费测双人合盘 · 观二人相处温度',
+      title: '双人合盘 · 免费速览，完整报告付费',
       subtitle: '情侣 · 暧昧 · 夫妻 · 事业合伙五行互补与契合度',
       badge: '人气必测',
     },
     'ja-JP': {
-      title: '無料相性診断 · 二人のご縁と温度差を読む',
+      title: '相性診断 · 概要は無料、詳細は有料',
       subtitle: '恋人・片思い・夫婦・ビジネス相性を五行×紫微で精密鑑定',
       badge: '人気 No.1',
     },
@@ -318,6 +318,10 @@ function localizeBioLink(item: BioLinkItem, lang: Lang): LocalizedLinkCopy {
   const preset = STANDARD_BIO_LINKS_I18N[item.id];
   if (preset) {
     const knownDefaultTitles = Object.values(preset).map((p) => p.title);
+    // Recognise older CMS defaults without changing custom titles or stored records.
+    if (item.id === 'bio-compat') {
+      knownDefaultTitles.push('免費測雙人合盤 · 觀二人相處溫度', '免费测双人合盘 · 观二人相处温度', '無料相性診断 · 二人のご縁と温度差を読む');
+    }
     if (knownDefaultTitles.includes(item.title.trim())) {
       return {
         title: preset[lang].title,

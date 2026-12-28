@@ -10,6 +10,7 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { Solar } from 'lunar-javascript';
 import { computeDualChart } from './src/lib/astroEngine';
+import { visitorLanguage, unknownLocation } from './server/visitorLanguage';
 import type { Lang } from './src/lib/i18n';
 import {
   buildToolPageSeo,
@@ -317,7 +318,7 @@ const DEFAULT_BIO_PAGE: BioPageConfig = {
   links: [
     {
       id: 'bio-compat',
-      title: '免費測雙人合盤 · 觀二人相處溫度',
+      title: '雙人合盤 · 免費速覽，完整報告付費',
       subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥五行互補與契合度',
       badge: '人氣必測',
       target: 'compatibility',
@@ -1703,13 +1704,6 @@ async function startServer() {
     return null;
   };
 
-  const mapCountryCodeToLang = (countryCode: string): Lang => {
-    const cc = countryCode.trim().toUpperCase();
-    if (cc === 'JP') return 'ja-JP';
-    if (cc === 'TW' || cc === 'HK' || cc === 'MO') return 'zh-TW';
-    return 'zh-CN';
-  };
-
   const lookupCountryCodeByIp = async (ip: string): Promise<string | null> => {
     const now = Date.now();
     const cached = geoIpCache.get(ip);
@@ -1780,28 +1774,15 @@ async function startServer() {
       req.headers['x-appengine-country'],
       req.headers['x-country-code'],
     ];
-    for (const h of headerCandidates) {
-      if (typeof h === 'string') {
-        const code = h.trim().toUpperCase();
-        if (/^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1' && code !== 'ZZ') {
-          res.json({ lang: mapCountryCodeToLang(code), country: code, source: 'header' });
-          return;
-        }
-      }
+    const edge = visitorLanguage('header', ...headerCandidates);
+    if (edge) {
+      res.json(edge);
+      return;
     }
 
-    // 2. Look up visitor's public IP via server-side geolocation with caching
     const publicIp = extractPublicClientIp(req);
-    if (publicIp) {
-      const country = await lookupCountryCodeByIp(publicIp);
-      if (country) {
-        res.json({ lang: mapCountryCodeToLang(country), country, source: 'ip' });
-        return;
-      }
-    }
-
-    // 3. Default to Simplified Chinese (Mainland China & all other countries)
-    res.json({ lang: 'zh-CN', country: 'DEFAULT', source: 'fallback' });
+    const location = publicIp ? visitorLanguage('ip', await lookupCountryCodeByIp(publicIp)) : null;
+    res.json(location ?? unknownLocation);
   });
 
   // ========================
@@ -4361,7 +4342,7 @@ ${itemsXml}
             lead: '生年月日と出生地から真太陽時を自動補正し、ブラウザ内で即時演算（ログイン中は履歴を7日間保存）。',
             navZiwei: '紫微斗数十二宮 精密排盤・三方四正インタラクティブ',
             navPalm: 'AI 宋式手相鑑定・掌紋精析',
-            navCompat: '無料・二人の相性合盤（四柱推命 × 紫微斗数）',
+            navCompat: '二人の相性合盤（四柱推命 × 紫微斗数）',
             navDaily: '今日の干支おみくじ · 毎日の観象霊籤',
             navArticles: '観象コラム · 四柱推命・紫微斗数ガイド',
             colHeading: '最新コラム',
@@ -4377,7 +4358,7 @@ ${itemsXml}
               lead: '輸入出生日期、時間與出生城市，純本地即時演算（登入後保留 7 天紀錄），精準呈現真太陽時八字四柱與紫微斗數十二宮互動命盤。',
               navZiwei: '免費紫微斗數十二宮命盤 · 三方四正與古籍出處詳解',
               navPalm: '宋式 AI 手相詳批 · 左右手掌紋精析',
-              navCompat: '免費雙人合盤 · 八字合婚與情侶契合度測算',
+              navCompat: '雙人合盤 · 八字合婚與情侶契合度測算',
               navDaily: '每日觀象靈籤 · 今日干支運勢與宜忌',
               navArticles: '觀象專欄 · 八字神煞與紫微斗數科普',
               colHeading: '最新命理科普專欄',
@@ -4392,7 +4373,7 @@ ${itemsXml}
               lead: '输入出生日期、时间与出生城市，纯本地实时演算（登录后保留 7 天记录），自动计算真太阳时八字四柱、五行强弱、十神、神煞百科与紫微斗数十二宫三方四正互动命盘。',
               navZiwei: '免费紫微斗数十二宫命盘 · 三方四正与古籍出处详解',
               navPalm: '宋式 AI 手相详批 · 左右手掌纹精析',
-              navCompat: '免费双人合盘 · 八字合婚与情侣契合度测算',
+              navCompat: '双人合盘 · 八字合婚与情侣契合度测算',
               navDaily: '每日观象灵签 · 今日干支运势与宜忌',
               navArticles: '观象专栏 · 八字神煞与紫微斗数科普',
               colHeading: '最新命理科普专栏',

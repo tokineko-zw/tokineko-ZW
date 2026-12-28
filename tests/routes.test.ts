@@ -275,3 +275,11 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
   assert.equal(api.status, 404);
   assert.deepEqual(await api.json(), { error: 'NOT_FOUND' });
 });
+
+test('visitor language uses first valid region and allows browser fallback', async t => {
+  const {origin} = await startServer(t);
+  const geo = (headers: Record<string,string>) => fetch(origin + '/api/geo-lang', {headers}).then(r => r.json());
+  assert.deepEqual(await geo({'cf-ipcountry':'XX','x-country-code':'JP'}), {country:'JP',lang:'ja-JP',source:'header'});
+  assert.deepEqual(await geo({'cf-ipcountry':'HK','x-country-code':'JP'}), {country:'HK',lang:'zh-TW',source:'header'});
+  assert.deepEqual(await geo({}), {country:'DEFAULT',lang:'zh-CN',source:'fallback'});
+});

@@ -1345,10 +1345,10 @@ export async function renderCompatPoster(options: CompatPosterRenderOptions): Pr
   ctx.font = `600 17px ${sans}`;
   ctx.fillText(
     lang === 'ja-JP'
-      ? 'QRコードで二人の無料相性合盤を試す'
+      ? 'QRコードで相性診断の無料版を見る'
       : lang === 'zh-CN'
-        ? '扫码免费测测你和 TA 的八字 × 紫微契合度'
-        : '掃碼免費測測你和 TA 的八字 × 紫微契合度',
+        ? '扫码免费查看双人合盘速览'
+        : '掃碼免費查看雙人合盤速覽',
     innerX,
     footerY + 56,
     maxFooterTextW

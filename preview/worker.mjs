@@ -1,3 +1,4 @@
+import { visitorLanguage, unknownLocation } from '../server/visitorLanguage.ts';
 import { SEED_ARTICLES } from '../server/seedArticles.ts';
 import { services } from './services.mjs';
 // Private preview only. No production data, passwords, rewards or purchases.
@@ -40,7 +41,11 @@ async function api(req, env, url) {
   const line = env.APP_URL === url.origin && env.LINE_CHANNEL_ID?.trim() === '2013382123' && !!env.LINE_CHANNEL_SECRET?.trim();
   const test = !mail;
   if (method==='GET' && path==='/api/auth/providers') return json({...base, email:true,emailRegistration:true,google,line,preview:true,testMailbox:test,palmReady:!!env.DASHSCOPE_API_KEY?.trim()});
-  if (path==='/api/geo-lang') return json({lang:'zh-TW'});
+  if (path==='/api/geo-lang') {
+    return json(visitorLanguage('header', req.cf?.country, req.headers.get('cf-ipcountry'),
+      req.headers.get('x-vercel-ip-country'), req.headers.get('x-appengine-country'),
+      req.headers.get('x-country-code')) ?? unknownLocation);
+  }
   if (path==='/api/links') return json({});
   if (path==='/api/articles' && method==='GET') {
     return json({articles:SEED_ARTICLES.filter(article=>article.status==='published')

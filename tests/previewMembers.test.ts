@@ -206,3 +206,14 @@ test('preview palm calls configured provider, rejects non-palms and charges once
   assert.equal(res.data.report.lines.lifeLine.reading,'demo');
   assert.equal(network.mock.callCount(),2);
 });
+
+test('preview uses edge region and signals browser fallback when unknown', async () => {
+  for (const [code, lang] of [['jp','ja-JP'],['TW','zh-TW'],['HK','zh-TW'],['MO','zh-TW'],['CN','zh-CN'],['US','zh-CN'],['XX',null],['T1',null],['ZZ',null],['',null]]) {
+    const response = await worker.fetch(new Request(origin + '/api/geo-lang',
+      {headers:code ? {'cf-ipcountry':code} : {}}), {});
+    assert.match(response.headers.get('cache-control')!, /no-store/);
+    assert.deepEqual(await response.json(), lang
+      ? {country:code!.toUpperCase(),lang,source:'header'}
+      : {country:'DEFAULT',lang:'zh-CN',source:'fallback'});
+  }
+});

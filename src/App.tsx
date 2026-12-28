@@ -248,7 +248,7 @@ const FALLBACK_BIO_PAGE: BioPageConfig = {
   links: [
     {
       id: 'bio-compat',
-      title: '免費測雙人合盤 · 觀二人相處溫度',
+      title: '雙人合盤 · 免費速覽，完整報告付費',
       subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥五行互補與契合度',
       badge: '人氣必測',
       target: 'compatibility',
@@ -459,7 +459,7 @@ function Site() {
   const manualLangRef = useRef<boolean>(
     initialRoute.urlLang !== null || initialSavedLang !== null
   );
-  const browserLangDetectedRef = useRef<boolean>(initialBrowserLang !== null);
+  const [geoPending, setGeoPending] = useState(!manualLangRef.current);
   const moreDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 640px)');
@@ -471,7 +471,6 @@ function Site() {
       window.removeEventListener('popstate', close);
     };
   }, []);
-  const formTouchedRef = useRef<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
   const [wikiSlug, setWikiSlug] = useState<string | null>(initialRoute.wikiSlug);
@@ -535,6 +534,7 @@ function Site() {
   useEffect(() => {
     document.documentElement.lang =
       lang === 'ja-JP' ? 'ja' : lang === 'zh-TW' ? 'zh-Hant' : 'zh-Hans';
+    if (geoPending && !manualLangRef.current) return;
     // Keep the address bar on the language-specific URL so shared links open in the same language
     const logicalPath = stripLangPrefix(window.location.pathname);
     if (isLocalizablePath(logicalPath)) {
@@ -547,7 +547,7 @@ function Site() {
         if (ogUrlEl) ogUrlEl.content = `${window.location.origin}${target}`;
       }
     }
-  }, [lang]);
+  }, [lang, geoPending]);
 
   useEffect(() => {
     if (activeTab === 'links') return; // Handled by LinksBioView with localized bioPage.displayName
@@ -575,9 +575,9 @@ function Site() {
         'ja-JP': '宋式和紙・AI手相診断レポート · 掌紋五行解析｜時猫観象',
       },
       compatibility: {
-        'zh-CN': '免费双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
-        'zh-TW': '免費雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
-        'ja-JP': '無料相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
+        'zh-CN': '双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
+        'zh-TW': '雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
+        'ja-JP': '相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
       },
       daily: {
         'zh-CN': '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象',
@@ -696,65 +696,30 @@ function Site() {
     if (manualLangRef.current) return;
     const controller = new AbortController();
 
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setGeoPending(false);
+    }, 5500);
     fetch('/api/geo-lang', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { lang?: string; country?: string } | null) => {
-        if (!data || manualLangRef.current) return;
-        // Only fall back to IP-detected language when neither URL, saved choice, nor browser preference matched
-        if (!browserLangDetectedRef.current) {
-          const detected = data.lang;
-          if (detected === 'zh-CN' || detected === 'zh-TW' || detected === 'ja-JP') {
-            setLang(detected);
-          }
-        }
-
-        // Gently align default birth region/city to visitor's region before user edits the form
-        if (!formTouchedRef.current) {
-          const cc = String(data.country || '').toUpperCase();
-          if (cc === 'JP') {
-            setSingleDraft((prev) => ({
-              ...prev,
-              regionId: 'jp',
-              city: '東京都（渋谷 / 新宿 / 港区）',
-            }));
-            setSingleInput((prev) => ({
-              ...prev,
-              regionId: 'jp',
-              city: '東京都（渋谷 / 新宿 / 港区）',
-            }));
-          } else if (cc === 'TW') {
-            setSingleDraft((prev) => ({ ...prev, regionId: 'tw', city: '台北市' }));
-            setSingleInput((prev) => ({ ...prev, regionId: 'tw', city: '台北市' }));
-          } else if (cc === 'HK') {
-            setSingleDraft((prev) => ({
-              ...prev,
-              regionId: 'hkmo',
-              city: '香港岛（中环 / 铜锣湾 / 湾仔）',
-            }));
-            setSingleInput((prev) => ({
-              ...prev,
-              regionId: 'hkmo',
-              city: '香港岛（中环 / 铜锣湾 / 湾仔）',
-            }));
-          } else if (cc === 'MO') {
-            setSingleDraft((prev) => ({
-              ...prev,
-              regionId: 'hkmo',
-              city: '澳门半岛',
-            }));
-            setSingleInput((prev) => ({
-              ...prev,
-              regionId: 'hkmo',
-              city: '澳门半岛',
-            }));
-          }
+      .then((data) => {
+        if (controller.signal.aborted || manualLangRef.current) return;
+        if (data?.source !== 'header' && data?.source !== 'ip') return;
+        const detected = data.lang;
+        if (detected === 'zh-CN' || detected === 'zh-TW' || detected === 'ja-JP') {
+          setLang(detected);
         }
       })
-      .catch(() => {
-        // Keep default zh-CN silently on network/abort errors
+      .catch(() => { /* Keep the browser language if the lookup fails. */ })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted) setGeoPending(false);
       });
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -783,6 +748,7 @@ function Site() {
       setWikiSlug(next.wikiSlug);
       setInviteToken(next.inviteToken);
       if (next.urlLang) {
+        manualLangRef.current = true;
         setLang(next.urlLang);
       }
     };
@@ -1128,7 +1094,6 @@ function Site() {
 
   const handleOpenSampleChart = () => {
     chartWait.current?.run(activeTab === 'ziwei' ? 'ziwei' : 'single', () => {
-      formTouchedRef.current = true;
       setSampleChart(true);
       setSingleInput(DEFAULT_PERSON_A);
       setHasGeneratedChart(true);
@@ -1429,7 +1394,6 @@ function Site() {
                         key={p.id}
                         type="button"
                         onClick={() => {
-                          formTouchedRef.current = true;
                           setSingleDraft({ ...p.input, name: p.input.name?.trim() || p.label });
                         }}
                         className="px-2.5 py-1 rounded-lg bg-[#FCFBF8] border border-[#D8CBB3] hover:border-[#B25749] hover:text-[#B25749] text-[11px] font-medium text-[#2A1F3D] transition-colors cursor-pointer"
@@ -1443,10 +1407,7 @@ function Site() {
 
                 <BirthInputFields
                   value={singleDraft}
-                  onChange={(next) => {
-                    formTouchedRef.current = true;
-                    setSingleDraft(next);
-                  }}
+                  onChange={setSingleDraft}
                   lang={lang}
                   t={t}
                   idPrefix="home-intake"
@@ -1549,7 +1510,7 @@ function Site() {
 
         {isSampleChart && hasGeneratedChart && (activeTab === 'single' || activeTab === 'ziwei') && (
           <div className="flex flex-wrap items-center gap-3 text-sm text-[#EAD4AC]">
-            {pick(lang, { cn: '示例命盘 · 不会保存', tw: '範例命盤 · 不會儲存', ja: 'サンプル命盤（保存されません）' })}
+            {pick(lang, { cn: '示例命盘', tw: '範例命盤', ja: 'サンプル命盤' })}
             <button type="button" className="underline underline-offset-4" onClick={() => setHasGeneratedChart(false)}>
               {pick(lang, { cn: '填写我的出生资料', tw: '填寫我的出生資料', ja: '自分の出生情報を入力' })}
             </button>
@@ -1903,10 +1864,7 @@ function Site() {
           <ZiweiPageView
             chart={singleChart}
             draft={singleDraft}
-            onDraftChange={(next) => {
-              formTouchedRef.current = true;
-              setSingleDraft(next);
-            }}
+            onDraftChange={setSingleDraft}
             hasGeneratedChart={hasGeneratedChart}
             onSubmitBirth={handleSingleSubmit}
             onResetToForm={() => {
