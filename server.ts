@@ -75,7 +75,7 @@ import { registerMemberRoutes } from './server/memberService';
 import {
   atomicWriteJson,
   buildSanitizedBackupSnapshot,
-  readJsonWithBackup,
+  readExistingStore,
 } from './server/storeUtils';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -385,92 +385,71 @@ function ensureStore(): CmsStoreData {
     atomicWriteJson(STORE_PATH, initial);
     return initial;
   }
-  try {
-    const readRes = readJsonWithBackup<Partial<CmsStoreData>>(STORE_PATH);
-    if (!readRes.data) {
-      throw new Error('STORE_UNREADABLE');
-    }
-    const parsed = readRes.data;
-    let articles = Array.isArray(parsed.articles) ? parsed.articles : SEED_ARTICLES;
-    const prevVersion = typeof parsed.seedVersion === 'number' ? parsed.seedVersion : 1;
-    let shouldPersistMigration = readRes.recoveredFromBackup;
+  const readRes = readExistingStore<Partial<CmsStoreData>>(STORE_PATH, 'articles', ['articles','bookings','unlockCodes','trendReports','socialPosts']);
+  const parsed = readRes.data;
+  let articles = Array.isArray(parsed.articles) ? parsed.articles : SEED_ARTICLES;
+  const prevVersion = typeof parsed.seedVersion === 'number' ? parsed.seedVersion : 1;
+  let shouldPersistMigration = readRes.recoveredFromBackup;
 
-    if (prevVersion < CURRENT_SEED_VERSION) {
-      const existingIds = new Set(articles.map((a) => a.id));
-      const existingSlugs = new Set(articles.map((a) => a.slug));
-      const newSeeds = SEED_ARTICLES.filter(
-        (a) => !existingIds.has(a.id) && !existingSlugs.has(a.slug)
-      );
-      if (newSeeds.length > 0) {
-        articles = [...newSeeds, ...articles];
-      }
-      shouldPersistMigration = true;
+  if (prevVersion < CURRENT_SEED_VERSION) {
+    const existingIds = new Set(articles.map((a) => a.id));
+    const existingSlugs = new Set(articles.map((a) => a.slug));
+    const newSeeds = SEED_ARTICLES.filter(
+      (a) => !existingIds.has(a.id) && !existingSlugs.has(a.slug)
+    );
+    if (newSeeds.length > 0) {
+      articles = [...newSeeds, ...articles];
     }
-
-    const seoAuto: StoredSeoAutoConfig = parsed.seoAuto?.indexNowKey
-      ? { ...createDefaultSeoAuto(), ...parsed.seoAuto }
-      : createDefaultSeoAuto();
-    if (!parsed.seoAuto?.indexNowKey) {
-      shouldPersistMigration = true;
-    }
-
-    const hydrated: CmsStoreData = {
-      seedVersion: CURRENT_SEED_VERSION,
-      adminHash: parsed.adminHash ?? null,
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}), ...resolveLineContact(parsed.settings) },
-      articles,
-      bioPage: parsed.bioPage
-        ? {
-            ...DEFAULT_BIO_PAGE,
-            ...parsed.bioPage,
-            slug: sanitizeVanitySlug(parsed.bioPage.slug || DEFAULT_BIO_PAGE.slug),
-            links: Array.isArray(parsed.bioPage.links) ? parsed.bioPage.links : DEFAULT_BIO_PAGE.links,
-          }
-        : DEFAULT_BIO_PAGE,
-      analytics: parsed.analytics
-        ? {
-            ...createEmptyAnalytics(),
-            ...parsed.analytics,
-            daily: Array.isArray(parsed.analytics.daily) ? parsed.analytics.daily : [],
-            sources: parsed.analytics.sources && typeof parsed.analytics.sources === 'object' ? parsed.analytics.sources : {},
-            links: parsed.analytics.links && typeof parsed.analytics.links === 'object' ? parsed.analytics.links : {},
-            socials: parsed.analytics.socials && typeof parsed.analytics.socials === 'object' ? parsed.analytics.socials : {},
-          }
-        : createEmptyAnalytics(),
-      automation: parsed.automation
-        ? { ...createEmptyAutomation(), ...parsed.automation }
-        : createEmptyAutomation(),
-      unlockCodes: Array.isArray(parsed.unlockCodes) ? parsed.unlockCodes : [],
-      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
-      trendReports: Array.isArray(parsed.trendReports) ? parsed.trendReports : [],
-      socialPosts: Array.isArray(parsed.socialPosts) ? parsed.socialPosts : [],
-      seoAuto,
-      scheduler: parsed.scheduler
-        ? { ...createDefaultScheduler(), ...parsed.scheduler }
-        : createDefaultScheduler(),
-    };
-
-    if (shouldPersistMigration) {
-      writeStore(hydrated);
-    }
-    return hydrated;
-  } catch {
-    return {
-      seedVersion: CURRENT_SEED_VERSION,
-      adminHash: null,
-      settings: DEFAULT_SETTINGS,
-      articles: SEED_ARTICLES,
-      bioPage: DEFAULT_BIO_PAGE,
-      analytics: createEmptyAnalytics(),
-      automation: createEmptyAutomation(),
-      unlockCodes: [],
-      bookings: [],
-      trendReports: [],
-      socialPosts: [],
-      seoAuto: createDefaultSeoAuto(),
-      scheduler: createDefaultScheduler(),
-    };
+    shouldPersistMigration = true;
   }
+
+  const seoAuto: StoredSeoAutoConfig = parsed.seoAuto?.indexNowKey
+    ? { ...createDefaultSeoAuto(), ...parsed.seoAuto }
+    : createDefaultSeoAuto();
+  if (!parsed.seoAuto?.indexNowKey) {
+    shouldPersistMigration = true;
+  }
+
+  const hydrated: CmsStoreData = {
+    seedVersion: CURRENT_SEED_VERSION,
+    adminHash: parsed.adminHash ?? null,
+    settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}), ...resolveLineContact(parsed.settings) },
+    articles,
+    bioPage: parsed.bioPage
+      ? {
+          ...DEFAULT_BIO_PAGE,
+          ...parsed.bioPage,
+          slug: sanitizeVanitySlug(parsed.bioPage.slug || DEFAULT_BIO_PAGE.slug),
+          links: Array.isArray(parsed.bioPage.links) ? parsed.bioPage.links : DEFAULT_BIO_PAGE.links,
+        }
+      : DEFAULT_BIO_PAGE,
+    analytics: parsed.analytics
+      ? {
+          ...createEmptyAnalytics(),
+          ...parsed.analytics,
+          daily: Array.isArray(parsed.analytics.daily) ? parsed.analytics.daily : [],
+          sources: parsed.analytics.sources && typeof parsed.analytics.sources === 'object' ? parsed.analytics.sources : {},
+          links: parsed.analytics.links && typeof parsed.analytics.links === 'object' ? parsed.analytics.links : {},
+          socials: parsed.analytics.socials && typeof parsed.analytics.socials === 'object' ? parsed.analytics.socials : {},
+        }
+      : createEmptyAnalytics(),
+    automation: parsed.automation
+      ? { ...createEmptyAutomation(), ...parsed.automation }
+      : createEmptyAutomation(),
+    unlockCodes: Array.isArray(parsed.unlockCodes) ? parsed.unlockCodes : [],
+    bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+    trendReports: Array.isArray(parsed.trendReports) ? parsed.trendReports : [],
+    socialPosts: Array.isArray(parsed.socialPosts) ? parsed.socialPosts : [],
+    seoAuto,
+    scheduler: parsed.scheduler
+      ? { ...createDefaultScheduler(), ...parsed.scheduler }
+      : createDefaultScheduler(),
+  };
+
+  if (shouldPersistMigration) {
+    writeStore(hydrated);
+  }
+  return hydrated;
 }
 
 function writeStore(data: CmsStoreData): void {
@@ -2491,9 +2470,9 @@ ${itemsXml}
       hoursNote: String(body.hoursNote ?? store.settings.hoursNote).trim().slice(0, 140),
       disclaimerText: String(body.disclaimerText ?? store.settings.disclaimerText).trim().slice(0, 240),
       lineHandle: String(body.lineHandle ?? store.settings.lineHandle).trim().slice(0, 60),
-      lineQrUrl: sanitizeUrl(body.lineQrUrl, ''),
+      lineQrUrl: body.lineQrUrl === undefined ? store.settings.lineQrUrl : sanitizeUrl(body.lineQrUrl, ''),
       wechatHandle: String(body.wechatHandle ?? store.settings.wechatHandle).trim().slice(0, 60),
-      wechatQrUrl: sanitizeUrl(body.wechatQrUrl, ''),
+      wechatQrUrl: body.wechatQrUrl === undefined ? store.settings.wechatQrUrl : sanitizeUrl(body.wechatQrUrl, ''),
       threadsUrl: sanitizeUrl(body.threadsUrl, store.settings.threadsUrl),
       instagramUrl: sanitizeUrl(body.instagramUrl, store.settings.instagramUrl),
       xUrl: sanitizeUrl(body.xUrl, store.settings.xUrl),

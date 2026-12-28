@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { googleAuthConfig, lineAuthConfig, lineAuthorizeUrl } from './googleAuth';
 import { registrationCodes } from './registrationCodes';
 /**
@@ -8,7 +9,7 @@ import { birthSolarTime, isBirthDate } from '../src/lib/birthDate';
 import crypto from 'crypto';
 import path from 'path';
 import type { Express, Request, Response, NextFunction } from 'express';
-import { atomicWriteJson, readJsonWithBackup } from './storeUtils';
+import { atomicWriteJson, readExistingStore } from './storeUtils';
 
 // ========================
 // Config
@@ -205,28 +206,24 @@ function pruneExpiredCharts(charts: SavedChartRecord[]): { list: SavedChartRecor
 }
 
 function readStore(): MemberStore {
-  try {
-    const readRes = readJsonWithBackup<Partial<MemberStore>>(MEMBER_STORE_PATH);
-    if (!readRes.data) return emptyStore();
-    const parsed = readRes.data;
-    const rawCharts = Array.isArray(parsed.charts) ? parsed.charts : [];
-    const pruned = pruneExpiredCharts(rawCharts);
-    const invitations = Array.isArray(parsed.invites) ? parsed.invites : [];
-    const now = Date.now();
-    const invites = invitations.filter((i) => i.expiresAt === undefined || Date.parse(i.expiresAt) > now);
-    const store: MemberStore = {
-      version: 2,
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      invites,
-      charts: pruned.list,
-      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
-      rebates: Array.isArray(parsed.rebates) ? parsed.rebates : [],
-    };
-    if (pruned.changed || invites.length !== invitations.length || readRes.recoveredFromBackup) writeStore(store);
-    return store;
-  } catch {
-    return emptyStore();
-  }
+  if (!fs.existsSync(MEMBER_STORE_PATH) && !fs.existsSync(MEMBER_STORE_PATH + '.bak')) return emptyStore();
+  const readRes = readExistingStore<Partial<MemberStore>>(MEMBER_STORE_PATH, 'users', ['users','charts','invites','profiles','rebates']);
+  const parsed = readRes.data;
+  const rawCharts = Array.isArray(parsed.charts) ? parsed.charts : [];
+  const pruned = pruneExpiredCharts(rawCharts);
+  const invitations = Array.isArray(parsed.invites) ? parsed.invites : [];
+  const now = Date.now();
+  const invites = invitations.filter((i) => i.expiresAt === undefined || Date.parse(i.expiresAt) > now);
+  const store: MemberStore = {
+    version: 2,
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    invites,
+    charts: pruned.list,
+    profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+    rebates: Array.isArray(parsed.rebates) ? parsed.rebates : [],
+  };
+  if (pruned.changed || invites.length !== invitations.length || readRes.recoveredFromBackup) writeStore(store);
+  return store;
 }
 
 function writeStore(data: MemberStore): void {

@@ -143,3 +143,14 @@ export function buildSanitizedBackupSnapshot(cmsStorePath: string, memberStorePa
     membersStore: memberRaw,
   };
 }
+
+// An existing but unreadable store must never become a blank writable store.
+export function readExistingStore<T>(file: string, required: string, arrays: string[]) {
+  const result = readJsonWithBackup<T>(file);
+  const data = result.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      !Object.hasOwn(data, required) || arrays.some(key => key in data && !Array.isArray(Reflect.get(data, key)))) {
+    throw new Error('Invalid data store: ' + path.basename(file));
+  }
+  return { data, recoveredFromBackup: result.recoveredFromBackup };
+}
