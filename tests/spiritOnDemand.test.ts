@@ -17,7 +17,11 @@ test('ordinary and rare charts keep the persona behind a localized button, indep
         }));
         assert.match(html, /aria-expanded="false"/);
         assert.ok(html.includes({'zh-CN':'解锁星灵','zh-TW':'解鎖星靈','ja-JP':'星霊を開く'}[lang]));
-        assert.doesNotMatch(html, /persona-content|<dialog|aria-haspopup="dialog"/);
+        assert.doesNotMatch(html, /persona-content|<dialog/);
+        const rare = date === '1995-08-16';
+        assert.equal(html.includes('aria-haspopup="dialog"'), rare);
+        assert.equal(html.includes('data-rare="true"'), rare);
+        assert.equal(html.includes({'zh-CN':'个稀有命格','zh-TW':'個稀有命格','ja-JP':'希少な命格が'}[lang]), rare);
         assert.match(html, /<details/);
       }
     }

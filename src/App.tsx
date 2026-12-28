@@ -1708,6 +1708,15 @@ function Site() {
                 </h2>
                 <p className="mt-2 leading-loose">{singleChart.juniorReading.corePortrait}</p>
               </section>
+            <RarePatternMasterCard key={readingId} chart={singleChart} lang={lang} unlocked={masterUnlocked}>
+              <ChartPersonaCard
+                chart={singleChart}
+                lang={lang}
+                onAskConcierge={handleOpenConcierge}
+                onOpenShare={isSampleChart ? undefined : (spiritId) => openSharePoster(spiritId)}
+              />
+            </RarePatternMasterCard>
+
             {/* Split Row: Left 7 Cols Free 6-Dimension Quick Reading + Right 5 Cols Paid Master Detailed Report Unlock (expands full-width once unlocked) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               <section className={`${masterUnlocked ? 'lg:col-span-12' : 'lg:col-span-7'} bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-5 print-card`}>
@@ -1851,14 +1860,7 @@ function Site() {
               </div>
             </div>
 
-            <RarePatternMasterCard key={readingId} chart={singleChart} lang={lang} unlocked={masterUnlocked}>
-              <ChartPersonaCard
-                chart={singleChart}
-                lang={lang}
-                onAskConcierge={handleOpenConcierge}
-                onOpenShare={isSampleChart ? undefined : (spiritId) => openSharePoster(spiritId)}
-              />
-            </RarePatternMasterCard>
+
 
             </>}
             </Suspense>
