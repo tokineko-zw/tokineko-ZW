@@ -1,6 +1,6 @@
 import { ChartWait, ChartIndicator, type ChartWaitHandle } from './components/ChartWait';
 import { chartEvent } from './lib/chartEvents';
-import { PolicyLinks } from './components/PolicyLinks';
+import { PolicyLinks, policyUrl } from './components/PolicyLinks';
 import { loadJapanese } from './lib/readingLocale';
 import { LINE_OFFICIAL_ID } from './lib/lineOfficial';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,11 +36,7 @@ import { CatSealSquare, InstagramIcon, ThreadsIcon, XSocialIcon } from './compon
 import { BirthInputFields, RememberBirth, BirthReviewNote, UnknownTimeNote } from './components/BirthInputForm';
 import { isBirthDate } from './lib/birthDate';
 import { CatConcierge } from './components/CatConcierge';
-import { HomePricingAndQrSection } from './components/HomePricingAndQrSection';
-import { HomeHeroPhilosophy, HomePhilosophyRows } from './components/HomePhilosophySections';
-import { HomeSpiritGallery } from './components/HomeSpiritGallery';
-import { HomeFaqSection } from './components/HomeFaqSection';
-import { resolveChartPersona, type SpiritId } from './lib/spiritPersonas';
+import type { SpiritId } from './lib/spiritPersonas';
 import {
   useMember, pick, authErrorMessage, type ChartResultDraft,
   clearLocalSelfInput,
@@ -200,10 +196,45 @@ const WikiHubView = lazyWithRetry(() =>
   import('./components/WikiHubView').then((m) => ({ default: m.WikiHubView }))
 );
 
+const HomeHeroPhilosophy = lazyWithRetry(() => import('./components/HomePhilosophySections').then(m => ({ default: m.HomeHeroPhilosophy })));
+const HomePhilosophyRows = lazyWithRetry(() => import('./components/HomePhilosophySections').then(m => ({ default: m.HomePhilosophyRows })));
+const HomeSpiritGallery = lazyWithRetry(() => import('./components/HomeSpiritGallery').then(m => ({ default: m.HomeSpiritGallery })));
+const HomePricingAndQrSection = lazyWithRetry(() => import('./components/HomePricingAndQrSection').then(m => ({ default: m.HomePricingAndQrSection })));
+const HomeFaqSection = lazyWithRetry(() => import('./components/HomeFaqSection').then(m => ({ default: m.HomeFaqSection })));
+
+function HomePanel({ desktop, title, children }: { desktop: boolean; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const marker = useRef<HTMLDivElement>(null);
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    if (!desktop || nearby || !marker.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearby(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNearby(true);
+    }, { rootMargin: '350px' });
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, [desktop, nearby]);
+  if (desktop && !nearby) return <div ref={marker} className="min-h-44" aria-hidden="true" />;
+  const content = <Suspense fallback={<RouteLoadingFallback />}>{children}</Suspense>;
+  if (desktop) return content;
+  return <details className="rounded-xl border border-[#DCCAF6]/20 bg-[#211638]/80"
+    onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer px-4 py-4 font-serif text-[#EFDBB6]">{title}</summary>
+    {open && <div className="space-y-5 pb-3">{content}</div>}
+  </details>;
+}
+
 function RouteLoadingFallback() {
   return (
-    <div className="min-h-[45vh] w-full flex items-center justify-center py-16">
-      <div className="text-xs font-serif tracking-[0.22em] text-[#DDD4F6]">TOKINEKO · …</div>
+    <div role="status" className="min-h-[45vh] w-full flex flex-col gap-4 items-center justify-center py-16">
+      <span aria-hidden="true" className="size-9 rounded-full border-2 border-[#DDD4F6]/25 border-t-[#EAD4AC] motion-safe:animate-spin" />
+      <div className="text-sm font-serif tracking-wider text-[#DDD4F6]">
+        {document.documentElement.lang === 'ja' ? '読み込み中…' : document.documentElement.lang === 'zh-Hant' ? '正在載入…' : '正在加载…'}
+      </div>
     </div>
   );
 }
@@ -460,10 +491,11 @@ function Site() {
     initialRoute.urlLang !== null || initialSavedLang !== null
   );
   const [geoPending, setGeoPending] = useState(!manualLangRef.current);
+  const [wideHome, setWideHome] = useState(() => window.matchMedia("(min-width: 640px)").matches);
   const moreDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 640px)');
-    const close = () => moreDialog.current?.close();
+    const close = () => { setWideHome(desktop.matches); moreDialog.current?.close(); };
     desktop.addEventListener('change', close);
     window.addEventListener('popstate', close);
     return () => {
@@ -555,8 +587,8 @@ function Site() {
     if (activeTab === 'wiki') return; // Handled by WikiHubView per topic/hub
     const titles: Record<Exclude<ActiveTab, 'links' | 'wiki'>, Record<Lang, string>> = {
       single: {
-        'zh-CN': '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 120 神煞与稀有命格',
-        'zh-TW': '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 120 神煞與稀有命格',
+        'zh-CN': '时猫观象 TOKINEKO — 免费真太阳时八字排盘 × 紫微斗数合参',
+        'zh-TW': '時猫觀象 TOKINEKO — 免費真太陽時八字排盤 × 紫微斗數合參',
         'ja-JP': '時猫観象 TOKINEKO — 無料真太陽時四柱推命 × 紫微斗数・星霊カード',
       },
       master: {
@@ -619,7 +651,8 @@ function Site() {
       ({ input, readingId: previous.readingId + 1 }),
     { input: DEFAULT_PERSON_A, readingId: 0 }
   );
-  const [singleDraft, setSingleDraft] = useState<BirthInput>(EMPTY_A);
+  const [localSelfInput, setLocalSelfInput] = useState<BirthInput | null>(() => loadLocalSelfInput());
+  const [singleDraft, setSingleDraft] = useState<BirthInput>(localSelfInput ?? EMPTY_A);
   const [isSampleChart, setSampleChart] = useState(false);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
   const [singleFormOpen, setSingleFormOpen] = useState<boolean>(false);
@@ -640,9 +673,8 @@ function Site() {
     open: boolean;
     tab: SampleReportTab;
   }>({ open: false, tab: 'master' });
-  const [localSelfInput, setLocalSelfInput] = useState<BirthInput | null>(() => loadLocalSelfInput());
   const [selectedDailyProfileId, setSelectedDailyProfileId] = useState<string | null>(null);
-  useEffect(() => setSelectedDailyProfileId(null), [member.user?.id]);
+  useEffect(() => setSelectedDailyProfileId(null), [member.user?.id, readingId]);
   const [savingToVault, setSavingToVault] = useState<boolean>(false);
   const [vaultSavedToast, setVaultSavedToast] = useState<boolean>(false);
   const handleSelectLang = (nextLang: Lang) => {
@@ -831,7 +863,7 @@ function Site() {
       setArticleSlug(null);
       syncUrlPath('/');
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const handleArticleSlugChange = (slug: string | null) => {
@@ -849,7 +881,7 @@ function Site() {
     setArticleSlug(slug);
     setWikiSlug(null);
     syncUrlPath(`/article/${encodeURIComponent(slug)}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   // The Ziwei form already imports the engine. Resolve its promise before the first click.
@@ -879,14 +911,14 @@ function Site() {
   const compatRequest = useRef(0);
   const singleResult = (ch: FullChartResult): ChartResultDraft => {
     const targetInput = ch.input;
-    const persona = targetInput.unknownTime ? null : resolveChartPersona(ch, lang);
+
     const ownerLabel =
       targetInput.name?.trim() ||
       (lang === 'ja-JP' ? 'ご本人' : '命主');
     return {
       kind: 'single',
-      title: persona
-        ? `${ownerLabel} · ${ch.bazi.dayMaster} · ${persona.primarySpirit.copy[lang].name}`
+      title: !targetInput.unknownTime
+        ? `${ownerLabel} · ${ch.bazi.dayMaster} · ${pick(lang, {cn:"四柱命盘",tw:"四柱命盤",ja:"四柱命式"})}`
         : `${ownerLabel} · ${ch.bazi.dayMaster} · 三柱`,
       subtitle: `${ch.solarDateText} · ${placeLabel(ch.trueSolar.cityLabel, lang)}`,
       inputA: targetInput,
@@ -970,9 +1002,10 @@ function Site() {
     const timer = window.setTimeout(() => tickHistory(value => value + 1), Math.min(2147483647, expiry - now + 50));
     return () => window.clearTimeout(timer);
   }, [member.user?.recentCharts, historyTick]);
-  const source = member.user ? memberReturnSource(member.user, selectedDailyProfileId, Date.now()) : null;
+  const currentBirth = hasGeneratedChart && !isSampleChart && !reviewBirth ? singleInput : undefined;
+  const source = member.user ? memberReturnSource(member.user, selectedDailyProfileId, Date.now(), currentBirth) : null;
   const primaryDailyProfile = source?.profile;
-  const primaryDailyInput = source ? source.input : hasGeneratedChart && !isSampleChart ? singleInput : localSelfInput;
+  const primaryDailyInput = source?.input ?? currentBirth ?? localSelfInput;
   const primaryDailyLabel = source?.label || primaryDailyInput?.name?.trim() || undefined;
   const dailyMemberKey = member.user && primaryDailyProfile ? visitKey(member.user.id, primaryDailyProfile.id) : undefined;
 
@@ -1091,7 +1124,7 @@ function Site() {
       setHasGeneratedChart(true);
       setSingleFormOpen(false);
       persistSingleChartToHistory(singleDraft);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     });
   };
 
@@ -1101,7 +1134,7 @@ function Site() {
       setSingleInput(DEFAULT_PERSON_A);
       setHasGeneratedChart(true);
       setSingleFormOpen(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     });
   };
 
@@ -1194,8 +1227,10 @@ function Site() {
   const moreLabel = lang === 'ja-JP' ? 'その他' : '更多';
   const extraItems = navItems.slice(4);
   const currentExtra = extraItems.find(item => item.id === activeTab);
-  const brandLabel = siteSettings?.brandName && lang !== 'ja-JP' ? siteSettings.brandName : t.brandName;
-  const brandSubLabel = siteSettings?.brandSub?.trim() && lang !== 'ja-JP' ? siteSettings.brandSub.trim() : t.brandSub;
+  const customBrand = siteSettings?.brandName?.trim();
+  const brandLabel = customBrand && !/^[时時]猫[观觀]象$/.test(customBrand) && lang !== 'ja-JP' ? customBrand : t.brandName;
+  const customSub = siteSettings?.brandSub?.trim();
+  const brandSubLabel = customSub && customSub !== '八字 × 紫微斗數合參' && lang !== 'ja-JP' ? customSub : t.brandSub;
 
   return (
     <div className="ziwei-theme relative min-h-screen ziwei-cosmic-canvas text-[#FAF7F2] flex flex-col overflow-x-clip">
@@ -1209,7 +1244,7 @@ function Site() {
           {/* Zone 1: Single-line Brand Wordmark + Circular Mystical Cat Medallion */}
           <button
             type="button"
-            onClick={() => navigateTab('single', { resetChart: true })}
+            onClick={() => navigateTab('single')}
             aria-label={brandLabel}
             className="inline-flex h-14 min-w-0 items-center gap-1.5 sm:gap-2.5 text-[#FAF7F2] whitespace-nowrap cursor-pointer"
           >
@@ -1330,8 +1365,9 @@ function Site() {
           </aside>
         )}
         {activeTab === 'single' && !hasGeneratedChart && (
-          <div className="space-y-12">
+          <div className="space-y-3 sm:space-y-12">
             {/* Layer 1: Open Purple-Starfield Hero + Translucent Twelve-Branch Astrolabe */}
+            {wideHome && <Suspense fallback={<RouteLoadingFallback />}>
             <HomeHeroPhilosophy
               lang={lang}
               brandName={brandLabel}
@@ -1341,6 +1377,7 @@ function Site() {
               }}
             />
 
+            </Suspense>}
             {/* Returning-User Personal Daily Transit Strip (only renders when user has a saved/local chart) */}
             {primaryDailyInput && (
               <Suspense fallback={null}>
@@ -1360,8 +1397,12 @@ function Site() {
             )}
 
             {/* Layer 2 (30% Focal Zone): 01 · 靜心起盤 — 月華暖玉實色撞色卷軸 */}
-            <section id="birth-intake-section" className="space-y-5 pt-1 scroll-mt-20 sm:scroll-mt-28 min-[1100px]:scroll-mt-20">
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
+            <section id="birth-intake-section" className="space-y-3 sm:space-y-5 pt-1 scroll-mt-20 sm:scroll-mt-28 min-[1100px]:scroll-mt-20">
+              <div className="sm:hidden">
+                <h1 className="font-serif text-xl text-[#FAF7F2]">{pick(lang,{cn:'八字排盘 · 紫微斗数',tw:'八字排盤 · 紫微斗數',ja:'四柱推命と紫微斗数'})}</h1>
+                <p className="mt-1 text-sm text-[#D6CBEF]">{pick(lang,{cn:'填写一次生辰，即可查看两张命盘。',tw:'填寫一次生辰，即可查看兩張命盤。',ja:'一度の入力で、二つの命盤が見られます。'})}</p>
+              </div>
+              <div className="hidden sm:flex md:flex-row md:items-end justify-between gap-4 border-b border-[#A78BFA]/22 pb-5">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-3 text-xs font-medium text-[#E5C17B]">
                     <span className="font-mono tracking-widest text-[#F5C96B] font-semibold">01</span>
@@ -1380,7 +1421,7 @@ function Site() {
               <form
                 onInputCapture={startChart}
                 onSubmit={handleSingleSubmit}
-                className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
+                className="jade-scroll-card rounded-2xl p-3 sm:p-7 space-y-3 sm:space-y-6"
               >
                 {savedProfiles.length > 0 && (
                   <div className="rounded-xl bg-[#F4EEE1] border border-[#E2D6BF] px-3.5 py-2.5 flex flex-wrap items-center gap-2">
@@ -1447,7 +1488,7 @@ function Site() {
 
                     <button
                       type="submit"
-                      className="btn-imperial-gold w-full sm:w-auto h-12 px-8 rounded-xl bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] text-sm font-bold active:scale-[0.99] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                      className="btn-imperial-gold max-sm:order-first w-full sm:w-auto h-12 px-8 rounded-xl bg-gradient-to-b from-[#F5C767] to-[#E5A737] hover:from-[#F8D17B] hover:to-[#EDA323] text-[#140828] text-sm font-bold active:scale-[0.99] inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                     >
                       <span>{t.form.submitSingle}</span>
                       <ArrowRight className="w-4 h-4" />
@@ -1468,7 +1509,7 @@ function Site() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => window.open('/privacy', '_blank', 'noopener,noreferrer')}
+                      onClick={() => window.open(policyUrl(lang,'privacy'), '_blank', 'noopener,noreferrer')}
                       className="underline underline-offset-2 text-[#4A3E66] hover:text-[#1A0F33] transition-colors cursor-pointer"
                     >
                       {lang === 'ja-JP' ? 'プライバシー・免責' : lang === 'zh-TW' ? '隱私政策與刪除說明' : '隐私政策与删除说明'}
@@ -1477,37 +1518,44 @@ function Site() {
                 </div>
               </form>
 
-              {/* Layer 3: Translucent Velvet Deep-Purple 129 Spirit Gallery with Warm Jade Artwork Frames */}
-              <HomeSpiritGallery
-                lang={lang}
-                onStartReading={() => {
-                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-              />
+              <HomePanel desktop={wideHome} title={pick(lang,{cn:'星灵图鉴',tw:'星靈圖鑑',ja:'星霊図鑑'})}>
+                <HomeSpiritGallery
+                  lang={lang}
+                  onStartReading={() => {
+                    document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                />
+              </HomePanel>
             </section>
 
             {/* 02 · 觀象三境（原創文藝哲理長卷） */}
-            <HomePhilosophyRows lang={lang} />
+            <HomePanel desktop={wideHome} title={pick(lang,{cn:'关于时猫观象',tw:'關於時猫觀象',ja:'時猫観象について'})}>
+              <HomePhilosophyRows lang={lang} />
+            </HomePanel>
 
             {/* 03 · 問途隨緣（價格說明與 LINE / 微信掃碼滑塊） */}
-            <HomePricingAndQrSection
-              lang={lang}
-              t={t}
-              settings={siteSettings}
-              onNavigate={(tab) => {
-                if (tab === 'single') {
-                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
-                } else {
-                  navigateTab(tab);
-                }
-              }}
-              onOpenConcierge={handleOpenConcierge}
-              onOpenBooking={handleOpenBooking}
-              onOpenSampleReport={handleOpenSampleReport}
-            />
+            <HomePanel desktop={wideHome} title={pick(lang,{cn:'报告价格与预约咨询',tw:'報告價格與預約諮詢',ja:'鑑定料金と相談予約'})}>
+              <HomePricingAndQrSection
+                lang={lang}
+                t={t}
+                settings={siteSettings}
+                onNavigate={(tab) => {
+                  if (tab === 'single') {
+                    document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                  } else {
+                    navigateTab(tab);
+                  }
+                }}
+                onOpenConcierge={handleOpenConcierge}
+                onOpenBooking={handleOpenBooking}
+                onOpenSampleReport={handleOpenSampleReport}
+              />
 
+            </HomePanel>
             {/* 04 · 觀象解惑（對應 FAQPage 結構化資料，提升 Google 搜尋摘要收錄） */}
-            <HomeFaqSection lang={lang} />
+            <HomePanel desktop={wideHome} title={pick(lang,{cn:'常见问题',tw:'常見問題',ja:'よくある質問'})}>
+              <HomeFaqSection lang={lang} />
+            </HomePanel>
           </div>
         )}
 
@@ -1529,7 +1577,7 @@ function Site() {
                   onClick={() => {
                     setHasGeneratedChart(false);
                     setSingleFormOpen(false);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
                   className="inline-flex items-center gap-1.5 text-xs text-[#DDD4F6] hover:text-[#F5C96B] transition-colors cursor-pointer"
                 >
@@ -1863,14 +1911,14 @@ function Site() {
             onResetToForm={() => {
               setHasGeneratedChart(false);
               setSingleFormOpen(false);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
             onLoadSample={handleOpenSampleChart}
             onGoBazi={() => navigateTab('single')}
             onGoCompat={() => navigateTab('compatibility')}
             onOpenBooking={handleOpenBooking}
             onOpenCompatInvite={inviteFromChart}
-            onOpenPrivacy={() => window.open('/privacy', '_blank', 'noopener,noreferrer')}
+            onOpenPrivacy={() => window.open(policyUrl(lang,'privacy'), '_blank', 'noopener,noreferrer')}
             lang={lang}
             t={t}
           />

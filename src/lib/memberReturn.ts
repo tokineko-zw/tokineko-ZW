@@ -1,11 +1,16 @@
 import { Solar } from 'lunar-javascript';
 import type { MemberProfile } from './memberClient';
+import type { BirthInput } from './astroEngine';
 import type { Lang } from './i18n';
 
-export function memberReturnSource(user: Pick<MemberProfile, 'savedProfiles' | 'recentCharts'>, selectedId: string | null, now: number) {
+export function memberReturnSource(user: Pick<MemberProfile, 'savedProfiles' | 'recentCharts'>, selectedId: string | null, now: number,
+  current?: BirthInput) {
   const profiles = user.savedProfiles || [];
   const profile = profiles.find(p => p.id === selectedId) || profiles.find(p => p.isSelf) || profiles[0] || null;
   const recent = user.recentCharts.filter(item => Date.parse(item.expiresAt) > now);
+  if (current && !profiles.some(p => p.id === selectedId)) {
+    return { profile: null, recent, input: current, label: current.name?.trim() || undefined };
+  }
   const single = recent.find(item => item.kind === 'single');
   const input = profile?.input ?? single?.inputA ?? null;
   return { profile, recent, input, label: profile?.label || input?.name?.trim() || undefined };

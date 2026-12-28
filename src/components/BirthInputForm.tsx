@@ -257,7 +257,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
     'w-full h-11 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-sm text-[#1A0F33] focus:outline-none focus:border-[#3B1973] focus:ring-2 focus:ring-[#3B1973]/15 transition-colors cursor-pointer [color-scheme:light]';
 
   return (
-    <div className="birth-fields min-w-0 space-y-4">
+    <div className="birth-fields min-w-0 space-y-3 sm:space-y-4">
       {heading && (
         <div className="text-sm font-serif font-semibold tracking-wide text-[#3B1973] border-b border-[#DFD4BE] pb-2">
           {heading}
@@ -571,8 +571,8 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
       </div>
 
       {/* Row 3: Structured Region Dropdown + Grouped Province/City Select Dropdown (Zero Typos) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <label className="block space-y-1.5">
+      <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2 sm:gap-3.5">
+        <label className="block min-w-0 space-y-1.5">
           <span className="block text-xs font-medium text-[#4A3E66]">{t.form.region}</span>
           <select
             id={`${idPrefix}-region`}
@@ -591,10 +591,10 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           </select>
         </label>
 
-        <label className="block space-y-1.5">
+        <label className="block min-w-0 space-y-1.5">
           <span className="flex items-center justify-between text-xs font-medium text-[#4A3E66]">
             <span>{labels.citySelectLabel}</span>
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
+            <span className="inline-flex items-center gap-1 max-sm:hidden text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
               <MapPin className="w-3 h-3 text-[#D9483B]" />
               {locationNotice ? '—' : formatLonShort(matchedCity.lon)}
             </span>
@@ -618,7 +618,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             ))}
           </select>
         </label>
-        <div aria-live="polite" className="sm:col-span-2 rounded-xl border border-[#DFD4BE] bg-[#F8F5ED] px-3.5 py-3 text-xs text-[#49385F] space-y-2">
+        <div aria-live="polite" className="col-span-full rounded-xl border border-[#DFD4BE] bg-[#F8F5ED] px-3.5 py-3 text-xs text-[#49385F] space-y-2">
           {locationNotice && <p className="text-[#9E2B20]">{locationNotice}</p>}
           {clockError && <p role="alert" className="text-[#9E2B20]">{clockError}</p>}
           {clock && clock.offsets.length > 1 && (

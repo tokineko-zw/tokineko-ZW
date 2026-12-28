@@ -1,3 +1,4 @@
+import { PolicyLinks } from './PolicyLinks';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Lock,
@@ -818,6 +819,9 @@ export function MasterPaywallCard({
                 {ui.title}
               </h2>
               <p className="text-xs leading-relaxed text-[#62596C]">{ui.subtitle}</p>
+              <div className="pt-2 text-[#55456D]">
+                <PolicyLinks lang={lang} />
+              </div>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] text-[#B25749] shrink-0 mt-0.5 whitespace-nowrap">
               <Lock className="w-3.5 h-3.5" />

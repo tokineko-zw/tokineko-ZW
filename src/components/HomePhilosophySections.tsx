@@ -87,7 +87,7 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     ],
   },
   'zh-CN': {
-    eyebrow: '時猫观象 · 子平八字 × 紫微斗数 · 真太阳时校准',
+    eyebrow: '时猫观象 · 子平八字 × 紫微斗数 · 真太阳时校准',
     brandEn: 'TOKINEKO · STAR & TIME ATELIER',
     headlineLine1: '八字排盘与紫微斗数，',
     headlineLine2: '一次看懂两张命盘',

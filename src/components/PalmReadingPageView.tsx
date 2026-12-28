@@ -1,5 +1,5 @@
 import { palmPhotoHint, replacePalmPhoto } from '../lib/palmPhoto';
-import { PolicyLinks } from './PolicyLinks';
+import { PolicyLinks, policyUrl } from './PolicyLinks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -1622,12 +1622,12 @@ export function PalmReadingPageView({
       return {
         kicker: 'AI 精細観相・宋式宣紙《手相精批初診書》',
         title: '金星帯・六丘・元宝財庫まで、一掌に宿る気配を宣紙へ。',
-        lead: '購入前に右側の宋式宣紙《手相精批初診書》実例と撮影見本をご確認いただけます。コード認証後に手のひら写真をアップすると、四大主線に加え金星帯・太陽線・財運線・六大星丘・流年節目を精密解析します。',
+        lead: '宋式宣紙《手相精批初診書》実例と撮影見本をご確認いただけます。コード認証後に手のひら写真をアップすると、四大主線に加え金星帯・太陽線・財運線・六大星丘・流年節目を精密解析します。',
         priceNote: '精批初診アンロック',
         purchaseNote: '単発購入・自動更新なし・個別相談は含みません',
         step1Title: '手順 1｜デジタルレポート',
         step1Desc: '決済後に販売サイトで発行されるコードを入力し、写真を送信すると AI がレポートを作成します。',
-        closed: '現在販売休止中です。お持ちのコードは下で入力できます。',
+        closed: '現在は発行済みコードのみご利用いただけます。鑑定例をご覧の上、下でコードを入力してください。',
         buyBtn: `今すぐ購入してコード取得（${priceLabel}）`,
         step2Title: '手順 2｜コードを入力してアップロード解禁',
         codePlaceholder: '例：PALM-A8K2-9M4Q',
@@ -1713,12 +1713,12 @@ export function PalmReadingPageView({
       return {
         kicker: 'AI 精微掌纹观象 · 高阶轻付费初诊',
         title: '金星环、六大星丘与元宝库：宋式宣纸《手相精批初诊书》',
-        lead: '下单前可先预览右侧完整《手相精批初诊书》排版示例与标准拍手示范。解锁后上传掌心照片，即刻精析五行掌形、明堂气色、四大主线、金星环等五大辅线、六大星丘及流年节点。',
+        lead: '可先预览完整《手相精批初诊书》排版示例与标准拍手示范。解锁后上传掌心照片，即刻精析五行掌形、明堂气色、四大主线、金星环等五大辅线、六大星丘及流年节点。',
         priceNote: '精批初诊解锁价',
         purchaseNote: '一次购买，不自动续费，不含人工咨询',
         step1Title: '第一步｜手相数字报告',
         step1Desc: '付款后由销售平台自动发码。输入解锁码并上传掌照后，AI 自动生成报告。',
-        closed: '暂未开放购买。已有解锁码可在下方输入。',
+        closed: '目前仅支持已有解锁码。可先查看报告示例，有码请在下方输入。',
         buyBtn: `立即下单获取解锁码（${priceLabel}）`,
         step2Title: '第二步｜输入解锁码开启上传',
         codePlaceholder: '输入已购卡密，如 PALM-A8K2-9M4Q',
@@ -1803,12 +1803,12 @@ export function PalmReadingPageView({
     return {
       kicker: 'AI 精微掌紋觀象 · 高階輕付費初診',
       title: '金星環、六大星丘與元寶庫：宋式宣紙《手相精批初診書》',
-      lead: '下單前可先預覽右側完整《手相精批初診書》排版示例與標準拍手示範。解鎖後上傳掌心照片，即刻精析五行掌形、明堂氣色、四大主線、金星環等五大輔線、六大星丘及流年節點。',
+      lead: '可先預覽完整《手相精批初診書》排版示例與標準拍手示範。解鎖後上傳掌心照片，即刻精析五行掌形、明堂氣色、四大主線、金星環等五大輔線、六大星丘及流年節點。',
       priceNote: '精批初診解鎖價',
       purchaseNote: '單次購買，不自動續費，不含人工諮詢',
       step1Title: '第一步｜手相數位報告',
       step1Desc: '付款後由銷售平台自動發碼。輸入解鎖碼並上傳掌照後，AI 自動產生報告。',
-      closed: '暫未開放購買。已有解鎖碼可在下方輸入。',
+      closed: '目前僅支援已有解鎖碼。可先查看報告範例，有碼請在下方輸入。',
       buyBtn: `立即下單取得解鎖碼（${priceLabel}）`,
       step2Title: '第二步｜輸入解鎖碼開啟上傳',
       codePlaceholder: '輸入已購卡密，如 PALM-A8K2-9M4Q',
@@ -2375,7 +2375,7 @@ export function PalmReadingPageView({
               {say('先看手相報告範例','先看手相报告示例','鑑定例を見る')} ↓
             </button>
             {/* One-time digital report */}
-            {!localOnly && <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+            {checkoutUrl && <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="text-[#B8ACD8]">{ui.priceNote}</span>
               <span className="font-mono tabular-nums text-base font-semibold text-[#F5C96B]">
                 {priceLabel}
@@ -2645,7 +2645,7 @@ export function PalmReadingPageView({
           <div className="rounded-xl bg-[#FCFBF8] border border-[#E6DFD3] px-4 py-3 space-y-2 text-[11px] text-[#6A655D]">
             <div className="flex items-start gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D5B] shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{ui.privacyNote} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></span>
+              <span className="leading-relaxed">{ui.privacyNote} <a href={policyUrl(lang,'privacy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></span>
             </div>
             <div className="pt-1.5 border-t border-[#EFE9DE] flex items-center gap-3 text-xs">
               <button

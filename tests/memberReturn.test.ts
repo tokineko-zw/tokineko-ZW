@@ -70,3 +70,14 @@ test('daily and member entry points show profile actions only for saved profiles
     assert.doesNotMatch(markup, /undefined|NaN|Invalid Date/);
   }
 });
+
+test('a new chart overrides the default daily profile without hiding history or explicit selections', () => {
+  const user = {savedProfiles:[profile], recentCharts:[single,pair]};
+  const current = {...input, name:'Current', city:'上海市',regionId:'cn'};
+  const view = memberReturnSource(user,null,now,current);
+  assert.equal(view.input,current);
+  assert.equal(view.profile,null);
+  assert.equal(view.label,'Current');
+  assert.deepEqual(view.recent,[single,pair]);
+  assert.equal(memberReturnSource(user,profile.id,now,current).input,profile.input);
+});

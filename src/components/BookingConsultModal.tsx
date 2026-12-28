@@ -1,3 +1,4 @@
+import { policyUrl } from './PolicyLinks';
 import { LineServiceNote } from './LineServiceNote';
 import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
@@ -564,7 +565,7 @@ export function BookingConsultModal({
                   <span>{submitting ? ui.submittingBtn : ui.submitBtn}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-                <p className="text-[11px] text-[#8C847A] text-center">{ui.privacyNote} <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></p>
+                <p className="text-[11px] text-[#8C847A] text-center">{ui.privacyNote} <a href={policyUrl(lang,'privacy')} target="_blank" rel="noopener noreferrer" className="underline">Privacy ↗</a></p>
               </div>
             </form>
           )}

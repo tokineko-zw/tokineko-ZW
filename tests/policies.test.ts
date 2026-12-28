@@ -22,3 +22,19 @@ test('payment link requires a public inbox, approved URL and dedicated HTTPS che
   assert.match(renderPolicy('/privacy'), /Qwen/);
   assert.match(renderPolicy('/refund'), /重複扣款/);
 });
+
+test('policy editions keep terms, prices, contact and cross-links in the selected language', () => {
+  for (const [lang, prefix, title, pair, master] of [
+    ['zh-CN','','服务条款','¥ 89','¥ 199'],
+    ['zh-TW','/zh-TW','服務條款','NT$ 390','NT$ 890'],
+    ['ja-JP','/ja','利用規約','¥ 1,980','¥ 4,280']
+  ] as const) {
+    const page = renderPolicy('/terms',lang);
+    for (const part of [title,pair,master,'href="'+prefix+'/refund"','href="'+prefix+'/privacy"']) assert.ok(page.includes(part),part);
+    assert.doesNotMatch(page,/\{pair\}|\{master\}/);
+  }
+  const custom = renderPolicy('/terms','zh-CN',{priceCompatCn:'99 <script>',priceMasterCn:'198 元'});
+  assert.match(custom,/99 &lt;script&gt;/);
+  assert.match(custom,/198 元/);
+  assert.doesNotMatch(custom,/<script>|¥ 89/);
+});

@@ -262,7 +262,7 @@ export function PersonalDailyCard({
       </div>
 
       {/* Optional Saved Profile Quick Switcher */}
-      {profiles.length > 1 && onSelectProfile && (
+      {(profiles.length > 1 || (profiles.length === 1 && !selectedProfileId)) && onSelectProfile && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs max-h-40 overflow-y-auto">
           <span className="text-[11px] text-[#635682] mr-1">{ui.switchProfile}：</span>
           {profiles.map((pf) => {

@@ -66,11 +66,11 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
   const ui =
     lang === 'ja-JP'
       ? {
-          label: `排盤後に自動解放される全${totalCount}種の古風神煞星霊カード（うち稀世レア格 ${rareCount} 種）`,
+          label: `命盤に応じて開ける星霊カード全${totalCount}種（うち稀世レア格 ${rareCount} 種）`,
           openAtlas: `全${totalCount}種図鑑を見る`,
           atlasTitle: `時猫観象 · 神煞星霊全${totalCount}種図鑑`,
           atlasSub:
-            '主流吉神から極稀な重畳格局（重畳華蓋・三奇貴人・天赦大吉等）まで収録。生年月日から原局に宿る星霊が自動で解放されます。',
+            '主流吉神から極稀な重畳格局（重畳華蓋・三奇貴人・天赦大吉等）まで収録。生年月日から原局に宿る星霊を確認できます。',
           searchPlaceholder: '星霊名・特徴で検索（例：華蓋、天乙、三奇、魁罡、天赦）',
           emptyText: '一致する星霊カードが見つかりませんでした',
           ctaChart: '生年月日を入力して自分の星霊を見る',
@@ -78,22 +78,22 @@ export function HomeSpiritGallery({ lang, onStartReading }: HomeSpiritGalleryPro
         }
       : lang === 'zh-CN'
         ? {
-            label: `起盘自动点亮 ${totalCount} 张古风神煞星灵画卡（含 ${rareCount} 张稀世罕格 · 轻点预览）`,
+            label: `共 ${totalCount} 张星灵卡，含 ${rareCount} 张稀有命格卡。排盘后可解锁与你相关的星灵。`,
             openAtlas: `展开 ${totalCount} 星灵全图鉴`,
-            atlasTitle: `時猫观象 · ${totalCount} 神煞星灵全图鉴`,
+            atlasTitle: `时猫观象 · ${totalCount} 神煞星灵全图鉴`,
             atlasSub:
-              `收录 ${paintedCount} 尊古仙工笔画神像与瑞兽器物，覆盖全部 120 神煞与极稀有命格（重重华盖、三奇贵人、天赦大吉、拱禄等），依真太阳时四柱自动解锁。`,
+              `收录 ${paintedCount} 尊古仙工笔画神像与瑞兽器物，星灵卡包括神煞与稀有命格（重重华盖、三奇贵人、天赦大吉、拱禄等），可在命盘下方点击「解锁星灵」查看。`,
             searchPlaceholder: '搜索星灵名称或特征（如：华盖、天乙、三奇、魁罡、天赦）',
             emptyText: '未找到匹配的星灵画卡',
             ctaChart: '立即起盘，测我命带哪几张',
             closeLabel: '关闭',
           }
         : {
-            label: `起盤自動點亮 ${totalCount} 張古風神煞星靈畫卡（含 ${rareCount} 張稀世罕格 · 輕點預覽）`,
+            label: `共 ${totalCount} 張星靈卡，含 ${rareCount} 張稀有命格卡。排盤後可解鎖與你相關的星靈。`,
             openAtlas: `展開 ${totalCount} 星靈全圖鑑`,
             atlasTitle: `時猫觀象 · ${totalCount} 神煞星靈全圖鑑`,
             atlasSub:
-              `收錄 ${paintedCount} 尊古仙工筆畫神像與瑞獸器物，覆蓋全部 120 神煞與極稀有命格（重重華蓋、三奇貴人、天赦大吉、拱祿等），依真太陽時四柱自動解鎖。`,
+              `收錄 ${paintedCount} 尊古仙工筆畫神像與瑞獸器物，星靈卡包括神煞與稀有命格（重重華蓋、三奇貴人、天赦大吉、拱祿等），可在命盤下方點擊「解鎖星靈」查看。`,
             searchPlaceholder: '搜尋星靈名稱或特徵（如：華蓋、天乙、三奇、魁罡、天赦）',
             emptyText: '未找到匹配的星靈畫卡',
             ctaChart: '立即起盤，測我命帶哪幾張',

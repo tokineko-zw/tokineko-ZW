@@ -445,7 +445,7 @@ export const I18N: Record<Lang, UIStrings> = {
     },
   },
   'zh-CN': {
-    brandName: '時猫观象',
+    brandName: '时猫观象',
     brandSub: 'TOKINEKO · 子平八字 × 紫微斗数合参',
     nav: {
       single: '免费排盘',
@@ -572,11 +572,11 @@ export const I18N: Record<Lang, UIStrings> = {
     },
     concierge: {
       badgeLabel: 'AI 客服',
-      title: '時猫观象 · 专属顾问',
+      title: '时猫观象 · 专属顾问',
       subtitle: '排盘答疑 · 时辰定盘 · 详批咨询',
       placeholder: '写下想问的命盘或预约问题…',
       send: '发送',
-      welcome: '您好，我是時猫观象的专属顾问。无论想了解个人排盘、不确定出生时辰怎么处理，或是犹豫该看双人合盘还是三年详批，都可以慢慢问我。',
+      welcome: '您好，我是时猫观象的专属顾问。无论想了解个人排盘、不确定出生时辰怎么处理，或是犹豫该看双人合盘还是三年详批，都可以慢慢问我。',
       quickPrompts: [
         '免费初读和大师详批差在哪里？',
         '不确定出生时辰怎么办？',
@@ -584,7 +584,7 @@ export const I18N: Record<Lang, UIStrings> = {
       ],
     },
     about: {
-      title: '关于時猫观象',
+      title: '关于时猫观象',
       enSub: 'ABOUT TOKINEKO',
       lead: '将子平八字的五行趋势与紫微斗数的宫位细节合二为一，以宋式极简美学呈现当代人看得懂的命理指南。',
       pillars: [
@@ -676,7 +676,7 @@ export const I18N: Record<Lang, UIStrings> = {
       wechatInfo: {
         handle: '',
         headline: '中国大陆及惯用微信的朋友',
-        desc: '长按识别或微信扫码添加「時猫观象」顾问，发送生辰即可协助核对真太阳时，或随缘预约深度解盘。',
+        desc: '长按识别或微信扫码添加「时猫观象」顾问，发送生辰即可协助核对真太阳时，或随缘预约深度解盘。',
         scanHint: '微信扫一扫或长按识别二维码',
         copyLabel: '复制微信号',
       },

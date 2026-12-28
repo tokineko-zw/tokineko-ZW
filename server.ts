@@ -1332,9 +1332,11 @@ async function startServer() {
   // Public Read APIs
   // ========================
   for (const route of policyPaths) {
-    app.get(route, (_req, res) => {
-      res.set('Content-Language', 'zh-Hant, en').type('html').send(renderPolicy(route));
-    });
+    for (const [prefix,lang,locale] of [['','zh-CN','zh-Hans'],['/zh-TW','zh-TW','zh-Hant'],['/ja','ja-JP','ja']] as const) {
+      app.get(prefix + route, (_req, res) => {
+        res.set('Content-Language', locale + ', en').type('html').send(renderPolicy(route, lang, ensureStore().settings));
+      });
+    }
   }
 
   const publicSettings = (settings: SiteSettings) => ({
@@ -1816,7 +1818,7 @@ async function startServer() {
     };
 
     const urls = [
-      ...policyPaths.map(p => `<url><loc>${escapeXml(baseUrl)}${p}</loc></url>`),
+      ...policyPaths.flatMap(p => ['', '/zh-TW', '/ja'].map(prefix => `<url><loc>${escapeXml(baseUrl)}${prefix}${p}</loc></url>`)),
       ...localizedEntries('/', today, 'daily', ['1.0', '0.95', '0.95']),
       ...TOOL_PATHS.flatMap((p) =>
         localizedEntries(p, today, p === '/daily' ? 'daily' : p === '/about' ? 'monthly' : 'weekly', toolPriority[p])
@@ -1862,7 +1864,7 @@ async function startServer() {
       { path: `/${bioSlug}`, lastmod: today, freq: 'weekly', prio: '0.8' },
     ];
     const urls = [
-      ...policyPaths.map(p => `<url><loc>${escapeXml(baseUrl)}${p}</loc></url>`),
+      ...policyPaths.flatMap(p => ['', '/zh-TW', '/ja'].map(prefix => `<url><loc>${escapeXml(baseUrl)}${prefix}${p}</loc></url>`)),
       ...corePaths.map(
         (u) =>
           `<url><loc>${escapeXml(baseUrl)}${escapeXml(u.path)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.prio}</priority></url>`

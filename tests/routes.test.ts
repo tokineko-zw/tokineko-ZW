@@ -76,6 +76,12 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     const sitemap = await (await fetch(origin + '/sitemap.xml')).text();
     const home = await (await fetch(origin)).text();
     for (const path of ['/terms','/privacy','/refund']) {
+      for (const [prefix,locale] of [['','zh-Hans'],['/zh-TW','zh-Hant'],['/ja','ja']]) {
+        const localized = await fetch(origin + prefix + path);
+        assert.equal(localized.status,200);
+        assert.equal(localized.headers.get('content-language'),locale+', en');
+        assert.ok((await localized.text()).includes('<html lang="'+locale+'">'));
+      }
       const response = await fetch(origin + path);
       assert.equal(response.status, 200);
       const html = await response.text();

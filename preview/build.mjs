@@ -1,3 +1,4 @@
+import { policyPaths, renderPolicy } from '../server/policies.ts';
 // Run with node --import tsx preview/build.mjs <existing owner-only checkout> after npm run build.
 import { build } from 'esbuild';
 import { readFile, writeFile, readdir, cp, mkdir } from 'node:fs/promises';
@@ -24,4 +25,12 @@ for (const {status,slug} of SEED_ARTICLES) {
   const dir=join(root,'article',slug);
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'index.html'),shell);
+}
+
+for (const [prefix,lang] of [['','zh-CN'],['zh-TW','zh-TW'],['ja','ja-JP']]) {
+  for (const path of policyPaths) {
+    const dir = join(root, prefix, path.slice(1));
+    await mkdir(dir, {recursive:true});
+    await writeFile(join(dir,'index.html'), renderPolicy(path, lang));
+  }
 }
