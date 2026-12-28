@@ -2,11 +2,24 @@ import type { BirthInput, RelationType } from './astroEngine';
 import type { Lang } from './i18n';
 
 type Engine = typeof import('./astroEngine');
+let ready: Engine | undefined;
 let pending: Promise<Engine> | undefined;
 
 // React.use and the history handlers must share a stable promise.
 export function loadEngine() {
-  return pending ??= import('./astroEngine');
+  return pending ??= import('./astroEngine').then(module => (ready = module));
+}
+
+// A speculative request must not poison a later submission if the network drops.
+export function warmEngine() {
+  const request = loadEngine();
+  void request.catch(() => {
+    if (pending === request) pending = undefined;
+  });
+}
+
+export function loadedEngine() {
+  return ready;
 }
 
 // Inputs are replaced on edit. Keep the preview and saved summary on the

@@ -181,7 +181,7 @@ function TrigramBars({ lines }: { lines: [number, number, number] }) {
  * - Counter-rotating Twelve Earthly Branches, Bagua, Ten Stems, Big Dipper & Southern Dipper in gold & amethyst
  * - GPU-composited transforms & opacity only; honors prefers-reduced-motion & hidden in @media print.
  */
-export function CelestialBioBackdrop() {
+export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
   return (
     <div
       className="cosmic-starfield fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
@@ -534,4 +534,4 @@ export function CelestialBioBackdrop() {
       </svg>
     </div>
   );
-}
+});

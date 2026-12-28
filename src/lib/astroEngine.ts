@@ -480,6 +480,12 @@ export function pillarClocks(input: BirthInput) {
   return { trueSolar, solarObj, lunarObj, ec, termLunar, terms, birthInstant: termDate.getTime() - 480 * 60000 };
 }
 
+// Cache only inside this chart. Keep the public arrays enumerable for JSON reports.
+function deferredList<T>(build: () => T[]) {
+  let items: T[] | undefined;
+  return () => items ??= build();
+}
+
 export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
   const unknownTime = Boolean(input.unknownTime);
   const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
@@ -668,12 +674,12 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       const g = gz.charAt(0);
       const z = gz.charAt(1);
       const hidden = getHiddenStemsWithTenGod(ec.getDayGan(), z, lang);
-      const liuNianList: LiuNianItem[] = (dy.getLiuNian() || []).map((ln) => {
+      const yearsForCycle = deferredList<LiuNianItem>(() => (dy.getLiuNian() || []).map((ln) => {
         const lnGz = ln.getGanZhi();
         const lg = lnGz.charAt(0);
         const lz = lnGz.charAt(1);
         const lnHidden = getHiddenStemsWithTenGod(ec.getDayGan(), lz, lang);
-        const liuYueList: LiuYueItem[] = (ln.getLiuYue() || []).map((lm, mIdx) => {
+        const monthsForYear = deferredList<LiuYueItem>(() => (ln.getLiuYue() || []).map((lm, mIdx) => {
           const lmGz = lm.getGanZhi();
           const mg = lmGz.charAt(0);
           const mz = lmGz.charAt(1);
@@ -693,7 +699,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
             hiddenStems: lmHidden,
             shenSha: computeColumnShenSha(mg, mz, extShenShaCtx, 'transit').map((s) => s.name),
           };
-        });
+        }));
         return {
           year: ln.getYear(),
           age: ln.getAge(),
@@ -708,9 +714,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
           xunKong: getXunKongByGanZhi(lg, lz),
           hiddenStems: lnHidden,
           shenSha: computeColumnShenSha(lg, lz, extShenShaCtx, 'transit').map((s) => s.name),
-          liuYue: liuYueList,
+          get liuYue() { return monthsForYear(); },
         };
-      });
+      }));
       return {
         startYear: dy.getStartYear(),
         endYear: dy.getEndYear(),
@@ -726,7 +732,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
         xunKong: getXunKongByGanZhi(g, z),
         hiddenStems: hidden,
         shenSha: computeColumnShenSha(g, z, extShenShaCtx, 'transit').map((s) => s.name),
-        liuNian: liuNianList,
+        get liuNian() { return yearsForCycle(); },
       };
     });
 
@@ -978,9 +984,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const years = [curYear, curYear + 1, curYear + 2];
   const siHuaOrder: ('祿' | '權' | '科' | '忌')[] = ['祿', '權', '科', '忌'];
 
-  const forecasts: YearlyForecast[] = years.map((yr) => {
+  const forecastsForChart = deferredList<YearlyForecast>(() => years.map((yr) => {
     const gz = Solar.fromYmd(yr, 6, 15).getLunar().getYearInGanZhiExact();
-    const hObj = astrolabe.horoscope(`${yr}-06-15`, timeIndex);
+    const hObj = yr === curYear ? curHoroscope : astrolabe.horoscope(`${yr}-06-15`, timeIndex);
     const rawMutagens = hObj.yearly?.mutagen || [];
     const mutagens = siHuaOrder.map((type, i) => ({ type, star: rawMutagens[i] || '—' }));
     const yBranch = `${hObj.yearly?.heavenlyStem || ''}${hObj.yearly?.earthlyBranch || ''}`;
@@ -989,7 +995,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       year: yr, ganZhi: gz, ziweiBranch: yBranch, mutagens,
       ...annualReading(pillars[2].gan, yr, gz, lang),
     };
-  });
+  }));
 
   return {
     input,
@@ -1033,7 +1039,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
       yearlyMutagens: curHoroscope.yearly?.mutagen || [],
     },
     juniorReading,
-    forecasts,
+    get forecasts() { return forecastsForChart(); },
   };
 }
 

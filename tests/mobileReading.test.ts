@@ -38,3 +38,19 @@ test('a sample renders only its selected report with chapter targets isolated fr
     }
   }
 });
+
+test('deferred periods stay stable and complete across charts, languages and JSON export', async () => {
+  const engine = await loadEngine();
+  const input: BirthInput = { name: '', date: '1995-08-16', hour: 14, minute: 30,
+    calendar: 'solar', city: '上海市', regionId: 'cn', gender: 'female' };
+  const chart = engine.computeDualChart(input, 'zh-TW');
+  const expected = JSON.stringify(engine.computeDualChart(input, 'zh-TW'));
+  engine.computeDualChart({...input, hour: 23, ziweiSchool: 'zhongzhou'}, 'ja-JP');
+  const last = chart.bazi.daYun[7];
+  assert.equal(last.liuNian, last.liuNian);
+  assert.equal(last.liuNian[9].liuYue, last.liuNian[9].liuYue);
+  assert.equal(last.liuNian[9].liuYue.length, 12);
+  assert.equal(chart.forecasts, chart.forecasts);
+  assert.equal(chart.forecasts.length, 3);
+  assert.equal(JSON.stringify(chart), expected);
+});

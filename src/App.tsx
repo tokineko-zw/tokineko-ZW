@@ -27,7 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BirthInput, FullChartResult, RelationType } from './lib/astroEngine';
-import { chartSession, loadEngine } from './lib/chartSession';
+import { chartSession, loadEngine, loadedEngine, warmEngine } from './lib/chartSession';
 import { placeLabel } from './lib/locations';
 import { I18N, type Lang } from './lib/i18n';
 import type { BioPageConfig, BookingServiceType, SiteSettings } from './lib/cmsTypes';
@@ -881,10 +881,15 @@ function Site() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // The Ziwei form already imports the engine. Resolve its promise before the first click.
+  useEffect(() => {
+    if (activeTab === 'ziwei') warmEngine();
+  }, [activeTab]);
+
   const charts = useMemo(() => chartSession(lang), [lang]);
   const needsCompat = (activeTab === 'compatibility' || (bookingModalOpen && bookingService === 'compat_deep'))
     && Boolean(compatA.date && compatB.date);
-  const engine = hasGeneratedChart || needsCompat ? React.use(loadEngine()) : null;
+  const engine = hasGeneratedChart || needsCompat ? (loadedEngine() ?? React.use(loadEngine())) : null;
   const singleChart = hasGeneratedChart && engine ? charts.single(engine, singleInput) : null;
   useEffect(() => {
     setMasterUnlocked(false);
@@ -1085,7 +1090,11 @@ function Site() {
   const started = useRef(false);
   const submitted = useRef<BirthInput | null>(null);
   const startChart = () => {
-    if (!started.current) chartEvent('chart_form_start');
+    if (!started.current) {
+      warmEngine();
+      void import('./components/BaziChartSection').catch(() => {});
+      chartEvent('chart_form_start');
+    }
     started.current = true;
   };
   const handleSingleSubmit = (e: React.FormEvent) => {
