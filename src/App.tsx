@@ -613,9 +613,13 @@ function Site() {
     document.title = titles[activeTab][lang];
   }, [activeTab, articleSlug, lang]);
 
-  const [singleInput, setSingleInput] = useState<BirthInput>(DEFAULT_PERSON_A);
+  // Even submitting identical birth data starts a new, collapsed spirit section.
+  const [{ input: singleInput, readingId }, setSingleInput] = React.useReducer(
+    (previous: { input: BirthInput; readingId: number }, input: BirthInput) =>
+      ({ input, readingId: previous.readingId + 1 }),
+    { input: DEFAULT_PERSON_A, readingId: 0 }
+  );
   const [singleDraft, setSingleDraft] = useState<BirthInput>(EMPTY_A);
-  const pendingReveal = useRef<BirthInput | null>(null);
   const [isSampleChart, setSampleChart] = useState(false);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
   const [singleFormOpen, setSingleFormOpen] = useState<boolean>(false);
@@ -1076,7 +1080,6 @@ function Site() {
         startChart();
         submitted.current = singleDraft;
       }
-      pendingReveal.current = activeTab === 'single' && !singleDraft.unknownTime ? singleDraft : null;
       setSampleChart(false);
       setSingleInput(singleDraft);
       setCompatA(singleDraft);
@@ -1800,24 +1803,14 @@ function Site() {
               </div>
             </div>
 
-            <RarePatternMasterCard
-              consumeReveal={() => {
-                const requested = !isSampleChart && pendingReveal.current === singleInput;
-                pendingReveal.current = null;
-                return requested;
-              }}
-              chart={singleChart}
-              lang={lang}
-              unlocked={masterUnlocked}
-            />
-
-            {/* MBTI64-Inspired Shareable Cartoon Spirit Persona & 5-Dimension Spectrum Card (After Quick Reading) */}
-            <ChartPersonaCard
-              chart={singleChart}
-              lang={lang}
-              onAskConcierge={handleOpenConcierge}
-              onOpenShare={isSampleChart ? undefined : (spiritId) => openSharePoster(spiritId)}
-            />
+            <RarePatternMasterCard key={readingId} chart={singleChart} lang={lang} unlocked={masterUnlocked}>
+              <ChartPersonaCard
+                chart={singleChart}
+                lang={lang}
+                onAskConcierge={handleOpenConcierge}
+                onOpenShare={isSampleChart ? undefined : (spiritId) => openSharePoster(spiritId)}
+              />
+            </RarePatternMasterCard>
 
             </>}
             </Suspense>

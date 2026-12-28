@@ -1,12 +1,15 @@
-import { RarePatternSsrReveal } from './RarePatternSsrReveal';
 import { monthPattern } from '../lib/monthPattern';
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useId, useRef } from 'react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
 import { evaluateChartRarity } from '../lib/rarePatterns';
 
-export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: {
-  consumeReveal?: () => boolean;
+const RarePatternSsrReveal = React.lazy(() =>
+  import('./RarePatternSsrReveal').then(module => ({ default: module.RarePatternSsrReveal }))
+);
+
+export function RarePatternMasterCard({ chart, lang, unlocked, children }: {
+  children: React.ReactNode;
   chart: FullChartResult;
   lang: Lang;
   unlocked: boolean;
@@ -16,33 +19,15 @@ export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: 
   const rare = patterns.filter(p => p.tier === 'legendary' || p.tier === 'rare');
   const [open, setOpen] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (consumeReveal?.() && rare.length && !chart.input.unknownTime) setOpen(true);
-  }, [consumeReveal, rare.length, chart.input.unknownTime]);
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
   if (chart.input.unknownTime) return null;
   const m = monthPattern(chart.bazi.pillars, lang);
-  if (!m && !patterns.length) return null;
   const copy = (tw:string, cn:string, ja:string) => lang==='ja-JP' ? ja : lang==='zh-CN' ? cn : tw;
 
   return (
     <>
-    {rare.length>0 && <>
-      <button type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog"
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full rounded-xl border border-starlight-muted/25 bg-velvet-elevated px-4 py-3 text-left text-sm text-starlight-muted hover:border-starlight-muted/60">
-        <strong className={rare[0].tier === "legendary" ? "text-base text-gold" : "text-base text-[#C9BDF1]"}>{rare[0].tier==='legendary'?'SSR':'SR'} · {rare[0].name}</strong>
-        <span>{copy('稀有度估值','稀有度估值','希少度の目安')} {rare[0].occurrencePct}%</span>
-        <span className="ml-auto">{copy('揭曉星卡','揭晓星卡','星札を見る')} {rare.length>1?'×'+rare.length:''} →</span>
-      </button>
-      {open && <RarePatternSsrReveal open pillars={chart.bazi.pillars} patterns={rare} lang={lang} unlocked={unlocked}
-        overallPercentileTop={report.overallPercentileTop} oneInN={report.oneInN}
-        onClose={()=>setOpen(false)} onViewDetails={()=>{
-          if (details.current) {
-            details.current.open=true;
-            details.current.scrollIntoView({block:'center'});
-          }
-        }}/>}
-    </>}
-    <details ref={details} className="rounded-2xl border border-[#DDD4F6]/20 bg-[#1D1039]/70 px-5 py-4 text-[#FAF7F2]">
+    {(m || patterns.length > 0) && <details ref={details} className="rounded-2xl border border-[#DDD4F6]/20 bg-[#1D1039]/70 px-5 py-4 text-[#FAF7F2]">
       <summary className="cursor-pointer font-semibold leading-6">
         {lang === 'ja-JP' ? '格局と判定の根拠' : lang === 'zh-TW' ? '格局與判斷依據' : '格局与判断依据'}
         {m && <span className="ml-3 text-[#EAD4AC]">月令 · {m.name}</span>}
@@ -67,7 +52,58 @@ export function RarePatternMasterCard({ chart, lang, unlocked, consumeReveal }: 
           </li>
         ))}
       </ul>
-    </details>
+    </details>}
+
+    <section className="rounded-2xl border border-[#CFC0EA]/25 bg-gradient-to-r from-[#24173F] to-[#342254] text-[#FAF7F2]">
+      <button type="button" aria-expanded={expanded} aria-controls={panelId}
+        className="flex w-full items-center gap-3 rounded-2xl p-4 text-left sm:px-6 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EAD4AC] cursor-pointer"
+        onClick={() => {
+          setOpen(!expanded && rare.length > 0);
+          setExpanded(!expanded);
+        }}>
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="size-11 shrink-0 text-[#EAD4AC]" fill="none" stroke="currentColor">
+          <circle cx="24" cy="24" r="20" opacity=".4" />
+          <ellipse cx="24" cy="24" rx="23" ry="9" transform="rotate(-35 24 24)" opacity=".7" />
+          <path d="M24 10 Q25 23 35 24 Q25 25 24 38 Q23 25 13 24 Q23 23 24 10Z" fill="currentColor" />
+          <circle cx="36" cy="8" r="2" fill="currentColor" />
+        </svg>
+        <span className="flex-1 font-serif text-base tracking-wider">
+          {copy('命盤星靈','命盘星灵','命盤の星霊')}
+        </span>
+        <span className="rounded-full border border-[#EAD4AC]/50 bg-[#EAD4AC]/10 px-4 py-2.5 text-sm font-medium text-[#F2DEBD]">
+          {expanded ? copy('收起星靈','收起星灵','閉じる') : copy('解鎖星靈','解锁星灵','星霊を開く')}
+        </span>
+      </button>
+      <div id={panelId} hidden={!expanded}>
+        {expanded && <div className="space-y-4 px-2 pb-2 sm:px-4 sm:pb-4">
+          {rare.length>0 && <>
+            <button type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 w-full rounded-xl border border-starlight-muted/25 bg-velvet-elevated px-4 py-3 text-left text-sm text-starlight-muted hover:border-starlight-muted/60">
+              <strong className={rare[0].tier === "legendary" ? "text-base text-gold" : "text-base text-[#C9BDF1]"}>{rare[0].tier==='legendary'?'SSR':'SR'} · {rare[0].name}</strong>
+              <span>{copy('稀有度估值','稀有度估值','希少度の目安')} {rare[0].occurrencePct}%</span>
+              <span className="ml-auto">{copy('重播星卡','重播星卡','星札をもう一度見る')} {rare.length>1?'×'+rare.length:''} →</span>
+            </button>
+            {open && <React.Suspense fallback={<p role="status" className="text-center text-sm">
+              {copy('正在載入星卡…','正在加载星卡…','星札を読み込み中…')}
+            </p>}>
+              <RarePatternSsrReveal open pillars={chart.bazi.pillars} patterns={rare} lang={lang} unlocked={unlocked}
+              overallPercentileTop={report.overallPercentileTop} oneInN={report.oneInN}
+              onClose={()=>setOpen(false)} onViewDetails={()=>{
+                if (details.current) {
+                  details.current.open=true;
+                  details.current.scrollIntoView({block:'center'});
+                }
+              }}/>
+            </React.Suspense>}
+          </>}
+          <React.Suspense fallback={<p role="status" className="p-4 text-center text-sm">
+            {copy('正在載入星靈…','正在加载星灵…','星霊を読み込み中…')}
+          </p>}>
+            {children}
+          </React.Suspense>
+        </div>}
+      </div>
+    </section>
     </>
   );
 }
