@@ -1,5 +1,5 @@
 import { SEED_ARTICLES } from './server/seedArticles';
-import { resolveLineContact } from './src/lib/lineOfficial';
+import { resolveLineContact, LINE_OFFICIAL_ID } from './src/lib/lineOfficial';
 import 'dotenv/config';
 import { digitalCheckout, policyNav, policyPaths, renderPolicy, supportEmail } from './server/policies';
 import express, { type Request, type Response, type NextFunction } from 'express';
@@ -310,7 +310,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
 const DEFAULT_BIO_PAGE: BioPageConfig = {
   slug: 'tokineko',
   displayName: '時猫觀象 TOKINEKO',
-  handle: '@tokineko_ai',
+  handle: LINE_OFFICIAL_ID,
   tagline: '八字 × 紫微斗數合參｜真太陽時校準 · 繁／簡／日三語免費排盤',
   showDailyFortune: true,
   showQrCard: true,
@@ -2555,7 +2555,7 @@ ${itemsXml}
     const nextBio: BioPageConfig = {
       slug: sanitizeVanitySlug(body.slug ?? store.bioPage.slug),
       displayName: String(body.displayName ?? store.bioPage.displayName).trim().slice(0, 60) || '時猫觀象 TOKINEKO',
-      handle: String(body.handle ?? store.bioPage.handle).trim().slice(0, 48) || '@tokineko_ai',
+      handle: String(body.handle ?? store.bioPage.handle).trim().slice(0, 48) || LINE_OFFICIAL_ID,
       tagline: String(body.tagline ?? store.bioPage.tagline).trim().slice(0, 180),
       showDailyFortune: body.showDailyFortune !== false,
       showQrCard: body.showQrCard !== false,

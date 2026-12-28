@@ -1,7 +1,7 @@
 import type { Lang } from './i18n';
 import type { SpiritId } from './spiritPersonas';
 import { SHENSHA_BY_NAME, getShenShaLocalizedDesc } from './shenShaEngine';
-import { BAZI_GLOSSARY_JA, NAYIN_DESC_JA, SHENSHA_CAT_JA } from './jaBaziGlossary';
+import { japanese } from './readingLocale';
 
 export interface TermExplanation {
   title: string;
@@ -553,7 +553,7 @@ function buildCoreTermExplanation(
   contextNote?: string
 ): TermExplanation {
   if (lang === 'ja-JP') {
-    const ja = BAZI_GLOSSARY_JA[canonicalKey];
+    const ja = japanese().BAZI_GLOSSARY_JA[canonicalKey];
     if (ja) {
       return {
         title: rawTerm,
@@ -645,7 +645,7 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
       return {
         title: rawTerm,
         category: '六十甲子納音',
-        summary: NAYIN_DESC_JA[naYinFoundKey] || NAYIN_DESC[naYinFoundKey],
+        summary: japanese().NAYIN_DESC_JA[naYinFoundKey] || NAYIN_DESC[naYinFoundKey],
         classicalSource: '『三命通会・論六十甲子納音』',
         classicalQuote: '「納音は自然万象に象を取り、気質の趣と五行の性情を補助的に観る。」',
         contextNote,
@@ -669,8 +669,8 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
         title: `${rawTerm}（空亡）`,
         category: '旬空（空亡）詳解',
         summary: `この柱が属する甲子旬では「${rawTerm}」の二支が空亡となります。命式や大運・年運に「${rawTerm[0]}」または「${rawTerm[1]}」が現れる領域は、物質面より精神性・直感の働きが強まりやすく、六冲や合の巡る年に空が解けて現実化します。`,
-        classicalSource: BAZI_GLOSSARY_JA['空亡'].source,
-        classicalQuote: BAZI_GLOSSARY_JA['空亡'].quote,
+        classicalSource: japanese().BAZI_GLOSSARY_JA['空亡'].source,
+        classicalQuote: japanese().BAZI_GLOSSARY_JA['空亡'].quote,
         contextNote,
       };
     }
@@ -765,7 +765,7 @@ export function lookupBaziTerm(rawTerm: string, lang: Lang, contextNote?: string
       title: loc.name,
       category:
         lang === 'ja-JP'
-          ? `120 神煞 · ${SHENSHA_CAT_JA[ssMeta.category] || '伝統神煞'}`
+          ? `120 神煞 · ${japanese().SHENSHA_CAT_JA[ssMeta.category] || '伝統神煞'}`
           : adaptZh(`120 神煞 · ${catName}`, lang),
       summary: loc.summary,
       classicalSource: loc.source,

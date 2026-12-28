@@ -70,6 +70,7 @@ else {
     rows.push(...chunks.flat());
   }
   assert.equal(rows.length,10000);
+  assert.equal(rows.filter(r=>!r.diff).length,9318,'Four-pillar agreement changed. Review the new boundary cases before updating the baseline.');
   for(const group of [...groups,'all']){
     const set=rows.filter(r=>group==='all'||r.group===group);
     const counts={};

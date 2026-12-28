@@ -1,3 +1,4 @@
+import { boundaryMessage } from '../lib/chartBoundary';
 import './bazi-chart.css';
 import { ChartJournal } from './ChartJournal';
 import { explainLink } from '../lib/pillarLearning';
@@ -81,6 +82,7 @@ export function BaziChartSection({
 }) {
   const lang = langProp || inferLangFromStrings(t);
   const { bazi, trueSolar, lunarDateText } = chart;
+  const boundary = bazi.solarTerms.boundary && boundaryMessage(bazi.solarTerms.boundary, lang);
 
   const [viewMode, setViewMode] = useState<'pro' | 'compact'>(() => {
     if (compactFirst) return 'compact';
@@ -752,6 +754,7 @@ export function BaziChartSection({
         </div>
 
 
+        {boundary && <p role="note" className="border-l-2 border-[#998AB5] pl-3 text-sm leading-relaxed text-[#51416E]">{boundary}</p>}
         {!summaryBelow && overview}
 
         {/* Quiet 1-line Glossary Affordance Tip */}

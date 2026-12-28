@@ -1,4 +1,7 @@
+import { chartEvent } from './lib/chartEvents';
 import { PolicyLinks } from './components/PolicyLinks';
+import { loadJapanese } from './lib/readingLocale';
+import { LINE_OFFICIAL_ID } from './lib/lineOfficial';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ellipsis,
@@ -237,7 +240,7 @@ const EMPTY_B: BirthInput = { ...EMPTY_A, gender: 'male', city: '北京市' };
 const FALLBACK_BIO_PAGE: BioPageConfig = {
   slug: 'tokineko',
   displayName: '時猫觀象 TOKINEKO',
-  handle: '@tokineko_ai',
+  handle: LINE_OFFICIAL_ID,
   tagline: '八字 × 紫微斗數合參｜真太陽時校準 · 繁／簡／日三語免費排盤',
   showDailyFortune: true,
   showQrCard: true,
@@ -428,6 +431,11 @@ function hasRealSocialUrl(raw?: string): string | null {
   }
 }
 
+function ResultSeen({onSeen}: {onSeen: () => void}) {
+  useEffect(onSeen, [onSeen]);
+  return null;
+}
+
 export default function App() {
   return (
     <RouteErrorBoundary resetKey="chart-engine">
@@ -446,6 +454,7 @@ function Site() {
   const [lang, setLang] = useState<Lang>(
     initialRoute.urlLang ?? initialSavedLang ?? initialBrowserLang ?? 'zh-CN'
   );
+  if (lang === 'ja-JP') React.use(loadJapanese());
   const manualLangRef = useRef<boolean>(
     initialRoute.urlLang !== null || initialSavedLang !== null
   );
@@ -673,6 +682,7 @@ function Site() {
     serviceType: BookingServiceType = 'master_report',
     initialQuestion?: string
   ) => {
+    chartEvent('booking_click');
     setBookingService(serviceType);
     setBookingPresetQuestion(initialQuestion);
     setBookingModalOpen(true);
@@ -1072,11 +1082,21 @@ function Site() {
     navigateTab('single');
   };
 
+  const started = useRef(false);
+  const submitted = useRef<BirthInput | null>(null);
+  const startChart = () => {
+    if (!started.current) chartEvent('chart_form_start');
+    started.current = true;
+  };
   const handleSingleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!singleDraft.unknownTime && (singleDraft.hour < 0 || singleDraft.minute < 0)) return;
     if (!isBirthDate(singleDraft.date, singleDraft.calendar, singleDraft.isLeapMonth)) return;
     if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
+    if (activeTab === 'single') {
+      startChart();
+      submitted.current = singleDraft;
+    }
     pendingReveal.current = activeTab === 'single' && !singleDraft.unknownTime ? singleDraft : null;
     setSampleChart(false);
     setSingleInput(singleDraft);
@@ -1373,6 +1393,7 @@ function Site() {
               </div>
 
               <form
+                onInputCapture={startChart}
                 onSubmit={handleSingleSubmit}
                 className="jade-scroll-card rounded-2xl p-5 sm:p-7 space-y-6"
               >
@@ -1618,6 +1639,7 @@ function Site() {
             {/* Collapsible Re-Calculate Birth Drawer (Moonlit Warm Jade Scroll) */}
             {singleFormOpen && (
               <form
+                onInputCapture={startChart}
                 onSubmit={handleSingleSubmit}
                 className="jade-scroll-card rounded-2xl p-5 sm:p-6 space-y-5"
               >
@@ -1643,6 +1665,12 @@ function Site() {
             {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
             <Suspense fallback={<RouteLoadingFallback />}>
+            {!reviewBirth && !isSampleChart && <ResultSeen onSeen={() => {
+              if (submitted.current !== singleInput) return;
+              submitted.current = null;
+              started.current = false;
+              chartEvent('chart_result_view');
+            }} />}
             {!reviewBirth && <BaziChartSection journalOwner={isSampleChart ? undefined : member.user ? "member-"+member.user.id : "guest"} key={JSON.stringify(singleInput)} chart={singleChart} t={t} lang={lang} compactFirst />}
             {fullChart && <>
               <section className="rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/90 p-5 text-[#FAF7F2]">

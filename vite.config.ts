@@ -7,6 +7,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    resolve: {
+      alias: [{find:'@', replacement:path.resolve(import.meta.dirname,'.')},{find: /^(?:\.\/|\.\/lib\/)readingLocale$/, replacement: path.resolve(import.meta.dirname, 'src/lib/readingLocale.browser.ts')}],
+    },
     plugins: [
       react(),
       {
@@ -51,11 +54,6 @@ export default defineConfig(() => {
         },
       },
     ],
-    resolve: {
-      alias: {
-        '@': path.resolve(import.meta.dirname, '.'),
-      },
-    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

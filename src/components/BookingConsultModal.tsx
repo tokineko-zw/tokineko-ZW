@@ -1,3 +1,4 @@
+import { LineServiceNote } from './LineServiceNote';
 import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
 import { X, Check, Copy, CalendarCheck2, Sparkles, ArrowRight } from 'lucide-react';
@@ -426,6 +427,7 @@ export function BookingConsultModal({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
+              {preferLineQr && <LineServiceNote lang={lang} />}
               {/* Auto-Attached Chart Strip */}
               {chart ? (
                 <div className="rounded-xl bg-[#F6F3EC] border border-[#DDD5C7] p-3.5 space-y-1.5">

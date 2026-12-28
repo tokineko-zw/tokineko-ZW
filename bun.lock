@@ -7,20 +7,21 @@
       "dependencies": {
         "@fontsource/noto-serif-sc": "^5.3.2",
         "@google/genai": "^3.8.0",
-        "@openfate/bazi-engine": "2.2.0",
         "@tailwindcss/vite": "^4.3.3",
         "@vitejs/plugin-react": "^6.1.1",
         "dotenv": "^17.2.3",
         "express": "^4.21.2",
         "iztro": "^2.6.5",
         "lucide-react": "^0.546.0",
-        "lunar-javascript": "^1.7.8",
+        "lunar-javascript": "1.7.9",
         "motion": "^12.23.24",
         "react": "^19.0.1",
         "react-dom": "^19.0.1",
+        "tsx": "^4.21.0",
         "vite": "^8.3.0",
       },
       "devDependencies": {
+        "@openfate/bazi-engine": "2.2.0",
         "@types/express": "^4.17.21",
         "@types/node": "^22.14.0",
         "@types/react": "^19.3.0",
@@ -31,7 +32,6 @@
         "qrcode": "^1.5.4",
         "sharp": "^0.35.6",
         "tailwindcss": "^4.3.3",
-        "tsx": "^4.21.0",
         "typescript": "^7.0.2",
       },
     },
@@ -519,7 +519,7 @@
 
     "lucide-react": ["lucide-react@0.546.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-Z94u6fKT43lKeYHiVyvyR8fT7pwCzDu7RyMPpTvh054+xahSgj4HFQ+NmflvzdXsoAjYGdCguGaFKYuvq0ThCQ=="],
 
-    "lunar-javascript": ["lunar-javascript@1.7.8", "", {}, "sha512-T79Lq2t5zjPu7nnkuUn3xFqIMIB5LCVSn6uJXQLvgWEqUGdE4KQXqQOVBaoYsVHY/8MIwFd7ol9dJ5bP2ItXUQ=="],
+    "lunar-javascript": ["lunar-javascript@1.7.9", "", {}, "sha512-WAD1fC0ksKXcdf69gNQwyLPacYP5XFZMvgESgRptihngUDFfsgIOXPSReYQjWNHxcdNWRyXBBXTOuZ3ARCNnug=="],
 
     "lunar-lite": ["lunar-lite@0.2.9", "", { "dependencies": { "lunar-typescript": "^1.8.6" } }, "sha512-yBME4vIT3nohm3yLy0M7zT/yqMNexS3OW3ds1IE4kgcx2JKPO7jOVOC9MOPiAZeyG0XRY/DFI8OkMP3Ol2CAiw=="],
 

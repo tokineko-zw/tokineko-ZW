@@ -8,3 +8,7 @@ data
 .gitignore
 *.log
 .DS_Store
+
+.codex
+upload
+.github

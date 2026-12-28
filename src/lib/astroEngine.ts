@@ -1,3 +1,4 @@
+import { chartBoundary } from './chartBoundary';
 import { compatibilityIndex, pairInsights } from './compatInsights';
 import { annualReading, monthReading, palaceReading } from './chartReadings';
 import { astro } from 'iztro';
@@ -131,6 +132,7 @@ export interface DaYunItem {
 }
 
 export interface SolarTermsInfo {
+  boundary?: ReturnType<typeof chartBoundary>;
   prevJie: string;
   nextJie: string;
   startYunText: string;
@@ -475,7 +477,7 @@ export function pillarClocks(input: BirthInput) {
   const termLunar = Solar.fromYmdHms(termDate.getUTCFullYear(), termDate.getUTCMonth() + 1,
     termDate.getUTCDate(), termDate.getUTCHours(), termDate.getUTCMinutes(), 0).getLunar();
   const terms = termLunar.getEightChar();
-  return { trueSolar, solarObj, lunarObj, ec, termLunar, terms };
+  return { trueSolar, solarObj, lunarObj, ec, termLunar, terms, birthInstant: termDate.getTime() - 480 * 60000 };
 }
 
 export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult {
@@ -483,7 +485,7 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
   const lateZiRule: LateZiRule = input.lateZiRule === 'forward' ? 'forward' : 'current';
   const ziweiSchool: ZiweiSchool = input.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default';
   const leapMonthRule: LeapMonthRule = input.leapMonthRule === 'prev' ? 'prev' : 'split15';
-  const { trueSolar, solarObj, lunarObj, ec, termLunar, terms } = pillarClocks(input);
+  const { trueSolar, solarObj, lunarObj, ec, termLunar, terms, birthInstant } = pillarClocks(input);
   // Palace calculations use the seasonal month and the local hour branch.
   const palaceClock = { ...terms, getTimeZhi: () => ec.getTimeZhi() };
 
@@ -645,6 +647,9 @@ export function computeDualChart(input: BirthInput, lang: Lang): FullChartResult
         : `出生後 ${yun.getStartYear()}年${yun.getStartMonth()}個月${yun.getStartDay()}天 起運`;
 
   const solarTerms: SolarTermsInfo = {
+    boundary: chartBoundary(trueSolar.unroundedMinutes ?? trueSolar.hour * 60 + trueSolar.minute,
+      birthInstant, [prevJieObj, nextJieObj].filter(Boolean).map(jie =>
+        Date.parse(jie.getSolar().toYmdHms().replace(' ', 'T') + '+08:00')), unknownTime),
     prevJie: prevJieObj ? `${prevJieObj.getName()} ${prevJieObj.getSolar().toYmdHms().slice(0, 16)} UTC+8` : '—',
     nextJie: nextJieObj ? `${nextJieObj.getName()} ${nextJieObj.getSolar().toYmdHms().slice(0, 16)} UTC+8` : '—',
     startYunText,

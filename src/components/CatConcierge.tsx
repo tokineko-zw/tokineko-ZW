@@ -1,3 +1,4 @@
+import { LineServiceNote } from './LineServiceNote';
 import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, QrCode, Send, X } from 'lucide-react';
@@ -315,6 +316,7 @@ export function CatConcierge({
               </button>
             </div>
 
+            {contactTab === 'line' && <LineServiceNote lang={lang} />}
             {activeHandle && (
               <div className="flex items-center justify-between gap-2 bg-white border border-[#DFD4BE] rounded-lg px-2.5 py-2">
                 <div className="min-w-0">

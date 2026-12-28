@@ -1,3 +1,4 @@
+import { LineServiceNote } from './LineServiceNote';
 import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ArrowRight, Eye } from 'lucide-react';
@@ -273,6 +274,7 @@ export function HomePricingAndQrSection({
               <p className="text-xs sm:text-sm text-[#DDD4F6] leading-relaxed">
                 {baseContact.desc}
               </p>
+              {channel === 'line' && <LineServiceNote lang={lang} />}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 {onOpenBooking && (

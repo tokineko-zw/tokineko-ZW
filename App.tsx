@@ -1,3 +1,4 @@
+import { LINE_OFFICIAL_ID } from './src/lib/lineOfficial';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -74,7 +75,7 @@ const DEFAULT_PERSON_B: BirthInput = {
 const FALLBACK_BIO_PAGE: BioPageConfig = {
   slug: 'tokineko',
   displayName: '時猫觀象 TOKINEKO',
-  handle: '@tokineko_ai',
+  handle: LINE_OFFICIAL_ID,
   tagline: '八字 × 紫微斗數合參｜真太陽時校準 · 繁／簡／日三語免費排盤',
   showDailyFortune: true,
   showQrCard: true,

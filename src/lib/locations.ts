@@ -496,6 +496,7 @@ export function resolveCityLocally(regionId: string, cityInput: string): Resolve
 }
 
 export interface TrueSolarResult {
+  unroundedMinutes?: number;
   year: number;
   month: number;
   day: number;
@@ -573,7 +574,8 @@ export function calcTrueSolarTime(
   const utcOffsetMinutes = offsets[occurrence === 'later' ? offsets.length - 1 : 0] ?? standard;
   const dstDeducted = inChinaDst && utcOffsetMinutes === standard + 60;
   const eot = equationOfTime(wall - utcOffsetMinutes * 60000);
-  const solarOffsetMin = Math.round(loc.lon * 4 - utcOffsetMinutes + eot);
+  const correction = loc.lon * 4 - utcOffsetMinutes + eot;
+  const solarOffsetMin = Math.round(correction);
   const adj = new Date(wall + solarOffsetMin * 60000);
 
   const y = adj.getUTCFullYear();
@@ -588,6 +590,7 @@ export function calcTrueSolarTime(
     day: d,
     hour: h,
     minute: min,
+    unroundedMinutes: hour * 60 + minute + correction,
     offsetMinutes: solarOffsetMin,
     utcOffsetMinutes, offsets, status, inChinaDst, locationMatch: loc.match,
     dstDeducted,

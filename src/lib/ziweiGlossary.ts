@@ -1,5 +1,5 @@
 import type { Lang } from './i18n';
-import { ZIWEI_GLOSSARY_JA } from './jaZiweiGlossary';
+import { japanese } from './readingLocale';
 
 export interface ZiweiTermExplanation {
   title: string;
@@ -1433,7 +1433,7 @@ export function lookupZiweiTerm(
 
   if (entry) {
     if (lang === 'ja-JP') {
-      const ja = ZIWEI_GLOSSARY_JA[canonical];
+      const ja = japanese().ZIWEI_GLOSSARY_JA[canonical];
       if (ja) {
         return {
           title: trimmed,
