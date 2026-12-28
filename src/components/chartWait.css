@@ -1,0 +1,25 @@
+.chart-wait {
+  margin: auto;
+  width: min(13rem, 85vw);
+  padding: 1.4rem 1rem 1.6rem;
+  background: radial-gradient(ellipse at 50% 12%, #392958, #19112f 85%);
+  border: 1px solid rgb(221 205 170 / 35%);
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 48px #0c052d52;
+  text-align: center;
+}
+.chart-wait::backdrop { background: rgb(14 8 34 / 48%); }
+.chart-orbit {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  color: #f3edf8;
+  font-size: 1rem;
+  letter-spacing: .12em;
+}
+.chart-orbit svg { width: 4.5rem; height: 4.5rem; }
+.orbit-track { transform-origin: 40px 40px; animation: chart-orbit-turn 1.8s linear infinite; }
+@keyframes chart-orbit-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .orbit-track { animation: none; }
+}

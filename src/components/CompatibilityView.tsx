@@ -29,6 +29,7 @@ interface CompatibilityViewProps {
   inputB: BirthInput;
   relationType: RelationType;
   result: CompatibilityResult | PartialCompatibility | null;
+  runChart: (work: () => void) => void;
   onUpdate: (a: BirthInput, b: BirthInput, rel: RelationType) => void;
   onOpenConcierge: (prompt?: string) => void;
   lang: Lang;
@@ -628,6 +629,7 @@ export function CompatibilityView({
   inputB,
   relationType,
   result,
+  runChart,
   onUpdate,
   onOpenConcierge,
   lang,
@@ -699,11 +701,13 @@ export function CompatibilityView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdate(draftA, draftB, draftRel);
-    setHasGenerated(true);
-    setFormOpen(false);
-    onUserGenerated?.();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    runChart(() => {
+      onUpdate(draftA, draftB, draftRel);
+      setHasGenerated(true);
+      setFormOpen(false);
+      onUserGenerated?.();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   };
 
   const copy =

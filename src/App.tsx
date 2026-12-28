@@ -1,3 +1,4 @@
+import { ChartWait, ChartIndicator, type ChartWaitHandle } from './components/ChartWait';
 import { chartEvent } from './lib/chartEvents';
 import { PolicyLinks } from './components/PolicyLinks';
 import { loadJapanese } from './lib/readingLocale';
@@ -1087,6 +1088,7 @@ function Site() {
     navigateTab('single');
   };
 
+  const chartWait = useRef<ChartWaitHandle>(null);
   const started = useRef(false);
   const submitted = useRef<BirthInput | null>(null);
   const startChart = () => {
@@ -1101,33 +1103,38 @@ function Site() {
     e.preventDefault();
     if (!singleDraft.unknownTime && (singleDraft.hour < 0 || singleDraft.minute < 0)) return;
     if (!isBirthDate(singleDraft.date, singleDraft.calendar, singleDraft.isLeapMonth)) return;
-    if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
-    if (activeTab === 'single') {
-      startChart();
-      submitted.current = singleDraft;
-    }
-    pendingReveal.current = activeTab === 'single' && !singleDraft.unknownTime ? singleDraft : null;
-    setSampleChart(false);
-    setSingleInput(singleDraft);
-    setCompatA(singleDraft);
-    if (new FormData(e.currentTarget as HTMLFormElement).has('rememberBirth')) {
-      saveLocalSelfInput(singleDraft);
-      setLocalSelfInput(loadLocalSelfInput());
-    }
-    setShareOverrideUrl(undefined);
-    setHasGeneratedChart(true);
-    setSingleFormOpen(false);
-    persistSingleChartToHistory(singleDraft);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const remember = new FormData(e.currentTarget as HTMLFormElement).has('rememberBirth');
+    chartWait.current?.run(activeTab === 'ziwei' && !singleDraft.unknownTime ? 'ziwei' : 'single', () => {
+      if (activeTab === 'ziwei' && singleDraft.unknownTime) navigateTab('single');
+      if (activeTab === 'single') {
+        startChart();
+        submitted.current = singleDraft;
+      }
+      pendingReveal.current = activeTab === 'single' && !singleDraft.unknownTime ? singleDraft : null;
+      setSampleChart(false);
+      setSingleInput(singleDraft);
+      setCompatA(singleDraft);
+      if (remember) {
+        saveLocalSelfInput(singleDraft);
+        setLocalSelfInput(loadLocalSelfInput());
+      }
+      setShareOverrideUrl(undefined);
+      setHasGeneratedChart(true);
+      setSingleFormOpen(false);
+      persistSingleChartToHistory(singleDraft);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   };
 
   const handleOpenSampleChart = () => {
-    formTouchedRef.current = true;
-    setSampleChart(true);
-    setSingleInput(DEFAULT_PERSON_A);
-    setHasGeneratedChart(true);
-    setSingleFormOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    chartWait.current?.run(activeTab === 'ziwei' ? 'ziwei' : 'single', () => {
+      formTouchedRef.current = true;
+      setSampleChart(true);
+      setSingleInput(DEFAULT_PERSON_A);
+      setHasGeneratedChart(true);
+      setSingleFormOpen(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   };
 
   // Dedicated Standalone WordPress-Style Admin Backend Mode (/admin)
@@ -1225,6 +1232,7 @@ function Site() {
   return (
     <div className="ziwei-theme relative min-h-screen ziwei-cosmic-canvas text-[#FAF7F2] flex flex-col overflow-x-clip">
       {/* Permanent Full-Viewport Shimmering Purple Cosmic Starfield + Eastern Ziwei Astrolabe */}
+      <ChartWait ref={chartWait} lang={lang}/>
       <CelestialBioBackdrop />
 
       {/* Keep navigation at the top on medium screens, wrapping below account controls. */}
@@ -1673,7 +1681,7 @@ function Site() {
 
             {reviewBirth ? <BirthReviewNote lang={lang} /> : singleChart.input.unknownTime && <UnknownTimeNote lang={lang} />}
             <RouteErrorBoundary resetKey={singleChart.solarDateText}>
-            <Suspense fallback={<RouteLoadingFallback />}>
+            <Suspense fallback={<div className="py-16"><ChartIndicator kind="single" lang={lang}/></div>}>
             {!reviewBirth && !isSampleChart && <ResultSeen onSeen={() => {
               if (submitted.current !== singleInput) return;
               submitted.current = null;
@@ -1919,6 +1927,7 @@ function Site() {
 
         {activeTab === 'compatibility' && (
           <CompatibilityView
+            runChart={work => chartWait.current?.run('compatibility', work)}
             inputA={compatA}
             inputB={compatB}
             relationType={relationType}
