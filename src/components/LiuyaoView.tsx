@@ -1,7 +1,7 @@
 import { LiuyaoMember, restoreCast, clearCast } from './LiuyaoMember';
 import { topics, localeIndex } from '../lib/liuyaoTopics';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Coins } from 'lucide-react';
+import { ArrowRight, Sparkles, Coins } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import { cast, calendar, elementRelation, moving, toss, type Line } from '../lib/liuyao';
 import './liuyao.css';
@@ -9,8 +9,8 @@ import './liuyao.css';
 const lines: Line[] = [6, 7, 8, 9];
 const stages = ['初', '二', '三', '四', '五', '上'];
 const icons = ['地', '雷', '水', '澤', '山', '火', '風', '天'];
-const traditional = '為復師澤臨謙風歸過豐恆壯節濟隨兌剝頤損賁蠱晉離觀渙漸無訟龍陳孫財應陰陽動變靜宮親';
-const simplified = '为复师泽临谦风归过丰恒壮节济随兑剥颐损贲蛊晋离观涣渐无讼龙陈孙财应阴阳动变静宫亲';
+const traditional = '為復師澤臨謙風歸過豐恆壯節濟隨兌剝頤損賁蠱晉離觀渙漸無訟龍陳孫財應陰陽動變靜宮親頭';
+const simplified = '为复师泽临谦风归过丰恒壮节济随兑剥颐损贲蛊晋离观涣渐无讼龙陈孙财应阴阳动变静宫亲头';
 function Stroke({ yang }: { yang: boolean }) {
   return (
     <span aria-hidden="true" className="ly-stroke">
@@ -65,11 +65,14 @@ export default function LiuyaoView({
   const [rolling, setRolling] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const timer = useRef<number | undefined>(undefined);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLDivElement>(null);
   const done = values.length === 6;
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
-    if (done) heading.current?.focus();
+    if (done) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   }, [done]);
   const now = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19);
   const label = (n: Line) => local(['老陰', '少陽', '少陰', '老陽'][n - 6]);
@@ -168,24 +171,83 @@ export default function LiuyaoView({
         '応が世を生じます。どんな支えを得られますか。',
       ),
     ][elementRelation(self.element, other.element)];
-  const hex = (next: boolean) => (
-    <div className="ly-hex">
-      <small>{next ? t('变卦', '變卦', '之卦') : '本卦'}</small>
-      <strong>{result ? local(next ? result.nextName : result.name) : '—'}</strong>
-      {[5, 4, 3, 2, 1, 0].map((i) => {
-        const v = values[i];
-        return (
-          <div key={i} data-move={!!v && moving(v)} className="ly-line">
-            {v ? <Stroke yang={Boolean(v % 2) !== (next && moving(v))} /> : <span className="ly-blank" />}
-            {!next && moving(v) && <small>{v === 6 ? '×' : '○'}</small>}
-          </div>
-        );
-      })}
-    </div>
-  );
+  const [signal, setSignal] = useState('move');
+  useEffect(() => {
+    if (!done) setSignal('move');
+  }, [done]);
+  const marked = result?.rows.filter((r) => r.broken || r.empty) ?? [];
+  const signals = [
+    {
+      id: 'move',
+      title: changes.length ? local('動爻') + ' · ' + changes.length : local('靜卦'),
+      text: changes.length
+        ? result?.rows
+            .filter((r) => r.moving)
+            .map((r) => stages[r.i] + '爻 ' + label(values[r.i]) + ' → ' + local(r.next.yang ? '陽' : '陰'))
+            .join('　')
+        : t('六爻皆静，本卦不变。', '六爻皆靜，本卦不變。', '六爻すべてが静爻です。'),
+    },
+    {
+      id: 'role',
+      title: local('世應'),
+      text: self && other && (
+        <>
+          世 · {stages[self.i]}爻 {self.branch}
+          {self.element}　{local('應')} · {stages[other.i]}爻 {other.branch}
+          {other.element}。{relation}
+        </>
+      ),
+    },
+    ...(marked.length
+      ? [
+          {
+            id: 'mark',
+            title: t('旬空与月破', '旬空與月破', '旬空と月破'),
+            text: marked
+              .map(
+                (r) =>
+                  stages[r.i] +
+                  '爻 ' +
+                  r.branch +
+                  r.element +
+                  ' · ' +
+                  [r.empty && '旬空', r.broken && '月破'].filter(Boolean).join(' / '),
+              )
+              .join('　'),
+          },
+        ]
+      : []),
+    {
+      id: 'image',
+      title: t('观象', '觀象', '卦象'),
+      text: result && (
+        <>
+          上{local(icons[result.bits >> 3])}下{local(icons[result.bits & 7])} · {prompts[result.bits >> 3]}
+        </>
+      ),
+    },
+  ];
+  const selected = signals.find((v) => v.id === signal) ?? signals[0];
+  const hex = (next: boolean) =>
+    result && (
+      <div className="ly-name" data-next={next}>
+        <div aria-hidden="true" className="ly-glyph">
+          {result.rows
+            .slice()
+            .reverse()
+            .map((r) => (
+              <Stroke key={r.i} yang={next ? r.next.yang : r.yang} />
+            ))}
+        </div>
+        <div>
+          <small>{next ? t('变卦', '變卦', '之卦') : '本卦'}</small>
+          <strong>{local(next ? result.nextName : result.name)}</strong>
+        </div>
+      </div>
+    );
   return (
     <section className="ly mx-auto max-w-4xl pb-10">
-      <header className="mb-6 text-center">
+      <header hidden={done} className="mb-6 text-center">
         <p className="text-sm tracking-[.22em] text-[#dfc599]">
           {t('时猫观象 · 金钱卦', '時猫觀象 · 金錢卦', '時猫観象 · 擲銭法')}
         </p>
@@ -194,7 +256,7 @@ export default function LiuyaoView({
           {t('心中留一问，三钱落六回。', '心中留一問，三錢落六回。', '問いをひとつ心に留め、三枚の銭を六度。')}
         </p>
       </header>
-      <div className="velvet-card rounded-3xl p-4 sm:p-7">
+      <div className={done ? 'velvet-card ly-result' : 'velvet-card rounded-3xl p-4 sm:p-7'}>
         {!done && (
           <div className="grid items-center gap-6 md:grid-cols-2">
             <div className="min-w-0 space-y-4">
@@ -338,101 +400,11 @@ export default function LiuyaoView({
         )}
         {result && time && (
           <>
-            <h2 ref={heading} tabIndex={-1} className="text-center text-xl outline-none [overflow-wrap:anywhere]">
-              {question.trim() || t('卦象已成', '卦象已成', '卦が立ちました')}
-            </h2>
-            <p className="mt-2 text-center text-sm">
-              {topic >= 0 && <span className="block text-[#efd2a0]">{topics[topic][locale]}</span>}
-              {stamp.replace('T', ' ')} UTC+8 <br />
-              {time.year}年 {time.month}月 {time.day}日 {time.hour}
-              {t('时', '時', '時')} · 旬空 {time.empty}
-            </p>
-            <div className="ly-pair">
-              {hex(false)}
-              {!!changes.length && (
-                <>
-                  <ArrowRight aria-hidden="true" />
-                  {hex(true)}
-                </>
-              )}
-            </div>
-            <p className="text-center">
-              {local(result.house.name + '宮')} · {result.house.element}　
-              {changes.length
-                ? local('動爻') + ' ' + changes.join('、')
-                : t('静卦，六爻皆不变', '靜卦，六爻皆不變', '静卦・変爻なし')}
-            </p>
-            <div className="ly-reading">
-              <h3>
-                {t('观象', '觀象', '卦象')} · 上{local(icons[result.bits >> 3])}下{local(icons[result.bits & 7])}
-              </h3>
-              <p>
-                {changes.length
-                  ? t(
-                      '由下往上看，标记 × 的阴爻转阳，○ 的阳爻转阴。金色处是两卦之间的变化。',
-                      '由下往上看，標記 × 的陰爻轉陽，○ 的陽爻轉陰。金色處是兩卦之間的變化。',
-                      '下から上へ、×は陰から陽、○は陽から陰へ。金色が変化した爻です。',
-                    )
-                  : t(
-                      '这次没有动爻。可以先看本卦的上下两象，静卦也不代表现实不会改变。',
-                      '這次沒有動爻。可以先看本卦的上下兩象，靜卦也不代表現實不會改變。',
-                      '変爻はありません。静卦でも、現実が変わらないという意味ではありません。',
-                    )}
-              </p>
-              {self && other && (
-                <p>
-                  世（{stages[self.i]}爻 · {self.branch}
-                  {self.element}）{local('應')}（{stages[other.i]}爻 · {other.branch}
-                  {other.element}）<br />
-                  {relation}
-                </p>
-              )}
-              <p>
-                {t('借上卦自问', '借上卦自問', '上卦からの問い')} · {prompts[result.bits >> 3]}
-              </p>
-            </div>
-            <details>
-              <summary>
-                {t('纳甲详盘', '納甲詳盤', '納甲の詳細')} · {local('世應')} / {local('六親')} / 六神{' '}
-                <ChevronDown size={16} />
-              </summary>
-              <p className="mb-3 text-sm">
-                {t(
-                  '从上爻读至初爻。世指自己，应指对方或所问之事。变卦六亲依本卦所属宫计算。',
-                  '從上爻讀至初爻。世指自己，應指對方或所問之事。變卦六親依本卦所屬宮計算。',
-                  '上爻から初爻の順です。世は自分、応は相手や対象。之卦の六親は本卦の宮を基準にします。',
-                )}
-              </p>
-              {result.rows
-                .slice()
-                .reverse()
-                .map((r) => (
-                  <div key={r.i} className="ly-row">
-                    <span>
-                      {stages[r.i]}爻 {values[r.i]} {label(values[r.i])} · {local(r.god)} <b>{local(r.role)}</b>
-                    </span>
-                    <span>
-                      {local(r.relation)} {r.stem}
-                      {r.branch}
-                      {r.element} {r.empty && '旬空'} {r.broken && '月破'}
-                    </span>
-                    {r.moving && (
-                      <b>
-                        → {local(r.next.relation)} {r.next.stem}
-                        {r.next.branch}
-                        {r.next.element}
-                      </b>
-                    )}
-                    {r.hidden && (
-                      <span>
-                        伏神 · {local(r.hidden.relation)} {r.hidden.stem}
-                        {r.hidden.branch}
-                        {r.hidden.element}
-                      </span>
-                    )}
-                  </div>
-                ))}
-            </details>
+            <h1 className="ly-eyebrow">
+              {t('六爻 · 纳甲排盘', '六爻 · 納甲排盤', '六爻 · 納甲')}{' '}
+              {topic >= 0 && <>　/　{topics[topic][locale]}</>}
+            </h1>
+            {question.trim() && <p className="ly-question">{question.trim()}</p>}
             <LiuyaoMember
               key={[memberId, lang, stamp, topic, ...values].join(':')}
               input={{ values, question, topic, stamp, lang }}
@@ -440,7 +412,182 @@ export default function LiuyaoView({
               memberId={memberId}
               onLogin={onLogin}
               local={local}
-            />
+            >
+              {(facts) => (
+                <>
+                  <div className="ly-overview">
+                    <div role="heading" aria-level={2} ref={heading} tabIndex={-1} className="ly-names">
+                      {hex(false)}
+                      {changes.length > 0 ? (
+                        <>
+                          <ArrowRight size={19} aria-hidden="true" />
+                          {hex(true)}
+                        </>
+                      ) : (
+                        <span>{local('靜卦')}</span>
+                      )}
+                    </div>
+                    <div className="ly-meta">
+                      <span>
+                        {local(result.house.name + '宮')} · {result.house.element}
+                      </span>
+                      <span>
+                        旬空 <b>{time.empty}</b>
+                      </span>
+                      {facts && (
+                        <span className="ly-target">
+                          {t('候选用神', '候選用神', '用神候補')} <b>{facts.candidates.map(local).join(' / ')}</b>
+                        </span>
+                      )}
+                      <div>
+                        {time.year}年 {time.month}月 {time.day}日 {time.hour}
+                        {t('时', '時', '時')}
+                      </div>
+                      <small>{stamp.replace('T', ' ')} · UTC+8</small>
+                    </div>
+                  </div>
+                  <section className="ly-signals">
+                    <h3>
+                      <Sparkles size={16} aria-hidden="true" />
+                      {t('卦象提要', '卦象提要', '卦の要点')}
+                    </h3>
+                    <div className="ly-switch">
+                      {signals.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          aria-pressed={selected.id === v.id}
+                          onClick={() => setSignal(v.id)}
+                        >
+                          {v.title}
+                        </button>
+                      ))}
+                    </div>
+                    <p aria-live="polite">{selected.text}</p>
+                  </section>
+                  <div className="ly-table-heading">
+                    <h3>{t('六爻对照', '六爻對照', '六爻一覧')}</h3>
+                    <small>
+                      × {local('陰變陽')}　○ {local('陽變陰')}
+                    </small>
+                  </div>
+                  <table className="ly-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t('爻位', '爻位', '爻位')}</th>
+                        <th scope="col" className="ly-wide">
+                          六神
+                        </th>
+                        <th scope="col" className="ly-wide">
+                          伏神
+                        </th>
+                        <th scope="col">
+                          {local('六親')} · {t('干支', '干支', '干支')}
+                        </th>
+                        <th scope="col" className="ly-wide">
+                          {local('世應')}
+                        </th>
+                        <th scope="col">本卦</th>
+                        <th scope="col">{local('動變')}</th>
+                        <th scope="col">{t('变卦', '變卦', '之卦')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.rows
+                        .slice()
+                        .reverse()
+                        .map((r) => {
+                          const fact = facts?.rows.find((row) => row.pos === r.i + 1);
+                          const role = (
+                            <>
+                              {r.role && <b data-self={r.role === '世'}>{local(r.role)}</b>}
+                              {fact?.target && fact.target !== r.role && (
+                                <b className="ly-target">
+                                  {fact.target.startsWith('伏') ? '伏' : ''}
+                                  {t('用神', '用神', '用神')}
+                                </b>
+                              )}
+                            </>
+                          );
+                          const hidden = r.hidden && (
+                            <>
+                              {local(r.hidden.relation)} <wbr />
+                              {r.hidden.stem}
+                              {r.hidden.branch}
+                              {r.hidden.element}
+                            </>
+                          );
+                          const highlight =
+                            (signal === 'role' && r.role) || (signal === 'mark' && (r.broken || r.empty));
+                          return (
+                            <tr key={r.i} data-moving={r.moving} data-highlight={!!highlight}>
+                              <th scope="row">
+                                {stages[r.i]}爻<small className="ly-narrow">{local(r.god)}</small>
+                                <small className="ly-wide">
+                                  {values[r.i]} {label(values[r.i])}
+                                </small>
+                              </th>
+                              <td className="ly-wide">{local(r.god)}</td>
+                              <td className="ly-wide">{hidden || '—'}</td>
+                              <td>
+                                <div className="ly-detail">
+                                  {local(r.relation)} <wbr />
+                                  {r.stem}
+                                  {r.branch}
+                                  {r.element}
+                                </div>
+                                <span className="ly-narrow">{role}</span>
+                                {r.empty && <b>旬空</b>}
+                                {r.broken && <b>月破</b>}
+                                {hidden && <small className="ly-narrow">伏 · {hidden}</small>}
+                              </td>
+                              <td className="ly-wide">{role}</td>
+                              <td className="ly-drawing">
+                                <Stroke yang={r.yang} />
+                                <small className="ly-narrow">
+                                  {values[r.i]} {label(values[r.i])}
+                                </small>
+                              </td>
+                              <td className="ly-turn">
+                                {r.moving ? (
+                                  <>
+                                    {r.yang ? '○' : '×'}
+                                    <span className="ly-wide">→</span>
+                                  </>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
+                              <td>
+                                {r.moving ? (
+                                  <>
+                                    <div className="ly-detail">
+                                      {local(r.next.relation)} <wbr />
+                                      {r.next.stem}
+                                      {r.next.branch}
+                                      {r.next.element}
+                                    </div>
+                                    {fact?.change && <small>{local(fact.change)}</small>}
+                                  </>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                  <p className="ly-note">
+                    {t(
+                      '世代表自己，应代表对方或所问之事。变爻六亲按本卦宫五行推算。',
+                      '世代表自己，應代表對方或所問之事。變爻六親按本卦宮五行推算。',
+                      '世は自分、応は相手や対象です。変爻の六親は本卦の宮に基づきます。',
+                    )}
+                  </p>
+                </>
+              )}
+            </LiuyaoMember>
             {manual && (
               <button
                 className="ly-quiet"

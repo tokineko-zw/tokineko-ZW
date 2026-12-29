@@ -18,12 +18,14 @@ export function clearCast() {
 }
 
 export function LiuyaoMember({
+  children,
   input,
   memberId,
   onLogin,
   manual,
   local,
 }: {
+  children: (facts?: Evidence) => React.ReactNode;
   input: ReadingInput;
   memberId?: string;
   onLogin: () => void;
@@ -120,89 +122,93 @@ export function LiuyaoMember({
   }, [memberId]);
   const locked = !memberId || expired;
   return (
-    <section className="ly-member mt-5 rounded-2xl border border-[#dec18a]/30 p-4 sm:p-6">
-      <h3 className="flex items-center gap-2 text-xl">
-        <Sparkles size={18} />
-        {t('本卦详断', '本卦詳斷', 'この卦の詳解')}
-      </h3>
-      {locked ? (
-        <>
-          <p className="my-3 text-sm">
-            {t(
-              '登录后可看候选用神、月日生克和动爻依据，再选择是否生成 AI 详断。原卦在本标签页暂存 15 分钟。',
-              '登入後可看候選用神、月日生剋和動爻依據，再選擇是否生成 AI 詳斷。原卦在本分頁暫存 15 分鐘。',
-              'ログイン後、用神候補と月日・変爻の根拠を確認し、AI 解説を選べます。このタブで卦を15分間保持します。',
-            )}
-          </p>
-          <button className="ly-main" onClick={login}>
-            <LockKeyhole size={17} />
-            {t('登录解锁详断', '登入解鎖詳斷', 'ログインして詳しく見る')}
-          </button>
-        </>
-      ) : facts ? (
-        <>
-          <h4 className="mt-4">
-            {t('候选用神', '候選用神', '用神候補')} · {facts.candidates.map(local).join(' / ')}
-          </h4>
-          <p className="my-2 text-sm">
-            {t(
-              '用神是与问题相关的爻。点开各爻，看月建、日辰与它的五行关系。这些线索需结合空破一起看。',
-              '用神是與問題相關的爻。點開各爻，看月建、日辰與它的五行關係。這些線索需結合空破一起看。',
-              '用神は問いに関係する爻です。各爻を開くと月建・日辰との五行関係を確認できます。',
-            )}
-          </p>
-          {facts.rows
-            .filter((r) => r.target || r.change)
-            .map((row) => (
-              <details key={row.pos} className="border-t border-white/10">
-                <summary>
-                  {'初二三四五上'[row.pos - 1]}爻　{local(row.target)} {local(row.change)} <Chevron />
-                </summary>
-                <p className="pb-3 text-center text-sm">
-                  {row.target.startsWith('伏') ? t('本位明爻', '本位明爻', '表の爻') : ''} 月 ·{' '}
-                  {influence[row.month]}　日 · {influence[row.day]}
-                </p>
-              </details>
-            ))}
-          {report ? (
-            sections.map((k, i) => (
-              <div key={k} className="mt-4">
-                <h4 className="text-[#efd2a0]">{titles[i]}</h4>
-                <p className="mt-1 whitespace-pre-line text-sm [overflow-wrap:anywhere]">{report[k]}</p>
-              </div>
-            ))
-          ) : facts.available ? (
-            <>
-              <p className="my-3 text-xs">
-                {t(
-                  '点击后将问题与卦盘发送至通义千问。请勿填写个人隐私，解读仅供参考。',
-                  '點擊後將問題與卦盤傳送至通義千問。請勿填寫個人隱私，解讀僅供參考。',
-                  '質問と卦を Qwen に送信します。個人情報は入力しないでください。解説は参考用です。',
-                )}
-              </p>
-              <button className="ly-main" disabled={busy} onClick={() => void request('interpret')}>
-                {busy
-                  ? t('正在解读…', '正在解讀…', '生成中…')
-                  : t('生成 AI 详断', '生成 AI 詳斷', 'AI 解説を生成')}
-              </button>
-            </>
-          ) : (
-            <p className="mt-4 text-sm">
+    <>
+      {' '}
+      {children(locked ? undefined : facts)}
+      <section className="ly-member mt-5 rounded-2xl border border-[#dec18a]/30 p-4 sm:p-6">
+        <h3 className="flex items-center gap-2 text-xl">
+          <Sparkles size={18} />
+          {t('本卦详断', '本卦詳斷', 'この卦の詳解')}
+        </h3>
+        {locked ? (
+          <>
+            <p className="my-3 text-sm">
               {t(
-                'AI 详断暂未开放，以上为卦盘规则推演。',
-                'AI 詳斷暫未開放，以上為卦盤規則推演。',
-                'AI 解説は現在利用できません。上記は計算結果です。',
+                '登录后可看候选用神、月日生克和动爻依据，再选择是否生成 AI 详断。原卦在本标签页暂存 15 分钟。',
+                '登入後可看候選用神、月日生剋和動爻依據，再選擇是否生成 AI 詳斷。原卦在本分頁暫存 15 分鐘。',
+                'ログイン後、用神候補と月日・変爻の根拠を確認し、AI 解説を選べます。このタブで卦を15分間保持します。',
               )}
             </p>
-          )}
-        </>
-      ) : (
-        <button className="ly-quiet" disabled={busy} onClick={() => void request('evidence')}>
-          {busy ? t('核对卦盘中…', '核對卦盤中…', '確認中…') : t('重新加载', '重新載入', '再試行')}
-        </button>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+            <button className="ly-main ly-unlock" onClick={login}>
+              <LockKeyhole size={17} />
+              {t('登录解锁详断', '登入解鎖詳斷', 'ログインして詳しく見る')}
+            </button>
+          </>
+        ) : facts ? (
+          <>
+            <h4 className="mt-4">
+              {t('候选用神', '候選用神', '用神候補')} · {facts.candidates.map(local).join(' / ')}
+            </h4>
+            <p className="my-2 text-sm">
+              {t(
+                '用神是与问题相关的爻。点开各爻，看月建、日辰与它的五行关系。这些线索需结合空破一起看。',
+                '用神是與問題相關的爻。點開各爻，看月建、日辰與它的五行關係。這些線索需結合空破一起看。',
+                '用神は問いに関係する爻です。各爻を開くと月建・日辰との五行関係を確認できます。',
+              )}
+            </p>
+            {facts.rows
+              .filter((r) => r.target || r.change)
+              .map((row) => (
+                <details key={row.pos} className="border-t border-white/10">
+                  <summary>
+                    {'初二三四五上'[row.pos - 1]}爻　{local(row.target)} {local(row.change)} <Chevron />
+                  </summary>
+                  <p className="pb-3 text-center text-sm">
+                    {row.target.startsWith('伏') ? t('本位明爻', '本位明爻', '表の爻') : ''} 月 ·{' '}
+                    {influence[row.month]}　日 · {influence[row.day]}
+                  </p>
+                </details>
+              ))}
+            {report ? (
+              sections.map((k, i) => (
+                <div key={k} className="mt-4">
+                  <h4 className="text-[#efd2a0]">{titles[i]}</h4>
+                  <p className="mt-1 whitespace-pre-line text-sm [overflow-wrap:anywhere]">{report[k]}</p>
+                </div>
+              ))
+            ) : facts.available ? (
+              <>
+                <p className="my-3 text-xs">
+                  {t(
+                    '点击后将问题与卦盘发送至通义千问。请勿填写个人隐私，解读仅供参考。',
+                    '點擊後將問題與卦盤傳送至通義千問。請勿填寫個人隱私，解讀僅供參考。',
+                    '質問と卦を Qwen に送信します。個人情報は入力しないでください。解説は参考用です。',
+                  )}
+                </p>
+                <button className="ly-main" disabled={busy} onClick={() => void request('interpret')}>
+                  {busy
+                    ? t('正在解读…', '正在解讀…', '生成中…')
+                    : t('生成 AI 详断', '生成 AI 詳斷', 'AI 解説を生成')}
+                </button>
+              </>
+            ) : (
+              <p className="mt-4 text-sm">
+                {t(
+                  'AI 详断暂未开放，以上为卦盘规则推演。',
+                  'AI 詳斷暫未開放，以上為卦盤規則推演。',
+                  'AI 解説は現在利用できません。上記は計算結果です。',
+                )}
+              </p>
+            )}
+          </>
+        ) : (
+          <button className="ly-quiet" disabled={busy} onClick={() => void request('evidence')}>
+            {busy ? t('核对卦盘中…', '核對卦盤中…', '確認中…') : t('重新加载', '重新載入', '再試行')}
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    </>
   );
 }
 function Chevron() {
