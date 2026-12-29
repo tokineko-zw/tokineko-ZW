@@ -20,19 +20,37 @@ function Stroke({ yang }: { yang: boolean }) {
   );
 }
 
-function Coin({ face }: { face: number }) {
+function Coin({ face, from }: { face: number; from: number }) {
   return (
-    <span aria-hidden="true" className="ly-coin" data-face={face}>
-      {face ? (
-        <>
-          <b>時</b>
-          <b>猫</b>
-          <b>通</b>
-          <b>寶</b>
-        </>
-      ) : (
-        <em>☾</em>
-      )}
+    <span aria-hidden="true" className="ly-coin" data-face={face} data-from={from}>
+      <span className="ly-mint">
+        <b>時</b>
+        <b>猫</b>
+        <b>通</b>
+        <b>寶</b>
+        <svg viewBox="0 0 100 100" fill="currentColor">
+          {[0, 90, 180, 270].map((angle) => (
+            <path
+              key={angle}
+              transform={`rotate(${angle} 50 50)`}
+              d="M24 20 Q24 24 28 24 Q24 24 24 28 Q24 24 20 24 Q24 24 24 20Z"
+            />
+          ))}
+        </svg>
+      </span>
+      <span className="ly-mint ly-moon">
+        <svg viewBox="0 0 100 100" fill="currentColor">
+          <path d="M55 11a11 11 0 1 0 6 16A10 10 0 0 1 55 11Z" />
+          <path d="M61 12q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5M50 69q0 8 7 8-7 0-7 8 0-8-7-8 7 0 7-8" />
+          <g fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+            {[false, true].map((mirror) => (
+              <g key={String(mirror)} transform={mirror ? 'translate(100 0) scale(-1 1)' : undefined}>
+                <path d="M26 31C12 45 31 51 28 40C27 36 21 40 25 43M18 41Q10 51 20 63M25 68C10 51 34 46 28 57Q25 61 24 56M31 74Q36 78 41 77M35 80L42 81" />
+              </g>
+            ))}
+          </g>
+        </svg>
+      </span>
     </span>
   );
 }
@@ -72,6 +90,7 @@ export default function LiuyaoView({
   const [faces, setFaces] = useState(() =>
     saved ? [0, 1, 2].map((i) => Number(i < saved.values[5] - 6)) : [1, 1, 0],
   );
+  const previousFaces = useRef(faces);
   const [stamp, setStamp] = useState(saved?.stamp ?? '');
   const [rolling, setRolling] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -118,10 +137,11 @@ export default function LiuyaoView({
     if (!values.length) setStamp(now());
     const batch = Array.from({ length: all ? 6 - values.length : 1 }, toss);
     setConfirm(false);
+    previousFaces.current = faces;
+    setFaces(batch[batch.length - 1].faces);
     setRolling(true);
     timer.current = window.setTimeout(
       () => {
-        setFaces(batch[batch.length - 1].faces);
         setValues([...values, ...batch.map((b) => b.line)]);
         setRolling(false);
       },
@@ -442,7 +462,7 @@ export default function LiuyaoView({
                 <div className="ly-tray" data-roll={rolling}>
                   {faces.map((f, i) => (
                     <div key={i}>
-                      <Coin face={f} />
+                      <Coin face={f} from={previousFaces.current[i]} />
                       <small>
                         {rolling ? '…' : f ? t('字面', '字面', '文字') + ' · 3' : t('月面', '月面', '月') + ' · 2'}
                       </small>

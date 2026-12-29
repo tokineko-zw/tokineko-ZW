@@ -66,67 +66,143 @@
   background: radial-gradient(ellipse, #8864b135, transparent 72%);
   perspective: 700px;
 }
-.ly-coin {
-  position: relative;
-  width: 100%;
-  max-width: 112px;
-  aspect-ratio: 1;
-  container-type: inline-size;
-  border-radius: 50%;
-  border: 2px solid #ead1a0;
-  color: #523715;
-  background: linear-gradient(140deg, #a37942, #f6dda5 40%, #ba8a4c 80%);
-  box-shadow:
-    inset 0 0 0 3px #70552e88,
-    0 8px 14px #0a031b80;
+
+.ly-tray > div {
+  perspective: 640px;
 }
-.ly-coin::before,
-.ly-coin::after {
+.ly-coin {
+  --start: 0deg;
+  --end: 0deg;
+  --rim: conic-gradient(
+    from 14deg,
+    #936134,
+    #ffe6a5 14%,
+    #ac7441 24%,
+    #62371e 36%,
+    #efc482 52%,
+    #87502e 63%,
+    #ffedbc 82%,
+    #d19e5b 92%,
+    #936134
+  );
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--end));
+}
+.ly-coin[data-face='0'] {
+  --end: 180deg;
+}
+.ly-coin[data-from='0'] {
+  --start: 180deg;
+}
+.ly-mint {
+  position: absolute;
+  inset: 0;
+  display: block;
+  container-type: inline-size;
+  backface-visibility: hidden;
+  transform: translateZ(1px);
+  color: #512e19;
+  background: var(--rim);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 1px 1px #ffefc0,
+    inset 0 -2px 1px #6a391e,
+    0 2px 0 #523019,
+    0 4px 0 #351d13,
+    0 9px 14px #08041299;
+}
+.ly-mint::before,
+.ly-mint::after {
+  position: absolute;
+  content: '';
+  border-radius: inherit;
+}
+.ly-mint::before {
+  inset: 6%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 51%, #6b3b1770 74%),
+    repeating-radial-gradient(circle, #fff3bc12 0 0.45px, transparent 0.75px 1.6px),
+    linear-gradient(135deg, #a16e39 3%, #ebc383 33%, #f8d99a 44%, #cd9856 66%, #ab723e 90%);
+  box-shadow:
+    0 0 0 1px #6c401d,
+    0 1px 1px 1px #ffeaba,
+    inset 0 2px 4px #603315aa,
+    inset 0 0 0 2px #ffdd9480;
+}
+.ly-mint::after {
+  inset: 36%;
+  border-radius: 9%;
+  background: var(--rim);
+  box-shadow:
+    0 -1px 1px #ffeaab,
+    0 1px 2px #5e321b;
+}
+.ly-coin::after,
+.ly-coin::before {
   content: '';
   position: absolute;
-  inset: 7%;
-  border: 1px solid #755329;
-  border-radius: 50%;
-}
-.ly-coin::after {
   inset: 39%;
-  border-radius: 2px;
-  background: #211438;
+  border-radius: 6%;
+  transform: translateZ(1.5px);
+  background: #20192a;
   box-shadow:
-    0 1px 2px #fff1bd,
-    inset 0 2px 3px #0c061e;
+    inset 1px 3px 2px #090610,
+    0 1px 1px #ffdda3,
+    0 -1px 1px #673917;
+  backface-visibility: hidden;
 }
-.ly-coin b,
-.ly-coin em {
+.ly-coin::before {
+  transform: rotateX(180deg) translateZ(1.5px);
+}
+.ly-mint b {
   position: absolute;
-  font-size: 18cqw;
+  font-size: 19cqw;
+  font-weight: 700;
   line-height: 1;
   translate: -50% -50%;
   left: 50%;
   top: 21%;
+  text-shadow:
+    0 1px 0 #ffecb0,
+    0 -0.6px 0 #714220;
 }
-.ly-coin b:nth-child(2) {
-  top: 79%;
+.ly-mint b:nth-child(2) {
+  top: 78%;
 }
-.ly-coin b:nth-child(3) {
+.ly-mint b:nth-child(3) {
   top: 50%;
-  left: 79%;
+  left: 78%;
 }
-.ly-coin b:nth-child(4) {
+.ly-mint b:nth-child(4) {
   top: 50%;
-  left: 21%;
+  left: 22%;
 }
-.ly-coin em {
-  font-style: normal;
-  font-size: 22cqw;
+.ly-mint svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.8px 0 #ffecba);
 }
-.ly-coin[data-face='0']::before {
-  inset: 12%;
-  border-style: dashed;
+.ly-moon {
+  transform: rotateX(180deg) translateZ(1px);
+  color: #f4d599;
+}
+.ly-moon::before {
+  background:
+    radial-gradient(circle, transparent 45%, #21171980 72%),
+    repeating-radial-gradient(circle, #ffe6a511 0 0.5px, transparent 0.75px 1.6px),
+    linear-gradient(135deg, #342a25, #866443 35%, #674533 61%, #352829);
+}
+.ly-moon svg {
+  filter: drop-shadow(0 1px 1px #200f08);
 }
 @media (prefers-reduced-motion: no-preference) {
   .ly-tray[data-roll='true'] .ly-coin {
-    animation: ly-flip 0.54s ease-in-out;
+    animation: ly-flip 0.54s cubic-bezier(0.25, 0.55, 0.52, 1) both;
   }
   .ly-tray[data-roll='true'] div:nth-child(2) .ly-coin {
     animation-delay: 0.04s;
@@ -136,16 +212,16 @@
   }
   @keyframes ly-flip {
     0% {
-      transform: translateY(0) rotateX(0);
+      transform: translateY(0) rotateX(var(--start));
     }
-    45% {
-      transform: translateY(-26px) rotateX(345deg);
+    40% {
+      transform: translateY(-22px) rotateX(calc(330deg + (var(--start) + var(--end)) / 2));
     }
     85% {
-      transform: translateY(3px) rotateX(710deg);
+      transform: translateY(2px) rotateX(calc(728deg + var(--end)));
     }
     100% {
-      transform: translateY(0) rotateX(720deg);
+      transform: translateY(0) rotateX(calc(720deg + var(--end)));
     }
   }
 }
@@ -794,23 +870,6 @@
   display: block;
   color: #d0c3db;
   margin-top: 10px;
-}
-.ly-coin {
-  display: block;
-  border-color: #bb904d;
-  background: linear-gradient(135deg, #936026, #ffe09c 38%, #cf9744 74%, #835421);
-  box-shadow:
-    inset 0 0 0 3px #815528aa,
-    inset 0 0 0 5px #fce0a0aa,
-    0 7px 16px #09061190;
-}
-.ly-coin:after {
-  inset: 36%;
-  background: #1d1522;
-  border: 2px solid #70481f;
-}
-.ly-coin[data-face='0'] {
-  filter: saturate(0.7) brightness(0.82);
 }
 .ly-progress progress {
   display: block;
