@@ -34,3 +34,9 @@ for (const [prefix,lang] of [['','zh-CN'],['zh-TW','zh-TW'],['ja','ja-JP']]) {
     await writeFile(join(dir,'index.html'), renderPolicy(path, lang));
   }
 }
+
+for (const prefix of ['', 'zh-CN', 'zh-TW', 'ja']) {
+  const dir = join(root, prefix, 'explore');
+  await mkdir(dir, {recursive:true});
+  await writeFile(join(dir,'index.html'), shell);
+}

@@ -96,7 +96,7 @@ export const LOCALE_META: Record<
   },
 };
 
-export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/liuyao', '/daily', '/about'] as const;
+export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/daily', '/about'] as const;
 export type ToolPath = (typeof TOOL_PATHS)[number];
 
 function esc(str: string): string {
@@ -177,6 +177,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数十二宫命盘',
     '/palm': 'AI 手相初诊',
     '/compatibility': '双人合盘测算',
+    '/explore': '探索',
     '/liuyao': '六爻起卦',
     '/daily': '今日干支灵签',
     '/articles': '观象专栏',
@@ -187,6 +188,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗數十二宮命盤',
     '/palm': 'AI 手相初診',
     '/compatibility': '雙人合盤測算',
+    '/explore': '探索',
     '/liuyao': '六爻起卦',
     '/daily': '今日干支靈籤',
     '/articles': '觀象專欄',
@@ -197,6 +199,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数 十二宮命盤',
     '/palm': 'AI 手相鑑定',
     '/compatibility': '二人の相性診断',
+    '/explore': '探す',
     '/liuyao': '六爻占い',
     '/daily': '今日の干支おみくじ',
     '/articles': '観象コラム',
@@ -500,6 +503,23 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     }),
   },
 
+  '/explore': {
+    'zh-CN': () => ({
+      title: '探索 · 手相、六爻与命理百科查询｜时猫观象', crumb: '探索', h1: '探索',
+      description: '查找手相、六爻和每日抽签，查询五行、十神与地支藏干，搜索命理百科。', lead: '查找手相、六爻和每日抽签，查询五行、十神与地支藏干，搜索命理百科。', keywords: '手相,六爻,五行',
+      sections: [], faqs: [], links: navLinks('zh-CN', ['/palm', '/liuyao', '/daily', '/articles']),
+    }),
+    'zh-TW': () => ({
+      title: '探索 · 手相、六爻與命理百科查詢｜時猫觀象', crumb: '探索', h1: '探索',
+      description: '查找手相、六爻和每日抽籤，查詢五行、十神與地支藏干，搜尋命理百科。', lead: '查找手相、六爻和每日抽籤，查詢五行、十神與地支藏干，搜尋命理百科。', keywords: '手相,六爻,五行',
+      sections: [], faqs: [], links: navLinks('zh-TW', ['/palm', '/liuyao', '/daily', '/articles']),
+    }),
+    'ja-JP': () => ({
+      title: '探す · 手相・六爻と用語検索｜時猫観象', crumb: '探す', h1: '探す',
+      description: '手相・六爻・おみくじを選び、五行・通変星・蔵干や命理用語を調べられます。', lead: '手相・六爻・おみくじを選び、五行・通変星・蔵干や命理用語を調べられます。', keywords: '手相,六爻,五行',
+      sections: [], faqs: [], links: navLinks('ja-JP', ['/palm', '/liuyao', '/daily', '/articles']),
+    }),
+  },
   '/liuyao': {
     'zh-CN': () => ({
       title: '六爻起卦 · 纳甲｜时猫观象', crumb: '六爻起卦', h1: '六爻起卦',

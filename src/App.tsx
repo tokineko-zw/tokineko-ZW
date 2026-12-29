@@ -6,7 +6,7 @@ import { LINE_OFFICIAL_ID } from './lib/lineOfficial';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Coins,
-  Ellipsis,
+  Telescope,
   ArrowLeft,
   Bookmark,
   BookOpen,
@@ -15,7 +15,6 @@ import {
   ChevronUp,
   Compass,
   Eye,
-  Hand,
   HeartHandshake,
   LayoutGrid,
   Sparkles,
@@ -26,7 +25,6 @@ import {
   ShieldCheck,
   User,
   Users,
-  X,
 } from 'lucide-react';
 import type { BirthInput, FullChartResult, RelationType } from './lib/astroEngine';
 import { chartSession, loadEngine, loadedEngine, warmEngine } from './lib/chartSession';
@@ -179,6 +177,7 @@ const ShareChartModal = lazyWithRetry(() =>
 const BookingConsultModal = lazyWithRetry(() =>
   import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
 );
+const ExploreView = lazyWithRetry(() => import('./components/ExploreView'));
 const LiuyaoView = lazyWithRetry(() => import('./components/LiuyaoView'));
 const PalmReadingPageView = lazyWithRetry(() =>
   import('./components/PalmReadingPageView').then((m) => ({ default: m.PalmReadingPageView }))
@@ -246,6 +245,7 @@ type ActiveTab =
   | 'ziwei'
   | 'palm'
   | 'compatibility'
+  | 'explore'
   | 'liuyao'
   | 'daily'
   | 'master'
@@ -363,6 +363,9 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   if (p === '/compatibility') {
     return { tab: 'compatibility', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
+  if (p === '/explore') {
+    return { tab: 'explore', slug: null, wikiSlug: null, inviteToken: null, urlLang };
+  }
   if (p === '/liuyao') {
     return { tab: 'liuyao', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
@@ -395,7 +398,7 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
 
 // Paths that have per-language URLs (/zh-TW/..., /ja/...) rendered server-side for SEO
-const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/liuyao', '/daily', '/articles', '/wiki', '/about'];
+const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/daily', '/articles', '/wiki', '/about'];
 
 function isLocalizablePath(path: string): boolean {
   return LOCALIZABLE_PATHS.includes(path) || path.startsWith('/wiki/');
@@ -498,19 +501,17 @@ function Site() {
   );
   const [geoPending, setGeoPending] = useState(!manualLangRef.current);
   const [wideHome, setWideHome] = useState(() => window.matchMedia("(min-width: 640px)").matches);
-  const moreDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 640px)');
-    const close = () => { setWideHome(desktop.matches); moreDialog.current?.close(); };
-    desktop.addEventListener('change', close);
-    window.addEventListener('popstate', close);
+    const updateWidth = () => setWideHome(desktop.matches);
+    desktop.addEventListener('change', updateWidth);
     return () => {
-      desktop.removeEventListener('change', close);
-      window.removeEventListener('popstate', close);
+      desktop.removeEventListener('change', updateWidth);
     };
   }, []);
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
   const [articleSlug, setArticleSlug] = useState<string | null>(initialRoute.slug);
+  const exploreQuery = useRef('');
   const [wikiSlug, setWikiSlug] = useState<string | null>(initialRoute.wikiSlug);
   const [inviteToken, setInviteToken] = useState<string | null>(initialRoute.inviteToken);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -616,6 +617,11 @@ function Site() {
         'zh-CN': '双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
         'zh-TW': '雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
         'ja-JP': '相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
+      },
+      explore: {
+        'zh-CN': '探索 · 手相、六爻与命理百科查询｜时猫观象',
+        'zh-TW': '探索 · 手相、六爻與命理百科查詢｜時猫觀象',
+        'ja-JP': '探す · 手相・六爻と用語検索｜時猫観象',
       },
       liuyao: {
         'zh-CN': '六爻起卦 · 金钱卦与纳甲排盘｜时猫观象',
@@ -854,6 +860,9 @@ function Site() {
     } else if (tab === 'compatibility') {
       setArticleSlug(null);
       syncUrlPath('/compatibility');
+    } else if (tab === 'explore') {
+      setArticleSlug(null);
+      syncUrlPath('/explore');
     } else if (tab === 'liuyao') {
       setArticleSlug(null);
       syncUrlPath('/liuyao');
@@ -1207,16 +1216,16 @@ function Site() {
       icon: LayoutGrid,
     },
     {
-      id: 'palm',
-      label: lang === 'ja-JP' ? '手相初診' : lang === 'zh-CN' ? '手相初诊' : '手相初診',
-      mobileLabel: '手相',
-      icon: Hand,
-    },
-    {
       id: 'compatibility',
       label: t.nav.compatibility,
       mobileLabel: lang === 'ja-JP' ? '相性' : lang === 'zh-CN' ? '合盘' : '合盤',
       icon: HeartHandshake,
+    },
+    {
+      id: 'explore',
+      label: lang === 'ja-JP' ? '探す' : '探索',
+      mobileLabel: lang === 'ja-JP' ? '探す' : '探索',
+      icon: Telescope,
     },
     {
       id: 'liuyao',
@@ -1244,9 +1253,6 @@ function Site() {
     },
   ];
 
-  const moreLabel = lang === 'ja-JP' ? 'その他' : '更多';
-  const extraItems = navItems.slice(4);
-  const currentExtra = extraItems.find(item => item.id === activeTab);
   const customBrand = siteSettings?.brandName?.trim();
   const brandLabel = customBrand && !/^[时時]猫[观觀]象$/.test(customBrand) && lang !== 'ja-JP' ? customBrand : t.brandName;
   const customSub = siteSettings?.brandSub?.trim();
@@ -1277,7 +1283,7 @@ function Site() {
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop) */}
           <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-2 xl:gap-3 items-center text-sm">
             {navItems.map((item) => {
-              const isActive = activeTab === item.id;
+              const isActive = activeTab === item.id || (item.id === 'explore' && activeTab === 'palm');
               return (
                 <button
                   key={item.id}
@@ -2038,6 +2044,11 @@ function Site() {
           />
         )}
 
+        {activeTab === 'explore' && <ExploreView queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
+          setActiveTab('wiki');
+          handleWikiSlugChange(slug);
+          window.scrollTo(0, 0);
+        }} />}
         {activeTab === 'liuyao' && <LiuyaoView lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
 
         {activeTab === 'daily' && (
@@ -2308,7 +2319,7 @@ function Site() {
       >
         {navItems.slice(0, 4).map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','daily','wiki','articles','liuyao'].includes(activeTab));
           return (
             <button
               key={item.id}
@@ -2324,32 +2335,13 @@ function Site() {
             </button>
           );
         })}
-        <button type="button" aria-haspopup="dialog" aria-controls="mobile-more"
-          onClick={() => moreDialog.current?.showModal()}
-          className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs ${currentExtra ? 'font-semibold text-[#EAD4AC]' : 'text-[#B8ACD8]'}`}>
-          <Ellipsis className="size-5" />
-          {moreLabel}{currentExtra && <span className="sr-only"> · {currentExtra.label}</span>}
+        <button type="button" aria-current={activeTab === 'me' ? 'page' : undefined}
+          onClick={() => member.user ? navigateTab('me') : openAuthModal('general','login')}
+          className="flex min-h-12 flex-col items-center justify-center gap-1 text-xs text-[#B8ACD8] aria-[current=page]:text-[#EAD4AC]">
+          <User className="size-5" />
+          {lang === 'ja-JP' ? 'マイページ' : '我的'}
         </button>
       </nav>
-      <dialog ref={moreDialog} id="mobile-more" aria-labelledby="more-title"
-        onClick={e => { if (e.target === e.currentTarget) moreDialog.current?.close(); }}
-        className="fixed inset-x-0 top-auto bottom-0 mx-auto mb-0 w-full max-w-none rounded-t-3xl bg-[#211638] text-[#FAF7F2] backdrop:bg-black/50 no-print">
-        <div className="px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between">
-            <h2 id="more-title" className="font-serif text-lg">{moreLabel}</h2>
-            <button type="button" className="grid size-12 place-items-center"
-              aria-label={lang === 'ja-JP' ? '閉じる' : lang === 'zh-CN' ? '关闭' : '關閉'}
-              onClick={() => moreDialog.current?.close()}><X className="size-5" /></button>
-          </div>
-          {extraItems.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined}
-              className="flex w-full items-center gap-3 border-t border-white/15 py-4 aria-[current=page]:text-[#EAD4AC]"
-              onClick={() => { moreDialog.current?.close(); navigateTab(id); }}>
-              <Icon className="size-5" />{label}{activeTab === id && <Check className="ml-auto size-5" />}
-            </button>
-          ))}
-        </div>
-      </dialog>
 
       {notice && <div role="status" className="fixed z-50 bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 w-max max-w-[90vw] bg-[#352752] rounded-xl border border-[#DDC296]/50 text-white pl-5 pr-2 py-2 text-sm shadow-lg inline-flex items-center gap-2">
         <span>{notice}</span>
@@ -2462,7 +2454,7 @@ function Site() {
       })()}
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
-      {activeTab !== 'palm' && (activeTab !== 'liuyao' || wideHome) && <CatConcierge
+      {activeTab !== 'palm' && (!['liuyao','explore'].includes(activeTab) || wideHome) && <CatConcierge
         open={conciergeOpen}
         onToggle={setConciergeOpen}
         initialPrompt={conciergePrompt}

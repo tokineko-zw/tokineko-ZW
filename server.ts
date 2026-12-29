@@ -1817,6 +1817,7 @@ async function startServer() {
       '/palm': ['0.9', '0.85', '0.85'],
       '/compatibility': ['0.9', '0.85', '0.85'],
       '/liuyao': ['0.85', '0.8', '0.8'],
+      '/explore': ['0.85', '0.8', '0.8'],
       '/daily': ['0.9', '0.85', '0.85'],
       '/about': ['0.6', '0.5', '0.5'],
     };
@@ -1862,6 +1863,7 @@ async function startServer() {
       { path: '/palm', lastmod: today, freq: 'weekly', prio: '0.9' },
       { path: '/compatibility', lastmod: today, freq: 'weekly', prio: '0.9' },
       { path: '/liuyao', lastmod: today, freq: 'weekly', prio: '0.85' },
+      { path: '/explore', lastmod: today, freq: 'weekly', prio: '0.85' },
       { path: '/daily', lastmod: today, freq: 'daily', prio: '0.9' },
       { path: '/articles', lastmod: latestArticleDate, freq: 'daily', prio: '0.9' },
       { path: '/wiki', lastmod: today, freq: 'weekly', prio: '0.9' },
@@ -4393,7 +4395,7 @@ ${itemsXml}
         : routeLang === 'zh-TW'
           ? '命理百科圖鑑 · 八字神煞、十神格局與紫微主星詳解'
           : '命理百科图鉴 · 八字神煞、十神格局与紫微主星详解';
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/liuyao')}">${routeLang === 'ja-JP' ? '六爻占い' : '六爻起卦'}</a></li><li><a href="${homeHref('/daily')}">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li><li><a href="${homeHref('/wiki')}">${escapeHtml(wikiNavLabel)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/explore')}">${routeLang === 'ja-JP' ? '探す' : '探索'}</a> · <a href="${homeHref('/liuyao')}">${routeLang === 'ja-JP' ? '六爻占い' : '六爻起卦'}</a></li><li><a href="${homeHref('/daily')}">${escapeHtml(homeCopy.navDaily)}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li><li><a href="${homeHref('/wiki')}">${escapeHtml(wikiNavLabel)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
 
     return {
       status: 200,
