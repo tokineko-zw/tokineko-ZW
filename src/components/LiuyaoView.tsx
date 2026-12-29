@@ -1,3 +1,5 @@
+import { LiuyaoMember, restoreCast, clearCast } from './LiuyaoMember';
+import { topics, localeIndex } from '../lib/liuyaoTopics';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Coins } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
@@ -35,7 +37,15 @@ function Coin({ face }: { face: number }) {
   );
 }
 
-export default function LiuyaoView({ lang }: { lang: Lang }) {
+export default function LiuyaoView({
+  lang,
+  memberId,
+  onLogin,
+}: {
+  lang: Lang;
+  memberId?: string;
+  onLogin: () => void;
+}) {
   const t = (cn: string, tw: string, ja: string) => (lang === 'zh-CN' ? cn : lang === 'zh-TW' ? tw : ja);
   const local = (s: string) =>
     lang === 'ja-JP'
@@ -43,11 +53,15 @@ export default function LiuyaoView({ lang }: { lang: Lang }) {
       : lang === 'zh-TW'
         ? s
         : [...s].map((c) => simplified[traditional.indexOf(c)] ?? c).join('');
-  const [question, setQuestion] = useState('');
-  const [manual, setManual] = useState(false);
-  const [values, setValues] = useState<Line[]>([]);
+  const [saved] = useState(restoreCast);
+  const [question, setQuestion] = useState(saved?.question ?? '');
+  const [topic, setTopic] = useState(saved?.topic ?? -1);
+  const locale = localeIndex(lang);
+  const example = topics[topic]?.[locale + 3];
+  const [manual, setManual] = useState(saved?.manual ?? false);
+  const [values, setValues] = useState<Line[]>(saved?.values ?? []);
   const [faces, setFaces] = useState([1, 0, 1]);
-  const [stamp, setStamp] = useState('');
+  const [stamp, setStamp] = useState(saved?.stamp ?? '');
   const [rolling, setRolling] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -199,14 +213,42 @@ export default function LiuyaoView({ lang }: { lang: Lang }) {
                   </button>
                 ))}
               </div>
-              <input
-                aria-label={t('所问之事', '所問之事', '問い')}
-                value={question}
-                maxLength={100}
-                disabled={rolling || !!values.length}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder={t('所问之事，可留白', '所問之事，可留白', '問いを入力（任意）')}
-              />
+              <div className="ly-topics" role="group" aria-label={t('所问类别', '所問類別', 'テーマ')}>
+                {topics.map((row, i) => (
+                  <button
+                    key={i}
+                    disabled={rolling || !!values.length}
+                    aria-pressed={topic === i}
+                    onClick={() => {
+                      const next = topic === i ? -1 : i;
+                      if (question === example) setQuestion('');
+                      setTopic(next);
+                    }}
+                  >
+                    {row[locale]}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  aria-label={t('所问之事', '所問之事', '問い')}
+                  value={question}
+                  maxLength={100}
+                  disabled={rolling || !!values.length}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder={example || t('所问之事，可留白', '所問之事，可留白', '問いを入力（任意）')}
+                />
+                <button
+                  className="shrink-0 px-1 text-sm text-[#efd2a0] disabled:opacity-50"
+                  disabled={rolling || !!values.length || !!question.trim()}
+                  onClick={() => {
+                    if (topic === -1) setTopic(3);
+                    setQuestion(example ?? topics[3][locale + 3]);
+                  }}
+                >
+                  {t('填入示例', '填入範例', '例文')}
+                </button>
+              </div>
               {manual ? (
                 <>
                   <label className="block text-sm">
@@ -300,7 +342,10 @@ export default function LiuyaoView({ lang }: { lang: Lang }) {
               {question.trim() || t('卦象已成', '卦象已成', '卦が立ちました')}
             </h2>
             <p className="mt-2 text-center text-sm">
-              {stamp.replace('T', ' ')} UTC+8 · {time.month}月 {time.day}日 · 旬空 {time.empty}
+              {topic >= 0 && <span className="block text-[#efd2a0]">{topics[topic][locale]}</span>}
+              {stamp.replace('T', ' ')} UTC+8 <br />
+              {time.year}年 {time.month}月 {time.day}日 {time.hour}
+              {t('时', '時', '時')} · 旬空 {time.empty}
             </p>
             <div className="ly-pair">
               {hex(false)}
@@ -388,10 +433,19 @@ export default function LiuyaoView({ lang }: { lang: Lang }) {
                   </div>
                 ))}
             </details>
+            <LiuyaoMember
+              key={[memberId, lang, stamp, topic, ...values].join(':')}
+              input={{ values, question, topic, stamp, lang }}
+              manual={manual}
+              memberId={memberId}
+              onLogin={onLogin}
+              local={local}
+            />
             {manual && (
               <button
                 className="ly-quiet"
                 onClick={() => {
+                  clearCast();
                   setValues(values.slice(0, 5));
                   setConfirm(false);
                 }}
@@ -414,6 +468,8 @@ export default function LiuyaoView({ lang }: { lang: Lang }) {
                   onClick={() => {
                     setValues([]);
                     setStamp(manual ? now() : '');
+                    clearCast();
+                    setTopic(-1);
                     setQuestion('');
                     setConfirm(false);
                     setFaces([1, 0, 1]);

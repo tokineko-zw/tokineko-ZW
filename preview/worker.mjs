@@ -1,3 +1,4 @@
+import {prepareReading, interpret} from '../server/liuyaoReading.ts';
 import { visitorLanguage, unknownLocation } from '../server/visitorLanguage.ts';
 import { SEED_ARTICLES } from '../server/seedArticles.ts';
 import { services } from './services.mjs';
@@ -64,6 +65,21 @@ async function api(req, env, url) {
   const put = (key,value,ttl) => run('INSERT OR REPLACE INTO preview_state(key,value,expires) VALUES(?,?,?)',key,value,now+ttl);
   const sessionKey = 'session:'+await digest(cookie('session'));
   const current = cookie('session') && await first('SELECT u.* FROM preview_users u JOIN preview_state s ON u.id=s.value WHERE s.key=? AND s.expires>? AND u.expires>?',sessionKey,now,now);
+  if (method==='POST' && path==='/api/member/liuyao') {
+    if (!current) return fail('LOGIN_REQUIRED',401);
+    const reading=prepareReading(body);
+    if (!reading) return fail('INVALID_INPUT');
+    const apiKey=env.DASHSCOPE_API_KEY?.trim();
+    if (body.action==='evidence') return json({...reading.evidence,available:!!apiKey});
+    if (body.action!=='interpret') return fail('INVALID_ACTION');
+    if (!apiKey) return fail('AI_UNAVAILABLE',503);
+    const key='liuyao:'+current.id;
+    const ticket=await first('INSERT INTO preview_state(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET expires=excluded.expires WHERE preview_state.expires<=? RETURNING key',key,'1',now+10000,now);
+    if (!ticket) return fail('RATE_LIMIT',429);
+    try {
+      return json({report:await interpret(reading,{apiKey,model:env.QWEN_MODEL?.trim()||'qwen-plus'})});
+    } catch {return fail('AI_FAILED',502);}
+  }
   async function profile(u) {
     if (!u) return json({user:null});
     const {results} = await sql('SELECT kind, body FROM preview_records WHERE owner=? AND expires>? ORDER BY updated DESC',u.id,now).all();
@@ -163,7 +179,7 @@ async function api(req, env, url) {
       const state=random(), nonce=random(), verifier=random()+random();
       const ret=url.searchParams.get('return')||'/';
       const lang=ret.match(/^\/(zh-TW|zh-CN|ja)(?:\/|$)/)?.[1]||'zh-TW';
-      await put('oauth:'+await digest(state+nonce),JSON.stringify({provider,verifier,lang,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
+      await put('oauth:'+await digest(state+nonce),JSON.stringify({provider,verifier,lang,liuyao:/^\/(?:zh-TW\/|zh-CN\/|ja\/)?liuyao\/?$/.test(ret)?ret:null,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
       set('oauth',nonce,600);
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
       const code_challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -179,7 +195,7 @@ async function api(req, env, url) {
       set('oauth','',0);
       const pending=record && JSON.parse(record.value);
       const redirect=query=>{
-        headers.set('Location','/'+(pending?.lang||'zh-TW')+'/me?'+query);
+        headers.set('Location',(pending?.liuyao||'/'+(pending?.lang||'zh-TW')+'/me')+'?'+query);
         return new Response(null,{status:303,headers});
       };
       if (!pending || pending.provider!==provider || !code) return redirect('auth_error=state');

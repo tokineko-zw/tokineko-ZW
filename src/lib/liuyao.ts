@@ -60,6 +60,8 @@ export function calendar(at: Date) {
     d.getUTCSeconds(),
   ).getLunar();
   return {
+    year: lunar.getYearInGanZhiExact(),
+    hour: lunar.getEightChar().getTime(),
     month: lunar.getMonthInGanZhiExact(),
     day: lunar.getDayInGanZhi(),
     empty: lunar.getEightChar().getDayXunKong(),
@@ -71,7 +73,7 @@ export function elementRelation(a: string, b: string) {
   return (elements.indexOf(b) - elements.indexOf(a) + 5) % 5;
 }
 
-export function cast(lines: Line[], time: ReturnType<typeof calendar>) {
+export function cast(lines: Line[], time: Pick<ReturnType<typeof calendar>, 'month'|'day'|'empty'>) {
   if (lines.length !== 6 || lines.some((n) => ![6, 7, 8, 9].includes(n))) throw new RangeError('Invalid lines');
   const bits = lines.reduce<number>((n, v, i) => n | ((v & 1) << i), 0);
   const changed = lines.reduce<number>((n, v, i) => (moving(v) ? n ^ (1 << i) : n), bits);

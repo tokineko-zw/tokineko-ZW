@@ -2038,7 +2038,7 @@ function Site() {
           />
         )}
 
-        {activeTab === 'liuyao' && <LiuyaoView lang={lang} />}
+        {activeTab === 'liuyao' && <LiuyaoView lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
 
         {activeTab === 'daily' && (
           <div className="space-y-6 pt-2 w-full max-w-5xl mx-auto min-w-0">
@@ -2386,7 +2386,7 @@ function Site() {
                     setTimeout(() => setVaultSavedToast(false), 2600);
                   }
                 }
-                if (member.providers.preview && !pendingCompatAfterAuth) navigateTab('me');
+                if (member.providers.preview && !pendingCompatAfterAuth && activeTab !== 'liuyao') navigateTab('me');
                 if (pendingCompatAfterAuth) {
                   setPendingCompatAfterAuth(false);
                   setCompatInviteModalOpen(true);

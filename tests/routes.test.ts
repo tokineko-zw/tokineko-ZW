@@ -147,6 +147,20 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     assert.equal((await post('register', { ...account, code })).status, 400);
     const login = await post('login', { ...account, result: compat });
     const saved = (await login.json()).user;
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const reading = (action:string, session='',topic=1) => fetch(origin+'/api/member/liuyao',{
+      method:'POST',headers:{'Content-Type':'application/json',cookie:session,origin},
+      body:JSON.stringify({action,values:[9,7,7,7,7,7],topic,question:'工作',lang:'zh-CN',stamp:'2024-02-10T10:00',memberId:user.id}),
+    });
+    assert.equal((await reading('evidence')).status,401);
+    assert.equal((await reading('interpret')).status,401);
+    assert.equal((await reading('interpret',cookie,99)).status,400);
+    const evidence = await reading('evidence',cookie);
+    assert.equal(evidence.status,200);
+    assert.match(evidence.headers.get('cache-control')||'',/no-store/);
+    assert.deepEqual((await evidence.json()).candidates,['官鬼','父母']);
+    assert.equal((await reading('interpret',cookie)).status,503);
+
     assert.equal(saved.recentCharts.length, 2);
     assert.equal(saved.recentCharts[0].inputB.hour, 5);
     assert.equal(saved.recentCharts[0].score, 77);

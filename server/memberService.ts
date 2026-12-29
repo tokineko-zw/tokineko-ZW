@@ -1,3 +1,5 @@
+import { prepareReading, interpret } from './liuyaoReading';
+import { isQwenConfigured } from './qwenClient';
 import fs from 'node:fs';
 import { googleAuthConfig, lineAuthConfig, lineAuthorizeUrl } from './googleAuth';
 import { registrationCodes } from './registrationCodes';
@@ -819,6 +821,31 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   app.post('/api/auth/logout', (req, res) => {
     setCookie(req, res, SESSION_COOKIE, '', 0);
     res.json({ ok: true });
+  });
+
+  const readingLimit = makeLimiter(6, 60_000);
+  const evidenceLimit = makeLimiter(40, 60_000);
+  app.post('/api/member/liuyao', async (req,res) => {
+    res.set('Cache-Control','private, no-store');
+    const ctx = requireMember(req,res);
+    if (!ctx) return;
+    if (!req.is('application/json') || req.get('Sec-Fetch-Site') === 'cross-site' ||
+      (req.get('Origin') && req.get('Origin') !== req.protocol+'://'+req.get('host') &&
+       req.get('Origin') !== process.env.APP_URL?.replace(/\/$/,''))) {
+      return res.status(403).json({error:'INVALID_REQUEST'});
+    }
+    if (!evidenceLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
+    const reading = prepareReading(req.body);
+    if (!reading) return res.status(400).json({error:'INVALID_INPUT'});
+    if (req.body.action === 'evidence') return res.json({...reading.evidence, available:isQwenConfigured()});
+    if (req.body.action !== 'interpret') return res.status(400).json({error:'INVALID_ACTION'});
+    if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
+    if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
+    try {
+      return res.json({report:await interpret(reading)});
+    } catch {
+      return res.status(502).json({error:'AI_FAILED'});
+    }
   });
 
   app.get('/api/auth/me', (req, res) => {

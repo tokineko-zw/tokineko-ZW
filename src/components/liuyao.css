@@ -298,3 +298,9 @@
     padding: 26px 0;
   }
 }
+.ly-topics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ly-topics button {font-size:14px;color:#ded6ef;background:#251b3b;border:1px solid var(--rule);border-radius:10px;line-height:1.4}
+.ly-topics button[aria-pressed=true],.ly-topics button:enabled:hover {color:#ffe2ae;background:#433343;border-color:#dabb86}
+.ly-member {background:linear-gradient(135deg,#302047aa,#170e2eee)}
+.ly-member details[open] summary span {transform:rotate(180deg)}
+@media(max-width:375px){.ly-topics button{font-size:12px}}
