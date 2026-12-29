@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Feather, MoonStar, ScrollText } from 'lucide-react';
+import { ArrowRight, ChevronDown, Feather, MoonStar, ScrollText } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import type { SiteSettings } from '../lib/cmsTypes';
 import { CatSealSquare } from './BrandMarks';
@@ -37,7 +37,8 @@ interface HeroCopy {
     stage: string;
     title: string;
     desc: string;
-    note: string;
+    question: string;
+    example: string;
   }[];
 }
 
@@ -64,25 +65,28 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     motto: '歲月有痕，心境無礙',
     sec1Num: '02',
     sec1Eyebrow: '觀象三境',
-    sec1Title: '讓古老的星曆，說出溫潤而清楚的話',
+    sec1Title: '初讀命盤，從哪裡看起？',
     items: [
       {
         stage: '初境',
-        title: '八字為骨，紫微為脈',
-        desc: '不套千人一面的籠統評語。我們以四柱五行觀其底色與冷暖，再以紫微十二宮、主輔星曜與四化細察眉目，把晦澀術語化作日常裡可觸可感的提醒。',
-        note: '個人命盤 · 合參照見',
+        title: '從兩張命盤認識自己',
+        desc: '先看八字裡的五行分布，再看紫微命盤中的命宮與官祿宮。對照自己的工作習慣，哪些描述最貼近你？',
+        question: '怎麼看自己適合哪種工作？',
+        example: '回想做得最順手的一次任務。你享受的是獨自鑽研，還是協調大家一起完成？把答案記下來，再對照命盤的解讀。',
       },
       {
         stage: '中境',
-        title: '靜聽長風，不驚一時',
-        desc: '原局如山川地貌，大運是十年行船的河段，流年則是今歲拂面的風雨。把光陰拉長來讀，一時的晴雨與進退便自有去處，不必被單一宮位或一顆星曜困住。',
-        note: '原局定勢 · 四時流轉',
+        title: '把今年放進十年裡看',
+        desc: '大運以十年為一個階段，流年聚焦其中一年。切換年份，看看哪些主題反覆出現，哪些只在今年浮現。',
+        question: '最近想換工作，是一時的念頭嗎？',
+        example: '回看過去幾年，第一次想離職是在什麼時候？如果換過團隊仍有同樣的困擾，值得再想想工作內容是否合適。',
       },
       {
         stage: '深境',
-        title: '素箋排布，繁簡皆安',
-        desc: '依出生地經緯校準真太陽時，將四柱十神、十二宮位與三方四正收束於一紙素箋之上；無須苦背口訣，也能安安靜靜把自己的星圖讀通。',
-        note: '真太陽時 · 清晰自見',
+        title: '用經歷核對解讀',
+        desc: '點開命盤裡的術語，讀懂它的意思，再用命盤筆記記下當時的選擇。日後回看，也能看出哪些解讀不適用。',
+        question: '換工作前，筆記可以怎麼寫？',
+        example: '「我想少開一點會，多留時間做設計。」先記下這個期待，三個月後再補一筆，看看每週真正能專心設計的時間有沒有增加。',
       },
     ],
   },
@@ -106,25 +110,28 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     motto: '岁月有痕，心境无碍',
     sec1Num: '02',
     sec1Eyebrow: '观象三境',
-    sec1Title: '让古老的星历，说出温润而清楚的话',
+    sec1Title: '初读命盘，从哪里看起？',
     items: [
       {
         stage: '初境',
-        title: '八字为骨，紫微为脉',
-        desc: '不套千人一面的笼统评语。我们以四柱五行观其底色与冷暖，再以紫微十二宫、主辅星曜与四化细察眉目，把晦涩术语化作日常里可触可感的提醒。',
-        note: '个人命盘 · 合参照见',
+        title: '从两张命盘认识自己',
+        desc: '先看八字里的五行分布，再看紫微命盘中的命宫与官禄宫。对照自己的工作习惯，哪些描述最贴近你？',
+        question: '怎么看自己适合哪种工作？',
+        example: '回想做得最顺手的一次任务。你享受的是独自钻研，还是协调大家一起完成？把答案记下来，再对照命盘的解读。',
       },
       {
         stage: '中境',
-        title: '静听长风，不惊一时',
-        desc: '原局如山川地貌，大运是十年行船的河段，流年则是今岁拂面的风雨。把光阴拉长来读，一时的晴雨与进退便自有去处，不必被单一宫位或一颗星曜困住。',
-        note: '原局定势 · 四时流转',
+        title: '把今年放进十年里看',
+        desc: '大运以十年为一个阶段，流年聚焦其中一年。切换年份，看看哪些主题反复出现，哪些只在今年浮现。',
+        question: '最近想换工作，是一时的念头吗？',
+        example: '回看过去几年，第一次想离职是在什么时候？如果换过团队仍有同样的困扰，值得再想想工作内容是否合适。',
       },
       {
         stage: '深境',
-        title: '素笺排布，繁简皆安',
-        desc: '依出生地经纬校准真太阳时，将四柱十神、十二宫位与三方四正收束于一纸素笺之上；无需苦背口诀，也能安安静静把自己的星图读通。',
-        note: '真太阳时 · 清晰自见',
+        title: '用经历核对解读',
+        desc: '点开命盘里的术语，读懂它的意思，再用命盘笔记记下当时的选择。日后回看，也能看出哪些解读不适用。',
+        question: '换工作前，笔记可以怎么写？',
+        example: '“我想少开一点会，多留时间做设计。”先记下这个期待，三个月后再补一笔，看看每周真正能专心设计的时间有没有增加。',
       },
     ],
   },
@@ -148,25 +155,28 @@ const PHILOSOPHY_COPY: Record<Lang, HeroCopy> = {
     motto: '歳月に跡あり、心に礙りなし',
     sec1Num: '02',
     sec1Eyebrow: '観象の三境',
-    sec1Title: '古の星暦を、穏やかで澄んだ言葉へ',
+    sec1Title: '命盤はどこから読む？',
     items: [
       {
         stage: '初境',
-        title: '四柱を骨に、紫微を脈に',
-        desc: '誰にでも当てはまる一般論ではなく、四柱の五行バランスで気質の地肌を、紫微十二宮と四化で日常の機微を重ね合わせ、手触りのある言葉へほどきます。',
-        note: '個人命盤 · 合参の視点',
+        title: '二つの命盤で自分を知る',
+        desc: '四柱推命で五行のバランスを見てから、紫微斗数の命宮と官禄宮を読みます。普段の働き方に重なるところはありますか。',
+        question: '自分に合う仕事を探すには？',
+        example: '得意だった仕事を一つ思い出してみましょう。一人で掘り下げる時間と、チームをまとめる時間、どちらが楽しかったですか。その答えを命盤と照らし合わせてみてください。',
       },
       {
         stage: '中境',
-        title: '長い風を聴き、一時に揺れず',
-        desc: '本命は山川の地形、大限は十年を渡る川筋、流年は今年吹く風。時間を大きく眺めることで、目先の浮き沈みにも静かな余白が生まれます。',
-        note: '長期構造 · 四季の巡り',
+        title: '十年の流れの中で今年を見る',
+        desc: '大運は十年ごとの流れ、流年はその中の一年を表します。年を切り替えて、繰り返し現れるテーマと今年だけの変化を見比べましょう。',
+        question: '転職したい気持ちは一時的？',
+        example: '初めて辞めたいと思ったのはいつですか。チームが変わっても同じ悩みが続くなら、仕事内容そのものが合っているか振り返ってみましょう。',
       },
       {
         stage: '深境',
-        title: '素紙の余白に、星図を整える',
-        desc: '出生地の経度から真太陽時を補正し、四柱・十二宮・三方四正を静謐な一紙へ整えました。専門知識がなくても、ご自身のペースで読み解けます。',
-        note: '真太陽時 · 澄んだ設計',
+        title: '経験と照らし合わせる',
+        desc: '命盤の用語をタップして意味を確かめ、そのときの選択をメモに残します。読み返すと、解釈が自分に当てはまらなかった点も見えてきます。',
+        question: '転職前に何を記録する？',
+        example: '「会議を減らして、もっとデザインに時間を使いたい」。そう書き留めたら、三か月後に週に何時間デザインに集中できたかを追記してみましょう。',
       },
     ],
   },
@@ -411,33 +421,27 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
         </h2>
       </div>
 
-      {/* 3 Translucent Velvet Deep-Purple Cards (letting the purple starfield shine through) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-5">
         {c.items.map((item, idx) => {
           const Icon = icons[idx] || ScrollText;
           return (
-            <article
-              key={item.stage}
-              className="velvet-card rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors hover:border-[#E5C17B]/42"
-            >
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-serif text-xl font-semibold text-[#F5C96B] tracking-wider leading-none">
-                    {item.stage}
-                  </span>
-                  <Icon className="w-4 h-4 text-[#E5C17B]" />
-                </div>
-
-                <h3 className="text-lg font-serif font-semibold text-[#FAF7F2]">
-                  {item.title}
-                </h3>
-
-                <p className="text-sm text-[#DDD4F6] leading-[1.85]">{item.desc}</p>
+            <article key={item.stage} className="velvet-card flex min-w-0 flex-col rounded-2xl px-5 pt-5 pb-2 sm:px-6 sm:pt-6">
+              <div className="mb-3 flex items-center gap-2 text-sm font-medium tracking-widest text-[#E5C17B]">
+                <Icon aria-hidden="true" size={18} strokeWidth={1.6} />
+                {item.stage}
+                <span aria-hidden="true" className="h-px w-10 bg-linear-to-r from-[#E5C17B]/45 to-transparent" />
               </div>
-
-              <div className="pt-3 border-t border-[#A78BFA]/20 text-xs text-[#B8ACD8]">
-                {item.note}
-              </div>
+              <h3 className="font-serif text-xl font-semibold leading-snug tracking-wide text-[#FAF7F2] text-balance">
+                {item.title}
+              </h3>
+              <p className="mt-2 mb-4 text-[15px] leading-[1.8] text-pretty text-[#DDD4F6]">{item.desc}</p>
+              <details className="group mt-auto border-t border-[#A78BFA]/20">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-sm py-2 text-sm leading-relaxed text-[#F5E9CE] hover:text-[#F5C96B] focus-visible:outline-2 focus-visible:outline-[#E5C17B] [&::-webkit-details-marker]:hidden">
+                  {item.question}
+                  <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-[#E5C17B] motion-safe:transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mb-3 border-l-2 border-[#E5C17B]/40 pl-3 text-sm leading-[1.8] text-[#DDD4F6]">{item.example}</p>
+              </details>
             </article>
           );
         })}
