@@ -11,6 +11,9 @@ import {
   type MemberProfile,
 } from '../lib/memberClient';
 
+const oauthButton = 'group inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-xs font-medium transition-[background-color,box-shadow,translate] duration-200 ease-out enabled:hover:shadow-md motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700 disabled:cursor-wait motion-reduce:transition-none';
+const oauthMark = 'motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:group-enabled:scale-110';
+
 export type AuthPromptReason = 'general' | 'palm_referral' | 'compat_invite';
 
 interface MemberAuthModalProps {
@@ -242,9 +245,9 @@ export function MemberAuthModal({
               {providers.line && (
                 <button type="button" disabled={submitting}
                   onClick={() => void oauth('line')}
-                  className="w-full h-10 px-4 rounded-xl bg-[#06C755] hover:bg-[#05B34C] text-white text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
+                  className={`${oauthButton} bg-[#06C755] enabled:hover:bg-[#05B34C] text-white`}
                 >
-                  <span className="font-bold tracking-wide">LINE</span>
+                  <span className={`${oauthMark} font-bold tracking-wide`}>LINE</span>
                   <span>
                     {pick(lang, { cn: '使用 LINE 一键继续', tw: '使用 LINE 一鍵繼續', ja: 'LINEアカウントで続行' })}
                   </span>
@@ -253,9 +256,9 @@ export function MemberAuthModal({
               {providers.google && (
                 <button type="button" disabled={submitting}
                   onClick={() => void oauth('google')}
-                  className="w-full h-10 px-4 rounded-xl bg-[#FCFBF8] hover:bg-[#F6F3EC] border border-[#DFD9CE] text-[#1E1D1B] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors"
+                  className={`${oauthButton} bg-[#FCFBF8] enabled:hover:bg-[#F6F3EC] border border-[#DFD9CE] text-[#1E1D1B]`}
                 >
-                  <span className="font-serif font-bold text-[#B25749]">G</span>
+                  <span className={`${oauthMark} font-serif font-bold text-[#B25749]`}>G</span>
                   <span>
                     {pick(lang, { cn: '使用 Google 账号继续', tw: '使用 Google 帳號繼續', ja: 'Googleアカウントで続行' })}
                   </span>
