@@ -289,3 +289,75 @@
     margin: 8px 0 0 12px;
   }
 }
+.fp-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  border-radius: 20px;
+  background: #78332e;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 2px 6px #24182866;
+}
+.fp-pinbar button {
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.fp-pinbar button[aria-pressed='true'] {
+  background: #fae0a7;
+  color: #291433;
+}
+.fi,
+.fi-detect {
+  border-top: var(--edge);
+  padding-top: 18px;
+}
+.fi-detect button {
+  margin: 12px 0;
+}
+.fi table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+  font-size: 14px;
+  background: #100b2144;
+  margin: 14px 0;
+  border-radius: 12px;
+}
+.fi caption {
+  text-align: left;
+  color: var(--gold);
+  padding-bottom: 8px;
+}
+.fi th,
+.fi td {
+  padding: 10px 2px;
+  overflow-wrap: anywhere;
+}
+.fi th {
+  color: #ead4ac;
+}
+.fi td {
+  border-top: var(--edge);
+}
+.fi td:nth-child(3) {
+  color: #a6dfd4;
+}
+.fi :is(th, td):nth-child(3) {
+  width: 30%;
+}
+@media (max-width: 500px) {
+  .fi table {
+    font-size: 12px;
+  }
+  .fp-pinbar {
+    gap: 5px;
+  }
+  .fp-pinbar button {
+    padding: 6px 8px;
+  }
+}

@@ -73,10 +73,10 @@ async function api(req, env, url) {
     if (!plan) return fail('INVALID_INPUT');
     const apiKey=env.DASHSCOPE_API_KEY?.trim();
     if (!apiKey) return fail('AI_UNAVAILABLE',503);
-    const ticket=await first('INSERT INTO preview_state(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET expires=excluded.expires WHERE preview_state.expires<=? RETURNING key','floor:'+current.id,'1',now+20000,now);
+    const ticket=await first('INSERT INTO preview_state(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET expires=excluded.expires WHERE preview_state.expires<=? RETURNING key','floor:'+plan.action+':'+current.id,'1',now+20000,now);
     if (!ticket) return fail('RATE_LIMIT',429);
     try {
-      return json({report:await readPlan(plan,env.QWEN_VISION_MODEL?.trim()||'qwen-vl-max',apiKey)});
+      return json(await readPlan(plan,env.QWEN_VISION_MODEL?.trim()||'qwen-vl-max',apiKey));
     } catch {return fail('AI_FAILED',502);}
   }
   if (method==='POST' && path==='/api/member/liuyao') {

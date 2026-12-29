@@ -844,7 +844,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
     if (!planLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
     try {
-      return res.json({report:await readPlan(plan,process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max')});
+      return res.json(await readPlan(plan,process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max'));
     } catch {
       return res.status(502).json({error:'AI_FAILED'});
     }

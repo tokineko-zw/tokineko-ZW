@@ -1,3 +1,5 @@
+import FloorInsights from './FloorInsights';
+import { kinds, proposal, type Mark, type Kind } from '../lib/floorMarkers';
 import React, { useEffect, useState, useRef } from 'react';
 import { Camera, ImagePlus, ArrowRight, ScanLine, Compass, BookOpen, Check, Undo2 } from 'lucide-react';
 import { measure, directions, northSides, sampleBox, sampleL, type Point } from '../lib/floorGeometry';
@@ -40,6 +42,21 @@ export default function FloorPlan({
   onLogin: () => void;
 }) {
   const t = (cn: string, tw: string, ja: string) => (lang === 'zh-CN' ? cn : lang === 'zh-TW' ? tw : ja);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [pin, setPin] = useState<Kind | null>(null);
+  const [draft, setDraft] = useState<ReturnType<typeof proposal>>(null);
+  const map = useRef<HTMLDivElement>(null);
+  const markLabel = (k: Kind) =>
+    t(
+      '入户门 床位 灶位 卧室 厨房 卫浴 客厅',
+      '入戶門 床位 灶位 臥室 廚房 衛浴 客廳',
+      '玄関 ベッド コンロ 寝室 台所 浴室 居間',
+    ).split(' ')[kinds.indexOf(k)];
+  function updateMarks(next: Mark[]) {
+    setMarks(next);
+    setReport('');
+    setPin(null);
+  }
   const [sample, setSample] = useState(0);
   const priorOutline = useRef<Point[]>([]);
   const [points, setPoints] = useState<Point[]>([]);
@@ -53,12 +70,21 @@ export default function FloorPlan({
   function showExample(n: number) {
     reset();
     setSample(n);
+    const sampleMarks: Mark[] = [
+      { kind: 'door', x: 520, y: 940 },
+      { kind: 'bed', x: 800, y: 510 },
+      { kind: 'bedroom', x: 170, y: 240 },
+      { kind: 'bathroom', x: 510, y: 180 },
+    ];
+    if (n === 1) sampleMarks.push({ kind: 'stove', x: 900, y: 155 });
+    setMarks(sampleMarks);
     setNorth(1);
     setPoints(n === 1 ? sampleBox : sampleL);
     setFinished(true);
     requestAnimationFrame(() => workspace.current?.scrollIntoView({ block: 'start' }));
   }
   function changePoints(ps: Point[]) {
+    setPin(null);
     setPoints(ps);
     setReport('');
     setError('');
@@ -66,10 +92,14 @@ export default function FloorPlan({
     setDrawing(true);
   }
   function place(e: React.MouseEvent<HTMLDivElement>) {
-    if (!drawing || busy || points.length >= 48) return;
+    if (busy || draft || (!pin && !drawing) || (drawing && points.length >= 48)) return;
     const box = e.currentTarget.getBoundingClientRect();
     const x = Math.round(((e.clientX - box.left) / box.width) * 1000);
     const y = Math.round(((e.clientY - box.top) / box.height) * 1000);
+    if (pin) {
+      if (marks.length < 32) updateMarks([...marks, { kind: pin, x, y }]);
+      return;
+    }
     changePoints([...points, [x, y]]);
   }
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -100,6 +130,9 @@ export default function FloorPlan({
   function reset() {
     setReport('');
     setError('');
+    setDraft(null);
+    setPin(null);
+    setMarks([]);
     setPhoto('');
     setSample(0);
     setDrawing(false);
@@ -126,8 +159,9 @@ export default function FloorPlan({
       setBusy(false);
     }
   }
-  async function send() {
+  async function send(detect = false) {
     if (drawing || !memberId || !photo || busy || !available) return;
+    setPin(null);
     const ctrl = (request.current = new AbortController());
     setBusy(true);
     setReport('');
@@ -137,10 +171,12 @@ export default function FloorPlan({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: detect ? 'detect' : 'read',
+          marks: detect ? [] : marks,
           image: photo,
           north: northSides[north],
           lang,
-          outline: ready ? points : undefined,
+          outline: !detect && ready ? points : undefined,
         }),
         signal: ctrl.signal,
       });
@@ -149,6 +185,14 @@ export default function FloorPlan({
       if (r.status === 503) return setAvailable(false);
       if (!r.ok) throw Error();
       const data = await r.json();
+      if (ctrl.signal.aborted) return;
+      if (detect) {
+        const candidate = proposal(data.draft || {});
+        if (!candidate) throw Error();
+        setDraft(candidate);
+        requestAnimationFrame(() => map.current?.scrollIntoView({ block: 'center' }));
+        return;
+      }
       if (typeof data.report !== 'string' || !data.report.trim()) throw Error();
       if (!ctrl.signal.aborted) setReport(data.report);
     } catch {
@@ -179,6 +223,7 @@ export default function FloorPlan({
   const names = directions(north).map(
     (k, i) => labels[k] || [t('左上', '左上', '左上'), '上', '右上', '左', '', '右', '左下', '下', '右下'][i],
   );
+  const shownMarks = draft?.marks ?? marks;
   const bounds = ready || { left: 0, top: 0, width: 1000, height: 1000 };
   const guide = [
     [
@@ -426,13 +471,59 @@ export default function FloorPlan({
                     '画像全体の仮表示です。外壁を指定すると余白が除かれます。',
                   )}
           </p>
-          <div className="fp-map" data-draw={drawing} onClick={place}>
+          {photo && available && !draft && !drawing && (
+            <div className="fi-detect">
+              <small>
+                {t(
+                  '识别会把图片发给通义千问，建议先遮住隐私。外墙与房间位置需你核对。',
+                  '辨識會把圖片傳給通義千問，建議先遮住隱私。外牆與房間位置需你核對。',
+                  '画像を Qwen に送ります。個人情報を隠し、外壁と部屋の候補を確認してください。',
+                )}
+              </small>
+              {memberId ? (
+                <button disabled={busy} onClick={() => void send(true)}>
+                  {t('发送给 AI 识别外墙与房间', '傳送給 AI 辨識外牆與房間', 'AI に送信して外壁と部屋を検出')}
+                </button>
+              ) : (
+                <button onClick={onLogin}>{t('登录后识别', '登入後辨識', 'ログインして検出')}</button>
+              )}
+            </div>
+          )}
+          {ready && !draft && (
+            <div className="fp-actions fp-pinbar">
+              {kinds.map((k) => (
+                <button
+                  key={k}
+                  disabled={busy || marks.length >= 32}
+                  aria-pressed={pin === k}
+                  onClick={() => setPin(pin === k ? null : k)}
+                >
+                  {markLabel(k)}
+                </button>
+              ))}
+            </div>
+          )}
+          {pin && (
+            <p role="status">
+              {t('请在图上点击位置', '請在圖上點擊位置', '図上の位置をタップ')} · {markLabel(pin)}
+            </p>
+          )}
+          {draft && (
+            <p>
+              {t(
+                'AI 草稿 · 核对后再使用，将替换原轮廓和标注。',
+                'AI 草稿 · 核對後再使用，將替換原輪廓和標註。',
+                'AI 候補を確認してください。適用すると輪郭と目印が置き換わります。',
+              )}
+            </p>
+          )}
+          <div ref={map} className="fp-map" data-draw={drawing || !!pin} onClick={place}>
             {sample ? (
               <PlanExample notch={sample === 2} lang={lang} />
             ) : (
               <img src={photo} draggable={false} alt={t('户型图', '戶型圖', '間取り図')} />
             )}
-            {grid && !drawing && (
+            {grid && !drawing && !draft && (
               <div
                 className="fp-grid"
                 style={{
@@ -449,7 +540,9 @@ export default function FloorPlan({
             )}
             <svg className="fp-outline" viewBox="0 0 1000 1000" preserveAspectRatio="none">
               <polyline
-                points={[...points, ...(ready ? [points[0]] : [])].map((p) => p.join(',')).join(' ')}
+                points={(draft ? [...draft.outline, draft.outline[0]] : [...points, ...(ready ? [points[0]] : [])])
+                  .map((p) => p.join(','))
+                  .join(' ')}
                 vectorEffect="non-scaling-stroke"
                 stroke="#137361"
                 strokeWidth="3"
@@ -457,9 +550,51 @@ export default function FloorPlan({
               />
             </svg>
             {drawing && points.map(([x, y], i) => <i key={i} style={{ left: x / 10 + '%', top: y / 10 + '%' }} />)}
+            {!drawing &&
+              shownMarks.map((m, i) => (
+                <b className="fp-pin" key={i} style={{ left: m.x / 10 + '%', top: m.y / 10 + '%' }}>
+                  {i + 1}
+                </b>
+              ))}
           </div>
+          {!drawing && (
+            <div className="fp-actions fp-pinbar">
+              {shownMarks.map((m, i) =>
+                draft ? (
+                  <span key={i}>
+                    {i + 1} {markLabel(m.kind)}
+                  </span>
+                ) : (
+                  <button
+                    disabled={busy}
+                    key={i}
+                    aria-label={t('移除', '移除', '削除') + (i + 1) + markLabel(m.kind)}
+                    onClick={() => updateMarks(marks.filter((_, j) => j !== i))}
+                  >
+                    {i + 1} {markLabel(m.kind)} ×
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <div className="fp-actions">
-            {drawing ? (
+            {draft ? (
+              <>
+                <button
+                  className="fp-gold"
+                  onClick={() => {
+                    setPoints(draft.outline);
+                    updateMarks(draft.marks);
+                    setFinished(true);
+                    setDrawing(false);
+                    setDraft(null);
+                  }}
+                >
+                  {t('采用草稿', '採用草稿', '適用')}
+                </button>
+                <button onClick={() => setDraft(null)}>{t('放弃草稿', '放棄草稿', '破棄')}</button>
+              </>
+            ) : drawing ? (
               <>
                 <button disabled={busy || !points.length} onClick={() => changePoints(points.slice(0, -1))}>
                   <Undo2 size={16} />
@@ -519,7 +654,7 @@ export default function FloorPlan({
               )}
             </small>
           )}
-          {ready && (
+          {ready && !draft && (
             <section ref={result} className="fp-results">
               <h3>
                 {t('九宫覆盖率', '九宮覆蓋率', '九宮の占有率')} · {t('整体', '整體', '全体')} {ready.fill}%
@@ -541,7 +676,23 @@ export default function FloorPlan({
               {sample > 0 && <p>{advice(sample)}</p>}
             </section>
           )}
-          {photo && (
+          {ready && !draft && (
+            <FloorInsights
+              key={String(north)}
+              lang={lang}
+              names={names}
+              labels={labels}
+              north={north}
+              marks={marks}
+              points={points}
+              geometry={ready}
+              label={markLabel}
+              report={report}
+              example={sample ? exampleName(sample) + ' · ' + advice(sample) : ''}
+              map={map}
+            />
+          )}
+          {photo && !draft && (
             <section className="fp-ai">
               <h2>{t('AI 户型解读', 'AI 戶型解讀', 'AI 間取り診断')}</h2>
               {available === false ? (
@@ -557,9 +708,9 @@ export default function FloorPlan({
                   <>
                     <p>
                       {t(
-                        '只在点击发送后，图片、方向和轮廓才会提交给服务器，图片及计算摘要由通义千问解读。跳转登录后可能需要重新选图。',
-                        '只在點擊傳送後，圖片、方向和輪廓才會提交給伺服器，圖片及計算摘要由通義千問解讀。跳轉登入後可能需要重新選圖。',
-                        '送信時のみ画像、北の位置、輪郭をサーバーに送り、Qwen が画像と計算結果を解析します。ログイン後は再選択が必要な場合があります。',
+                        '只在点击发送后，图片、方向、轮廓和标注才会提交给服务器，图片及计算摘要由通义千问解读。跳转登录后可能需要重新选图。',
+                        '只在點擊傳送後，圖片、方向、輪廓和標註才會提交給伺服器，圖片及計算摘要由通義千問解讀。跳轉登入後可能需要重新選圖。',
+                        '送信時のみ画像、北の位置、輪郭と目印をサーバーに送り、Qwen が画像と計算結果を解析します。ログイン後は再選択が必要な場合があります。',
                       )}
                     </p>
                     {!memberId ? (
@@ -567,8 +718,8 @@ export default function FloorPlan({
                         {t('登录使用 AI', '登入使用 AI', 'ログインして AI を使う')}
                       </button>
                     ) : (
-                      <button className="fp-gold" disabled={busy || drawing} onClick={() => void send()}>
-                        {t('发送给 AI 解读', '傳送給 AI 解讀', 'AI に送信して解析')}
+                      <button className="fp-gold" disabled={busy || drawing || !ready} onClick={() => void send()}>
+                        {t('确认轮廓并发送给 AI 解读', '確認輪廓並傳送給 AI 解讀', 'AI に送信して解析')}
                       </button>
                     )}
                   </>
