@@ -96,7 +96,7 @@ export const LOCALE_META: Record<
   },
 };
 
-export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/daily', '/about'] as const;
+export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/liuyao', '/daily', '/about'] as const;
 export type ToolPath = (typeof TOOL_PATHS)[number];
 
 function esc(str: string): string {
@@ -177,6 +177,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数十二宫命盘',
     '/palm': 'AI 手相初诊',
     '/compatibility': '双人合盘测算',
+    '/liuyao': '六爻起卦',
     '/daily': '今日干支灵签',
     '/articles': '观象专栏',
     '/about': '关于时猫观象',
@@ -186,6 +187,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗數十二宮命盤',
     '/palm': 'AI 手相初診',
     '/compatibility': '雙人合盤測算',
+    '/liuyao': '六爻起卦',
     '/daily': '今日干支靈籤',
     '/articles': '觀象專欄',
     '/about': '關於時猫觀象',
@@ -195,6 +197,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数 十二宮命盤',
     '/palm': 'AI 手相鑑定',
     '/compatibility': '二人の相性診断',
+    '/liuyao': '六爻占い',
     '/daily': '今日の干支おみくじ',
     '/articles': '観象コラム',
     '/about': '時猫観象について',
@@ -497,6 +500,26 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     }),
   },
 
+  '/liuyao': {
+    'zh-CN': () => ({
+      title: '六爻起卦 · 纳甲｜时猫观象', crumb: '六爻起卦', h1: '六爻起卦',
+      description: '掷三枚铜钱或手动录入六爻，查看本卦、动爻、变卦与纳甲详盘。', lead: '掷三枚铜钱或手动录入六爻，查看本卦、动爻、变卦与纳甲详盘。', keywords: '六爻起卦,六爻,本卦',
+      sections: [{ h2: '如何记录铜钱？', p: '字面为三，月面为二。每次相加得六至九，从初爻往上记，六和九为动爻。' }], faqs: [],
+      links: navLinks('zh-CN', ['/', '/daily', '/articles']),
+    }),
+    'zh-TW': () => ({
+      title: '六爻起卦 · 納甲｜時猫觀象', crumb: '六爻起卦', h1: '六爻起卦',
+      description: '擲三枚銅錢或手動錄入六爻，查看本卦、動爻、變卦與納甲詳盤。', lead: '擲三枚銅錢或手動錄入六爻，查看本卦、動爻、變卦與納甲詳盤。', keywords: '六爻起卦,六爻,本卦',
+      sections: [{ h2: '如何記錄銅錢？', p: '字面為三，月面為二。每次相加得六至九，從初爻往上記，六和九為動爻。' }], faqs: [],
+      links: navLinks('zh-TW', ['/', '/daily', '/articles']),
+    }),
+    'ja-JP': () => ({
+      title: '六爻占い · 納甲｜時猫観象', crumb: '六爻占い', h1: '六爻占い',
+      description: '三枚の銭を投げるか、六爻を手入力して、本卦・変爻・之卦と納甲を確認できます。', lead: '三枚の銭を投げるか、六爻を手入力して、本卦・変爻・之卦と納甲を確認できます。', keywords: '六爻占い,六爻,本卦',
+      sections: [{ h2: '銭の数え方は？', p: '文字を3、月を2として合計し、下から順に記録します。6と9が変爻です。' }], faqs: [],
+      links: navLinks('ja-JP', ['/', '/daily', '/articles']),
+    }),
+  },
   '/daily': {
     'zh-CN': (d) => ({
       title: '每日观象灵签 · 今日干支运势抽签与黄历宜忌｜时猫观象',

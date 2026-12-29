@@ -5,6 +5,7 @@ import { loadJapanese } from './lib/readingLocale';
 import { LINE_OFFICIAL_ID } from './lib/lineOfficial';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Coins,
   Ellipsis,
   ArrowLeft,
   Bookmark,
@@ -178,6 +179,7 @@ const ShareChartModal = lazyWithRetry(() =>
 const BookingConsultModal = lazyWithRetry(() =>
   import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
 );
+const LiuyaoView = lazyWithRetry(() => import('./components/LiuyaoView'));
 const PalmReadingPageView = lazyWithRetry(() =>
   import('./components/PalmReadingPageView').then((m) => ({ default: m.PalmReadingPageView }))
 );
@@ -244,6 +246,7 @@ type ActiveTab =
   | 'ziwei'
   | 'palm'
   | 'compatibility'
+  | 'liuyao'
   | 'daily'
   | 'master'
   | 'articles'
@@ -360,6 +363,9 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   if (p === '/compatibility') {
     return { tab: 'compatibility', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
+  if (p === '/liuyao') {
+    return { tab: 'liuyao', slug: null, wikiSlug: null, inviteToken: null, urlLang };
+  }
   if (p === '/daily') {
     return { tab: 'daily', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
@@ -389,7 +395,7 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
 
 // Paths that have per-language URLs (/zh-TW/..., /ja/...) rendered server-side for SEO
-const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/daily', '/articles', '/wiki', '/about'];
+const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/liuyao', '/daily', '/articles', '/wiki', '/about'];
 
 function isLocalizablePath(path: string): boolean {
   return LOCALIZABLE_PATHS.includes(path) || path.startsWith('/wiki/');
@@ -610,6 +616,11 @@ function Site() {
         'zh-CN': '双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
         'zh-TW': '雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
         'ja-JP': '相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
+      },
+      liuyao: {
+        'zh-CN': '六爻起卦 · 金钱卦与纳甲排盘｜时猫观象',
+        'zh-TW': '六爻起卦 · 金錢卦與納甲排盤｜時猫觀象',
+        'ja-JP': '六爻占い · 擲銭法と納甲｜時猫観象',
       },
       daily: {
         'zh-CN': '每日观象灵签 · 今日真实干支运势抽签与黄历宜忌｜时猫观象',
@@ -843,6 +854,9 @@ function Site() {
     } else if (tab === 'compatibility') {
       setArticleSlug(null);
       syncUrlPath('/compatibility');
+    } else if (tab === 'liuyao') {
+      setArticleSlug(null);
+      syncUrlPath('/liuyao');
     } else if (tab === 'daily') {
       setArticleSlug(null);
       syncUrlPath('/daily');
@@ -1173,7 +1187,7 @@ function Site() {
     );
   }
 
-  // Public Top Bar Contract: 6 crisp public tools (BaZi, Ziwei, Paid Palm Reading, Compatibility, Daily, Articles)
+  // Keep the first four tools in the mobile bar and the rest in More.
   const navItems: {
     id: ActiveTab;
     label: string;
@@ -1203,6 +1217,12 @@ function Site() {
       label: t.nav.compatibility,
       mobileLabel: lang === 'ja-JP' ? '相性' : lang === 'zh-CN' ? '合盘' : '合盤',
       icon: HeartHandshake,
+    },
+    {
+      id: 'liuyao',
+      label: lang === 'ja-JP' ? '六爻占い' : '六爻起卦',
+      mobileLabel: '六爻',
+      icon: Coins,
     },
     {
       id: 'daily',
@@ -1255,7 +1275,7 @@ function Site() {
           </button>
 
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop) */}
-          <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-3 xl:gap-5 items-center text-sm">
+          <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-2 xl:gap-3 items-center text-sm">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -2018,6 +2038,8 @@ function Site() {
           />
         )}
 
+        {activeTab === 'liuyao' && <LiuyaoView lang={lang} />}
+
         {activeTab === 'daily' && (
           <div className="space-y-6 pt-2 w-full max-w-5xl mx-auto min-w-0">
             <header className="text-center space-y-2 max-w-2xl mx-auto">
@@ -2440,7 +2462,7 @@ function Site() {
       })()}
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
-      {activeTab !== 'palm' && <CatConcierge
+      {activeTab !== 'palm' && (activeTab !== 'liuyao' || wideHome) && <CatConcierge
         open={conciergeOpen}
         onToggle={setConciergeOpen}
         initialPrompt={conciergePrompt}
