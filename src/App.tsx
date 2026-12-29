@@ -177,6 +177,7 @@ const ShareChartModal = lazyWithRetry(() =>
 const BookingConsultModal = lazyWithRetry(() =>
   import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
 );
+const FloorPlan = lazyWithRetry(() => import('./components/FloorPlan'));
 const ExploreView = lazyWithRetry(() => import('./components/ExploreView'));
 const LiuyaoView = lazyWithRetry(() => import('./components/LiuyaoView'));
 const PalmReadingPageView = lazyWithRetry(() =>
@@ -245,6 +246,7 @@ type ActiveTab =
   | 'ziwei'
   | 'palm'
   | 'compatibility'
+  | 'floor-plan'
   | 'explore'
   | 'liuyao'
   | 'daily'
@@ -363,6 +365,9 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
   if (p === '/compatibility') {
     return { tab: 'compatibility', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
+  if (p === '/floor-plan') {
+    return { tab: 'floor-plan', slug: null, wikiSlug: null, inviteToken: null, urlLang };
+  }
   if (p === '/explore') {
     return { tab: 'explore', slug: null, wikiSlug: null, inviteToken: null, urlLang };
   }
@@ -398,7 +403,7 @@ function parseRouteFromUrl(vanitySlug = 'tokineko'): {
 const LANG_STORAGE_KEY = 'tokineko_user_lang';
 
 // Paths that have per-language URLs (/zh-TW/..., /ja/...) rendered server-side for SEO
-const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/daily', '/articles', '/wiki', '/about'];
+const LOCALIZABLE_PATHS = ['/', '/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/floor-plan', '/daily', '/articles', '/wiki', '/about'];
 
 function isLocalizablePath(path: string): boolean {
   return LOCALIZABLE_PATHS.includes(path) || path.startsWith('/wiki/');
@@ -617,6 +622,11 @@ function Site() {
         'zh-CN': '双人合盘 · 八字合婚与紫微斗数六维关系契合度测算｜时猫观象',
         'zh-TW': '雙人合盤 · 八字合婚與紫微斗數六維關係契合度測算｜時猫觀象',
         'ja-JP': '相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
+      },
+      'floor-plan': {
+        'zh-CN': 'AI 户型风水 · 九宫叠图与户型分析｜时猫观象',
+        'zh-TW': 'AI 戶型風水 · 九宮疊圖與戶型分析｜時猫觀象',
+        'ja-JP': 'AI 間取り風水 · 九宮と間取り診断｜時猫観象',
       },
       explore: {
         'zh-CN': '探索 · 手相、六爻与命理百科查询｜时猫观象',
@@ -860,6 +870,9 @@ function Site() {
     } else if (tab === 'compatibility') {
       setArticleSlug(null);
       syncUrlPath('/compatibility');
+    } else if (tab === 'floor-plan') {
+      setArticleSlug(null);
+      syncUrlPath('/floor-plan');
     } else if (tab === 'explore') {
       setArticleSlug(null);
       syncUrlPath('/explore');
@@ -1283,7 +1296,7 @@ function Site() {
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop) */}
           <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-2 xl:gap-3 items-center text-sm">
             {navItems.map((item) => {
-              const isActive = activeTab === item.id || (item.id === 'explore' && activeTab === 'palm');
+              const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan'].includes(activeTab));
               return (
                 <button
                   key={item.id}
@@ -2044,7 +2057,8 @@ function Site() {
           />
         )}
 
-        {activeTab === 'explore' && <ExploreView memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
+        {activeTab === 'floor-plan' && <FloorPlan lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
+        {activeTab === 'explore' && <ExploreView queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
           setActiveTab('wiki');
           handleWikiSlugChange(slug);
           window.scrollTo(0, 0);
@@ -2319,7 +2333,7 @@ function Site() {
       >
         {navItems.slice(0, 4).map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','daily','wiki','articles','liuyao'].includes(activeTab));
+          const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan','daily','wiki','articles','liuyao'].includes(activeTab));
           return (
             <button
               key={item.id}
@@ -2378,7 +2392,7 @@ function Site() {
                     setTimeout(() => setVaultSavedToast(false), 2600);
                   }
                 }
-                if (member.providers.preview && !pendingCompatAfterAuth && !['liuyao','explore'].includes(activeTab)) navigateTab('me');
+                if (member.providers.preview && !pendingCompatAfterAuth && !['liuyao','explore','floor-plan'].includes(activeTab)) navigateTab('me');
                 if (pendingCompatAfterAuth) {
                   setPendingCompatAfterAuth(false);
                   setCompatInviteModalOpen(true);
@@ -2454,7 +2468,7 @@ function Site() {
       })()}
 
       {/* Floating Song Cinnabar Private-Order LINE/WeChat Receptionist Drawer */}
-      {activeTab !== 'palm' && (!['liuyao','explore'].includes(activeTab) || wideHome) && <CatConcierge
+      {activeTab !== 'palm' && (!['liuyao','explore','floor-plan'].includes(activeTab) || wideHome) && <CatConcierge
         open={conciergeOpen}
         onToggle={setConciergeOpen}
         initialPrompt={conciergePrompt}

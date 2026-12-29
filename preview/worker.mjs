@@ -193,7 +193,7 @@ async function api(req, env, url) {
       const state=random(), nonce=random(), verifier=random()+random();
       const ret=url.searchParams.get('return')||'/';
       const lang=ret.match(/^\/(zh-TW|zh-CN|ja)(?:\/|$)/)?.[1]||'zh-TW';
-      await put('oauth:'+await digest(state+nonce),JSON.stringify({provider,verifier,lang,liuyao:/^\/(?:zh-TW\/|zh-CN\/|ja\/)?liuyao\/?$/.test(ret)?ret:null,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
+      await put('oauth:'+await digest(state+nonce),JSON.stringify({provider,verifier,lang,liuyao:/^\/(?:zh-TW\/|zh-CN\/|ja\/)?(?:liuyao|floor-plan)\/?$/.test(ret)?ret:null,link:body.link?current.id:null,result:body.link?null:body.result}),600000);
       set('oauth',nonce,600);
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
       const code_challenge=btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');

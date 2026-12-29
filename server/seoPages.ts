@@ -96,7 +96,7 @@ export const LOCALE_META: Record<
   },
 };
 
-export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/daily', '/about'] as const;
+export const TOOL_PATHS = ['/ziwei', '/palm', '/compatibility', '/liuyao', '/explore', '/floor-plan', '/daily', '/about'] as const;
 export type ToolPath = (typeof TOOL_PATHS)[number];
 
 function esc(str: string): string {
@@ -177,6 +177,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数十二宫命盘',
     '/palm': 'AI 手相初诊',
     '/compatibility': '双人合盘测算',
+    '/floor-plan': 'AI 户型风水',
     '/explore': '探索',
     '/liuyao': '六爻起卦',
     '/daily': '今日干支灵签',
@@ -188,6 +189,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗數十二宮命盤',
     '/palm': 'AI 手相初診',
     '/compatibility': '雙人合盤測算',
+    '/floor-plan': 'AI 戶型風水',
     '/explore': '探索',
     '/liuyao': '六爻起卦',
     '/daily': '今日干支靈籤',
@@ -199,6 +201,7 @@ const NAV_LABELS: Record<SeoLang, Record<string, string>> = {
     '/ziwei': '紫微斗数 十二宮命盤',
     '/palm': 'AI 手相鑑定',
     '/compatibility': '二人の相性診断',
+    '/floor-plan': 'AI 間取り風水',
     '/explore': '探す',
     '/liuyao': '六爻占い',
     '/daily': '今日の干支おみくじ',
@@ -503,21 +506,38 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     }),
   },
 
+  '/floor-plan': {
+    'zh-CN': () => ({
+      title: 'AI 户型风水 · 九宫｜时猫观象', crumb: 'AI 户型风水', h1: 'AI 户型风水',
+      description: '查看户型拍摄示例，沿住宅外墙描点，核对九宫方位和各格覆盖率。', lead: '查看户型拍摄示例，沿住宅外墙描点，核对九宫方位和各格覆盖率。', keywords: 'AI 户型风水,九宮',
+      sections: [], faqs: [], links: navLinks('zh-CN', ['/explore', '/palm', '/liuyao']),
+    }),
+    'zh-TW': () => ({
+      title: 'AI 戶型風水 · 九宮｜時猫觀象', crumb: 'AI 戶型風水', h1: 'AI 戶型風水',
+      description: '查看戶型拍攝示例，沿住宅外牆描點，核對九宮方位和各格覆蓋率。', lead: '查看戶型拍攝示例，沿住宅外牆描點，核對九宮方位和各格覆蓋率。', keywords: 'AI 戶型風水,九宮',
+      sections: [], faqs: [], links: navLinks('zh-TW', ['/explore', '/palm', '/liuyao']),
+    }),
+    'ja-JP': () => ({
+      title: 'AI 間取り風水 · 九宮｜時猫観象', crumb: 'AI 間取り風水', h1: 'AI 間取り風水',
+      description: '撮影例を見て、間取りの輪郭を指定し、九宮ごとの方位と面積比を確認できます。', lead: '撮影例を見て、間取りの輪郭を指定し、九宮ごとの方位と面積比を確認できます。', keywords: 'AI 間取り風水,九宮',
+      sections: [], faqs: [], links: navLinks('ja-JP', ['/explore', '/palm', '/liuyao']),
+    }),
+  },
   '/explore': {
     'zh-CN': () => ({
       title: '探索 · 手相、六爻与命理百科查询｜时猫观象', crumb: '探索', h1: '探索',
       description: '查找手相、六爻和每日抽签，查询五行、十神与地支藏干，搜索命理百科。', lead: '查找手相、六爻和每日抽签，查询五行、十神与地支藏干，搜索命理百科。', keywords: '手相,六爻,五行',
-      sections: [], faqs: [], links: navLinks('zh-CN', ['/palm', '/liuyao', '/daily', '/articles']),
+      sections: [], faqs: [], links: navLinks('zh-CN', ['/floor-plan', '/palm', '/liuyao', '/daily', '/articles']),
     }),
     'zh-TW': () => ({
       title: '探索 · 手相、六爻與命理百科查詢｜時猫觀象', crumb: '探索', h1: '探索',
       description: '查找手相、六爻和每日抽籤，查詢五行、十神與地支藏干，搜尋命理百科。', lead: '查找手相、六爻和每日抽籤，查詢五行、十神與地支藏干，搜尋命理百科。', keywords: '手相,六爻,五行',
-      sections: [], faqs: [], links: navLinks('zh-TW', ['/palm', '/liuyao', '/daily', '/articles']),
+      sections: [], faqs: [], links: navLinks('zh-TW', ['/floor-plan', '/palm', '/liuyao', '/daily', '/articles']),
     }),
     'ja-JP': () => ({
       title: '探す · 手相・六爻と用語検索｜時猫観象', crumb: '探す', h1: '探す',
       description: '手相・六爻・おみくじを選び、五行・通変星・蔵干や命理用語を調べられます。', lead: '手相・六爻・おみくじを選び、五行・通変星・蔵干や命理用語を調べられます。', keywords: '手相,六爻,五行',
-      sections: [], faqs: [], links: navLinks('ja-JP', ['/palm', '/liuyao', '/daily', '/articles']),
+      sections: [], faqs: [], links: navLinks('ja-JP', ['/floor-plan', '/palm', '/liuyao', '/daily', '/articles']),
     }),
   },
   '/liuyao': {

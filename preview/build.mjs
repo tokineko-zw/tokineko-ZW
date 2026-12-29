@@ -36,7 +36,10 @@ for (const [prefix,lang] of [['','zh-CN'],['zh-TW','zh-TW'],['ja','ja-JP']]) {
 }
 
 for (const prefix of ['', 'zh-CN', 'zh-TW', 'ja']) {
-  const dir = join(root, prefix, 'explore');
-  await mkdir(dir, {recursive:true});
-  await writeFile(join(dir,'index.html'), shell);
+  for (const page of ["explore", "floor-plan"]) {
+    const dir = join(root, prefix, page);
+    await mkdir(dir, {recursive:true});
+    await writeFile(join(dir, "index.html"), shell);
+  }
 }
+await cp('dist/floor-licenses.txt',join(root,'floor-licenses.txt'));

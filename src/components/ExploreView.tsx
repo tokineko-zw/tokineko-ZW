@@ -1,4 +1,3 @@
-import FloorPlan from './FloorPlan';
 import React, { useState } from 'react';
 import {
   Hand,
@@ -24,21 +23,18 @@ import { STEMS, BRANCHES, STEM_ELEMENT, BRANCH_ELEMENT, HIDDEN_STEMS_MAP, getTen
 import { searchWikiTopics, WIKI_TOPICS, type WikiCategory } from '../lib/seoWikiTopics';
 import './explore.css';
 
-type Destination = 'single' | 'ziwei' | 'palm' | 'compatibility' | 'daily' | 'liuyao' | 'articles' | 'wiki';
+type Destination =
+  'floor-plan' | 'single' | 'ziwei' | 'palm' | 'compatibility' | 'daily' | 'liuyao' | 'articles' | 'wiki';
 const elements = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
 const chars: string[] = [...STEMS, ...BRANCHES];
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '');
 export default function ExploreView({
   lang,
   queryRef,
-  memberId,
-  onLogin,
   onNavigate,
   onTopic,
 }: {
   lang: Lang;
-  memberId?: string;
-  onLogin: () => void;
   queryRef: React.MutableRefObject<string>;
   onNavigate: (id: Destination) => void;
   onTopic: (slug: string) => void;
@@ -244,7 +240,16 @@ export default function ExploreView({
             <House />
             {t('家居与风水', '家居與風水', '住まいと風水')}
           </h2>
-          <FloorPlan lang={lang} memberId={memberId} onLogin={onLogin} />
+          <button className="ex-row ex-external" onClick={() => onNavigate('floor-plan')}>
+            <House />
+            <span>
+              <strong>{t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水')}</strong>
+              <small>
+                {t('看示例，描户型，查九宫方位', '看示例，描戶型，查九宮方位', '実例・輪郭の指定・九宮の確認')}
+              </small>
+            </span>
+            <ChevronRight />
+          </button>
         </>
       )}
       {(wiki || topics.length > 0 || articles || category !== 'all') && (

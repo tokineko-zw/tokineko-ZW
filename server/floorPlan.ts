@@ -1,8 +1,9 @@
+import { measure, directions, northSides } from '../src/lib/floorGeometry';
 import { chatCompletionQwen } from './qwenClient';
 
 export function parsePlan(raw: unknown) {
   if (!raw || typeof raw !== 'object') return null;
-  const { image, north, lang } = raw as Record<string, unknown>;
+  const { image, north, lang, outline } = raw as Record<string, unknown>;
   if (
     typeof image !== 'string' ||
     image.length > 900000 ||
@@ -10,9 +11,18 @@ export function parsePlan(raw: unknown) {
     !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image)
   )
     return null;
-  if (typeof north !== 'string' || !['unknown', 'top', 'right', 'bottom', 'left'].includes(north)) return null;
+  if (typeof north !== 'string' || !northSides.some((side) => side === north)) return null;
   if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'ja-JP') return null;
-  return { image, north, lang };
+  const geometry = outline === undefined ? null : measure(outline);
+  if (outline !== undefined && !geometry) return null;
+  const labels = directions(northSides.findIndex((s) => s === north));
+  const summary = geometry
+    ? JSON.stringify({
+        boundsPer1000: [geometry.left, geometry.top, geometry.width, geometry.height],
+        cellsRowMajor: geometry.coverage.map((percent, i) => [labels[i], percent]),
+      })
+    : 'No verified outline';
+  return { image, north, lang, summary };
 }
 
 export async function readPlan(plan: NonNullable<ReturnType<typeof parsePlan>>, model: string, apiKey?: string) {
@@ -31,7 +41,17 @@ export async function readPlan(plan: NonNullable<ReturnType<typeof parsePlan>>, 
         {
           role: 'user',
           content: [
-            { type: 'text', text: 'North on image: ' + plan.north + '. Reply in ' + plan.lang + '.' },
+            {
+              type: 'text',
+              text:
+                '以下是用户描边的几何计算，外接矩形为千分比左、上、宽、高，各格从左上逐行排列。百分比只表示格内轮廓覆盖率，不是吉凶或房间面积。没有轮廓时不报数值，不可凭空判断缺角。' +
+                plan.summary +
+                ' North on image: ' +
+                plan.north +
+                '. Reply in ' +
+                plan.lang +
+                '.',
+            },
             { type: 'image_url', image_url: { url: plan.image } },
           ],
         },

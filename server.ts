@@ -1820,6 +1820,7 @@ async function startServer() {
       '/compatibility': ['0.9', '0.85', '0.85'],
       '/liuyao': ['0.85', '0.8', '0.8'],
       '/explore': ['0.85', '0.8', '0.8'],
+      '/floor-plan': ['0.85', '0.8', '0.8'],
       '/daily': ['0.9', '0.85', '0.85'],
       '/about': ['0.6', '0.5', '0.5'],
     };
@@ -1866,6 +1867,7 @@ async function startServer() {
       { path: '/compatibility', lastmod: today, freq: 'weekly', prio: '0.9' },
       { path: '/liuyao', lastmod: today, freq: 'weekly', prio: '0.85' },
       { path: '/explore', lastmod: today, freq: 'weekly', prio: '0.85' },
+      { path: '/floor-plan', lastmod: today, freq: 'weekly', prio: '0.85' },
       { path: '/daily', lastmod: today, freq: 'daily', prio: '0.9' },
       { path: '/articles', lastmod: latestArticleDate, freq: 'daily', prio: '0.9' },
       { path: '/wiki', lastmod: today, freq: 'weekly', prio: '0.9' },

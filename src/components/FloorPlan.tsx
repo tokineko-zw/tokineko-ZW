@@ -1,5 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { House, ChevronDown, ImagePlus } from 'lucide-react';
+import { Camera, ImagePlus, ArrowRight, ScanLine, Compass, BookOpen, Check, Undo2 } from 'lucide-react';
+import { measure, directions, northSides, sampleBox, sampleL, type Point } from '../lib/floorGeometry';
+import { PlanExample } from './PlanExample';
+import './floor.css';
 import type { Lang } from '../lib/i18n';
 
 async function prepare(file: File) {
@@ -26,7 +29,7 @@ async function prepare(file: File) {
     bitmap.close();
   }
 }
-const sides = ['unknown', 'top', 'right', 'bottom', 'left'];
+
 export default function FloorPlan({
   lang,
   memberId,
@@ -37,9 +40,41 @@ export default function FloorPlan({
   onLogin: () => void;
 }) {
   const t = (cn: string, tw: string, ja: string) => (lang === 'zh-CN' ? cn : lang === 'zh-TW' ? tw : ja);
-  const [open, setOpen] = useState(false);
+  const [sample, setSample] = useState(0);
+  const priorOutline = useRef<Point[]>([]);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [drawing, setDrawing] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [preview, setPreview] = useState(2);
+  const workspace = useRef<HTMLElement>(null);
+  const result = useRef<HTMLElement>(null);
+  const geometry = React.useMemo(() => measure(points), [points]);
+  const ready = finished && geometry;
+  function showExample(n: number) {
+    reset();
+    setSample(n);
+    setNorth(1);
+    setPoints(n === 1 ? sampleBox : sampleL);
+    setFinished(true);
+    requestAnimationFrame(() => workspace.current?.scrollIntoView({ block: 'start' }));
+  }
+  function changePoints(ps: Point[]) {
+    setPoints(ps);
+    setReport('');
+    setError('');
+    setFinished(false);
+    setDrawing(true);
+  }
+  function place(e: React.MouseEvent<HTMLDivElement>) {
+    if (!drawing || busy || points.length >= 48) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = Math.round(((e.clientX - box.left) / box.width) * 1000);
+    const y = Math.round(((e.clientY - box.top) / box.height) * 1000);
+    changePoints([...points, [x, y]]);
+  }
   const [available, setAvailable] = useState<boolean | null>(null);
   const [photo, setPhoto] = useState('');
+  const active = !!photo || sample !== 0;
   const [north, setNorth] = useState(0);
   const [grid, setGrid] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -47,7 +82,6 @@ export default function FloorPlan({
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!open) return;
     const ctrl = new AbortController();
     fetch('/api/floor-plan/status', { signal: ctrl.signal })
       .then((r) => r.json())
@@ -56,7 +90,7 @@ export default function FloorPlan({
         if (!ctrl.signal.aborted) setAvailable(false);
       });
     return () => ctrl.abort();
-  }, [open]);
+  }, []);
   useEffect(() => {
     setReport('');
     setError('');
@@ -67,6 +101,10 @@ export default function FloorPlan({
     setReport('');
     setError('');
     setPhoto('');
+    setSample(0);
+    setDrawing(false);
+    setFinished(false);
+    setPoints([]);
     setNorth(0);
     setGrid(true);
   }
@@ -75,6 +113,7 @@ export default function FloorPlan({
     setBusy(true);
     try {
       setPhoto(await prepare(file));
+      requestAnimationFrame(() => workspace.current?.scrollIntoView({ block: 'start' }));
     } catch {
       setError(
         t(
@@ -88,7 +127,7 @@ export default function FloorPlan({
     }
   }
   async function send() {
-    if (!memberId || !photo || busy || !available) return;
+    if (drawing || !memberId || !photo || busy || !available) return;
     const ctrl = (request.current = new AbortController());
     setBusy(true);
     setReport('');
@@ -97,7 +136,12 @@ export default function FloorPlan({
       const r = await fetch('/api/member/floor-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: photo, north: sides[north], lang }),
+        body: JSON.stringify({
+          image: photo,
+          north: northSides[north],
+          lang,
+          outline: ready ? points : undefined,
+        }),
         signal: ctrl.signal,
       });
       if (r.status === 401) return onLogin();
@@ -121,134 +165,430 @@ export default function FloorPlan({
     }
   }
   const east = t('东', '東', '東');
-  const compass = ['北', east + '北', east, east + '南', '南', '西南', '西', '西北'];
+  const labels: Record<string, string> = {
+    N: '北',
+    NE: east + '北',
+    E: east,
+    SE: east + '南',
+    S: '南',
+    SW: '西南',
+    W: '西',
+    NW: '西北',
+    C: t('中宫', '中宮', '中宮'),
+  };
+  const names = directions(north).map(
+    (k, i) => labels[k] || [t('左上', '左上', '左上'), '上', '右上', '左', '', '右', '左下', '下', '右下'][i],
+  );
+  const bounds = ready || { left: 0, top: 0, width: 1000, height: 1000 };
+  const guide = [
+    [
+      t('优先用原图', '優先用原圖', '原図を使う'),
+      t(
+        '选平面图或截图，保留完整外墙、门窗和指北针。',
+        '選平面圖或截圖，保留完整外牆、門窗和指北針。',
+        '外壁・開口部・方位記号を含む平面図を選びます。',
+      ),
+    ],
+    [
+      t('纸图垂直拍', '紙圖垂直拍', '真上から撮影'),
+      t(
+        '铺平图纸，镜头正对中心，四边平行，避开阴影和反光。',
+        '鋪平圖紙，鏡頭正對中心，四邊平行，避開陰影和反光。',
+        '紙を平らに置き、影と反射を避けて真上から撮ります。',
+      ),
+    ],
+    [
+      t('裁边并遮住隐私', '裁邊並遮住隱私', '個人情報を隠す'),
+      t(
+        '裁掉广告和留白，遮住地址、门牌、姓名和二维码。',
+        '裁掉廣告和留白，遮住地址、門牌、姓名和 QR 碼。',
+        '余白を切り取り、住所・氏名・QR コードを隠します。',
+      ),
+    ],
+  ];
+  const exampleName = (id: number) =>
+    id === 1 ? t('方正两居', '方正兩居', '長方形の住戸') : t('L 形两居', 'L 形兩居', 'L 字形の住戸');
+  const advice = (id: number) =>
+    id === 1
+      ? t(
+          '入口正对餐桌。先检查椅子拉开后是否影响开门，常用座位可安排在餐桌两侧。',
+          '入口正對餐桌。先檢查椅子拉開後是否影響開門，常用座位可安排在餐桌兩側。',
+          '玄関の正面に食卓があります。椅子を引いても扉が開くか確認しましょう。',
+        )
+      : t(
+          '右上方的凹口在外墙之外。主卧门靠近入口，可从门外看一眼，确认开门时是否直接看到床。',
+          '右上方的凹口在外牆之外。主臥門靠近入口，可從門外看一眼，確認開門時是否直接看到床。',
+          '右上のくぼみは住戸の外です。玄関から主寝室のベッドが見えないか確認しましょう。',
+        );
+  const picker = (
+    <label className="fp-gold">
+      <ImagePlus size={18} />
+      {active ? t('换一张图', '換一張圖', '画像を変更') : t('选择户型图', '選擇戶型圖', '間取り図を選ぶ')}
+      <input
+        type="file"
+        disabled={busy}
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void load(f);
+        }}
+      />
+    </label>
+  );
+  const exampleGeometry = measure(preview === 1 ? sampleBox : sampleL)!;
   return (
-    <div className="floor-tool">
-      <button className="ex-row ex-external" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <House />
+    <article className="fp">
+      <header>
         <span>
-          <strong>{t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水')}</strong>
-          <small>
-            {t(
-              '选一张户型图，叠加九宫查看方位',
-              '選一張戶型圖，疊加九宮查看方位',
-              '間取り図に九宮を重ねて方位を確認',
-            )}
-          </small>
+          <Compass size={17} />
+          {t('家居与风水', '家居與風水', '住まいと風水')}
         </span>
-        <ChevronDown style={{ transform: open ? 'rotate(180deg)' : undefined }} />
-      </button>
-      {open && (
-        <div className="ex-list floor-body">
-          <small>
-            {t(
-              '请先裁掉图纸留白，遮住地址、门牌和姓名。图片上方不一定是北，请对照指北针。',
-              '請先裁掉圖紙留白，遮住地址、門牌和姓名。圖片上方不一定是北，請對照指北針。',
-              '余白を切り取り、住所・氏名を隠してください。方位記号で北を確認します。',
-            )}
-          </small>
-          <div className="floor-controls">
-            <label className="floor-file">
-              <ImagePlus size={18} />
-              {t('选择户型图', '選擇戶型圖', '図面を選ぶ')}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
+        <h1>{t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水')}</h1>
+        <p>
+          {t(
+            '看清九宫方位，再看进门动线、卧室隐私和家具摆放。',
+            '看清九宮方位，再看進門動線、臥室隱私和家具擺放。',
+            '九宮の方位を確認し、玄関の動線、寝室のプライバシーと家具の配置を見直します。',
+          )}
+        </p>
+      </header>
+      {!active && (
+        <>
+          <section className="fp-box fp-start">
+            <div>
+              <h2>{t('从一张平面图开始', '從一張平面圖開始', '平面図から始める')}</h2>
+              <p>
+                {t(
+                  '本机预览与九宫计算免费。登录后可申请 AI 识图。',
+                  '本機預覽與九宮計算免費。登入後可申請 AI 識圖。',
+                  '端末内のプレビューと九宮計算は無料です。AI 解析にはログインが必要です。',
+                )}
+              </p>
+              <div className="fp-actions">
+                {picker}
+                <button onClick={() => document.getElementById('floor-example')?.scrollIntoView()}>
+                  <BookOpen size={17} />
+                  {t('预览报告', '預覽報告', '結果見本')}
+                </button>
+              </div>
+              <small>JPG / PNG / WebP · 10 MB</small>
+            </div>
+            <button
+              className="fp-thumb"
+              aria-label={t('试用 L 形示例', '試用 L 形示例', 'L 字形で試す')}
+              disabled={busy}
+              onClick={() => showExample(2)}
+            >
+              <PlanExample notch lang={lang} />
+              <span>
+                {t('试用 L 形示例', '試用 L 形示例', 'L 字形で試す')} <ArrowRight size={15} />
+              </span>
+            </button>
+          </section>
+          <section>
+            <h2>
+              <Camera />
+              {t('户型图怎么拍', '戶型圖怎麼拍', '撮影のコツ')}
+            </h2>
+            <div className="fp-guide">
+              {guide.map(([title, body], i) => (
+                <div className="fp-box" key={title}>
+                  <svg
+                    className="fp-how"
+                    viewBox="0 0 120 58"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  >
+                    {i === 0 ? (
+                      <>
+                        <path d="M26 9H90V49H26ZM53 9V25M53 31V49M26 28H42M48 28H53M69 9V30H90M69 37V49" />
+                        <path d="M99 26V10L95 17M99 10L103 17" />
+                        <path stroke="#9ddaca" d="M15 15V4H26M15 43V54H26M98 43V54H87" />
+                      </>
+                    ) : i === 1 ? (
+                      <>
+                        <rect x="38" y="4" width="44" height="10" rx="4" />
+                        <circle cx="46" cy="9" r="2" />
+                        <path strokeDasharray="3 3" d="M46 17L23 42M74 17L97 42M60 17V45" />
+                        <path d="M14 47H106V52H14Z" />
+                        <path d="M60 36H69V46" stroke="#9ddaca" />
+                      </>
+                    ) : (
+                      <>
+                        <rect x="26" y="6" width="68" height="46" rx="3" />
+                        <path d="M33 14H58V43H33ZM33 29H45V14M67 15H86M67 40H77" />
+                        <rect x="65" y="20" width="23" height="6" fill="#9ddaca" stroke="none" />
+                        <rect x="65" y="29" width="17" height="6" fill="#9ddaca" stroke="none" />
+                      </>
+                    )}
+                  </svg>
+                  <b>0{i + 1}</b>
+                  <strong>{title}</strong>
+                  <p>{body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section id="floor-example">
+            <h2>
+              <BookOpen />
+              {t('示例与结果预览', '示例與結果預覽', '間取りと結果の例')}
+            </h2>
+            <div className="fp-box">
+              <div className="fp-actions">
+                {[1, 2].map((n) => (
+                  <button key={n} aria-pressed={n === preview} onClick={() => setPreview(n)}>
+                    {exampleName(n)}
+                  </button>
+                ))}
+              </div>
+              <div className="fp-split">
+                <PlanExample notch={preview === 2} lang={lang} />
+                <div>
+                  <small>
+                    {t(
+                      '演示户型 · 北向上 · 非 AI 实测',
+                      '示範戶型 · 北向上 · 非 AI 實測',
+                      '架空の間取り・上が北・解説例',
+                    )}
+                  </small>
+                  <h3>
+                    {t('外接矩形覆盖率', '外接矩形覆蓋率', '外接矩形の占有率')} {exampleGeometry.fill}%
+                  </h3>
+                  <p>
+                    {t('东北格覆盖', '東北格覆蓋', '北東区画の占有率 ')} {exampleGeometry.coverage[2]}%。
+                    {advice(preview)}
+                  </p>
+                  <button disabled={busy} onClick={() => showExample(preview)}>
+                    {t('查看九宫详图', '查看九宮詳圖', '九宮図を開く')}
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+      {active && (
+        <section className="fp-box" ref={workspace}>
+          <div className="fp-actions">
+            {picker}
+            <button disabled={busy} onClick={reset}>
+              {t('返回示例', '返回示例', '見本に戻る')}
+            </button>
+            {sample > 0 && <strong>{exampleName(sample)}</strong>}
+          </div>
+          <div className="fp-actions">
+            <label>
+              {t('北方在图的', '北方在圖的', '北の位置')}{' '}
+              <select
                 disabled={busy}
+                value={north}
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void load(f);
+                  setNorth(+e.target.value);
+                  setReport('');
+                  setError('');
                 }}
-              />
+              >
+                {[t('不确定', '不確定', '不明'), '上', '右', '下', '左'].map((d, i) => (
+                  <option key={i} value={i}>
+                    {d}
+                  </option>
+                ))}
+              </select>
             </label>
-            {photo && (
-              <button disabled={busy} onClick={reset}>
-                {t('移除', '移除', '削除')}
+            <label>
+              <input type="checkbox" checked={grid} onChange={() => setGrid(!grid)} />{' '}
+              {t('九宫线', '九宮線', '九宮線')}
+            </label>
+          </div>
+          <p>
+            {drawing
+              ? t(
+                  '顺着外墙依次点击转角，最后点「完成描边」自动闭合。不要重复点击起点。',
+                  '順著外牆依次點擊轉角，最後點「完成描邊」自動閉合。不要重複點擊起點。',
+                  '外壁の角を順にタップし、始点を重ねずに確定してください。',
+                )
+              : ready
+                ? t(
+                    '已按轮廓的外接矩形划分九宫。',
+                    '已按輪廓的外接矩形劃分九宮。',
+                    '輪郭の外接矩形で九宮を分割しました。',
+                  )
+                : t(
+                    '目前按整张图示意。请描出外墙，排除留白后再计算。',
+                    '目前按整張圖示意。請描出外牆，排除留白後再計算。',
+                    '画像全体の仮表示です。外壁を指定すると余白が除かれます。',
+                  )}
+          </p>
+          <div className="fp-map" data-draw={drawing} onClick={place}>
+            {sample ? (
+              <PlanExample notch={sample === 2} lang={lang} />
+            ) : (
+              <img src={photo} draggable={false} alt={t('户型图', '戶型圖', '間取り図')} />
+            )}
+            {grid && !drawing && (
+              <div
+                className="fp-grid"
+                style={{
+                  left: bounds.left / 10 + '%',
+                  top: bounds.top / 10 + '%',
+                  width: bounds.width / 10 + '%',
+                  height: bounds.height / 10 + '%',
+                }}
+              >
+                {names.map((name, i) => (
+                  <span key={i}>{north || i === 4 ? <b>{name}</b> : null}</span>
+                ))}
+              </div>
+            )}
+            <svg className="fp-outline" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+              <polyline
+                points={[...points, ...(ready ? [points[0]] : [])].map((p) => p.join(',')).join(' ')}
+                vectorEffect="non-scaling-stroke"
+                stroke="#137361"
+                strokeWidth="3"
+                fill={ready ? '#2b90701a' : 'none'}
+              />
+            </svg>
+            {drawing && points.map(([x, y], i) => <i key={i} style={{ left: x / 10 + '%', top: y / 10 + '%' }} />)}
+          </div>
+          <div className="fp-actions">
+            {drawing ? (
+              <>
+                <button disabled={busy || !points.length} onClick={() => changePoints(points.slice(0, -1))}>
+                  <Undo2 size={16} />
+                  {t('撤回', '撤回', '戻す')}
+                </button>
+                <button
+                  className="fp-gold"
+                  disabled={busy || !geometry}
+                  onClick={() => {
+                    setFinished(true);
+                    setDrawing(false);
+                    requestAnimationFrame(() => result.current?.scrollIntoView({ block: 'nearest' }));
+                  }}
+                >
+                  <Check size={16} />
+                  {t('完成描边', '完成描邊', '確定')} · {points.length}
+                </button>
+                <button
+                  onClick={() => {
+                    setDrawing(false);
+                    setPoints(priorOutline.current);
+                    setFinished(priorOutline.current.length > 0);
+                  }}
+                >
+                  {t('取消', '取消', '中止')}
+                </button>
+              </>
+            ) : (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  priorOutline.current = points;
+                  changePoints([]);
+                }}
+              >
+                <ScanLine size={17} />
+                {ready ? t('重新描边', '重新描邊', '描き直す') : t('描出外墙', '描出外牆', '外壁を指定')}
               </button>
             )}
           </div>
-          {photo && (
-            <>
-              <div className="floor-controls">
-                <label>
-                  {t('北方在图的', '北方在圖的', '北の位置')}{' '}
-                  <select
-                    disabled={busy}
-                    value={north}
-                    onChange={(e) => {
-                      setNorth(+e.target.value);
-                      setReport('');
-                      setError('');
-                    }}
-                  >
-                    {[t('不确定', '不確定', '不明'), '上', '右', '下', '左'].map((d, i) => (
-                      <option key={i} value={i}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <input type="checkbox" checked={grid} onChange={() => setGrid(!grid)} />{' '}
-                  {t('九宫线', '九宮線', '九宮線')}
-                </label>
-              </div>
-              <div className="floor-map">
-                <img src={photo} alt={t('户型预览', '戶型預覽', '間取り図')} />
-                {grid && (
-                  <div>
-                    {[7, 0, 1, 6, -1, 2, 5, 4, 3].map((i) => (
-                      <span key={i}>
-                        {(i === -1 || north > 0) && (
-                          <b>{i === -1 ? t('中宫', '中宮', '中宮') : compass[(i + 8 - (north - 1) * 2) % 8]}</b>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <small>
-                {t(
-                  '按图片边界等分，仅作民俗参考。未确定北向时不标方位。',
-                  '按圖片邊界等分，僅作民俗參考。未確定北向時不標方位。',
-                  '画像全体を等分した参考図です。北が不明な場合は方位を表示しません。',
-                )}
-              </small>
-            </>
-          )}
-          {available === false && (
-            <small role="status">
+          {drawing && points.length >= 3 && !geometry && (
+            <small role="alert">
               {t(
-                'AI 识图暂未配置，可使用本地九宫叠图。',
-                'AI 識圖暫未配置，可使用本地九宮疊圖。',
-                'AI 解析は未設定です。九宮の表示は利用できます。',
+                '轮廓交叉、重复或面积过小，请撤回修正。',
+                '輪廓交叉、重複或面積過小，請撤回修正。',
+                '交差・重複・面積不足を修正してください。',
               )}
             </small>
           )}
-          {available && (
-            <>
-              <small>
-                {t(
-                  '选图只在本机预览。点击发送后，图片和北向将交由通义千问分析动线、隐私和布局。',
-                  '選圖只在本機預覽。點擊傳送後，圖片和北向將交由通義千問分析動線、隱私和佈局。',
-                  '選択時は端末内のみで表示します。送信すると画像と北の位置を Qwen が解析します。',
-                )}
-              </small>
-              {!memberId ? (
-                <button onClick={onLogin}>{t('登录使用 AI', '登入使用 AI', 'ログインして AI を使う')}</button>
-              ) : (
-                <button disabled={!photo || busy} onClick={() => void send()}>
-                  {t('发送给 AI 解读', '傳送給 AI 解讀', 'AI に送信して解析')}
-                </button>
+          {drawing && points.length === 48 && <small>48 / 48</small>}
+          {north === 0 && (
+            <small>
+              {t(
+                '北向未知，仅显示图面位置。',
+                '北向未知，僅顯示圖面位置。',
+                '北が不明のため図上の位置だけ表示します。',
               )}
-            </>
+            </small>
           )}
-          {busy && <small role="status">{t('正在处理…', '正在處理…', '処理中…')}</small>}
-          {error && <small role="alert">{error}</small>}
-          {report && <p role="status">{report}</p>}
-        </div>
+          {ready && (
+            <section ref={result} className="fp-results">
+              <h3>
+                {t('九宫覆盖率', '九宮覆蓋率', '九宮の占有率')} · {t('整体', '整體', '全体')} {ready.fill}%
+              </h3>
+              <div>
+                {ready.coverage.map((v, i) => (
+                  <span key={i} data-partial={v < 100}>
+                    {names[i]} <b>{v}%</b>
+                  </span>
+                ))}
+              </div>
+              <p>
+                {t(
+                  '每格百分比 = 轮廓内面积 ÷ 该格面积。低值可能来自凹口或斜墙，不代表吉凶。',
+                  '每格百分比 = 輪廓內面積 ÷ 該格面積。低值可能來自凹口或斜牆，不代表吉凶。',
+                  '各区画のうち輪郭内が占める面積比です。くぼみや斜めの壁で低下します。吉凶の点数ではありません。',
+                )}
+              </p>
+              {sample > 0 && <p>{advice(sample)}</p>}
+            </section>
+          )}
+          {photo && (
+            <section className="fp-ai">
+              <h2>{t('AI 户型解读', 'AI 戶型解讀', 'AI 間取り診断')}</h2>
+              {available === false ? (
+                <p role="status">
+                  {t(
+                    'AI 识图暂未配置，可继续本地描边。',
+                    'AI 識圖暫未配置，可繼續本機描邊。',
+                    'AI は未設定です。輪郭の指定は利用できます。',
+                  )}
+                </p>
+              ) : (
+                available && (
+                  <>
+                    <p>
+                      {t(
+                        '只在点击发送后，图片、方向和轮廓才会提交给服务器，图片及计算摘要由通义千问解读。跳转登录后可能需要重新选图。',
+                        '只在點擊傳送後，圖片、方向和輪廓才會提交給伺服器，圖片及計算摘要由通義千問解讀。跳轉登入後可能需要重新選圖。',
+                        '送信時のみ画像、北の位置、輪郭をサーバーに送り、Qwen が画像と計算結果を解析します。ログイン後は再選択が必要な場合があります。',
+                      )}
+                    </p>
+                    {!memberId ? (
+                      <button onClick={onLogin}>
+                        {t('登录使用 AI', '登入使用 AI', 'ログインして AI を使う')}
+                      </button>
+                    ) : (
+                      <button className="fp-gold" disabled={busy || drawing} onClick={() => void send()}>
+                        {t('发送给 AI 解读', '傳送給 AI 解讀', 'AI に送信して解析')}
+                      </button>
+                    )}
+                  </>
+                )
+              )}
+              {report && (
+                <p role="status" className="fp-report">
+                  {report}
+                </p>
+              )}
+            </section>
+          )}
+        </section>
       )}
-    </div>
+      {busy && <p role="status">{t('正在处理…', '正在處理…', '処理中…')}</p>}
+      {error && <p role="alert">{error}</p>}
+      <footer>
+        {t('仅供民俗与居住布局参考。', '僅供民俗與居住佈局參考。', '民間伝承と住まいの参考用です。')}
+        <a href="/floor-licenses.txt">{t('开源许可', '開源許可', 'ライセンス')}</a>
+      </footer>
+    </article>
   );
 }
