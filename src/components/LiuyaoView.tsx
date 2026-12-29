@@ -1,7 +1,7 @@
 import { LiuyaoMember, restoreCast, clearCast } from './LiuyaoMember';
 import { topics, localeIndex } from '../lib/liuyaoTopics';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Sparkles, Coins } from 'lucide-react';
+import { ArrowRight, Sparkles, Coins, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import type { Lang } from '../lib/i18n';
 import { cast, calendar, elementRelation, moving, toss, type Line } from '../lib/liuyao';
 import './liuyao.css';
@@ -60,7 +60,18 @@ export default function LiuyaoView({
   const example = topics[topic]?.[locale + 3];
   const [manual, setManual] = useState(saved?.manual ?? false);
   const [values, setValues] = useState<Line[]>(saved?.values ?? []);
-  const [faces, setFaces] = useState([1, 0, 1]);
+  const [quick, setQuick] = useState(false);
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  useEffect(
+    () => () => {
+      void audio.current?.close();
+    },
+    [],
+  );
+  const [faces, setFaces] = useState(() =>
+    saved ? [0, 1, 2].map((i) => Number(i < saved.values[5] - 6)) : [1, 1, 0],
+  );
   const [stamp, setStamp] = useState(saved?.stamp ?? '');
   const [rolling, setRolling] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -83,7 +94,27 @@ export default function LiuyaoView({
   const result = time ? cast(values, time) : null;
   const changes = result?.rows.filter((r) => r.moving).map((r) => stages[r.i] + '爻') ?? [];
   function roll(all: boolean) {
-    if (manual || rolling || done) return;
+    if ((manual && (!all || values.length)) || rolling || done) return;
+    if (sound && window.AudioContext) {
+      try {
+        const ctx = (audio.current ??= new AudioContext());
+        void ctx.resume().catch(() => setSound(false));
+        [1350, 1970, 1580].forEach((hz, i) => {
+          const start = ctx.currentTime + 0.32 + i * 0.07;
+          const tone = ctx.createOscillator(),
+            gain = ctx.createGain();
+          tone.frequency.value = hz;
+          gain.gain.setValueAtTime(0.045, start);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.15);
+          tone.connect(gain).connect(ctx.destination);
+          tone.start(start);
+          tone.stop(start + 0.16);
+        });
+      } catch {
+        setSound(false);
+      }
+    }
+    setQuick(all);
     if (!values.length) setStamp(now());
     const batch = Array.from({ length: all ? 6 - values.length : 1 }, toss);
     setConfirm(false);
@@ -247,175 +278,274 @@ export default function LiuyaoView({
     );
   return (
     <section className="ly mx-auto max-w-4xl pb-10">
-      <header hidden={done} className="mb-6 text-center">
-        <p className="text-sm tracking-[.22em] text-[#dfc599]">
-          {t('时猫观象 · 金钱卦', '時猫觀象 · 金錢卦', '時猫観象 · 擲銭法')}
-        </p>
-        <h1 className="my-3 text-3xl tracking-widest">{t('六爻起卦', '六爻起卦', '六爻占い')}</h1>
+      <header className="ly-intro">
+        <h1>{t('六爻占卜 · 在线掷币排盘', '六爻占卜 · 線上擲幣排盤', '六爻占い · オンライン立卦')}</h1>
+        <span>{t('京房纳甲 · 金钱卦', '京房納甲 · 金錢卦', '京房納甲 · 擲銭法')}</span>
         <p>
-          {t('心中留一问，三钱落六回。', '心中留一問，三錢落六回。', '問いをひとつ心に留め、三枚の銭を六度。')}
+          {t(
+            '专注一个问题，投掷三枚铜钱六次。成卦后可核对排盘，登录后可查看详断。',
+            '專注一個問題，投擲三枚銅錢六次。成卦後可核對排盤，登入後可查看詳斷。',
+            '一つの問いに集中し、三枚の銭を六回投げます。詳しい解説にはログインが必要です。',
+          )}
         </p>
       </header>
-      <div className={done ? 'velvet-card ly-result' : 'velvet-card rounded-3xl p-4 sm:p-7'}>
-        {!done && (
-          <div className="grid items-center gap-6 md:grid-cols-2">
-            <div className="min-w-0 space-y-4">
-              <div className="ly-modes">
-                {[t('掷铜钱', '擲銅錢', '銭を投げる'), t('手动录卦', '手動錄卦', '手入力')].map((m, i) => (
-                  <button
-                    key={m}
-                    aria-pressed={manual === !!i}
-                    disabled={rolling || !!values.length}
-                    onClick={() => {
-                      setManual(!!i);
-                      setStamp(i ? now() : '');
-                    }}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-              <div className="ly-topics" role="group" aria-label={t('所问类别', '所問類別', 'テーマ')}>
-                {topics.map((row, i) => (
-                  <button
-                    key={i}
-                    disabled={rolling || !!values.length}
-                    aria-pressed={topic === i}
-                    onClick={() => {
-                      const next = topic === i ? -1 : i;
-                      if (question === example) setQuestion('');
-                      setTopic(next);
-                    }}
-                  >
-                    {row[locale]}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  aria-label={t('所问之事', '所問之事', '問い')}
-                  value={question}
-                  maxLength={100}
-                  disabled={rolling || !!values.length}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder={example || t('所问之事，可留白', '所問之事，可留白', '問いを入力（任意）')}
-                />
-                <button
-                  className="shrink-0 px-1 text-sm text-[#efd2a0] disabled:opacity-50"
-                  disabled={rolling || !!values.length || !!question.trim()}
-                  onClick={() => {
-                    if (topic === -1) setTopic(3);
-                    setQuestion(example ?? topics[3][locale + 3]);
-                  }}
-                >
-                  {t('填入示例', '填入範例', '例文')}
-                </button>
-              </div>
-              {manual ? (
-                <>
-                  <label className="block text-sm">
-                    {t('起卦时间', '起卦時間', '占った日時')} · UTC+8
-                    <input
-                      className="mt-2"
-                      type="datetime-local"
-                      min="1901-01-01T00:00"
-                      max="2099-12-31T23:59:59"
-                      step="1"
-                      value={stamp}
-                      onChange={(e) => setStamp(e.target.value)}
-                    />
-                  </label>
-                  {!valid && (
-                    <p role="alert">
-                      {t('请输入有效时间', '請輸入有效時間', '日時を確認してください')}（1901–2099）
-                    </p>
-                  )}
-                </>
-              ) : (
-                <div className="ly-tray" data-roll={rolling}>
-                  {faces.map((f, i) => (
-                    <Coin key={i} face={f} />
-                  ))}
-                </div>
-              )}
-              <p className="text-center text-sm">
-                {t(
-                  '字面记 3，月面记 2。自下而上，初爻先起。',
-                  '字面記 3，月面記 2。自下而上，初爻先起。',
-                  '文字は3、月は2。初爻から上へ記録します。',
+      <div className="ly-box ly-ask">
+        <div className="flex gap-2">
+          <input
+            aria-label={t('所问之事', '所問之事', '問い')}
+            value={question}
+            maxLength={100}
+            disabled={rolling || !!values.length}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder={example || t('所问之事，可留白', '所問之事，可留白', '問いを入力（任意）')}
+          />
+          <button
+            className="shrink-0 px-1 text-sm text-[#efd2a0] disabled:opacity-50"
+            disabled={rolling || !!values.length || !!question.trim()}
+            onClick={() => {
+              if (topic === -1) setTopic(3);
+              setQuestion(example ?? topics[3][locale + 3]);
+            }}
+          >
+            {t('填入示例', '填入範例', '例文')}
+          </button>
+        </div>
+        <div className="ly-topics" role="group" aria-label={t('所问类别', '所問類別', 'テーマ')}>
+          {topics.map((row, i) => (
+            <button
+              key={i}
+              disabled={rolling || !!values.length}
+              aria-pressed={topic === i}
+              onClick={() => {
+                const next = topic === i ? -1 : i;
+                if (question === example) setQuestion('');
+                setTopic(next);
+              }}
+            >
+              {row[locale]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ly-box ly-cast">
+        <div className="ly-toolbar">
+          <div className="ly-modes">
+            <button
+              aria-pressed={!manual && !quick}
+              disabled={rolling || done || (manual && !!values.length)}
+              onClick={() => {
+                setManual(false);
+                setQuick(false);
+              }}
+            >
+              {t('逐爻手掷', '逐爻手擲', '一爻ずつ')}（6{locale === 2 ? '回' : '次'}）
+            </button>
+            <button
+              aria-pressed={quick}
+              disabled={rolling || done || (manual && !!values.length)}
+              onClick={() => {
+                if (manual) {
+                  setManual(false);
+                }
+                roll(true);
+              }}
+            >
+              {t('一键起卦', '一鍵起卦', '一括で占う')}
+            </button>
+            <button
+              aria-pressed={manual}
+              disabled={rolling || !!values.length}
+              onClick={() => {
+                if (!manual) {
+                  setManual(true);
+                  setStamp(now());
+                  setQuick(false);
+                }
+              }}
+            >
+              {t('手动录卦', '手動錄卦', '手入力')}
+            </button>
+          </div>
+          {!manual && (
+            <button
+              className="ly-volume"
+              aria-pressed={sound}
+              aria-label={t('投币音效', '投幣音效', '効果音')}
+              onClick={() => setSound(!sound)}
+            >
+              {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              <span>{sound ? t('有声', '有聲', '音あり') : t('静音', '靜音', '消音')}</span>
+            </button>
+          )}
+        </div>
+        <div className="ly-board">
+          <div className="ly-stage">
+            {manual ? (
+              <>
+                <label className="block text-sm">
+                  {t('起卦时间', '起卦時間', '占った日時')} · UTC+8
+                  <input
+                    className="mt-2"
+                    type="datetime-local"
+                    min="1901-01-01T00:00"
+                    max="2099-12-31T23:59:59"
+                    step="1"
+                    disabled={done}
+                    value={stamp}
+                    onChange={(e) => setStamp(e.target.value)}
+                  />
+                </label>
+                {!valid && (
+                  <p role="alert">
+                    {t('请输入有效时间', '請輸入有效時間', '日時を確認してください')}（1901–2099）
+                  </p>
                 )}
-              </p>
-              {manual ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {lines.map((n) => (
+                {!done && (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      {lines.map((n) => (
+                        <button
+                          className="ly-outline"
+                          key={n}
+                          disabled={!valid}
+                          onClick={() => {
+                            setConfirm(false);
+                            setValues([...values, n]);
+                          }}
+                        >
+                          {n} · {label(n)} {moving(n) ? local('動') : ''}
+                        </button>
+                      ))}
+                    </div>
                     <button
-                      className="ly-outline"
-                      key={n}
-                      disabled={!valid}
+                      className="ly-quiet"
+                      disabled={!values.length}
                       onClick={() => {
                         setConfirm(false);
-                        setValues([...values, n]);
+                        setValues(values.slice(0, -1));
                       }}
                     >
-                      {n} · {label(n)} {moving(n) ? local('動') : ''}
+                      {t('撤回上一爻', '撤回上一爻', '一つ戻す')}
                     </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    '想好要问的事，再掷下三枚铜钱',
+                    '想好要問的事，再擲下三枚銅錢',
+                    '問いを決めて、三枚の銭を投げます',
+                  )}
+                </p>
+                <div className="ly-tray" data-roll={rolling}>
+                  {faces.map((f, i) => (
+                    <div key={i}>
+                      <Coin face={f} />
+                      <small>
+                        {rolling ? '…' : f ? t('字面', '字面', '文字') + ' · 3' : t('月面', '月面', '月') + ' · 2'}
+                      </small>
+                    </div>
                   ))}
                 </div>
-              ) : (
-                <button className="ly-main" disabled={rolling} onClick={() => roll(false)}>
-                  <Coins size={18} aria-hidden="true" />
-                  {rolling
-                    ? t('铜钱落定中…', '銅錢落定中…', '投銭中…')
-                    : t('掷', '擲', '') + stages[values.length] + t('爻', '爻', '爻を振る')}
-                </button>
-              )}
-              <button
-                className="ly-quiet"
-                disabled={rolling || (manual && !values.length)}
-                onClick={() => (manual ? setValues(values.slice(0, -1)) : roll(true))}
-              >
-                {manual
-                  ? t('撤回上一爻', '撤回上一爻', '一つ戻す')
-                  : values.length
-                    ? t('掷完余下各爻', '擲完餘下各爻', '残りをまとめて振る')
-                    : t('一键起卦', '一鍵起卦', '一括で占う')}
-              </button>
-            </div>
-            <div className="ly-progress">
-              <p role="status">
-                {values.length
-                  ? stages[values.length - 1] + '爻 · ' + label(values[values.length - 1])
-                  : t('静候初爻', '靜候初爻', '初爻から開始')}
-                　{values.length} / 6
-              </p>
-              {[5, 4, 3, 2, 1, 0].map((i) => (
-                <div key={i} className="ly-entry" data-active={i === values.length}>
-                  <span>{stages[i]}爻</span>
-                  {values[i] ? <Stroke yang={!!(values[i] % 2)} /> : <span className="ly-blank" />}
-                  <span>{values[i] ? values[i] + ' ' + label(values[i]) : '—'}</span>
-                </div>
-              ))}
-            </div>
+                <span className="ly-current">
+                  {values.length
+                    ? stages[values.length - 1] +
+                      '爻 · ' +
+                      label(values[values.length - 1]) +
+                      '（' +
+                      local(moving(values[values.length - 1]) ? '動' : '靜') +
+                      '）'
+                    : t('从初爻开始，自下而上', '從初爻開始，自下而上', '初爻から上へ')}
+                </span>
+                {!done && (
+                  <button className="ly-main" disabled={rolling} onClick={() => roll(false)}>
+                    <Coins size={18} />
+                    {rolling
+                      ? t('铜钱落定中…', '銅錢落定中…', '投銭中…')
+                      : t('掷', '擲', '') + stages[values.length] + t('爻', '爻', '爻を振る')}
+                  </button>
+                )}
+              </>
+            )}
+            {!!values.length && !rolling && (
+              <div className="mt-3 text-center">
+                {confirm ? (
+                  <>
+                    <p>{t('清空本次记录？', '清空本次紀錄？', '今回の記録を消しますか？')}</p>
+                    <button className="px-4" onClick={() => setConfirm(false)}>
+                      {t('保留', '保留', '戻る')}
+                    </button>
+                    <button
+                      className="px-4"
+                      onClick={() => {
+                        setValues([]);
+                        setStamp(manual ? now() : '');
+                        clearCast();
+                        setTopic(-1);
+                        setQuestion('');
+                        setConfirm(false);
+                        setFaces([1, 1, 0]);
+                        setQuick(false);
+                      }}
+                    >
+                      {t('清空重来', '清空重來', 'リセット')}
+                    </button>
+                  </>
+                ) : (
+                  <button className="ly-quiet ly-reset" onClick={() => setConfirm(true)}>
+                    <RotateCcw size={17} />
+                    {t('重新起卦', '重新起卦', 'もう一度占う')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-        )}
-        {result && time && (
-          <>
-            <h1 className="ly-eyebrow">
-              {t('六爻 · 纳甲排盘', '六爻 · 納甲排盤', '六爻 · 納甲')}{' '}
-              {topic >= 0 && <>　/　{topics[topic][locale]}</>}
-            </h1>
-            {question.trim() && <p className="ly-question">{question.trim()}</p>}
-            <LiuyaoMember
-              key={[memberId, lang, stamp, topic, ...values].join(':')}
-              input={{ values, question, topic, stamp, lang }}
-              manual={manual}
-              memberId={memberId}
-              onLogin={onLogin}
-              local={local}
-            >
-              {(facts) => (
-                <>
-                  <div className="ly-overview">
+          <div className="ly-progress">
+            <p role="status">
+              {done
+                ? t('六爻已成 · 排盘见下方', '六爻已成 · 排盤見下方', '立卦完了')
+                : t('起卦进度', '起卦進度', '進捗')}
+              <b>{values.length}/6</b>
+            </p>
+            <progress max={6} value={values.length} />
+            {[5, 4, 3, 2, 1, 0].map((i) => (
+              <div
+                key={i}
+                className="ly-entry"
+                data-active={i === (done ? 5 : values.length)}
+                data-moving={!!values[i] && moving(values[i])}
+              >
+                <span>{stages[i]}爻</span>
+                {values[i] ? <Stroke yang={!!(values[i] % 2)} /> : <span className="ly-blank" />}
+                <span>
+                  {values[i]
+                    ? (values[i] === 6 ? '× ' : values[i] === 9 ? '○ ' : values[i] + ' ') + label(values[i])
+                    : '—'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {result && time && (
+        <div className="velvet-card ly-result">
+          <LiuyaoMember
+            key={[memberId, lang, stamp, topic, ...values].join(':')}
+            input={{ values, question, topic, stamp, lang }}
+            manual={manual}
+            memberId={memberId}
+            onLogin={onLogin}
+            local={local}
+          >
+            {(facts) => (
+              <>
+                <div className="ly-overview">
+                  <div className="ly-ident">
+                    <h2 className="ly-eyebrow">
+                      {t('纳甲六爻排盘', '納甲六爻排盤', '納甲六爻')} · {t('免费核对', '免費核對', '無料')}
+                    </h2>
                     <div role="heading" aria-level={2} ref={heading} tabIndex={-1} className="ly-names">
                       {hex(false)}
                       {changes.length > 0 ? (
@@ -427,212 +557,182 @@ export default function LiuyaoView({
                         <span>{local('靜卦')}</span>
                       )}
                     </div>
-                    <div className="ly-meta">
-                      <span>
-                        {local(result.house.name + '宮')} · {result.house.element}
-                      </span>
-                      <span>
-                        旬空 <b>{time.empty}</b>
-                      </span>
-                      {facts && (
-                        <span className="ly-target">
-                          {t('候选用神', '候選用神', '用神候補')} <b>{facts.candidates.map(local).join(' / ')}</b>
-                        </span>
-                      )}
-                      <div>
-                        {time.year}年 {time.month}月 {time.day}日 {time.hour}
-                        {t('时', '時', '時')}
-                      </div>
-                      <small>{stamp.replace('T', ' ')} · UTC+8</small>
-                    </div>
                   </div>
-                  <section className="ly-signals">
-                    <h3>
-                      <Sparkles size={16} aria-hidden="true" />
-                      {t('卦象提要', '卦象提要', '卦の要点')}
-                    </h3>
-                    <div className="ly-switch">
-                      {signals.map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          aria-pressed={selected.id === v.id}
-                          onClick={() => setSignal(v.id)}
-                        >
-                          {v.title}
-                        </button>
-                      ))}
-                    </div>
-                    <p aria-live="polite">{selected.text}</p>
-                  </section>
-                  <div className="ly-table-heading">
-                    <h3>{t('六爻对照', '六爻對照', '六爻一覧')}</h3>
-                    <small>
-                      × {local('陰變陽')}　○ {local('陽變陰')}
-                    </small>
-                  </div>
-                  <table className="ly-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">{t('爻位', '爻位', '爻位')}</th>
-                        <th scope="col" className="ly-wide">
-                          六神
-                        </th>
-                        <th scope="col" className="ly-wide">
-                          伏神
-                        </th>
-                        <th scope="col">
-                          {local('六親')} · {t('干支', '干支', '干支')}
-                        </th>
-                        <th scope="col" className="ly-wide">
-                          {local('世應')}
-                        </th>
-                        <th scope="col">本卦</th>
-                        <th scope="col">{local('動變')}</th>
-                        <th scope="col">{t('变卦', '變卦', '之卦')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {result.rows
-                        .slice()
-                        .reverse()
-                        .map((r) => {
-                          const fact = facts?.rows.find((row) => row.pos === r.i + 1);
-                          const role = (
-                            <>
-                              {r.role && <b data-self={r.role === '世'}>{local(r.role)}</b>}
-                              {fact?.target && fact.target !== r.role && (
-                                <b className="ly-target">
-                                  {fact.target.startsWith('伏') ? '伏' : ''}
-                                  {t('用神', '用神', '用神')}
-                                </b>
-                              )}
-                            </>
-                          );
-                          const hidden = r.hidden && (
-                            <>
-                              {local(r.hidden.relation)} <wbr />
-                              {r.hidden.stem}
-                              {r.hidden.branch}
-                              {r.hidden.element}
-                            </>
-                          );
-                          const highlight =
-                            (signal === 'role' && r.role) || (signal === 'mark' && (r.broken || r.empty));
-                          return (
-                            <tr key={r.i} data-moving={r.moving} data-highlight={!!highlight}>
-                              <th scope="row">
-                                {stages[r.i]}爻<small className="ly-narrow">{local(r.god)}</small>
-                                <small className="ly-wide">
-                                  {values[r.i]} {label(values[r.i])}
-                                </small>
-                              </th>
-                              <td className="ly-wide">{local(r.god)}</td>
-                              <td className="ly-wide">{hidden || '—'}</td>
-                              <td>
-                                <div className="ly-detail">
-                                  {local(r.relation)} <wbr />
-                                  {r.stem}
-                                  {r.branch}
-                                  {r.element}
-                                </div>
-                                <span className="ly-narrow">{role}</span>
-                                {r.empty && <b>旬空</b>}
-                                {r.broken && <b>月破</b>}
-                                {hidden && <small className="ly-narrow">伏 · {hidden}</small>}
-                              </td>
-                              <td className="ly-wide">{role}</td>
-                              <td className="ly-drawing">
-                                <Stroke yang={r.yang} />
-                                <small className="ly-narrow">
-                                  {values[r.i]} {label(values[r.i])}
-                                </small>
-                              </td>
-                              <td className="ly-turn">
-                                {r.moving ? (
-                                  <>
-                                    {r.yang ? '○' : '×'}
-                                    <span className="ly-wide">→</span>
-                                  </>
-                                ) : (
-                                  '—'
-                                )}
-                              </td>
-                              <td>
-                                {r.moving ? (
-                                  <>
-                                    <div className="ly-detail">
-                                      {local(r.next.relation)} <wbr />
-                                      {r.next.stem}
-                                      {r.next.branch}
-                                      {r.next.element}
-                                    </div>
-                                    {fact?.change && <small>{local(fact.change)}</small>}
-                                  </>
-                                ) : (
-                                  '—'
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                  <p className="ly-note">
-                    {t(
-                      '世代表自己，应代表对方或所问之事。变爻六亲按本卦宫五行推算。',
-                      '世代表自己，應代表對方或所問之事。變爻六親按本卦宮五行推算。',
-                      '世は自分、応は相手や対象です。変爻の六親は本卦の宮に基づきます。',
+                  <div className="ly-meta">
+                    <span>
+                      {local(result.house.name + '宮')} · {result.house.element}
+                    </span>
+                    <span>
+                      旬空 <b>{time.empty}</b>
+                    </span>
+                    {facts && (
+                      <span className="ly-target">
+                        {t('候选用神', '候選用神', '用神候補')} <b>{facts.candidates.map(local).join(' / ')}</b>
+                      </span>
                     )}
-                  </p>
-                </>
-              )}
-            </LiuyaoMember>
-            {manual && (
-              <button
-                className="ly-quiet"
-                onClick={() => {
-                  clearCast();
-                  setValues(values.slice(0, 5));
-                  setConfirm(false);
-                }}
-              >
-                {t('修改录入', '修改錄入', '入力を修正')}
-              </button>
-            )}
-          </>
-        )}
-        {!!values.length && !rolling && (
-          <div className="mt-3 text-center">
-            {confirm ? (
-              <>
-                <p>{t('清空本次记录？', '清空本次紀錄？', '今回の記録を消しますか？')}</p>
-                <button className="px-4" onClick={() => setConfirm(false)}>
-                  {t('保留', '保留', '戻る')}
-                </button>
-                <button
-                  className="px-4"
-                  onClick={() => {
-                    setValues([]);
-                    setStamp(manual ? now() : '');
-                    clearCast();
-                    setTopic(-1);
-                    setQuestion('');
-                    setConfirm(false);
-                    setFaces([1, 0, 1]);
-                  }}
-                >
-                  {t('清空重来', '清空重來', 'リセット')}
-                </button>
+                    <div>
+                      {time.year}年 {time.month}月 {time.day}日 {time.hour}
+                      {t('时', '時', '時')}
+                    </div>
+                    <small>{stamp.replace('T', ' ')} · UTC+8</small>
+                  </div>
+                </div>
+                <section className="ly-signals">
+                  <h3>
+                    <Sparkles size={16} aria-hidden="true" />
+                    {t('卦象关键信号', '卦象關鍵訊號', '卦の要点')}
+                  </h3>
+                  <div className="ly-switch">
+                    {signals.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        aria-pressed={selected.id === v.id}
+                        onClick={() => setSignal(v.id)}
+                      >
+                        {v.title}
+                      </button>
+                    ))}
+                  </div>
+                  <p aria-live="polite">{selected.text}</p>
+                </section>
+                <div className="ly-table-heading">
+                  <h3>{t('六爻对照', '六爻對照', '六爻一覧')}</h3>
+                  <small>
+                    × {local('陰變陽')}　○ {local('陽變陰')}
+                  </small>
+                </div>
+                <table className="ly-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('爻位', '爻位', '爻位')}</th>
+                      <th scope="col" className="ly-wide">
+                        六神
+                      </th>
+                      <th scope="col" className="ly-wide">
+                        伏神
+                      </th>
+                      <th scope="col">
+                        {local('六親')} · {t('干支', '干支', '干支')}
+                      </th>
+                      <th scope="col" className="ly-wide">
+                        {local('世應')}
+                      </th>
+                      <th scope="col">本卦</th>
+                      <th scope="col">{local('動變')}</th>
+                      <th scope="col">{t('变卦', '變卦', '之卦')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.rows
+                      .slice()
+                      .reverse()
+                      .map((r) => {
+                        const fact = facts?.rows.find((row) => row.pos === r.i + 1);
+                        const role = (
+                          <>
+                            {r.role && <b data-self={r.role === '世'}>{local(r.role)}</b>}
+                            {fact?.target && fact.target !== r.role && (
+                              <b className="ly-target">
+                                {fact.target.startsWith('伏') ? '伏' : ''}
+                                {t('用神', '用神', '用神')}
+                              </b>
+                            )}
+                          </>
+                        );
+                        const hidden = r.hidden && (
+                          <>
+                            {local(r.hidden.relation)} <wbr />
+                            {r.hidden.stem}
+                            {r.hidden.branch}
+                            {r.hidden.element}
+                          </>
+                        );
+                        const highlight =
+                          (signal === 'role' && r.role) || (signal === 'mark' && (r.broken || r.empty));
+                        return (
+                          <tr key={r.i} data-moving={r.moving} data-highlight={!!highlight}>
+                            <th scope="row">
+                              {stages[r.i]}爻<small className="ly-narrow">{local(r.god)}</small>
+                              <small className="ly-wide">
+                                {values[r.i]} {label(values[r.i])}
+                              </small>
+                            </th>
+                            <td className="ly-wide">{local(r.god)}</td>
+                            <td className="ly-wide">{hidden || '—'}</td>
+                            <td>
+                              <div className="ly-detail">
+                                {local(r.relation)} <wbr />
+                                {r.stem}
+                                {r.branch}
+                                {r.element}
+                              </div>
+                              <span className="ly-narrow">{role}</span>
+                              {r.empty && <b>旬空</b>}
+                              {r.broken && <b>月破</b>}
+                              {hidden && <small className="ly-narrow">伏 · {hidden}</small>}
+                            </td>
+                            <td className="ly-wide">{role}</td>
+                            <td className="ly-drawing">
+                              <Stroke yang={r.yang} />
+                              <small className="ly-narrow">
+                                {values[r.i]} {label(values[r.i])}
+                              </small>
+                            </td>
+                            <td className="ly-turn">
+                              {r.moving ? (
+                                <>
+                                  {r.yang ? '○' : '×'}
+                                  <span className="ly-wide">→</span>
+                                </>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td>
+                              {r.moving ? (
+                                <>
+                                  <div className="ly-detail">
+                                    {local(r.next.relation)} <wbr />
+                                    {r.next.stem}
+                                    {r.next.branch}
+                                    {r.next.element}
+                                  </div>
+                                  {fact?.change && <small>{local(fact.change)}</small>}
+                                </>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+                <p className="ly-note">
+                  {t(
+                    '世代表自己，应代表对方或所问之事。变爻六亲按本卦宫五行推算。',
+                    '世代表自己，應代表對方或所問之事。變爻六親按本卦宮五行推算。',
+                    '世は自分、応は相手や対象です。変爻の六親は本卦の宮に基づきます。',
+                  )}
+                </p>
               </>
-            ) : (
-              <button className="ly-quiet" onClick={() => setConfirm(true)}>
-                {t('重新起卦', '重新起卦', 'もう一度占う')}
-              </button>
             )}
-          </div>
-        )}
-      </div>
+          </LiuyaoMember>
+          {manual && (
+            <button
+              className="ly-quiet"
+              onClick={() => {
+                clearCast();
+                setValues(values.slice(0, 5));
+                setConfirm(false);
+              }}
+            >
+              {t('修改录入', '修改錄入', '入力を修正')}
+            </button>
+          )}
+        </div>
+      )}
       <p className="mt-5 text-center text-xs">
         {t(
           '按东八区节气定月，零点换日。卦象仅供民俗体验与自我思考。',
