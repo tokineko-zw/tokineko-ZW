@@ -72,6 +72,7 @@ import {
   analyzePalmImage,
   validatePalmImagePayload,
 } from './server/palmReadingService';
+import { registerModelSettings } from './server/modelSettings';
 import { isQwenConfigured } from './server/qwenClient';
 import { registerMemberRoutes } from './server/memberService';
 import {
@@ -1291,6 +1292,7 @@ async function startServer() {
 
   // Ensure initial store exists
   ensureStore();
+  registerModelSettings(app, requireAdmin, DATA_DIR);
 
   // ========================
   // Member Accounts + Palm Referral Rewards + Compatibility Invites + 7d History + Master Rebates

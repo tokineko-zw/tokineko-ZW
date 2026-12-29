@@ -47,7 +47,7 @@ async function startServer(t: import('node:test').TestContext, password='') {
 }
 
 test('configured admin can sign in and read protected CMS data', async t => {
-  const {origin}=await startServer(t,'isolated-fixture');
+  const {origin,dir}=await startServer(t,'isolated-fixture');
   const status=await (await fetch(origin+'/api/admin/status')).json();
   assert.equal(status.mode,'env');
   const login=await fetch(origin+'/api/admin/login',{
@@ -58,6 +58,31 @@ test('configured admin can sign in and read protected CMS data', async t => {
   const articles=await fetch(origin+'/api/admin/articles',{headers:{Authorization:'Bearer '+token}});
   assert.equal(articles.status,200);
   assert.ok(Array.isArray((await articles.json()).articles));
+  const url=origin+'/api/admin/model-key';
+  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const change=(action:string,key?:string)=>fetch(url,{method:'POST',headers,body:JSON.stringify({action,key})});
+  const statusKey=async()=> (await fetch(url,{headers})).json();
+  const fixture='sk-isolated-model-test';
+  assert.equal((await fetch(url)).status,401);
+  assert.equal((await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,401);
+  assert.equal((await change('save','bad')).status,400);
+  assert.equal((await change('test',fixture)).status,200);
+  assert.equal((await statusKey()).source,'none');
+  const stored=await change('save',fixture);
+  assert.equal(stored.status,200);
+  assert.equal((await stored.text()).includes(fixture),false);
+  const result=await statusKey();
+  assert.equal(result.source,'admin');
+  assert.equal(JSON.stringify(result).includes(fixture),false);
+  for (const name of ['.env.model-override','cms-store.json']) {
+    assert.equal((await readFile(join(dir,'data',name))).includes(fixture),false);
+  }
+  const available=async()=> (await (await fetch(origin+'/api/floor-plan/status')).json()).available;
+  assert.equal(await available(),true);
+  assert.equal((await change('save','sk-isolated-second-key')).status,200);
+  assert.equal((await change('remove')).status,200);
+  assert.equal(await available(),false);
+
 });
 
 test('production HTML, private responses and missing routes', { timeout: 30000 }, async (t) => {

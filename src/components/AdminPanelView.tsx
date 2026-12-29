@@ -1,3 +1,4 @@
+import ModelKeyPanel from './ModelKeyPanel';
 import React, { useEffect, useState } from 'react';
 import {
   FileText,
@@ -104,7 +105,7 @@ interface AdminPanelViewProps {
   onExitToSite: () => void;
 }
 
-type AdminSection = 'dashboard' | 'bookings' | 'members' | 'articles' | 'trends' | 'unlock' | 'settings' | 'links' | 'analytics' | 'agent';
+type AdminSection = 'dashboard' | 'bookings' | 'members' | 'articles' | 'trends' | 'unlock' | 'settings' | 'model' | 'links' | 'analytics' | 'agent';
 
 interface ArticleDraft {
   id?: string;
@@ -940,6 +941,7 @@ export function AdminPanelView({
       badge: trendReports.length > 0 ? String(trendReports.length) : undefined,
     },
     { id: 'unlock', label: '解鎖碼管理 (一客一碼)', icon: KeyRound, badge: String(unlockCodes.length) },
+    { id: 'model', label: 'AI 模型密鑰', icon: KeyRound },
     { id: 'settings', label: '外觀文案與設定', icon: Settings },
     { id: 'links', label: `社群傳送門 (/${bioForm?.slug || 'tokineko'})`, icon: Link2 },
     { id: 'analytics', label: '流量與點擊分析', icon: BarChart3 },
@@ -1715,6 +1717,8 @@ export function AdminPanelView({
               </div>
             </div>
           )}
+
+          {subTab === 'model' && <ModelKeyPanel token={token} />}
 
           {/* 3. WordPress-Style Appearance, Copy, Private-Order & Contact Customizer */}
           {subTab === 'settings' && settingsForm && (

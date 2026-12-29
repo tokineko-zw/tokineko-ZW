@@ -48,7 +48,11 @@ const PLACEHOLDER_KEYS = new Set([
   'MY_GEMINI_API_KEY',
 ]);
 
+let adminKey = '';
+export function setAdminQwenKey(value: string) { adminKey = value; }
+
 export function getQwenApiKey(): string {
+  if (adminKey) return adminKey;
   const raw = (process.env.DASHSCOPE_API_KEY || process.env.QWEN_API_KEY || '').trim();
   if (!raw || PLACEHOLDER_KEYS.has(raw)) return '';
   return raw;
@@ -63,7 +67,7 @@ export function getQwenModel(): string {
   return raw || DEFAULT_QWEN_MODEL;
 }
 
-export function getQwenBaseUrl(): string {
+export function getQwenBaseUrl(apiKey = getQwenApiKey()): string {
   const raw = (process.env.DASHSCOPE_BASE_URL || '').trim();
   if (raw) {
     try {
@@ -76,7 +80,6 @@ export function getQwenBaseUrl(): string {
     }
   }
   // DashScope Coding Plan keys (sk-sp-*) require the dedicated /v1 Coding Plan endpoint
-  const apiKey = getQwenApiKey();
   if (apiKey.startsWith('sk-sp-')) {
     return DEFAULT_DASHSCOPE_CODING_BASE_URL;
   }
@@ -189,6 +192,7 @@ async function performSingleRequest(
   timeoutMs: number
 ): Promise<Record<string, unknown>> {
   const response = await fetch(endpoint, {
+    redirect: 'error',
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -198,7 +202,7 @@ async function performSingleRequest(
     signal: AbortSignal.timeout(timeoutMs),
   });
 
-  const rawText = await response.text().catch(() => '');
+  const rawText = (await response.text().catch(() => '')).replaceAll(apiKey, '[redacted]');
   let parsed: Record<string, unknown> | null = null;
   try {
     const val = JSON.parse(rawText) as unknown;

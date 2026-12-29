@@ -2,6 +2,11 @@
 import { writeFileSync } from 'node:fs';
 globalThis.fetch = async (input, init) => {
   const url = String(input);
+  if (url === 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions') {
+    return init.headers.Authorization === 'Bearer sk-isolated-model-test'
+      ? Response.json({ choices: [{ message: { content: 'OK' } }] })
+      : Response.json({ error: 'Invalid' }, {status:401});
+  }
   if (url === 'https://api.resend.com/emails') {
     const { to, text } = JSON.parse(init.body);
     if (to[0] === 'fail@example.org') return Response.json({}, { status: 503 });
