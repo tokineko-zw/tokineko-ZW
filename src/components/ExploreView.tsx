@@ -1,3 +1,4 @@
+import FloorPlan from './FloorPlan';
 import React, { useState } from 'react';
 import {
   Hand,
@@ -8,7 +9,6 @@ import {
   LayoutGrid,
   BookOpen,
   ScrollText,
-  ArrowUpRight,
   ChevronRight,
   Search,
   X,
@@ -31,10 +31,14 @@ const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g
 export default function ExploreView({
   lang,
   queryRef,
+  memberId,
+  onLogin,
   onNavigate,
   onTopic,
 }: {
   lang: Lang;
+  memberId?: string;
+  onLogin: () => void;
   queryRef: React.MutableRefObject<string>;
   onNavigate: (id: Destination) => void;
   onTopic: (slug: string) => void;
@@ -125,7 +129,7 @@ export default function ExploreView({
   const match = (...words: string[]) => words.some((w) => normalize(w).includes(q));
   const visible = cards.filter(([, , name, desc, keys]) => match(name, desc, keys));
   const quick = lookups.map(([, name, keys]) => match(name, keys + ' 查询 查詢 速查'));
-  const feng = match('AI 户型风水 AI 戶型風水 風水 間取り 家居 住宅 住宅布局 fengshuilayout 八卦 九宫 九宮');
+  const feng = match('AI 户型风水 AI 戶型風水 風水 間取り 家居 住宅 住宅布局 八卦 九宫 九宮');
   const articles = match('观象专栏 觀象專欄 文章 コラム');
   const wiki = !q || ['百科', '命理百科', '事典', '命理事典', '用语', '用語'].includes(q);
   const namedCategory = categories.find(([, name]) => name === q)?.[0];
@@ -240,26 +244,7 @@ export default function ExploreView({
             <House />
             {t('家居与风水', '家居與風水', '住まいと風水')}
           </h2>
-          <a
-            className="ex-row ex-external"
-            href="https://fengshuilayout.com/zh/floor-plan"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <House />
-            <span>
-              <strong>{t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水')}</strong>
-              <small>
-                {t(
-                  '在第三方网站描绘户型或使用 AI 识图',
-                  '在第三方網站描繪戶型或使用 AI 識圖',
-                  '外部サイトで間取りを描く・AI 画像認識',
-                )}
-              </small>
-              <small>FengShuiLayout · {t('简体中文', '簡體中文', '中国語')}</small>
-            </span>
-            <ArrowUpRight />
-          </a>
+          <FloorPlan lang={lang} memberId={memberId} onLogin={onLogin} />
         </>
       )}
       {(wiki || topics.length > 0 || articles || category !== 'all') && (

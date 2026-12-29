@@ -148,6 +148,15 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     const login = await post('login', { ...account, result: compat });
     const saved = (await login.json()).user;
     const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const plan = (image:string, session='') => fetch(origin+'/api/member/floor-plan',{
+      method:'POST',headers:{'Content-Type':'application/json',cookie:session,origin},
+      body: JSON.stringify({image, north:'top', lang:'zh-CN'}),
+    });
+    assert.equal((await plan('')).status,401);
+    assert.equal((await plan('https://example.com/image.jpg',cookie)).status,400);
+    const unavailable = await plan('data:image/jpeg;base64,/9j/'+ 'A'.repeat(128),cookie);
+    assert.equal(unavailable.status,503);
+    assert.match(unavailable.headers.get('cache-control')||'',/no-store/);
     const reading = (action:string, session='',topic=1) => fetch(origin+'/api/member/liuyao',{
       method:'POST',headers:{'Content-Type':'application/json',cookie:session,origin},
       body:JSON.stringify({action,values:[9,7,7,7,7,7],topic,question:'工作',lang:'zh-CN',stamp:'2024-02-10T10:00',memberId:user.id}),

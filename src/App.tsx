@@ -2044,7 +2044,7 @@ function Site() {
           />
         )}
 
-        {activeTab === 'explore' && <ExploreView queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
+        {activeTab === 'explore' && <ExploreView memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
           setActiveTab('wiki');
           handleWikiSlugChange(slug);
           window.scrollTo(0, 0);
@@ -2378,7 +2378,7 @@ function Site() {
                     setTimeout(() => setVaultSavedToast(false), 2600);
                   }
                 }
-                if (member.providers.preview && !pendingCompatAfterAuth && activeTab !== 'liuyao') navigateTab('me');
+                if (member.providers.preview && !pendingCompatAfterAuth && !['liuyao','explore'].includes(activeTab)) navigateTab('me');
                 if (pendingCompatAfterAuth) {
                   setPendingCompatAfterAuth(false);
                   setCompatInviteModalOpen(true);

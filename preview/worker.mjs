@@ -1,3 +1,4 @@
+import {parsePlan, readPlan} from '../server/floorPlan.ts';
 import {prepareReading, interpret} from '../server/liuyaoReading.ts';
 import { visitorLanguage, unknownLocation } from '../server/visitorLanguage.ts';
 import { SEED_ARTICLES } from '../server/seedArticles.ts';
@@ -55,7 +56,7 @@ async function api(req, env, url) {
   let body={};
   if (method!=='GET') {
     if (req.headers.get('Origin')!==url.origin || !req.headers.get('Content-Type')?.startsWith('application/json')) return fail('INVALID_REQUEST',403);
-    const limit=path==='/api/palm/analyze' ? 6*1024*1024 : 16384;
+    const limit=path==='/api/palm/analyze' ? 6*1024*1024 : path==='/api/member/floor-plan' ? 950000 : 16384;
     if (Number(req.headers.get('Content-Length'))>limit) return fail('INVALID_INPUT',413);
     const raw=await req.text();
     if (raw.length>limit) return fail('INVALID_INPUT',413);
@@ -65,6 +66,19 @@ async function api(req, env, url) {
   const put = (key,value,ttl) => run('INSERT OR REPLACE INTO preview_state(key,value,expires) VALUES(?,?,?)',key,value,now+ttl);
   const sessionKey = 'session:'+await digest(cookie('session'));
   const current = cookie('session') && await first('SELECT u.* FROM preview_users u JOIN preview_state s ON u.id=s.value WHERE s.key=? AND s.expires>? AND u.expires>?',sessionKey,now,now);
+  if (method==='GET' && path==='/api/floor-plan/status') return json({available:!!env.DASHSCOPE_API_KEY?.trim()});
+  if (method==='POST' && path==='/api/member/floor-plan') {
+    if (!current) return fail('LOGIN_REQUIRED',401);
+    const plan=parsePlan(body);
+    if (!plan) return fail('INVALID_INPUT');
+    const apiKey=env.DASHSCOPE_API_KEY?.trim();
+    if (!apiKey) return fail('AI_UNAVAILABLE',503);
+    const ticket=await first('INSERT INTO preview_state(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET expires=excluded.expires WHERE preview_state.expires<=? RETURNING key','floor:'+current.id,'1',now+20000,now);
+    if (!ticket) return fail('RATE_LIMIT',429);
+    try {
+      return json({report:await readPlan(plan,env.QWEN_VISION_MODEL?.trim()||'qwen-vl-max',apiKey)});
+    } catch {return fail('AI_FAILED',502);}
+  }
   if (method==='POST' && path==='/api/member/liuyao') {
     if (!current) return fail('LOGIN_REQUIRED',401);
     const reading=prepareReading(body);
