@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { BirthInput, FullChartResult, ZiweiPalaceData } from '../lib/astroEngine';
 import type { Lang, UIStrings } from '../lib/i18n';
+import { SynthesisReadingCard } from './SynthesisReadingCard';
 import type { BookingServiceType } from '../lib/cmsTypes';
 import { lookupZiweiTerm, type ZiweiTermExplanation } from '../lib/ziweiGlossary';
 import { needsBirthReview } from '../lib/astroEngine';
@@ -19,6 +20,9 @@ import { BirthInputFields, BirthReviewNote, UnknownTimeNote, RememberBirth } fro
 import { mutagenColor, ZiweiGridSection, ZiweiTermModal } from './ZiweiGridSection';
 
 interface ZiweiPageViewProps {
+  memberId?: string;
+  isSampleChart?: boolean;
+  onLogin?: () => void;
   chart: FullChartResult | null;
   draft: BirthInput;
   onDraftChange: (next: BirthInput) => void;
@@ -40,6 +44,7 @@ function findPalaceByPattern(palaces: ZiweiPalaceData[], pattern: RegExp): Ziwei
 }
 
 export function ZiweiPageView({
+  memberId, isSampleChart, onLogin,
   chart,
   draft,
   onDraftChange,
@@ -390,6 +395,7 @@ export function ZiweiPageView({
 
       {/* Primary Interactive 4x4 Ziwei Twelve-Palace Chart */}
       <ZiweiGridSection key={JSON.stringify(chart.input)} chart={chart} t={t} lang={lang} onInspectTerm={setActiveTerm} />
+      <SynthesisReadingCard memberId={memberId} isSample={isSampleChart} onLogin={onLogin} chart={chart} lang={lang} />
 
       {/* Dedicated Ziwei Core Four Palaces & Natal SiHua Digest */}
       <section className="bg-[#FCFBF8] border border-[#DFD9CE] rounded-2xl p-5 sm:p-6 space-y-5">

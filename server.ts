@@ -147,7 +147,7 @@ function createDefaultScheduler(): AutoSchedulerConfig {
     generateArticle: true,
     autoPublishArticle: false,
     generateSocialPosts: true,
-    autoPushSocial: true,
+    autoPushSocial: false,
     lastRunDate: null,
     lastRunAt: null,
     lastRunStatus: '',
@@ -2894,18 +2894,17 @@ ${itemsXml}
         pushOk: false,
       };
     }
-    dailyJobRunning = true;
-    const astro = buildDailyAstronomicalContext();
     let createdArticle: CmsArticle | null = null;
     let createdBatch: SocialPostBatchRecord | null = null;
     let indexNowMessage = '';
     let pushOk = false;
     const steps: string[] = [];
-
+    dailyJobRunning = true;
     try {
-      const store = ensureStore();
-      const cfg = store.scheduler;
-      const bioSlug = sanitizeVanitySlug(store.bioPage.slug);
+      const astro = buildDailyAstronomicalContext();
+      const initialStore = ensureStore();
+      const cfg = initialStore.scheduler;
+      const bioSlug = sanitizeVanitySlug(initialStore.bioPage.slug);
 
       if (cfg.generateArticle) {
         const gen = await generateDailySeoArticle({
@@ -2913,12 +2912,14 @@ ${itemsXml}
           baseUrl,
           bioSlug,
         });
+        // AI generation yields to other CMS writes. Merge into a fresh disk snapshot.
+        const store = ensureStore();
         let slug = sanitizeSlug(gen.slug) || `daily-${astro.date}`;
         if (store.articles.some((a) => a.slug === slug)) {
           slug = `${slug.slice(0, 52)}-${crypto.randomBytes(2).toString('hex')}`;
         }
         const now = new Date().toISOString();
-        const status: 'published' | 'draft' = cfg.autoPublishArticle ? 'published' : 'draft';
+        const status: 'published' | 'draft' = cfg.autoPublishArticle === true && store.scheduler.autoPublishArticle === true ? 'published' : 'draft';
         createdArticle = {
           id: `art-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
           slug,
@@ -2935,7 +2936,7 @@ ${itemsXml}
           updatedAt: now,
         };
         store.articles.unshift(createdArticle);
-        store.automation.totalPublished += 1;
+        if (status === 'published') store.automation.totalPublished += 1;
         writeStore(store);
         steps.push(status === 'published' ? `已自動發布專欄《${gen.title}》` : `已寫入專欄草稿《${gen.title}》`);
 
@@ -2961,7 +2962,14 @@ ${itemsXml}
           bioSlug,
         });
 
-        if (cfg.autoPushSocial) {
+        // Never forward drafts. Recheck approval and publication after social generation.
+        const current = ensureStore();
+        if (
+          cfg.autoPushSocial === true && cfg.autoPublishArticle === true &&
+          current.scheduler.autoPushSocial === true && current.scheduler.autoPublishArticle === true &&
+          createdArticle?.status === 'published' &&
+          current.articles.some(a => a.id === createdArticle?.id && a.status === 'published')
+        ) {
           const safeWebhookUrl = isSafeOutboundAgentUrl(process.env.N8N_BOOKING_WEBHOOK_URL || '');
           const webhookToken = (process.env.N8N_BOOKING_WEBHOOK_TOKEN || '').trim();
           const pushRes = await dispatchPushNotification({
@@ -4066,7 +4074,7 @@ ${itemsXml}
     }
 
     store.automation.lastUsedAt = now;
-    store.automation.totalPublished += 1;
+    if (savedArticle.status === 'published') store.automation.totalPublished += 1;
     writeStore(store);
 
     if (savedArticle.status === 'published') {
@@ -4479,6 +4487,7 @@ ${itemsXml}
         },
       })
     );
+    app.use('/assets', (_req, res) => res.status(404).type('text/plain').send('Not Found'));
 
     app.use('*', (req, res) => {
       const result = applyDynamicSeo(template, req.originalUrl, req);
@@ -4527,7 +4536,7 @@ ${itemsXml}
               ? `https://${domain}`
               : `http://localhost:${PORT}`;
 
-        void runDailySeoAutomationJob(baseUrl, false);
+        void runDailySeoAutomationJob(baseUrl, false).catch(err => console.error('Daily SEO job failed', err));
       } catch {
         // Never crash background ticker
       }

@@ -59,8 +59,8 @@ test('changed lines use the original palace and absent kin return from the root'
   assert.equal(gou.rows[1].hidden?.relation, '妻財');
 });
 
-import { prepareReading, interpret } from '../server/liuyaoReading';
-import { topics, validReading } from '../src/lib/liuyaoTopics';
+import { prepareReading, interpret, followup } from '../server/liuyaoReading';
+import { topics, validReading, validFollowup } from '../src/lib/liuyaoTopics';
 
 test('readings validate time and lines, ignore supplied interpretations and use the original cast', async () => {
   const draft = {
@@ -133,4 +133,54 @@ test('login recovery preserves the six lines and rejects expired or malformed dr
     if (old) Object.defineProperty(globalThis, 'sessionStorage', old);
     else Reflect.deleteProperty(globalThis, 'sessionStorage');
   }
+});
+
+test('followup input and history limits', () => {
+  const turn = { role: 'user', text: '问'.repeat(800) };
+  assert.ok(validFollowup(' ' + '问'.repeat(120), Array(10).fill(turn)));
+  assert.equal(validFollowup('问', Array(11).fill(turn)), false);
+  assert.equal(validFollowup('问', Array(12).fill(turn)), false);
+  assert.ok(validFollowup('问'));
+  for (const q of ['', '  ', null, 1, '问'.repeat(121)]) assert.equal(validFollowup(q), false);
+  for (const h of [null, {}, Array(13).fill(turn), [null], [{ ...turn, role: 'system' }],
+    [{ ...turn, extra: true }], [{ ...turn, text: ' ' }], [{ ...turn, text: turn.text + '!' }]]) {
+    assert.equal(validFollowup('问', h), false);
+  }
+});
+
+test('report and followup correct once using the original cast', async () => {
+  const reading = prepareReading({
+    values: [9, 7, 7, 7, 7, 7], question: '工作', topic: 1, lang: 'zh-CN', stamp: '2024-02-10T12:00',
+  })!;
+  const before = JSON.stringify(reading);
+  const reply = (data: unknown) => ({ text: JSON.stringify(data), model: 'test', citations: [], finishReason: 'stop' });
+  let calls = 0;
+  const report = await interpret(reading, undefined, async opts => {
+    if (calls++) assert.match(String(opts.messages[0].content), /纠正/);
+    return reply({ focus: '工作', changes: calls === 1 ? '上爻动' : '初爻动', timing: '观察', actions: '沟通' });
+  });
+  assert.equal(calls, 2);
+  const history = [{ role: 'user' as const, text: '重新起卦' }, { role: 'assistant' as const, text: '沿用原卦。' }];
+  calls = 0;
+  const result = await followup(reading, '下一步？', history, report, undefined, async opts => {
+    const data = JSON.parse(String(opts.messages[1].content));
+    for (const key of ['chart', 'time', 'evidence', 'stamp', 'values'] as const) {
+      assert.deepEqual(data[key], JSON.parse(before)[key]);
+    }
+    assert.deepEqual(data.history, history);
+    assert.deepEqual(data.report, report);
+    assert.equal(data.originalQuestion, '工作');
+    assert.equal(opts.messages.length, 2);
+    if (calls++) assert.match(String(opts.messages[0].content), /纠正/);
+    return reply({ answer: calls === 1 ? '本卦坤为地' : '初爻动' });
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(result, { answer: '初爻动', verified: true });
+  assert.equal(JSON.stringify(reading), before);
+  calls = 0;
+  await assert.rejects(followup(reading, '问', [], report, undefined, async () => {
+    calls++;
+    return reply({ answer: '上爻动' });
+  }), /LIUYAO_FACT_CONFLICT/);
+  assert.equal(calls, 2);
 });

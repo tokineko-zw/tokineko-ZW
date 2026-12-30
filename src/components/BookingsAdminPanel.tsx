@@ -59,7 +59,6 @@ export function BookingsAdminPanel({
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [savingId, setSavingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const counts = useMemo(() => {
@@ -95,22 +94,16 @@ export function BookingsAdminPanel({
     window.setTimeout(() => setCopiedId(null), 1800);
   };
 
-  const handleSaveNote = async (booking: ConsultationBooking) => {
-    const nextNote = noteDrafts[booking.id] ?? booking.adminNote;
-    setSavingId(booking.id);
+  const [savingIds, setSavingIds] = React.useState<string[]>([]);
+  const updateBooking = async (id: string, patch: Parameters<typeof onUpdate>[1]) => {
+    if (savingIds.includes(id)) return;
+    setSavingIds(ids => [...ids, id]);
     try {
-      await onUpdate(booking.id, { adminNote: nextNote });
+      await onUpdate(id, patch);
+    } catch {
+      window.alert('預約資料更新失敗，請重新整理確認後再試');
     } finally {
-      setSavingId(null);
-    }
-  };
-
-  const handleStatusChange = async (id: string, status: BookingStatus) => {
-    setSavingId(id);
-    try {
-      await onUpdate(id, { status });
-    } finally {
-      setSavingId(null);
+      setSavingIds(ids => ids.filter(item => item !== id));
     }
   };
 
@@ -257,8 +250,8 @@ export function BookingsAdminPanel({
                     <select
                       aria-label="更新預約狀態"
                       value={b.status}
-                      disabled={savingId === b.id}
-                      onChange={(e) => void handleStatusChange(b.id, e.target.value as BookingStatus)}
+                      disabled={savingIds.includes(b.id)}
+                      onChange={(e) => void updateBooking(b.id, { status: e.target.value as BookingStatus })}
                       className={`h-8 px-2.5 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-xs font-medium ${statusInfo.color}`}
                     >
                       <option value="new">待跟進</option>
@@ -392,8 +385,8 @@ export function BookingsAdminPanel({
                   />
                   <button
                     type="button"
-                    disabled={!noteDirty || savingId === b.id}
-                    onClick={() => void handleSaveNote(b)}
+                    disabled={!noteDirty || savingIds.includes(b.id)}
+                    onClick={() => void updateBooking(b.id, { adminNote: noteDrafts[b.id] ?? b.adminNote })}
                     className="h-9 px-3.5 rounded-lg border border-[#CFC7BA] bg-[#FCFBF8] text-xs font-medium text-[#1E1D1B] hover:bg-[#EDE8DF] disabled:opacity-45 inline-flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Save className="w-3.5 h-3.5" />

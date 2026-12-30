@@ -59,6 +59,42 @@ function formatLonShort(lon: number): string {
   return lon >= 0 ? `${abs}°E` : `${abs}°W`;
 }
 
+type SelectFieldProps = React.ComponentPropsWithoutRef<'select'> & { wrapperClass?: string };
+
+const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>(function SelectField(
+  { wrapperClass = '', children, ...props }, ref,
+) {
+  // Use the option content directly so localized dates and restored cities stay in sync.
+  let selectedLabel: React.ReactNode;
+  React.Children.forEach(children, (child) => {
+    if (React.isValidElement<React.ComponentProps<'option'>>(child) &&
+        String(child.props.value) === String(props.value)) {
+      selectedLabel = child.props.children;
+    }
+  });
+
+  return (
+    <div className={`relative min-w-0 ${wrapperClass}`}>
+      <select
+        {...props}
+        ref={ref}
+        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed [color-scheme:light]"
+      >
+        {children}
+      </select>
+      <div
+        aria-hidden="true"
+        className={`birth-select-display pointer-events-none flex h-11 w-full items-center justify-between gap-1.5 rounded-lg border border-[#DFD4BE] px-3 text-sm font-sans tabular-nums transition-colors peer-focus-visible:border-[#3B1973] peer-focus-visible:ring-2 peer-focus-visible:ring-[#3B1973]/15 ${
+          props.disabled ? 'bg-[#F1ECE1] opacity-50' : 'bg-white'
+        } ${props.value === '' ? 'text-[#635682]' : 'text-[#1A0F33]'}`}
+      >
+        <span className="min-w-0 truncate">{selectedLabel}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-[#635682]" />
+      </div>
+    </div>
+  );
+});
+
 export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }: BirthFieldsProps) {
   const activeRegion = REGIONS.find((r) => r.id === value.regionId) || REGIONS[0];
   const { year, month, day } = parseDateParts(value.date);
@@ -123,6 +159,18 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
     );
   }, [activeRegion, value.city]);
 
+  const activeGroup = useMemo(() =>
+    groupedCities.find((g) => g.items.some((c) => c.name === matchedCity.name)) || groupedCities[0],
+    [groupedCities, matchedCity],
+  );
+  const hasGroups = groupedCities.length > 1;
+  const subregionLabel = new Map([
+    ['cn', tr('省份／直轄市', '省份 / 直辖市', '省・直轄市')],
+    ['tw', tr('區域', '区域', 'エリア')],
+    ['hkmo', tr('地區', '地区', '地域')],
+    ['jp', '地方'],
+  ]).get(activeRegion.id) ?? tr('分區／國家', '分区 / 国家', '地域・国');
+
   const update = <K extends keyof BirthInput>(key: K, val: BirthInput[K]) => {
     const reset = ['hour', 'minute', 'city', 'applyChinaDst', 'unknownTime'].includes(key);
     onChange({ ...value, occurrence: reset ? undefined : value.occurrence, [key]: val });
@@ -179,7 +227,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           minUnit: '分',
           solarTag: '西暦',
           lunarTag: '旧暦',
-          citySelectLabel: '出生地の都市・地域',
+          citySelectLabel: '出生都市',
           lonHint: '真太陽時基準経度',
           unknownTimeLabel: '出生時刻が不明（三柱で簡易排盤）',
           unknownTimeHint: '年・月・日の三柱で五行と気質の土台を算出します。紫微十二宮は時刻により変動するため、精密鑑定は時刻確認後の反推定盤がおすすめです。',
@@ -208,7 +256,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             minUnit: '分',
             solarTag: '國曆',
             lunarTag: '農曆',
-            citySelectLabel: '出生城市／地區',
+            citySelectLabel: '出生城市',
             lonHint: '真太陽時校準經度',
             unknownTimeLabel: '不確定出生時辰（三柱排盤）',
             unknownTimeHint: '已切換為八字「年、月、日」三柱模式，時柱留白不參與五行權重；紫微十二宮高度依賴準確時辰，排盤後可預約時辰反推定盤。',
@@ -236,7 +284,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             minUnit: '分',
             solarTag: '公历',
             lunarTag: '农历',
-            citySelectLabel: '出生城市 / 地区',
+            citySelectLabel: '出生城市',
             lonHint: '真太阳时校准经度',
             unknownTimeLabel: '不确定出生时辰（三柱排盘）',
             unknownTimeHint: '已切换为八字「年、月、日」三柱模式，时柱留白不计入五行权重；紫微十二宫高度依赖准确时辰，排盘后可预约时辰反推定盘。',
@@ -253,8 +301,6 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             leapPrev: '一律算上月',
           };
 
-  const selectClass =
-    'w-full h-11 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-sm text-[#1A0F33] focus:outline-none focus:border-[#3B1973] focus:ring-2 focus:ring-[#3B1973]/15 transition-colors cursor-pointer [color-scheme:light]';
 
   return (
     <div className="birth-fields min-w-0 space-y-3 sm:space-y-4">
@@ -385,13 +431,12 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
 
         <div className="birth-clock grid grid-cols-3 sm:grid-cols-5 gap-2">
           {/* Year */}
-          <select
+          <SelectField
             id={`${idPrefix}-year`}
             aria-label={tr('出生年份', '出生年份', '生年')}
             required
             value={(year) || ''}
             onChange={(e) => updateDatePart(Number(e.target.value), month, safeDay)}
-            className={`${selectClass} font-mono tabular-nums`}
           >
             <option disabled value="">{labels.yearUnit}</option>
             {YEARS.map((y) => (
@@ -399,10 +444,10 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 {y}{labels.yearUnit}
               </option>
             ))}
-          </select>
+          </SelectField>
 
           {/* Month */}
-          <select
+          <SelectField
             id={`${idPrefix}-month`}
             aria-label={tr('出生月份', '出生月份', '出生月')}
             required
@@ -411,7 +456,6 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
               const selected = Number(e.target.value);
               updateDatePart(year, Math.abs(selected), safeDay, value.calendar, selected < 0);
             }}
-            className={`${selectClass} font-mono tabular-nums`}
           >
             <option disabled value="">{labels.monthUnit}</option>
             {monthOptions.map((m) => {
@@ -426,16 +470,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 </option>
               );
             })}
-          </select>
+          </SelectField>
 
           {/* Day */}
-          <select
+          <SelectField
             id={`${idPrefix}-day`}
             aria-label={tr('出生日', '出生日', '出生日')}
             required
             value={(safeDay) || ''}
             onChange={(e) => updateDatePart(year, month, Number(e.target.value))}
-            className={`${selectClass} font-mono tabular-nums`}
           >
             <option disabled value="">{labels.dayUnit}</option>
             {Array.from({ length: maxDays }, (_, idx) => {
@@ -450,10 +493,10 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 </option>
               );
             })}
-          </select>
+          </SelectField>
 
           {/* Hour + Traditional 12 Shichen */}
-          <select
+          <SelectField
             id={`${idPrefix}-hour`}
             aria-label={tr('出生小時', '出生小时', '出生時')}
             ref={(select) => { select?.setCustomValidity(clockError); }}
@@ -461,9 +504,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
             value={unknownTime || value.hour < 0 ? '' : value.hour}
             disabled={unknownTime}
             onChange={(e) => update('hour', Number(e.target.value))}
-            className={`${selectClass} font-mono tabular-nums col-span-2 sm:col-span-1 ${
-              unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
-            }`}
+            wrapperClass="col-span-2 sm:col-span-1"
           >
             <option disabled value="">{labels.hourUnit}</option>
             {HOURS.map((h) => (
@@ -471,19 +512,16 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 {String(h).padStart(2, '0')}{labels.hourUnit}
               </option>
             ))}
-          </select>
+          </SelectField>
 
           {/* Exact Minute (00-59) */}
-          <select
+          <SelectField
             id={`${idPrefix}-minute`}
             aria-label={tr('出生分鐘', '出生分钟', '出生分')}
             required={!unknownTime}
             value={unknownTime || value.minute < 0 ? '' : value.minute}
             disabled={unknownTime}
             onChange={(e) => update('minute', Number(e.target.value))}
-            className={`${selectClass} font-mono tabular-nums ${
-              unknownTime ? 'opacity-50 cursor-not-allowed bg-[#F1ECE1]' : ''
-            }`}
           >
             <option disabled value="">{labels.minUnit}</option>
             {MINUTES.map((m) => (
@@ -491,7 +529,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
                 {String(m).padStart(2, '0')}{labels.minUnit}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         {adjustedDate === value.date && adjustedDate && (
@@ -570,53 +608,65 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
         )}
       </div>
 
-      {/* Row 3: Structured Region Dropdown + Grouped Province/City Select Dropdown (Zero Typos) */}
-      <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2 sm:gap-3.5">
-        <label className="block min-w-0 space-y-1.5">
+      {/* Birth location */}
+      <div className={`grid grid-cols-1 min-[375px]:grid-cols-2 gap-2.5 sm:gap-3 ${hasGroups ? 'sm:grid-cols-3' : ''}`}>
+        <label className={`block min-w-0 space-y-1.5 ${hasGroups ? 'min-[375px]:col-span-2 sm:col-span-1' : ''}`}>
           <span className="block text-xs font-medium text-[#4A3E66]">{t.form.region}</span>
-          <select
+          <SelectField
             id={`${idPrefix}-region`}
             value={activeRegion.id}
             onChange={(e) => {
               const nextReg = REGIONS.find((r) => r.id === e.target.value) || REGIONS[0];
               onChange({ ...value, occurrence: undefined, regionId: nextReg.id, city: nextReg.cities[0]?.name || '' });
             }}
-            className={`${selectClass} px-3.5`}
           >
             {REGIONS.map((r) => (
               <option key={r.id} value={r.id}>
                 {placeLabel(r.labels[lang], lang)}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
 
+        {hasGroups && (
+          <label className="block min-w-0 space-y-1.5">
+            <span className="block text-xs font-medium text-[#4A3E66]">{subregionLabel}</span>
+            <SelectField
+              id={`${idPrefix}-subregion`}
+              value={activeGroup.label}
+              onChange={(e) => {
+                const nextGroup = groupedCities.find((g) => g.label === e.target.value);
+                if (nextGroup) update('city', nextGroup.items[0].name);
+              }}
+            >
+              {groupedCities.map(({ label }) => (
+                <option key={label} value={label}>{placeLabel(label, lang)}</option>
+              ))}
+            </SelectField>
+          </label>
+        )}
+
         <label className="block min-w-0 space-y-1.5">
-          <span className="flex items-center justify-between text-xs font-medium text-[#4A3E66]">
+          <span className="flex flex-wrap items-center justify-between text-xs font-medium text-[#4A3E66]">
             <span>{labels.citySelectLabel}</span>
-            <span className="inline-flex items-center gap-1 max-sm:hidden text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono tabular-nums text-[#D9483B] font-semibold">
               <MapPin className="w-3 h-3 text-[#D9483B]" />
               {locationNotice ? '—' : formatLonShort(matchedCity.lon)}
             </span>
           </span>
-          <select
+          <SelectField
             id={`${idPrefix}-city`}
             required
             value={locationNotice ? '' : matchedCity.name}
             onChange={(e) => update('city', e.target.value)}
-            className={`${selectClass} px-3.5`}
           >
             {locationNotice && <option value="" disabled>{value.city || '—'}</option>}
-            {groupedCities.map((grp) => (
-              <optgroup key={grp.label} label={placeLabel(grp.label, lang)}>
-                {grp.items.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {placeLabel(c.name, lang)}（{formatLonShort(c.lon)}）
-                  </option>
-                ))}
-              </optgroup>
+            {activeGroup.items.map((c) => (
+              <option key={c.name} value={c.name}>
+                {placeLabel(c.name, lang)}（{formatLonShort(c.lon)}）
+              </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <div aria-live="polite" className="col-span-full rounded-xl border border-[#DFD4BE] bg-[#F8F5ED] px-3.5 py-3 text-xs text-[#49385F] space-y-2">
           {locationNotice && <p className="text-[#9E2B20]">{locationNotice}</p>}
@@ -624,15 +674,15 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           {clock && clock.offsets.length > 1 && (
             <label className="block space-y-1">
               <span>{tr('當天時鐘撥慢，這個時間出現兩次。', '当天时钟拨慢，这个时间出现两次。', '時計が戻るため、この時刻は2回あります。')}</span>
-              <select
-                id={`${idPrefix}-occurrence`} required className={selectClass}
+              <SelectField
+                id={`${idPrefix}-occurrence`} required
                 value={value.occurrence ?? ''}
                 onChange={(e) => update('occurrence', e.target.value as BirthInput['occurrence'])}
               >
                 <option value="" disabled>{tr('請選擇出生時段', '请选择出生时段', '出生時刻を選択')}</option>
                 <option value="earlier">{tr('第一次（撥慢前）', '第一次（拨慢前）', '1回目（変更前）')} · {formatUtcOffset(clock.offsets[0])}</option>
                 <option value="later">{tr('第二次（撥慢後）', '第二次（拨慢后）', '2回目（変更後）')} · {formatUtcOffset(clock.offsets[1])}</option>
-              </select>
+              </SelectField>
             </label>
           )}
           {clock?.status === 'valid' && !locationNotice && !unknownTime && (
@@ -672,38 +722,35 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
           <div className="mt-2.5 rounded-xl bg-[#F1ECE1] border border-[#DFD4BE] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <label className="space-y-1">
               <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.lateZiTitle}</span>
-              <select
+              <SelectField
                 value={lateZiRule}
                 onChange={(e) => update('lateZiRule', e.target.value as LateZiRule)}
-                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="current">{labels.lateZiCurrent}</option>
                 <option value="forward">{labels.lateZiForward}</option>
-              </select>
+              </SelectField>
             </label>
 
             <label className="space-y-1">
               <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.ziweiSchoolTitle}</span>
-              <select
+              <SelectField
                 value={ziweiSchool}
                 onChange={(e) => update('ziweiSchool', e.target.value as ZiweiSchool)}
-                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="default">{labels.ziweiDefault}</option>
                 <option value="zhongzhou">{labels.ziweiZhongzhou}</option>
-              </select>
+              </SelectField>
             </label>
 
             <label className="space-y-1">
               <span className="block text-[11px] font-medium text-[#4A3E66]">{labels.leapRuleTitle}</span>
-              <select
+              <SelectField
                 value={leapMonthRule}
                 onChange={(e) => update('leapMonthRule', e.target.value as LeapMonthRule)}
-                className="w-full h-9 px-2.5 rounded-lg bg-white border border-[#DFD4BE] text-xs text-[#1A0F33] focus:outline-none focus:border-[#3B1973] [color-scheme:light]"
               >
                 <option value="split15">{labels.leapSplit}</option>
                 <option value="prev">{labels.leapPrev}</option>
-              </select>
+              </SelectField>
             </label>
           </div>
         )}

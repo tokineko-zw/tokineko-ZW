@@ -34,12 +34,12 @@ export function UnlockCodesPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Batch auto-delivery generator state (for ¥19.9 Palm Reading / Weidian / Mianbaoduo / Stripe)
+  // Batch generator state
   const [batchCount, setBatchCount] = useState(20);
   const [batchPrefix, setBatchPrefix] = useState('PALM');
   const [batchMaxUses, setBatchMaxUses] = useState(2);
   const [batchValidDays, setBatchValidDays] = useState(90);
-  const [batchNote, setBatchNote] = useState('¥19.9 手相初診自動發卡');
+  const [batchNote, setBatchNote] = useState('手動發放');
   const [batchCreating, setBatchCreating] = useState(false);
   const [batchError, setBatchError] = useState('');
   const [batchOutput, setBatchOutput] = useState<string[]>([]);
@@ -47,40 +47,53 @@ export function UnlockCodesPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating) return;
     setCreating(true);
     setFormError('');
-    const err = await onCreate({
-      note: note.trim() || '私人預約顧客',
-      maxUses,
-      validDays,
-      customCode: customCode.trim() || undefined,
-    });
-    setCreating(false);
-    if (err) {
-      setFormError(err);
-    } else {
-      setNote('');
-      setCustomCode('');
+    try {
+      const err = await onCreate({
+        note: note.trim() || '手動發放',
+        maxUses,
+        validDays,
+        customCode: customCode.trim() || undefined,
+      });
+      if (err) {
+        setFormError(err);
+      } else {
+        setNote('');
+        setCustomCode('');
+      }
+    } catch {
+      setFormError('產生解鎖碼失敗，請檢查連線後再試');
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleBatchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!onBatchCreate) return;
+    if (batchCreating || !onBatchCreate) return;
     setBatchCreating(true);
+    setBatchOutput([]);
+    setCopiedBatch(false);
     setBatchError('');
-    const res = await onBatchCreate({
-      count: batchCount,
-      maxUses: batchMaxUses,
-      validDays: batchValidDays,
-      prefix: batchPrefix.trim() || 'PALM',
-      note: batchNote.trim() || '手相初診自動發卡',
-    });
-    setBatchCreating(false);
-    if (res.error) {
-      setBatchError(res.error);
-    } else if (Array.isArray(res.createdCodes)) {
-      setBatchOutput(res.createdCodes);
+    try {
+      const res = await onBatchCreate({
+        count: batchCount,
+        maxUses: batchMaxUses,
+        validDays: batchValidDays,
+        prefix: batchPrefix.trim() || 'PALM',
+        note: batchNote.trim() || '手動發放',
+      });
+      if (res.error) {
+        setBatchError(res.error);
+      } else if (Array.isArray(res.createdCodes)) {
+        setBatchOutput(res.createdCodes);
+      }
+    } catch {
+      setBatchError('產生解鎖碼失敗，請檢查連線後再試');
+    } finally {
+      setBatchCreating(false);
     }
   };
 
@@ -153,7 +166,7 @@ export function UnlockCodesPanel({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="例如：微信-林小姐"
+              placeholder="例如：手動發放"
               maxLength={80}
               className="w-full h-10 px-3 rounded-lg bg-[#F6F3EC] border border-[#DFD9CE] text-sm text-[#1E1D1B] focus:outline-none focus:border-[#B25749]"
             />
@@ -209,7 +222,7 @@ export function UnlockCodesPanel({
         </div>
       </form>
 
-      {/* Batch Auto-Delivery Code Generator for ¥19.9 Palm Reading */}
+      {/* Batch code generator */}
       {onBatchCreate && (
         <form
           onSubmit={handleBatchSubmit}
@@ -218,10 +231,10 @@ export function UnlockCodesPanel({
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-serif font-semibold text-[#1E1D1B]">
               <Layers className="w-4 h-4 text-[#8C7A62]" />
-              <span>批次產生自動發卡卡密（手相初診／合盤／詳批通用 · 微店／麵包多／小紅書／Stripe 專用）</span>
+              <span>批次產生解鎖碼</span>
             </div>
             <p className="text-xs text-[#6A655D]">
-              一次生成 10–50 組卡密（每行一組），直接貼進微店、麵包多、小紅書店鋪或海外自動發貨商品庫存，顧客下單後無需加微信即可自助解鎖。
+              一次生成 10–50 組解鎖碼（每行一組），可複製後發放。
             </p>
           </div>
 

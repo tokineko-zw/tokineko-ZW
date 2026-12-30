@@ -157,6 +157,7 @@ export function AdminPanelView({
   const [authStatus, setAuthStatus] = useState<AdminAuthStatus | null>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [loadWarning, setLoadWarning] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -214,10 +215,10 @@ export function AdminPanelView({
       const res = await fetch('/api/admin/members', {
         headers: { Authorization: `Bearer ${activeToken}` },
       });
-      if (res.ok) {
-        const data = (await res.json()) as AdminMembersData;
-        setMembersData(data);
-      }
+      if (!res.ok) throw new Error('Members unavailable');
+      setMembersData(await res.json() as AdminMembersData);
+    } catch {
+      window.alert('會員資料重新載入失敗，請重新整理後確認返佣狀態');
     } finally {
       setLoadingMembers(false);
     }
@@ -227,8 +228,8 @@ export function AdminPanelView({
     id: string,
     status: 'settled' | 'cancelled' | 'pending'
   ) => {
-    if (!token) return;
-    await fetch(`/api/admin/rebates/${encodeURIComponent(id)}`, {
+    if (!token) throw new Error('登入已逾時');
+    const res = await fetch(`/api/admin/rebates/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -236,6 +237,7 @@ export function AdminPanelView({
       },
       body: JSON.stringify({ status }),
     });
+    if (!res.ok) throw new Error('返佣更新失敗');
     await loadMembers(token);
   };
 
@@ -373,18 +375,22 @@ export function AdminPanelView({
     customCode?: string;
   }): Promise<string | null> => {
     if (!token) return '登入已逾時，請重新登入';
-    const res = await fetch('/api/admin/unlock-codes', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const data = (await res.json()) as { codes?: UnlockCodeItem[]; error?: string };
-    if (!res.ok) return data.error || '產生解鎖碼失敗';
-    if (Array.isArray(data.codes)) setUnlockCodes(data.codes);
-    return null;
+    try {
+      const res = await fetch('/api/admin/unlock-codes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { codes?: UnlockCodeItem[]; error?: string };
+      if (!res.ok) return data.error || '產生解鎖碼失敗';
+      if (Array.isArray(data.codes)) setUnlockCodes(data.codes);
+      return null;
+    } catch {
+      return '產生解鎖碼失敗，請檢查連線後再試';
+    }
   };
 
   const handleBatchCreateUnlockCodes = async (payload: {
@@ -448,7 +454,7 @@ export function AdminPanelView({
     id: string,
     patch: { status?: BookingStatus; adminNote?: string }
   ) => {
-    if (!token) return;
+    if (!token) throw new Error('登入已逾時');
     const res = await fetch(`/api/admin/bookings/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: {
@@ -457,10 +463,10 @@ export function AdminPanelView({
       },
       body: JSON.stringify(patch),
     });
-    if (res.ok) {
-      const data = (await res.json()) as { bookings?: ConsultationBooking[] };
-      if (Array.isArray(data.bookings)) setBookings(data.bookings);
-    }
+    if (!res.ok) throw new Error('預約更新失敗');
+    const data = (await res.json()) as { bookings?: ConsultationBooking[] };
+    if (!Array.isArray(data.bookings)) throw new Error('預約資料異常');
+    setBookings(data.bookings);
   };
 
   const handleDeleteBooking = async (id: string) => {
@@ -599,51 +605,42 @@ export function AdminPanelView({
   };
 
   const loadAdminData = async (activeToken: string) => {
-    const [artRes, linksRes, statsRes, autoRes, unlockRes, bookingsRes, trendsRes, membersRes, baiduRes] = await Promise.all([
-      fetch('/api/admin/articles', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/links', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/automation', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/unlock-codes', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/bookings', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/trends', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/members', { headers: { Authorization: `Bearer ${activeToken}` } }),
-      fetch('/api/admin/seo/baidu-status', { headers: { Authorization: `Bearer ${activeToken}` } }),
-    ]);
-    if (artRes.status === 401 || statsRes.status === 401) {
+    const modules = [
+      ['articles', '文章'], ['links', '連結設定'], ['analytics', '統計'],
+      ['automation', '自動化'], ['unlock-codes', '解鎖碼'], ['bookings', '預約'],
+      ['trends', '趨勢'], ['members', '會員'], ['seo/baidu-status', '百度 SEO'],
+    ];
+    const results = await Promise.allSettled(modules.map(async ([path]) => {
+      const res = await fetch(`/api/admin/${path}`, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      if (!res.ok) throw res.status;
+      const data = await res.json();
+      if (!data || typeof data !== 'object') throw new Error('Invalid response');
+      return data;
+    }));
+    if (results.some(result => result.status === 'rejected' && result.reason === 401)) {
       setToken(null);
+      setAuthError('登入已逾時，請重新登入');
       return;
     }
-    const artData = (await artRes.json()) as { articles?: CmsArticle[] };
-    const linksData = (await linksRes.json()) as { settings?: SiteSettings; bioPage?: BioPageConfig };
-    const statsData = (await statsRes.json()) as { analytics?: BioAnalyticsData };
-    const autoData = autoRes.ok ? ((await autoRes.json()) as { status?: AutomationStatus }) : {};
-    const unlockData = unlockRes.ok ? ((await unlockRes.json()) as { codes?: UnlockCodeItem[] }) : {};
-    const bookingsData = bookingsRes.ok
-      ? ((await bookingsRes.json()) as { bookings?: ConsultationBooking[] })
-      : {};
-    const trendsData = trendsRes.ok
-      ? ((await trendsRes.json()) as { reports?: TrendReportRecord[] })
-      : {};
-    const list = Array.isArray(artData.articles) ? artData.articles : [];
-    setArticles(list);
-    if (list.length > 0 && !draft.id && !draft.title) {
-      selectArticleForEdit(list[0]);
+    const failed = modules.filter((_, i) => results[i].status === 'rejected');
+    setLoadWarning(failed.length ? failed.map(([, name]) => name).join('、') + '暫未載入，請稍後重試' : '');
+    const [art, links, stats, auto, unlock, bookings, trends, members, baidu] =
+      results.map(result => result.status === 'fulfilled' ? result.value : null);
+    if (Array.isArray(art?.articles)) {
+      setArticles(art.articles);
+      if (art.articles.length && !draft.id && !draft.title) selectArticleForEdit(art.articles[0]);
     }
-    if (linksData.settings) setSettingsForm(linksData.settings);
-    if (linksData.bioPage) setBioForm(linksData.bioPage);
-    if (statsData.analytics) setAnalytics(statsData.analytics);
-    if (autoData.status) setAutomationStatus(autoData.status);
-    if (Array.isArray(unlockData.codes)) setUnlockCodes(unlockData.codes);
-    if (Array.isArray(bookingsData.bookings)) setBookings(bookingsData.bookings);
-    if (Array.isArray(trendsData.reports)) setTrendReports(trendsData.reports);
-    if (membersRes.ok) {
-      const mData = (await membersRes.json()) as AdminMembersData;
-      setMembersData(mData);
-    }
-    if (baiduRes.ok) {
-      setBaiduStatus(await baiduRes.json());
-    }
+    if (links?.settings) setSettingsForm(links.settings);
+    if (links?.bioPage) setBioForm(links.bioPage);
+    if (stats?.analytics) setAnalytics(stats.analytics);
+    if (auto?.status) setAutomationStatus(auto.status);
+    if (Array.isArray(unlock?.codes)) setUnlockCodes(unlock.codes);
+    if (Array.isArray(bookings?.bookings)) setBookings(bookings.bookings);
+    if (Array.isArray(trends?.reports)) setTrendReports(trends.reports);
+    if (members) setMembersData(members);
+    if (baidu) setBaiduStatus(baidu);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -1088,6 +1085,7 @@ export function AdminPanelView({
 
         {/* Main Workspace Panel */}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl">
+          {loadWarning && <p role="alert" className="mb-4 text-sm text-[#B25749]">{loadWarning}</p>}
           {/* 1. WordPress-Style Dashboard Overview */}
           {subTab === 'dashboard' && (
             <div className="space-y-6">

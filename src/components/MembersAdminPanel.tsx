@@ -67,6 +67,18 @@ export function MembersAdminPanel({
   onRefresh,
   onUpdateRebateStatus,
 }: MembersAdminPanelProps) {
+  const [savingIds, setSavingIds] = React.useState<string[]>([]);
+  const updateRebate = async (id: string, status: 'settled' | 'cancelled') => {
+    if (!onUpdateRebateStatus || savingIds.includes(id)) return;
+    setSavingIds(ids => [...ids, id]);
+    try {
+      await onUpdateRebateStatus(id, status);
+    } catch {
+      window.alert('返佣狀態更新失敗，請重新整理確認後再試');
+    } finally {
+      setSavingIds(ids => ids.filter(item => item !== id));
+    }
+  };
   const totals = data?.totals || {
     members: 0,
     qualifiedReferrals: 0,
@@ -209,7 +221,8 @@ export function MembersAdminPanel({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => void onUpdateRebateStatus(rb.id, 'settled')}
+                            disabled={savingIds.includes(rb.id)}
+                            onClick={() => void updateRebate(rb.id, 'settled')}
                             className="h-7 px-2.5 rounded-lg bg-[#2E6B49] hover:bg-[#235338] text-white text-[11px] inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Check className="w-3 h-3" />
@@ -217,7 +230,8 @@ export function MembersAdminPanel({
                           </button>
                           <button
                             type="button"
-                            onClick={() => void onUpdateRebateStatus(rb.id, 'cancelled')}
+                            disabled={savingIds.includes(rb.id)}
+                            onClick={() => void updateRebate(rb.id, 'cancelled')}
                             className="h-7 px-2 rounded-lg border border-[#DFD9CE] text-[#8C847A] hover:text-[#B25749] text-[11px] inline-flex items-center cursor-pointer"
                             title="取消此筆返利"
                           >

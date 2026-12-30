@@ -176,6 +176,7 @@ const BookingConsultModal = lazyWithRetry(() =>
   import('./components/BookingConsultModal').then((m) => ({ default: m.BookingConsultModal }))
 );
 const FloorPlan = lazyWithRetry(() => import('./components/FloorPlan'));
+const SynthesisReadingCard = lazyWithRetry(() => import('./components/SynthesisReadingCard').then(m => ({ default: m.SynthesisReadingCard })));
 const ExploreView = lazyWithRetry(() => import('./components/ExploreView'));
 const LiuyaoView = lazyWithRetry(() => import('./components/LiuyaoView'));
 const PalmReadingPageView = lazyWithRetry(() =>
@@ -622,9 +623,9 @@ function Site() {
         'ja-JP': '相性診断 · 四柱推命 × 紫微斗数 二人の相性鑑定｜時猫観象',
       },
       'floor-plan': {
-        'zh-CN': 'AI 户型风水 · 九宫叠图与户型分析｜时猫观象',
-        'zh-TW': 'AI 戶型風水 · 九宮疊圖與戶型分析｜時猫觀象',
-        'ja-JP': 'AI 間取り風水 · 九宮と間取り診断｜時猫観象',
+        'zh-CN': '户型风水 · 九宫叠图与户型分析｜时猫观象',
+        'zh-TW': '戶型風水 · 九宮疊圖與戶型分析｜時猫觀象',
+        'ja-JP': '間取り風水 · 九宮と間取り診断｜時猫観象',
       },
       explore: {
         'zh-CN': '其他工具 · 手相、六爻与命理百科查询｜时猫观象',
@@ -678,6 +679,7 @@ function Site() {
   );
   const [localSelfInput, setLocalSelfInput] = useState<BirthInput | null>(() => loadLocalSelfInput());
   const [singleDraft, setSingleDraft] = useState<BirthInput>(localSelfInput ?? EMPTY_A);
+  const liuyaoPrefill = useRef('');
   const [isSampleChart, setSampleChart] = useState(false);
   const [hasGeneratedChart, setHasGeneratedChart] = useState<boolean>(false);
   const [singleFormOpen, setSingleFormOpen] = useState<boolean>(false);
@@ -981,6 +983,7 @@ function Site() {
   }, [singleInput]);
   const reviewBirth = Boolean(singleChart && engine?.needsBirthReview(singleChart));
   const fullChart = singleChart && !reviewBirth && !singleChart.input.unknownTime;
+  const dayPillar = singleChart ? singleChart.bazi.pillars[2].gan + singleChart.bazi.pillars[2].zhi : '';
   const inviteFromChart = !isSampleChart && fullChart ? openCompatInviteModal : undefined;
   const compatResult = needsCompat && engine ? charts.compatibility(engine, compatA, compatB, relationType) : null;
 
@@ -1781,6 +1784,7 @@ function Site() {
               chartEvent('chart_result_view');
             }} />}
             {!reviewBirth && <BaziChartSection journalOwner={isSampleChart ? undefined : member.user ? "member-"+member.user.id : "guest"} key={JSON.stringify(singleInput)} chart={singleChart} t={t} lang={lang} compactFirst />}
+            {!reviewBirth && <SynthesisReadingCard memberId={member.user?.id} isSample={isSampleChart} onLogin={() => openAuthModal('general','login')} chart={singleChart} lang={lang} />}
             {fullChart && <>
               <section className="rounded-2xl border border-[#DDD4F6]/25 bg-[#211638]/90 p-5 text-[#FAF7F2]">
                 <h2 className="font-serif text-lg text-[#EAD4AC]">
@@ -1984,7 +1988,7 @@ function Site() {
         <RouteErrorBoundary resetKey={activeTab}>
         <Suspense fallback={<RouteLoadingFallback />}>
         {activeTab === 'ziwei' && (
-          <ZiweiPageView
+          <ZiweiPageView memberId={member.user?.id} isSampleChart={isSampleChart} onLogin={() => openAuthModal('general','login')}
             chart={singleChart}
             draft={singleDraft}
             onDraftChange={setSingleDraft}
@@ -2099,12 +2103,21 @@ function Site() {
         )}
 
         {activeTab === 'floor-plan' && <FloorPlan lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
-        {activeTab === 'explore' && <ExploreView queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
+        {activeTab === 'explore' && <ExploreView onPrefillLiuyao={q => { liuyaoPrefill.current = q; navigateTab('liuyao'); }} personalProfile={hasGeneratedChart && singleChart && !isSampleChart && !reviewBirth ? {
+          label: pick(lang, {
+            cn: '日主 ' + singleChart.bazi.dayMaster + ' · 日柱 ' + dayPillar,
+            tw: '日主 ' + singleChart.bazi.dayMaster + ' · 日柱 ' + dayPillar,
+            ja: '日主 ' + singleChart.bazi.dayMaster + ' · 日柱 ' + dayPillar,
+          }),
+          dayBranch: singleChart.bazi.pillars[2].zhi,
+          yearBranch: singleChart.bazi.pillars[0].zhi,
+          favorableElements: singleChart.bazi.strength.favorableElements,
+        } : undefined} queryRef={exploreQuery} lang={lang} onNavigate={navigateTab} onTopic={slug => {
           setActiveTab('wiki');
           handleWikiSlugChange(slug);
           window.scrollTo(0, 0);
         }} />}
-        {activeTab === 'liuyao' && <LiuyaoView lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
+        {activeTab === 'liuyao' && <LiuyaoView prefillRef={liuyaoPrefill} lang={lang} memberId={member.user?.id} onLogin={() => openAuthModal('general','login')} />}
 
         {activeTab === 'daily' && (
           <div className="space-y-6 pt-2 w-full max-w-5xl mx-auto min-w-0">

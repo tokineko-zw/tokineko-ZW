@@ -4,7 +4,7 @@
   color: #faf6ef;
 }
 .ly :is(h1, h2, h3, strong, .ly-main, .ly-coin) {
-  font-family: 'Songti SC', 'Songti TC', 'Yu Mincho', 'Noto Serif CJK SC', SimSun, serif;
+  font-family: var(--font-sans);
 }
 .ly p {
   color: #d8d0eb;

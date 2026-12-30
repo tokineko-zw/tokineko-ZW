@@ -23,8 +23,8 @@
 }
 .explore h1,
 .ex-cards strong {
-  font-family: 'Songti SC', 'Noto Serif CJK SC', serif;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-weight: 600;
 }
 .explore h1 {
   font-size: 32px;
@@ -91,7 +91,7 @@
 .ex-search input::-webkit-search-cancel-button {
   display: none;
 }
-.explore p {
+.explore > p[role="status"] {
   padding: 24px 0;
   color: var(--muted);
 }
@@ -105,6 +105,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+.ex-group[data-cultural-tools] { --accent: #e5c391; }
+.explore [data-cultural-tools] :is(button, select) { min-height: 48px; }
 .ex-group {
   --accent: var(--gold);
   margin-top: 26px;

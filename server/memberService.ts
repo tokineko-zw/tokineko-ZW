@@ -850,7 +850,11 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     }
   });
 
-  app.post('/api/member/liuyao', async (req,res) => {
+  app.get('/api/chart-followup/status', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ available: isQwenConfigured() });
+  });
+
+  app.post('/api/member/chart-followup', async (req,res) => {
     res.set('Cache-Control','private, no-store');
     const ctx = requireMember(req,res);
     if (!ctx) return;
@@ -859,14 +863,44 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
        req.get('Origin') !== process.env.APP_URL?.replace(/\/$/,''))) {
       return res.status(403).json({error:'INVALID_REQUEST'});
     }
-    if (!evidenceLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
-    const reading = prepareReading(req.body);
-    if (!reading) return res.status(400).json({error:'INVALID_INPUT'});
-    if (req.body.action === 'evidence') return res.json({...reading.evidence, available:isQwenConfigured()});
-    if (req.body.action !== 'interpret') return res.status(400).json({error:'INVALID_ACTION'});
-    if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
-    if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
     try {
+      const { prepareChartFollowup, answerChartFollowup } = await import('./chartFollowup');
+      const prepared = prepareChartFollowup(req.body);
+      if (!prepared) return res.status(400).json({error:'INVALID_INPUT'});
+      if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
+      if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
+      return res.json(await answerChartFollowup(prepared));
+    } catch {
+      return res.status(502).json({error:'AI_FAILED'});
+    }
+  });
+
+  app.post('/api/member/liuyao', async (req,res) => {
+    try {
+      res.set('Cache-Control','private, no-store');
+      const ctx = requireMember(req,res);
+      if (!ctx) return;
+      if (!req.is('application/json') || req.get('Sec-Fetch-Site') === 'cross-site' ||
+        (req.get('Origin') && req.get('Origin') !== req.protocol+'://'+req.get('host') &&
+         req.get('Origin') !== process.env.APP_URL?.replace(/\/$/,''))) {
+        return res.status(403).json({error:'INVALID_REQUEST'});
+      }
+      if (!evidenceLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
+      const isFollowup = req.body?.action === 'followup';
+      if (isFollowup) {
+        const { validFollowup } = await import('../src/lib/liuyaoTopics');
+        if (!validFollowup(req.body.question, req.body.history)) return res.status(400).json({error:'INVALID_INPUT'});
+      }
+      const reading = prepareReading(isFollowup ? {...req.body, question:req.body.originalQuestion ?? ''} : req.body);
+      if (!reading) return res.status(400).json({error:'INVALID_INPUT'});
+      if (req.body.action === 'evidence') return res.json({...reading.evidence, available:isQwenConfigured()});
+      if (!isFollowup && req.body.action !== 'interpret') return res.status(400).json({error:'INVALID_ACTION'});
+      if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
+      if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
+      if (isFollowup) {
+        const { followup } = await import('./liuyaoReading');
+        return res.json(await followup(reading, req.body.question, req.body.history, req.body.report));
+      }
       return res.json({report:await interpret(reading)});
     } catch {
       return res.status(502).json({error:'AI_FAILED'});

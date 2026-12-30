@@ -845,12 +845,15 @@
     grid-template-columns: 1.2fr .3fr .6fr .9fr;
     grid-template-areas: "year month month day" "hour hour minute minute";
   }
-  .birth-clock select { padding-inline: 4px; }
-  .birth-clock [id$="-year"] { grid-area: year; }
-  .birth-clock [id$="-month"] { grid-area: month; }
-  .birth-clock [id$="-day"] { grid-area: day; }
-  .birth-clock [id$="-hour"] { grid-area: hour; }
-  .birth-clock [id$="-minute"] { grid-area: minute; }
+  .birth-clock .birth-select-display {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+  .birth-clock > :has([id$="-year"]), .birth-clock > [id$="-year"] { grid-area: year; }
+  .birth-clock > :has([id$="-month"]), .birth-clock > [id$="-month"] { grid-area: month; }
+  .birth-clock > :has([id$="-day"]), .birth-clock > [id$="-day"] { grid-area: day; }
+  .birth-clock > :has([id$="-hour"]), .birth-clock > [id$="-hour"] { grid-area: hour; }
+  .birth-clock > :has([id$="-minute"]), .birth-clock > [id$="-minute"] { grid-area: minute; }
 
   .reading-report :is(p, blockquote, li) {
     font-size: max(1em, 15px);

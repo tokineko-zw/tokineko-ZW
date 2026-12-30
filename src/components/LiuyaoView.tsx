@@ -56,11 +56,13 @@ function Coin({ face, from }: { face: number; from: number }) {
 }
 
 export default function LiuyaoView({
+  prefillRef,
   lang,
   memberId,
   onLogin,
 }: {
   lang: Lang;
+  prefillRef?: React.MutableRefObject<string>;
   memberId?: string;
   onLogin: () => void;
 }) {
@@ -72,7 +74,10 @@ export default function LiuyaoView({
         ? s
         : [...s].map((c) => simplified[traditional.indexOf(c)] ?? c).join('');
   const [saved] = useState(restoreCast);
-  const [question, setQuestion] = useState(saved?.question ?? '');
+  const [question, setQuestion] = useState(() => saved?.question || prefillRef?.current.slice(0, 100) || '');
+  useEffect(() => {
+    if (prefillRef) prefillRef.current = '';
+  }, [prefillRef]);
   const [topic, setTopic] = useState(saved?.topic ?? -1);
   const locale = localeIndex(lang);
   const example = topics[topic]?.[locale + 3];
@@ -739,6 +744,7 @@ export default function LiuyaoView({
               </>
             )}
           </LiuyaoMember>
+          <CastNote key={stamp + ':' + values.join('')} storageKey={'tokineko:liuyao:note:' + stamp + ':' + values.join('')} lang={lang} />
           {manual && (
             <button
               className="ly-quiet"
@@ -762,4 +768,38 @@ export default function LiuyaoView({
       </p>
     </section>
   );
+}
+
+function CastNote({ storageKey, lang }: { storageKey: string; lang: Lang }) {
+  const t = (cn: string, tw: string, ja: string) => lang === 'ja-JP' ? ja : lang === 'zh-TW' ? tw : cn;
+  const title = t('事后复盘便签','事後復盤便籤','結果メモ');
+  const [initial] = useState(() => {
+    try { return localStorage.getItem(storageKey)?.slice(0, 240) ?? ''; }
+    catch { return null; }
+  });
+  const [note, setNote] = useState(initial ?? '');
+  const [status, setStatus] = useState(initial === null ? 'error' : '');
+  function persist(clear: boolean) {
+    try {
+      if (clear) {
+        localStorage.removeItem(storageKey);
+        setNote('');
+      } else localStorage.setItem(storageKey, note);
+      setStatus(clear ? 'clear' : 'saved');
+    } catch { setStatus('error'); }
+  }
+  const control = 'min-h-[44px] rounded-[12px] border border-amber-200/30 px-4 font-sans';
+  return <details className="my-4 rounded-[14px] border border-white/15 px-4 pb-2 font-sans">
+    <summary className="min-h-[44px] leading-[44px] cursor-pointer">{title}</summary>
+    <p className="text-xs mb-3">{t('仅保存在当前浏览器本机，不上传服务器。','僅儲存在目前瀏覽器本機，不上傳伺服器。','この端末のブラウザにのみ保存され、サーバーには送信されません。')}</p>
+    <textarea aria-label={title} className={control + ' w-full bg-black/20 py-3'} rows={3} maxLength={240}
+      value={note} onChange={e => { setNote(e.target.value); setStatus(''); }} />
+    <div className="flex items-center flex-wrap gap-2 my-2">
+      <button type="button" className={control + ' bg-amber-200/10'} onClick={() => persist(false)}>{t('保存便签','儲存便籤','メモを保存')}</button>
+      <button type="button" className={control} onClick={() => persist(true)}>{t('清除','清除','消去')}</button>
+      <small className="ml-auto">{note.length}/240</small>
+    </div>
+    <small role="status">{status === 'error' ? t('无法访问本机存储，请检查浏览器设置。','無法存取本機儲存空間，請檢查瀏覽器設定。','保存領域にアクセスできません。ブラウザの設定をご確認ください。')
+      : status === 'saved' ? t('已保存','已儲存','保存しました') : status === 'clear' ? t('已清除','已清除','消去しました') : ''}</small>
+  </details>;
 }

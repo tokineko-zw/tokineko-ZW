@@ -83,7 +83,7 @@ const DEFAULT_SCHEDULER: AutoSchedulerConfig = {
   generateArticle: true,
   autoPublishArticle: false,
   generateSocialPosts: true,
-  autoPushSocial: true,
+  autoPushSocial: false,
   lastRunDate: null,
   lastRunAt: null,
   lastRunStatus: '',
@@ -377,9 +377,10 @@ export function AgentIntegrationPanel({
     if (!adminToken || runningDailyNow) return;
     setRunningDailyNow(true);
     setDailyRunMsg(null);
+    let saved = false;
     try {
       // Save latest toggle choices first so the run reflects current checkboxes
-      await fetch('/api/admin/automation/scheduler', {
+      const saveRes = await fetch('/api/admin/automation/scheduler', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -387,6 +388,8 @@ export function AgentIntegrationPanel({
         },
         body: JSON.stringify(schedulerForm),
       });
+      if (!saveRes.ok) throw new Error('Scheduler save failed');
+      saved = true;
       const res = await fetch('/api/admin/automation/scheduler/run-now', {
         method: 'POST',
         headers: { Authorization: `Bearer ${adminToken}` },
@@ -407,7 +410,7 @@ export function AgentIntegrationPanel({
       }
       onRefresh();
     } catch {
-      setDailyRunMsg({ ok: false, text: '無法連線至排程執行介面' });
+      setDailyRunMsg({ ok: false, text: saved ? '無法連線至排程執行介面' : '排程設定儲存失敗，已中止執行，請重新登入或稍後再試' });
     } finally {
       setRunningDailyNow(false);
     }

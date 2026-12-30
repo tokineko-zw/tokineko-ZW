@@ -21,24 +21,32 @@ import type { Lang } from '../lib/i18n';
 import { STEMS, BRANCHES, STEM_ELEMENT, BRANCH_ELEMENT, HIDDEN_STEMS_MAP, getTenGod } from '../lib/baziProCalc';
 import { searchWikiTopics, WIKI_TOPICS, type WikiCategory } from '../lib/seoWikiTopics';
 import './explore.css';
+import type { PersonalDateProfile } from '../lib/culturalTools';
+import { QuestionRouterCard } from './QuestionRouterCard';
+import { CulturalToolsPanel, type CulturalJump } from './CulturalToolsPanel';
 
-type Destination =
+type Destination = 'single' | 'ziwei' | 'compatibility' |
   'floor-plan' | 'palm' | 'daily' | 'liuyao' | 'articles' | 'wiki';
 const elements = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
 const chars: string[] = [...STEMS, ...BRANCHES];
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '');
 export default function ExploreView({
   lang,
+  personalProfile,
   queryRef,
+  onPrefillLiuyao,
   onNavigate,
   onTopic,
 }: {
   lang: Lang;
+  personalProfile?: PersonalDateProfile;
   queryRef: React.MutableRefObject<string>;
+  onPrefillLiuyao?: (q: string) => void;
   onNavigate: (id: Destination) => void;
   onTopic: (slug: string) => void;
 }) {
   const t = (cn: string, tw: string, ja: string) => (lang === 'zh-CN' ? cn : lang === 'zh-TW' ? tw : ja);
+  const [jump, setJump] = useState<CulturalJump>();
   const [query, setQuery] = useState(queryRef.current);
   const [category, setCategory] = useState<WikiCategory | 'all'>('all');
   const [limit, setLimit] = useState(4);
@@ -82,9 +90,9 @@ export default function ExploreView({
         ['palm', Hand, t('手相初诊', '手相初診', '手相鑑定'),
           t('拍下手掌，读懂三大主线', '拍下手掌，讀懂三大主線', '手のひらの写真で三大線を読む'),
           '看掌纹 手相 掌紋 AI'],
-        ['floor-plan', House, t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水'),
+        ['floor-plan', House, t('户型风水', '戶型風水', '間取り風水'),
           t('描出户型，查看九宫方位', '描出戶型，查看九宮方位', '間取りをなぞって九宮を確認'),
-          'AI 户型风水 AI 戶型風水 風水 間取り 家居 住宅 住宅布局 八卦 九宫 九宮'],
+          '户型风水 戶型風水 風水 間取り 家居 住宅 住宅布局 八卦 九宫 九宮'],
       ],
     },
   ] as const;
@@ -126,7 +134,8 @@ export default function ExploreView({
   );
   const charElement = elements[STEM_ELEMENT[char] ?? BRANCH_ELEMENT[char]];
   const polarity = chars.indexOf(char) % 2 ? t('阴', '陰', '陰') : t('阳', '陽', '陽');
-  const empty = !visible.length && !quick.some(Boolean) && !articles && !topics.length && !wiki;
+  const showCultural = !q || /民俗|姓名|起名|择日|擇日|黄历|黃曆|梦境|夢境|解梦|解夢|夢|名付け|日選び|暦/.test(q);
+  const empty = !showCultural && !visible.length && !quick.some(Boolean) && !articles && !topics.length && !wiki;
   return (
     <section className="explore">
       <header>
@@ -138,7 +147,7 @@ export default function ExploreView({
             aria-label={t('搜索工具和百科', '搜尋工具和百科', 'ツールと用語を検索')}
             placeholder={t('搜索工具、术语或百科', '搜尋工具、術語或百科', 'ツール・用語を検索')}
             value={query}
-            onChange={(e) => search(e.target.value)}
+            onChange={(e) => { setJump(undefined); search(e.target.value); }}
           />
           {query && (
             <button aria-label={t('清空', '清空', 'クリア')} onClick={() => search('')}>
@@ -156,6 +165,14 @@ export default function ExploreView({
           )}
         </p>
       )}
+      {!q && <QuestionRouterCard lang={lang} onChoose={({ target, prefillQuestion, prefillDream, prefillOccasion }) => {
+        if (target === 'cultural-name' || target === 'cultural-date' || target === 'cultural-dream') {
+          setJump(prev => ({ tab: target === 'cultural-name' ? 0 : target === 'cultural-date' ? 1 : 2,
+            dream: prefillDream, occasion: prefillOccasion, seq: (prev?.seq ?? 0) + 1 }));
+        } else if (target === 'liuyao' && prefillQuestion && onPrefillLiuyao) {
+          onPrefillLiuyao(prefillQuestion);
+        } else onNavigate(target);
+      }} />}
       {!!visible.length && (
         <div className="ex-groups">
           {visible.map(({ id, title, icon: Icon, cards }) => (
@@ -216,6 +233,7 @@ export default function ExploreView({
           )}
         </section>
       )}
+      {showCultural && <CulturalToolsPanel jump={jump} personalProfile={personalProfile} lang={lang} />}
       {(wiki || topics.length > 0 || articles || category !== 'all') && (
         <section className="ex-group" data-section="library">
           <h2>

@@ -97,3 +97,16 @@ export interface Evidence {
 }
 export const sections = ['focus', 'changes', 'timing', 'actions'] as const;
 export type Report = Record<(typeof sections)[number], string>;
+
+export type FollowupTurn = { role: 'user' | 'assistant'; text: string };
+export type FollowupResult = { answer: string; verified: boolean };
+
+export function validFollowup(question: unknown, history?: unknown): boolean {
+  if (typeof question !== 'string' || !question.trim() || question.trim().length > 120) return false;
+  if (history === undefined) return true;
+  return Array.isArray(history) && history.length < 12 && history.length % 2 === 0 && Array.from(history).every(turn =>
+    turn && typeof turn === 'object' && Object.keys(turn).length === 2 &&
+    (turn.role === 'user' || turn.role === 'assistant') &&
+    typeof turn.text === 'string' && !!turn.text.trim() && turn.text.length <= 800
+  );
+}

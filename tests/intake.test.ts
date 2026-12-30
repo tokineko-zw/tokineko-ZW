@@ -36,3 +36,21 @@ test('partial dates keep selected parts, including leap months, without choosing
   assert.match(unknown, /id="birth-hour"[^>]*disabled/);
   assert.match(unknown, /时辰未知（三柱）/);
 });
+
+test('birthplace selects the restored province and limits cities to that province', () => {
+  const location = { regionId: 'cn', city: '汕头市' } as const;
+  const html = render('zh-CN', location);
+  const province = html.match(/<select id="birth-subregion"[^>]*>.*?<\/select>/s)?.[0] ?? '';
+  assert.match(province, /value="广东省" selected="">广东省<\/option>/);
+  const city = html.match(/<select id="birth-city"[^>]*>.*?<\/select>/s)?.[0] ?? '';
+  assert.match(city, /required=""/);
+  assert.match(city, /value="汕头市" selected="">汕头市/);
+  assert.match(city, /广州市/);
+  assert.doesNotMatch(city, /北京市|杭州市|<optgroup/);
+
+  const tw = render('zh-TW', location);
+  assert.match(tw, /省份／直轄市/);
+  assert.match(tw, /selected="">廣東省<\/option>/);
+  assert.match(tw, />陝西省<\/option>/);
+  assert.match(tw, />遼寧省<\/option>/);
+});

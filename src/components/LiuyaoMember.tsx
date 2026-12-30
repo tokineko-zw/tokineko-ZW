@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LockKeyhole, Sparkles } from 'lucide-react';
-import { sections, validReading, type Evidence, type ReadingInput, type Report } from '../lib/liuyaoTopics';
+import { sections, validReading, type FollowupTurn, type Evidence, type ReadingInput, type Report } from '../lib/liuyaoTopics';
 
 const cacheKey = 'tokineko:liuyao:pending';
 export function restoreCast() {
@@ -17,6 +17,7 @@ export function clearCast() {
   } catch {}
 }
 
+// LiuyaoView keys this component by member, locale and original cast.
 export function LiuyaoMember({
   children,
   input,
@@ -36,6 +37,8 @@ export function LiuyaoMember({
     input.lang === 'zh-CN' ? cn : input.lang === 'zh-TW' ? tw : ja;
   const [facts, setFacts] = useState<Evidence>();
   const [report, setReport] = useState<Report>();
+  const [draft, setDraft] = useState('');
+  const [history, setHistory] = useState<FollowupTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
@@ -67,8 +70,10 @@ export function LiuyaoMember({
     }
     onLogin();
   }
-  async function request(action: 'evidence' | 'interpret') {
+  async function request(action: 'evidence' | 'interpret' | 'followup') {
     if (pending.current) return;
+    const question = draft.trim();
+    if (action === 'followup' && (!question || !report || !facts?.available || history.length >= 12)) return;
     const ctrl = new AbortController();
     pending.current = ctrl;
     setBusy(true);
@@ -77,10 +82,15 @@ export function LiuyaoMember({
       const response = await fetch('/api/member/liuyao', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...input, question: action === 'evidence' ? '' : input.question, action }),
+        body: JSON.stringify(action === 'followup'
+          ? { ...input, action, originalQuestion: input.question, question, history, report }
+          : { ...input, question: action === 'evidence' ? '' : input.question, action }),
         signal: ctrl.signal,
       });
+      if (ctrl.signal.aborted) return;
       if (response.status === 401) {
+        setHistory([]);
+        setDraft('');
         setExpired(true);
         setFacts(undefined);
         setReport(undefined);
@@ -92,7 +102,12 @@ export function LiuyaoMember({
       }
       if (!response.ok) throw Error();
       const data = await response.json();
-      if (action === 'evidence') setFacts(data);
+      if (ctrl.signal.aborted) return;
+      if (action === 'followup') {
+        if (data.verified !== true || typeof data.answer !== 'string' || !data.answer.trim()) throw Error();
+        setHistory([...history, { role: 'user', text: question }, { role: 'assistant', text: data.answer }]);
+        setDraft('');
+      } else if (action === 'evidence') setFacts(data);
       else setReport(data.report);
     } catch {
       if (!ctrl.signal.aborted)
@@ -205,6 +220,45 @@ export function LiuyaoMember({
           <button className="ly-quiet" disabled={busy} onClick={() => void request('evidence')}>
             {busy ? t('核对卦盘中…', '核對卦盤中…', '確認中…') : t('重新加载', '重新載入', '再試行')}
           </button>
+        )}
+        {!locked && report && facts?.available && (
+          <section className="mt-6 border-t border-[#dec18a]/30 pt-4">
+            <h4 className="text-[#efd2a0]">
+              {t('原卦追问', '原卦追問', '同じ卦で追加質問')} · {history.length / 2}/6
+            </h4>
+            <div aria-live="polite">
+              {history.map((turn, i) => (
+                <p key={i} className="mt-3 rounded-[12px] bg-[#140b29]/70 border border-white/10 p-3 whitespace-pre-line text-sm [overflow-wrap:anywhere]">
+                  <span className="mr-2 text-[#efd2a0]">
+                    {turn.role === 'user' ? t('问', '問', '質問') : t('答', '答', '回答')}
+                  </span>
+                  {turn.text}
+                </p>
+              ))}
+            </div>
+            {history.length >= 12 ? (
+              <p className="mt-3 text-sm">{t('已达 6 轮上限。', '已達 6 輪上限。', '追加質問は6回までです。')}</p>
+            ) : (
+              <>
+                <textarea
+                  className="mt-4 w-full rounded-[12px] border border-[#dec18a]/30 bg-[#100926]/85 p-3.5 text-[15px] focus:border-[#efd2a0]"
+                  rows={2}
+                  maxLength={120}
+                  disabled={busy}
+                  aria-label={t('追问内容', '追問內容', '追加の質問')}
+                  placeholder={t('就原卦继续提问，请勿填写隐私', '就原卦繼續提問，請勿填寫隱私', '同じ卦について質問（個人情報は入力しないでください）')}
+                  value={draft}
+                  onChange={e => setDraft(e.target.value)}
+                />
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <span className="text-xs">{draft.length}/120</span>
+                  <button type="button" className="btn-imperial-gold min-h-[44px] px-5 rounded-[12px] disabled:opacity-50" disabled={busy || !draft.trim()} onClick={() => void request('followup')}>
+                    {busy ? t('解答中…', '解答中…', '回答中…') : t('发送追问', '送出追問', '質問する')}
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
         )}
         {error && <p role="alert">{error}</p>}
       </section>

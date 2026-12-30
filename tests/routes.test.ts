@@ -6,12 +6,12 @@ import { copyFile, mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promi
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 // Run the production route handlers in an isolated cwd. Never read or modify real member stores.
 async function startServer(t: import('node:test').TestContext, password='') {
   const dir = await mkdtemp(join(tmpdir(), 'tokineko-test-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(join(dir, 'dist'));
   await copyFile('index.html', join(dir, 'dist/index.html'));
   const probe = createServer().listen(0, '127.0.0.1');
@@ -20,7 +20,7 @@ async function startServer(t: import('node:test').TestContext, password='') {
   probe.close();
   assert.ok(address && typeof address !== 'string');
   const origin = 'http://127.0.0.1:' + address.port;
-  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', resolve('tests/member-providers.mjs'), resolve('server.ts')], {
+  const child = spawn(process.execPath, ['--import', import.meta.resolve('tsx'), '--import', pathToFileURL(resolve('tests/member-providers.mjs')).href, resolve('server.ts')], {
     cwd: dir,
     env: { NODE_ENV: 'production', ADMIN_PASSWORD: password, PORT: String(address.port), APP_URL: origin, PATH: process.env.PATH,
       PUBLIC_SUPPORT_EMAIL: 'billing@shop.invalid-domain.dev', GOOGLE_CLIENT_ID: 'mock', GOOGLE_CLIENT_SECRET: 'mock',
@@ -34,6 +34,7 @@ async function startServer(t: import('node:test').TestContext, password='') {
       child.kill();
       await exited;
     }
+    await rm(dir, { recursive: true, force: true });
   });
   for (let i = 0; i < 100; i++) {
     assert.equal(child.exitCode, null);
@@ -60,6 +61,8 @@ test('configured admin can sign in and read protected CMS data', async t => {
   assert.ok(Array.isArray((await articles.json()).articles));
   const url=origin+'/api/admin/model-key';
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const automation = await fetch(origin + '/api/admin/automation', { headers });
+  assert.equal((await automation.json()).status.scheduler.autoPushSocial, false);
   const change=(action:string,key?:string)=>fetch(url,{method:'POST',headers,body:JSON.stringify({action,key})});
   const statusKey=async()=> (await fetch(url,{headers})).json();
   const fixture='sk-isolated-model-test';
@@ -321,6 +324,10 @@ test('production HTML, private responses and missing routes', { timeout: 30000 }
     assert.deepEqual((await (await revoke(owner)).json()).user.invites.items, []);
     assert.equal((await read()).status, 404);
   });
+  const asset = await fetch(origin + '/assets/missing.js');
+  assert.equal(asset.status, 404);
+  assert.match(asset.headers.get('content-type') || '', /^text\/plain/);
+  assert.equal(await asset.text(), 'Not Found');
 
   const missing = await fetch(origin + '/zh-TW/not-a-page');
   assert.equal(missing.status, 404);
