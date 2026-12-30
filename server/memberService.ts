@@ -1,3 +1,4 @@
+import { sharedAiGuard } from './aiGuard';
 import { parsePlan, readPlan } from './floorPlan';
 import { prepareReading, interpret } from './liuyaoReading';
 import { isQwenConfigured } from './qwenClient';
@@ -830,6 +831,16 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
   app.get('/api/floor-plan/status', (_req,res) => {
     res.set('Cache-Control','no-store').json({available:isQwenConfigured()});
   });
+  async function runMemberAi(res: Response, memberId: string, call: () => Promise<unknown>, floorPlan = false) {
+    const release = sharedAiGuard.acquire(memberId, floorPlan);
+    if (typeof release !== 'function') return res.status(429).json({ error: release });
+    try {
+      return res.json(await call());
+    } finally {
+      release();
+    }
+  }
+
   app.post('/api/member/floor-plan', async (req,res) => {
     res.set('Cache-Control','private, no-store');
     const ctx = requireMember(req,res);
@@ -844,7 +855,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
     if (!planLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
     try {
-      return res.json(await readPlan(plan,process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max'));
+      return await runMemberAi(res, ctx.user.id, () => readPlan(plan,process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max'), true);
     } catch {
       return res.status(502).json({error:'AI_FAILED'});
     }
@@ -869,7 +880,7 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       if (!prepared) return res.status(400).json({error:'INVALID_INPUT'});
       if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
       if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
-      return res.json(await answerChartFollowup(prepared));
+      return await runMemberAi(res, ctx.user.id, () => answerChartFollowup(prepared));
     } catch {
       return res.status(502).json({error:'AI_FAILED'});
     }
@@ -897,11 +908,13 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       if (!isFollowup && req.body.action !== 'interpret') return res.status(400).json({error:'INVALID_ACTION'});
       if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
       if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
-      if (isFollowup) {
-        const { followup } = await import('./liuyaoReading');
-        return res.json(await followup(reading, req.body.question, req.body.history, req.body.report));
-      }
-      return res.json({report:await interpret(reading)});
+      return await runMemberAi(res, ctx.user.id, async () => {
+        if (isFollowup) {
+          const { followup } = await import('./liuyaoReading');
+          return followup(reading, req.body.question, req.body.history, req.body.report);
+        }
+        return { report: await interpret(reading) };
+      });
     } catch {
       return res.status(502).json({error:'AI_FAILED'});
     }

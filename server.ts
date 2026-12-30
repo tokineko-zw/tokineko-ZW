@@ -76,6 +76,7 @@ import {
 } from './server/palmReadingService';
 import { registerModelSettings } from './server/modelSettings';
 import { isQwenConfigured } from './server/qwenClient';
+import { checkRateBucket, sharedAiGuard } from './server/aiGuard';
 import { registerMemberRoutes } from './server/memberService';
 import {
   atomicWriteJson,
@@ -250,29 +251,13 @@ const ALLOWED_SOCIAL_KEYS = new Set(['threads', 'instagram', 'x', 'line_copy', '
 // Lightweight in-memory rate limiter for /api/track (max 120 events per IP per minute)
 const trackRateMap = new Map<string, { count: number; resetAt: number }>();
 function checkTrackRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = trackRateMap.get(ip);
-  if (!entry || entry.resetAt < now) {
-    trackRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 120) return false;
-  entry.count += 1;
-  return true;
+  return checkRateBucket(trackRateMap, ip, 120, 60_000, 4096, false);
 }
 
 // Rate limiter for n8n automation endpoints (max 30 requests per IP per minute)
 const autoRateMap = new Map<string, { count: number; resetAt: number }>();
 function checkAutomationRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = autoRateMap.get(ip);
-  if (!entry || entry.resetAt < now) {
-    autoRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 30) return false;
-  entry.count += 1;
-  return true;
+  return checkRateBucket(autoRateMap, ip, 30, 60_000, 4096, false);
 }
 
 function sha256Hex(value: string): string {
@@ -624,29 +609,13 @@ function buildBookingSheetRow(
 const chatRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function checkChatRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const bucket = chatRateBuckets.get(ip);
-  if (!bucket || bucket.resetAt <= now) {
-    chatRateBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (bucket.count >= 20) return false;
-  bucket.count += 1;
-  return true;
+  return checkRateBucket(chatRateBuckets, ip, 20, 60_000);
 }
 
 const unlockRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function checkUnlockRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const bucket = unlockRateBuckets.get(ip);
-  if (!bucket || bucket.resetAt <= now) {
-    unlockRateBuckets.set(ip, { count: 1, resetAt: now + 15 * 60_000 });
-    return true;
-  }
-  if (bucket.count >= 15) return false;
-  bucket.count += 1;
-  return true;
+  return checkRateBucket(unlockRateBuckets, ip, 15, 15 * 60_000);
 }
 
 function generateReadableUnlockCode(): string {
@@ -3207,15 +3176,7 @@ ${itemsXml}
   // ========================
   const palmRateMap = new Map<string, { count: number; resetAt: number }>();
   const checkPalmRateLimit = (ip: string): boolean => {
-    const now = Date.now();
-    const cur = palmRateMap.get(ip);
-    if (!cur || now > cur.resetAt) {
-      palmRateMap.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
-      return true;
-    }
-    if (cur.count >= 25) return false;
-    cur.count += 1;
-    return true;
+    return checkRateBucket(palmRateMap, ip, 25, 10 * 60_000, 4096, false);
   };
 
   const findUsableUnlockCode = (
@@ -3296,6 +3257,18 @@ ${itemsXml}
     const langRaw = String(body.lang || 'zh-TW').trim();
     const lang: Lang = langRaw === 'zh-CN' || langRaw === 'ja-JP' || langRaw === 'zh-TW' ? langRaw : 'zh-TW';
 
+    const normalizedCode = check.item.code.toUpperCase();
+    const release = sharedAiGuard.acquirePalm(normalizedCode);
+    if (typeof release !== 'function') {
+      const error = {
+        INVALID_LIMIT: '此解鎖碼今日無效圖片重試次數已達上限，請明日再試（未扣除次數）。',
+        DAILY_LIMIT: '今日分析次數已達全站上限，請明日再試（未扣除次數）。',
+        BUSY: '目前分析請求較多，請稍後再試（未扣除次數）。',
+      }[release];
+      res.status(429).json({ error });
+      return;
+    }
+
     try {
       const outcome = await analyzePalmImage({
         imageBase64: imgCheck.base64,
@@ -3307,6 +3280,7 @@ ${itemsXml}
       });
 
       if (!outcome.isValidPalmPhoto || !outcome.report) {
+        sharedAiGuard.palmInvalidDaily.consume(normalizedCode);
         res.status(422).json({
           error:
             outcome.rejectionReason ||
@@ -3370,6 +3344,8 @@ ${itemsXml}
       res.status(502).json({
         error: '手相分析服務暫時忙碌，請重新點擊分析（本次未扣除解鎖次數）。',
       });
+    } finally {
+      release();
     }
   });
 
@@ -3378,15 +3354,7 @@ ${itemsXml}
   // ========================
   const bookingRateMap = new Map<string, { count: number; resetAt: number }>();
   const checkBookingRateLimit = (ip: string): boolean => {
-    const now = Date.now();
-    const cur = bookingRateMap.get(ip);
-    if (!cur || now > cur.resetAt) {
-      bookingRateMap.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
-      return true;
-    }
-    if (cur.count >= 6) return false;
-    cur.count += 1;
-    return true;
+    return checkRateBucket(bookingRateMap, ip, 6, 15 * 60_000, 4096, false);
   };
 
   app.post('/api/bookings', async (req, res) => {
