@@ -716,9 +716,9 @@ export function RememberBirth({ lang }: { lang: Lang }) {
   return (
     <label className="flex items-center gap-2 text-xs text-[#4A3E66] pr-8 sm:pr-32 lg:pr-0 cursor-pointer">
       <input className="h-4 w-4 shrink-0" type="checkbox" name="rememberBirth" />
-      {lang === 'ja-JP' ? '毎日の運勢のために今回の入力をこの端末に保存する（共用端末ではオフ）'
-        : lang === 'zh-TW' ? '在此裝置記住本次資料，供每日運勢使用（共用裝置請勿勾選）'
-        : '在此设备记住本次资料，供每日运势使用（共用设备请勿勾选）'}
+      {lang === 'ja-JP' ? '命盤の復元と毎日の運勢のために今回の入力をこの端末に保存する（共用端末ではオフ）'
+        : lang === 'zh-TW' ? '在此裝置記住本次資料，可在本機還原最近一次命盤並查看每日運勢（共用裝置請勿勾選）'
+        : '在此设备记住本次资料，可在本机恢复最近一次命盘并查看每日运势（共用设备请勿勾选）'}
     </label>
   );
 }

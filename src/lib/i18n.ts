@@ -364,7 +364,7 @@ export const I18N: Record<Lang, UIStrings> = {
       hubTitle: '社群聚合入口預覽（專屬無廣告傳送門）',
       hubDesc: '公域貼文引流至聚合頁後，訪客一鍵進入對應測算頁，測完後再透過頁尾社群入口自在往來。',
       links: [
-        { title: '雙人合盤 · 免費速覽，完整報告付費', subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥契合度', action: 'compatibility' },
+        { title: '雙人合盤 · 免費速覽，完整報告付費', subtitle: '情侶 · 曖昧 · 夫妻 · 朋友 · 家人 · 事業合夥契合度', action: 'compatibility' },
         { title: '免費個人命盤排盤 · 八字 × 紫微合參', subtitle: '含精準真太陽時與三方四正互動方盤', action: 'single' },
         { title: '2026–2028 三年流年大師詳批', subtitle: '事業財富 · 感情關鍵節點 · 可存 PDF', action: 'master' },
       ],
@@ -604,7 +604,7 @@ export const I18N: Record<Lang, UIStrings> = {
       hubTitle: '社媒聚合入口预览（专属无广告传送门）',
       hubDesc: '公域贴文引流至聚合页后，访客一键进入对应测算页，测完后再通过页尾社媒入口自在往来。',
       links: [
-        { title: '双人合盘 · 免费速览，完整报告付费', subtitle: '情侣 · 暧昧 · 夫妻 · 事业合伙契合度', action: 'compatibility' },
+        { title: '双人合盘 · 免费速览，完整报告付费', subtitle: '情侣 · 暧昧 · 夫妻 · 朋友 · 家人 · 事业合伙契合度', action: 'compatibility' },
         { title: '免费个人命盘排盘 · 八字 × 紫微合参', subtitle: '含精准真太阳时与三方四正互动方盘', action: 'single' },
         { title: '2026–2028 三年流年大师详批', subtitle: '事业财富 · 感情关键节点 · 可存 PDF', action: 'master' },
       ],
@@ -844,7 +844,7 @@ export const I18N: Record<Lang, UIStrings> = {
       hubTitle: 'SNS 導線ハブ（広告なし公式リンク集）',
       hubDesc: 'SNSプロフィールから直接相性診断や無料命盤へ案内し、鑑定後も心地よく繋がれる導線です。',
       links: [
-        { title: '相性診断 · 概要は無料、詳細は有料', subtitle: '恋愛・片想い・結婚・ビジネス相性スコア', action: 'compatibility' },
+        { title: '相性診断 · 概要は無料、詳細は有料', subtitle: '恋愛・片想い・結婚・友人・家族・ビジネス相性スコア', action: 'compatibility' },
         { title: '無料・個人命盤作成（四柱推命 × 紫微）', subtitle: '真太陽時補正＆三方四正インタラクティブ盤面', action: 'single' },
         { title: '2026–2028 3年間流年 本格鑑定書', subtitle: '仕事・財運・恋愛の転機を網羅（PDF保存対応）', action: 'master' },
       ],

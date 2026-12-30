@@ -37,7 +37,6 @@ import { CatConcierge } from './components/CatConcierge';
 import type { SpiritId } from './lib/spiritPersonas';
 import {
   useMember, pick, authErrorMessage, type ChartResultDraft,
-  clearLocalSelfInput,
   loadLocalSelfInput,
   saveLocalSelfInput,
   type SavedChartItem,
@@ -284,7 +283,7 @@ const FALLBACK_BIO_PAGE: BioPageConfig = {
     {
       id: 'bio-compat',
       title: '雙人合盤 · 免費速覽，完整報告付費',
-      subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥五行互補與契合度',
+      subtitle: '情侶 · 曖昧 · 夫妻 · 朋友 · 家人 · 事業合夥五行互補與契合度',
       badge: '人氣必測',
       target: 'compatibility',
       featured: true,
@@ -802,9 +801,56 @@ function Site() {
       });
   }, []);
 
+  // The fragment is an opaque local lookup key. Only the opt-in record survives reload.
+  const chartKey = useRef('');
+  const currentReading = useRef<{ key: string; input: BirthInput } | null>(null);
+  const rememberReading = (input: BirthInput, remember: boolean, sample = false) => {
+    const key = sample ? 'sample' : Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+    chartKey.current = key;
+    currentReading.current = { key, input };
+    if (remember) {
+      saveLocalSelfInput(input, key);
+      const stored = loadLocalSelfInput(key);
+      if (stored) setLocalSelfInput(stored);
+      else setNotice(pick(lang, { cn: '无法在此浏览器保存命盘', tw: '無法在此瀏覽器儲存命盤', ja: 'このブラウザには保存できません' }));
+    }
+    history.pushState({}, '', location.pathname + location.search + '#chart=' + key);
+  };
+  const closeReading = () => {
+    chartKey.current = '';
+    if (location.hash.startsWith('#chart=')) history.pushState({}, '', location.pathname);
+    setHasGeneratedChart(false);
+  };
   useEffect(() => {
+    const restore = (tab: ActiveTab) => {
+      if (tab !== 'single' && tab !== 'ziwei') return;
+      const key = location.hash.match(/^#chart=(sample|[a-f0-9]{32})$/)?.[1];
+      if (!key && !chartKey.current) return;
+      const input = !key ? null : key === 'sample' ? DEFAULT_PERSON_A
+        : currentReading.current?.key === key ? currentReading.current.input : loadLocalSelfInput(key);
+      chartKey.current = input && key ? key : '';
+      setHasGeneratedChart(Boolean(input));
+      setSingleFormOpen(false);
+      setSampleChart(key === 'sample');
+      if (input) {
+        setSingleInput(input);
+        if (key !== 'sample') {
+          setSingleDraft(input);
+          setCompatA(input);
+        }
+      } else if (key) {
+        setNotice(pick(lang, {
+          cn: '此浏览器没有对应记录，请在原设备打开或重新排盘。',
+          tw: '此瀏覽器沒有對應紀錄，請在原裝置開啟或重新排盤。',
+          ja: 'このブラウザに記録がありません。元の端末で開くか、再入力してください。',
+        }));
+      }
+    };
+    restore(parseRouteFromUrl(bioPage.slug).tab);
     const onPopState = () => {
       const next = parseRouteFromUrl(bioPage.slug);
+      restore(next.tab);
       setActiveTab(next.tab);
       setArticleSlug(next.slug);
       setWikiSlug(next.wikiSlug);
@@ -820,8 +866,9 @@ function Site() {
 
   const syncUrlPath = (rawNextPath: string) => {
     const nextPath = withLangPrefix(rawNextPath, lang);
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, '', nextPath);
+    const fragment = chartKey.current && ['/', '/ziwei'].includes(rawNextPath) ? '#chart=' + chartKey.current : '';
+    if (window.location.pathname !== nextPath || (location.hash.startsWith('#chart=') && location.hash !== fragment)) {
+      window.history.pushState({}, '', nextPath + fragment);
     }
     const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonicalEl) {
@@ -847,7 +894,7 @@ function Site() {
       return;
     }
     if (tab === 'single' && opts?.resetChart) {
-      setHasGeneratedChart(false);
+      closeReading();
       setSingleFormOpen(false);
     }
     setActiveTab(tab);
@@ -1018,6 +1065,7 @@ function Site() {
       return;
     }
     setSampleChart(false);
+    chartKey.current = '';
     setSingleInput(item.inputA);
     setSingleDraft(item.inputA);
     setCompatA(item.inputA);
@@ -1092,6 +1140,7 @@ function Site() {
       name: profile.input.name?.trim() || profile.label,
     };
     setSampleChart(false);
+    chartKey.current = '';
     setSingleInput(nextInput);
     setSingleDraft(nextInput);
     setCompatA(nextInput);
@@ -1118,6 +1167,7 @@ function Site() {
 
   const handleOpenDailyFullChart = (input: BirthInput) => {
     setSampleChart(false);
+    chartKey.current = '';
     setSingleInput(input);
     setSingleDraft(input);
     setCompatA(input);
@@ -1151,10 +1201,7 @@ function Site() {
       setSampleChart(false);
       setSingleInput(singleDraft);
       setCompatA(singleDraft);
-      if (remember) {
-        saveLocalSelfInput(singleDraft);
-        setLocalSelfInput(loadLocalSelfInput());
-      }
+      rememberReading(singleDraft, remember);
       setShareOverrideUrl(undefined);
       setHasGeneratedChart(true);
       setSingleFormOpen(false);
@@ -1165,6 +1212,7 @@ function Site() {
 
   const handleOpenSampleChart = () => {
     chartWait.current?.run(activeTab === 'ziwei' ? 'ziwei' : 'single', () => {
+      rememberReading(DEFAULT_PERSON_A, false, true);
       setSampleChart(true);
       setSingleInput(DEFAULT_PERSON_A);
       setHasGeneratedChart(true);
@@ -1253,6 +1301,12 @@ function Site() {
     },
   ];
 
+  function followTab(event: React.MouseEvent<HTMLAnchorElement>, id: ActiveTab) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigateTab(id);
+  }
+
   const customBrand = siteSettings?.brandName?.trim();
   const brandLabel = customBrand && !/^[时時]猫[观觀]象$/.test(customBrand) && lang !== 'ja-JP' ? customBrand : t.brandName;
   const customSub = siteSettings?.brandSub?.trim();
@@ -1285,12 +1339,12 @@ function Site() {
             {navItems.map((item) => {
               const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan','liuyao','daily'].includes(activeTab));
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
+                  href={withLangPrefix(item.id === 'single' ? '/' : '/' + item.id, lang)}
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => navigateTab(item.id)}
-                  className={`relative h-11 min-[1100px]:h-14 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  onClick={(event) => followTab(event, item.id)}
+                  className={`relative inline-flex items-center h-11 min-[1100px]:h-14 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
                       ? 'text-[#EAD4AC] font-semibold'
                       : 'text-[#D8D0F0] hover:text-[#FAF7F2]'
@@ -1300,7 +1354,7 @@ function Site() {
                   {isActive && (
                     <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#DDC296]" />
                   )}
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -1588,7 +1642,7 @@ function Site() {
         {isSampleChart && hasGeneratedChart && (activeTab === 'single' || activeTab === 'ziwei') && (
           <div className="flex flex-wrap items-center gap-3 text-sm text-[#EAD4AC]">
             {pick(lang, { cn: '示例命盘', tw: '範例命盤', ja: 'サンプル命盤' })}
-            <button type="button" className="underline underline-offset-4" onClick={() => setHasGeneratedChart(false)}>
+            <button type="button" className="underline underline-offset-4" onClick={() => closeReading()}>
               {pick(lang, { cn: '填写我的出生资料', tw: '填寫我的出生資料', ja: '自分の出生情報を入力' })}
             </button>
           </div>
@@ -1601,7 +1655,7 @@ function Site() {
                 <button
                   type="button"
                   onClick={() => {
-                    setHasGeneratedChart(false);
+                    closeReading();
                     setSingleFormOpen(false);
                     window.scrollTo({ top: 0, behavior: 'instant' });
                   }}
@@ -1937,7 +1991,7 @@ function Site() {
             hasGeneratedChart={hasGeneratedChart}
             onSubmitBirth={handleSingleSubmit}
             onResetToForm={() => {
-              setHasGeneratedChart(false);
+              closeReading();
               setSingleFormOpen(false);
               window.scrollTo({ top: 0, behavior: 'instant' });
             }}
@@ -2168,6 +2222,7 @@ function Site() {
             onStartChartTool={(tool, presetInput) => {
               if (presetInput) {
                 setSampleChart(false);
+                chartKey.current = '';
                 setSingleInput(presetInput);
                 setSingleDraft(presetInput);
                 setCompatA(presetInput);
@@ -2322,18 +2377,18 @@ function Site() {
           const Icon = item.icon;
           const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan','daily','wiki','articles','liuyao'].includes(activeTab));
           return (
-            <button
+            <a
               key={item.id}
-              type="button"
+              href={withLangPrefix(item.id === 'single' ? '/' : '/' + item.id, lang)}
               aria-current={isActive ? 'page' : undefined}
-              onClick={() => navigateTab(item.id)}
+              onClick={(event) => followTab(event, item.id)}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-1 px-0.5 transition-colors cursor-pointer ${
                 isActive ? 'text-[#EAD4AC] font-semibold' : 'text-[#B8ACD8]'
               }`}
             >
               <Icon className="size-5 shrink-0" />
               <span className="text-xs leading-none whitespace-nowrap max-w-full overflow-hidden text-ellipsis">{item.mobileLabel}</span>
-            </button>
+            </a>
           );
         })}
         <button type="button" aria-current={activeTab === 'me' ? 'page' : undefined}

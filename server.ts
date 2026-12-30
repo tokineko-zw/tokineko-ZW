@@ -1,3 +1,4 @@
+import { localizeBioLink } from './src/lib/bioCopy';
 import { READING_NOTES } from './server/readingNotes';
 import { SEED_ARTICLES } from './server/seedArticles';
 import { resolveLineContact, LINE_OFFICIAL_ID } from './src/lib/lineOfficial';
@@ -321,7 +322,7 @@ const DEFAULT_BIO_PAGE: BioPageConfig = {
     {
       id: 'bio-compat',
       title: '雙人合盤 · 免費速覽，完整報告付費',
-      subtitle: '情侶 · 曖昧 · 夫妻 · 事業合夥五行互補與契合度',
+      subtitle: '情侶 · 曖昧 · 夫妻 · 朋友 · 家人 · 事業合夥五行互補與契合度',
       badge: '人氣必測',
       target: 'compatibility',
       featured: true,
@@ -778,7 +779,7 @@ function applySeoToHtml(templateHtml: string, opts: RouteSeoOptions): string {
     : '';
   html = html.replace(
     /<link\s+rel="canonical"[\s\S]*?\/>/,
-    () => `<link rel="canonical" href="${safeCanonical}" />${hreflangTags}${rssTag}`
+    () => opts.robots?.startsWith('noindex') ? '' : `<link rel="canonical" href="${safeCanonical}" />${hreflangTags}${rssTag}`
   );
   html = html.replace(
     /<meta\s+property="og:url"[\s\S]*?\/>/,
@@ -1059,12 +1060,13 @@ function injectArticleSeoHtml(
   });
 }
 
-function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: string): string {
+function injectBioSeoHtml(templateHtml: string, bio: BioPageConfig, baseUrl: string, lang: Lang): string {
   const pageTitle = `${bio.displayName} (${bio.handle})｜官方社群传送门`;
   const pageDesc = bio.tagline || '八字 × 紫微斗数合参｜免费真太阳时个人排盘、双人合盘与预约咨询';
   const canonicalUrl = `${baseUrl}/${encodeURIComponent(bio.slug)}`;
   const linksListHtml = bio.links
     .filter((l) => l.enabled)
+    .map((l) => localizeBioLink(l, lang))
     .map((l) => `<li><strong>${escapeHtml(l.title)}</strong> — ${escapeHtml(l.subtitle)}</li>`)
     .join('');
 
@@ -1270,6 +1272,8 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', true);
   app.use((req, res, next) => {
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -4210,7 +4214,7 @@ ${itemsXml}
       return {
         status: 200,
         contentLanguage: LOCALE_META[routeLang].contentLang,
-        html: injectBioSeoHtml(template, store.bioPage, baseUrl),
+        html: injectBioSeoHtml(template, store.bioPage, baseUrl, routeLang),
       };
     }
 

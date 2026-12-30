@@ -93,6 +93,7 @@ export function renderPolicy(path: Path, lang: Lang = 'zh-TW', settings: Partial
     : [settings.priceCompatTw || 'NT$ 390', settings.priceMasterTw || 'NT$ 890'];
   const display = (text:string) => text.replace(/\{(pair|master)\}/g, (_, key) => key === 'pair' ? pair : master)
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const wechat = settings.wechatHandle?.trim();
   const page = pages[path];
   const email = supportEmail();
   return `<!doctype html><html lang="${edition.html}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -111,6 +112,6 @@ ${page.paragraphs.map(([tw,en,traditional,translation])=>{
   const [cn,cnBody,ja,jaBody] = policyCopy[en];
   const [h,body] = lang === 'zh-CN' ? [cn,cnBody] : lang === 'ja-JP' ? [ja,jaBody] : [tw,traditional];
   return `<section><h2>${h}<span lang="en">${en}</span></h2><p>${display(body)}</p><p lang="en">${display(translation)}</p></section>`}).join('')}
-<section><h2>${edition.support} · Support</h2>${email ? `<a href="mailto:${email}">${email}</a>` : `<a href="${LINE_FRIEND_URL}">LINE ${LINE_OFFICIAL_ID}</a> · WeChat tokineko_bazi`}</section>
+<section><h2>${edition.support} · Support</h2>${email ? `<a href="mailto:${email}">${email}</a>` : `<a href="${LINE_FRIEND_URL}">LINE ${LINE_OFFICIAL_ID}</a>${wechat ? ' · WeChat ' + display(wechat) : ''}`}</section>
 <footer>${policyNav(false, lang)}</footer></main></html>`;
 }

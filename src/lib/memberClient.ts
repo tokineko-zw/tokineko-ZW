@@ -191,9 +191,9 @@ export function hasLocalChartDone(): boolean {
 
 const LOCAL_SELF_INPUT_KEY = 'tk_local_self_birth_v1';
 
-export function saveLocalSelfInput(input: BirthInput): void {
+export function saveLocalSelfInput(input: BirthInput, chartId?: string): void {
   try {
-    safeSet(LOCAL_SELF_INPUT_KEY, JSON.stringify(input));
+    safeSet(LOCAL_SELF_INPUT_KEY, JSON.stringify({ ...input, chartId }));
   } catch {
     // ignore
   }
@@ -207,11 +207,12 @@ export function clearLocalSelfInput(): void {
   }
 }
 
-export function loadLocalSelfInput(): BirthInput | null {
+export function loadLocalSelfInput(chartId?: string): BirthInput | null {
   const raw = safeGet(LOCAL_SELF_INPUT_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<BirthInput>;
+    const parsed = JSON.parse(raw) as Partial<BirthInput> & { chartId?: string };
+    if (chartId !== undefined && (!/^[a-f0-9]{32}$/.test(chartId) || parsed.chartId !== chartId)) return null;
     if (
       typeof parsed.date === 'string' &&
       isBirthDate(parsed.date, parsed.calendar === 'lunar' ? 'lunar' : 'solar', parsed.isLeapMonth === true) &&
