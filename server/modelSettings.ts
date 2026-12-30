@@ -26,7 +26,19 @@ export function getConfiguredProviderKey(providerId: string) {
 
 const tokenValid = (key: unknown): key is string => typeof key === 'string' && /^[!-~]{12,256}$/.test(key);
 const modelValid = (model: unknown): model is string => typeof model === 'string' && /^[A-Za-z0-9._:/-]{1,120}$/.test(model);
-const hint = (key: string) => key.length >= 12 ? (key.startsWith('sk-') ? 'sk-' : '') + '••••' + key.slice(-4) : undefined;
+function hint(key: string) {
+  if (key.length < 12) return undefined;
+  if (key.startsWith('sk-sp-')) return 'sk-sp-••••' + key.slice(-4);
+  return (key.startsWith('sk-') ? 'sk-' : '') + '••••' + key.slice(-4);
+}
+
+function planMode(candidate: string) {
+  if (!candidate) return undefined;
+  const base = getQwenBaseUrl(candidate);
+  if (/^https:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com\/v1$/.test(base)) return 'coding-plan';
+  if (/^https:\/\/dashscope(-intl|-us)?\.aliyuncs\.com\/compatible-mode\/v1$/.test(base)) return 'standard';
+  return 'custom';
+}
 
 export function registerModelSettings(app: Express, admin: RequestHandler, dir: string) {
   // Only the key override lives here. Never copy it to the CMS store, API responses or backup exports.
@@ -65,6 +77,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
   }
   const status = () => ({
     source: stored ? 'admin' : getQwenApiKey() ? 'environment' : 'none',
+    planMode: planMode(getQwenApiKey()),
     broken,
     model: getQwenModel(),
     visionModel: process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max',
@@ -170,7 +183,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     const qwen = status();
     return { providers: [
       { id: 'qwen', label: '通義千問 · DashScope', source: qwen.source, model: qwen.model,
-        keyHint: hint(getQwenApiKey()), broken, activeForSite: true },
+        keyHint: hint(getQwenApiKey()), planMode: qwen.planMode, broken, activeForSite: true },
       ...backups.map(({ id, label, model }) => {
         const key = providerKey(id, records);
         return { id, label, source: records[id] ? 'admin' : key ? 'environment' : 'none',

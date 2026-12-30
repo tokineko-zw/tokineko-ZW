@@ -130,7 +130,22 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
   assert.equal((await post({ ...qwen, action: 'test' })).status, 400);
   assert.equal(calls.length, 5);
   delete process.env.DASHSCOPE_BASE_URL;
-  assert.equal((await post(qwen)).status, 200);
+  const coding = { ...qwen, key: fake('sp-qwen') };
+  const saved = await post(coding);
+  assert.equal(saved.status, 200);
+  const payload = await saved.text();
+  assert.ok(!payload.includes(coding.key));
+  const entry = JSON.parse(payload).providers[0];
+  assert.equal(entry.keyHint, 'sk-sp-••••1234');
+  assert.equal(entry.planMode, 'coding-plan');
+  assert.equal((await (await get(legacy)).json()).planMode, 'coding-plan');
+  failure = false;
+  assert.equal((await post({ action: 'test', provider: 'qwen' })).status, 200);
+  assert.equal(calls.at(-1)?.url, 'https://coding-intl.dashscope.aliyuncs.com/v1/chat/completions');
+
+  const standard = await post(qwen);
+  assert.equal(standard.status, 200);
+  assert.equal((await standard.json()).providers[0].planMode, 'standard');
   assert.equal((await (await get(legacy)).json()).source, 'admin');
   assert.ok(!(await readFile(join(dir, '.env.model-override'))).includes(qwen.key));
   assert.equal((await post({ action: 'remove' }, {}, legacy)).status, 200);

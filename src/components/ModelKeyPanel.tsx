@@ -1,7 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 
-type Status = { source: 'none' | 'environment' | 'admin'; model: string; id: string; label: string; keyHint?: string; activeForSite: boolean; broken: boolean };
+type Status = {
+  source: 'none' | 'environment' | 'admin';
+  model: string;
+  id: string;
+  label: string;
+  keyHint?: string;
+  planMode?: 'coding-plan' | 'standard' | 'custom';
+  activeForSite: boolean;
+  broken: boolean;
+};
 const errors: Record<string, string> = {
   INVALID_KEY: '請填寫 12 至 256 個半形可見字元，不可含空白。通義千問須以 sk- 開頭並符合原有格式。',
   INVALID_MODEL: '模型名稱限 1 至 120 個英數字或 . _ : / -。',
@@ -106,6 +115,16 @@ export default function ModelKeyPanel({ token }: { token: string }) {
             {item.keyHint && ' · ' + item.keyHint}
           </span>
         </div>
+        {item.id === 'qwen' && (
+          <p className="leading-6">
+            {item.planMode && (
+              <span className="mr-2 inline-block rounded-full bg-[#e8e2f0] px-3 py-1 text-sm text-[#514361]">
+                {{ 'coding-plan': 'Coding Plan 專線', standard: '標準相容端點', custom: '自訂端點' }[item.planMode]}
+              </span>
+            )}
+            支援阿里雲百煉 Coding Plan（sk-sp-…）與標準 DashScope（sk-…）。系統預設會依密鑰前綴自動切換專用端點。
+          </p>
+        )}
         <p className="break-all">測試模型 · {item.model}</p>
         {active && <p className="leading-6">通義千問目前用於手相、戶型風水、六爻、原盤追問與後台內容生成。更換密鑰後立即生效。</p>}
         {item.broken && <p role="alert">密鑰檔案無法解密，請檢查主密鑰與檔案權限。</p>}
@@ -180,7 +199,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
                   required
                   maxLength={selected?.activeForSite ? 243 : 256}
                   disabled={busy}
-                  placeholder="API Key"
+                  placeholder={selected?.id === 'qwen' ? 'sk-… / sk-sp-…' : 'API Key'}
                   spellCheck={false}
                   onChange={() => {
                     setError('');
