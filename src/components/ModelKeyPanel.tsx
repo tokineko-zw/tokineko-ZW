@@ -57,13 +57,13 @@ export default function ModelKeyPanel({ token }: { token: string }) {
     setError('');
     setMessage('');
   }
-  async function run(action: 'status' | 'save' | 'test' | 'remove', item = selected) {
+  async function run(action: 'status' | 'save' | 'test' | 'remove' | 'activate', item = selected) {
     setBusy(true);
     setMessage('');
     setError('');
     try {
-      const key = opened && !remove ? field.current?.value : undefined;
-      const model = key && !(item?.activeForSite && action === 'save') ? choice || modelField.current?.value : undefined;
+      const key = opened && !remove && action !== 'activate' ? field.current?.value : undefined;
+      const model = key && !(item?.id === 'qwen' && action === 'save') ? choice || modelField.current?.value : undefined;
       if (opened && action === 'test' && !key) throw Error(errors.INVALID_KEY);
       const response = await fetch(
         url,
@@ -89,7 +89,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
       if (action !== 'status') {
         clear();
         dialog.current?.close();
-        setMessage(action === 'save' ? (item?.activeForSite ? '主用密鑰已生效。' : '已加密儲存備用設定，主用平台未變更。') : '已移除後台密鑰。');
+        setMessage(action === 'activate' ? '已切換主用引擎。' : action === 'save' ? (item?.activeForSite ? '主用密鑰已生效。' : '已加密儲存備用設定，主用平台未變更。') : '已移除後台密鑰。');
       }
     } catch (e) {
       setError(
@@ -126,7 +126,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
   const primary = btn + ' bg-[#392951] text-white';
   function card(item: Status) {
     const active = item.activeForSite;
-    const locked = item.broken && !active;
+    const locked = item.broken && item.id !== 'qwen';
     return (
       <article key={item.id} className={'min-w-0 space-y-4 rounded-2xl border p-5 ' +
         (active ? 'border-[#a497ba] bg-[#f5f1fa] sm:p-7' : 'border-[#ded6cb] bg-[#fffdf8]')}>
@@ -154,9 +154,17 @@ export default function ModelKeyPanel({ token }: { token: string }) {
           <p className="leading-6">偵測到伺服器自訂 DASHSCOPE_BASE_URL，如使用百煉 Coding Plan 請核對端點位址。</p>
         )}
         <p className="break-all">測試模型 · {item.model}</p>
-        {active && <p className="leading-6">通義千問目前用於手相、戶型風水、六爻、原盤追問與後台內容生成。更換密鑰後立即生效。</p>}
+        {active && <p className="leading-6">{item.id === 'qwen'
+          ? '主用引擎失效（逾時、401/403/429、5xx 或網路錯誤）時，若已設定 Google Gemini 備用密鑰，系統會自動切換至 Gemini。'
+          : '本站目前直接使用 Google Gemini，失效時不會自動切回通義千問。'}</p>}
         {item.broken && <p role="alert">密鑰檔案無法解密，請檢查主密鑰與檔案權限。</p>}
         <div className="flex flex-wrap gap-2">
+          {!active && item.source !== 'none' && (item.id === 'qwen' || item.id === 'gemini') && (
+            <button className={btn} disabled={busy} onClick={() => {
+              setSelected(item);
+              void run('activate', item);
+            }}>設為主用引擎</button>
+          )}
           <button className={primary} disabled={busy || locked} onClick={() => open(item, false)}>
             {item.source === 'none' ? '新增密鑰' : '更換密鑰'}
           </button>
@@ -177,7 +185,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
       {!items.length && (busy ? '讀取設定…' : <>{feedback}<button className={btn} onClick={() => void run('status')}>重新載入</button></>)}
       {items.filter(item => item.activeForSite).map(card)}
       <h2 className="text-lg font-semibold">備用平台</h2>
-      <p>可預先加密儲存密鑰並即時測試連線，日後切換主引擎時即可使用。儲存備用設定不會切換本站服務。</p>
+      <p>可預先加密儲存密鑰並即時測試連線。Google Gemini 支援直接設為主用引擎，亦會在通義千問失效時自動作為備用。</p>
       <div className="grid gap-4 lg:grid-cols-2">{items.filter(item => !item.activeForSite).map(card)}</div>
       <dialog
         ref={dialog}
@@ -225,7 +233,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
                   type="password"
                   autoComplete="new-password"
                   required
-                  maxLength={selected?.activeForSite ? 243 : 256}
+                  maxLength={selected?.id === 'qwen' ? 243 : 256}
                   disabled={busy}
                   placeholder={selected?.id === 'qwen' ? 'sk-… / sk-sp-…' : 'API Key'}
                   spellCheck={false}
@@ -237,7 +245,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
                 />
               </label>
               <label className="block">
-                模型名稱{selected?.activeForSite && '（僅供本次測試，不會變更 QWEN_MODEL）'}
+                模型名稱{selected?.id === 'qwen' && '（僅供本次測試，不會變更 QWEN_MODEL）'}
                 <span className="relative mt-2 block rounded-xl border border-[#b9afc7] bg-white text-base text-black focus-within:ring-2 focus-within:ring-[#514361]">
                   <span aria-hidden="true" className="flex min-h-11 items-center justify-between gap-2 px-3">
                     <span className="truncate">{choice || customLabel}</span>
@@ -254,7 +262,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
               {!choice && (
                 <label className="block">
                   自訂模型名稱
-                  <input ref={modelField} maxLength={120} disabled={busy} required={!selected?.activeForSite}
+                  <input ref={modelField} maxLength={120} disabled={busy} required={selected?.id !== 'qwen'}
                     placeholder={selected?.model} spellCheck={false}
                     onChange={() => { setMessage(''); setError(''); }}
                     className="mt-2 min-h-11 w-full rounded-xl border border-[#b9afc7] p-3 text-base bg-white text-black" />

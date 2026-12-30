@@ -2,6 +2,41 @@ export const DEFAULT_DASHSCOPE_BASE_URL = 'https://dashscope-intl.aliyuncs.com/c
 export const DEFAULT_DASHSCOPE_CODING_BASE_URL = 'https://coding.dashscope.aliyuncs.com/v1';
 export const DEFAULT_QWEN_MODEL = 'qwen4-max';
 
+export type AiEngineId = 'qwen' | 'gemini';
+export interface GeminiFallbackConfig {
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+}
+export interface AiEngineResolver {
+  getActiveEngine: () => AiEngineId;
+  getGeminiConfig: () => GeminiFallbackConfig | null;
+}
+
+let resolver: AiEngineResolver | null = null;
+export function registerAiEngineResolver(value: AiEngineResolver | null): void {
+  resolver = value;
+}
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+
+function resolveGemini(): GeminiFallbackConfig | null {
+  if (resolver) return resolver.getGeminiConfig();
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  return apiKey ? { apiKey, model: DEFAULT_GEMINI_MODEL, baseUrl: GEMINI_BASE_URL } : null;
+}
+
+class UpstreamError extends Error {}
+
+function isFallbackEligibleError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return err instanceof TypeError ||
+    (err instanceof Error && /^(TimeoutError|AbortError|TypeError)$/.test(err.name)) ||
+    /QWEN_API_KEY_MISSING|HTTP (401|403|404|408|429|500|502|503|504)\b|timeout|fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT/i.test(message) ||
+    /InvalidApiKey|Arrearage|Throttling|insufficient_quota/i.test(message);
+}
+
 export type QwenContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } };
@@ -59,7 +94,7 @@ export function getQwenApiKey(): string {
 }
 
 export function isQwenConfigured(): boolean {
-  return Boolean(getQwenApiKey());
+  return Boolean(getQwenApiKey() || resolveGemini()?.apiKey);
 }
 
 export function getQwenModel(): string {
@@ -202,7 +237,7 @@ async function performSingleRequest(
     signal: AbortSignal.timeout(timeoutMs),
   });
 
-  const rawText = (await response.text().catch(() => '')).replaceAll(apiKey, '[redacted]');
+  const rawText = (await response.text()).replaceAll(apiKey, '[redacted]');
   let parsed: Record<string, unknown> | null = null;
   try {
     const val = JSON.parse(rawText) as unknown;
@@ -214,16 +249,12 @@ async function performSingleRequest(
   }
 
   if (!response.ok) {
-    const errObj = (parsed?.error || {}) as Record<string, unknown>;
-    const errCode = String(errObj.code || errObj.type || parsed?.code || '').trim();
-    const errMsg = String(errObj.message || parsed?.message || rawText.slice(0, 260) || '').trim();
-    const combined = `HTTP ${response.status}${errCode ? ` [${errCode}]` : ''}: ${errMsg || 'Qwen API request failed'}`;
-    throw new Error(combined);
+    // Only propagate recognized diagnostics, never upstream messages or credentials.
+    const tags = rawText.match(/fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|InvalidApiKey|Arrearage|Throttling|insufficient_quota|enable_thinking|thinking_budget|json_schema|response_format|schema|timeout/gi);
+    throw new UpstreamError('HTTP ' + response.status + (tags ? ' ' + [...new Set(tags)].join(' ') : ''));
   }
 
-  if (!parsed) {
-    throw new Error('AI_JSON_PARSE_FAILED');
-  }
+  if (!parsed) throw new UpstreamError('AI_JSON_PARSE_FAILED');
   return parsed;
 }
 
@@ -231,14 +262,33 @@ export async function chatCompletionQwen(options: QwenChatOptions,
   connection?: { apiKey: string; model: string }
 ): Promise<QwenChatResult> {
   const apiKey = connection?.apiKey ?? getQwenApiKey();
-  if (!apiKey) {
-    throw new Error('QWEN_API_KEY_MISSING');
-  }
-
-  const baseUrl = connection ? DEFAULT_DASHSCOPE_BASE_URL : getQwenBaseUrl();
-  const endpoint = `${baseUrl}/chat/completions`;
-  const model = options.model || connection?.model || getQwenModel();
   const timeoutMs = options.timeoutMs ?? 60_000;
+  const startedAt = Date.now();
+  const gemini = connection ? null : resolveGemini();
+  if (gemini?.apiKey && (!apiKey || resolver?.getActiveEngine() === 'gemini')) {
+    return runCompletion(options, gemini, 'gemini', timeoutMs);
+  }
+  if (!apiKey) throw new Error('QWEN_API_KEY_MISSING');
+  try {
+    return await runCompletion(options, {
+      apiKey,
+      baseUrl: connection ? DEFAULT_DASHSCOPE_BASE_URL : getQwenBaseUrl(apiKey),
+      model: options.model || connection?.model || getQwenModel(),
+    }, 'qwen', timeoutMs);
+  } catch (err) {
+    if (!gemini?.apiKey || !isFallbackEligibleError(err)) throw err;
+    const remainingMs = Math.max(20_000, timeoutMs - (Date.now() - startedAt));
+    return runCompletion(options, gemini, 'gemini', remainingMs);
+  }
+}
+
+async function runCompletion(
+  options: QwenChatOptions,
+  { baseUrl, apiKey, model }: GeminiFallbackConfig,
+  engine: AiEngineId,
+  timeoutMs: number,
+): Promise<QwenChatResult> {
+  const endpoint = baseUrl + '/chat/completions';
 
   const baseBody: Record<string, unknown> = {
     model,
@@ -255,13 +305,13 @@ export async function chatCompletionQwen(options: QwenChatOptions,
   if (typeof options.maxTokens === 'number') {
     baseBody.max_tokens = options.maxTokens;
   }
-  if (options.enableSearch) {
+  if (engine === 'qwen' && options.enableSearch) {
     baseBody.enable_search = true;
   }
-  if (typeof options.enableThinking === 'boolean') {
+  if (engine === 'qwen' && typeof options.enableThinking === 'boolean') {
     baseBody.enable_thinking = options.enableThinking;
   }
-  if (typeof options.thinkingBudget === 'number' && options.enableThinking === true) {
+  if (engine === 'qwen' && typeof options.thinkingBudget === 'number' && options.enableThinking === true) {
     baseBody.thinking_budget = options.thinkingBudget;
   }
 
@@ -283,9 +333,11 @@ export async function chatCompletionQwen(options: QwenChatOptions,
       return await performSingleRequest(endpoint, apiKey, body, budgetMs);
     } catch (err) {
       if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError' || /timeout|aborted/i.test(err.message))) {
-        throw new Error(`HTTP 504 [Timeout]: Qwen API 回應逾時（${Math.round(budgetMs / 1000)} 秒）`);
+        throw new Error('HTTP 504 [Timeout]');
       }
-      throw err;
+      if (err instanceof UpstreamError) throw err;
+      if (isFallbackEligibleError(err)) throw new TypeError('fetch failed');
+      throw new Error('AI_REQUEST_FAILED');
     }
   };
 
@@ -295,13 +347,13 @@ export async function chatCompletionQwen(options: QwenChatOptions,
     data = await callWithReadableError(baseBody, timeoutMs);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || '');
-    const remainingMs = Math.max(20_000, timeoutMs - (Date.now() - startedAt));
+    const remainingMs = Math.max(engine === 'gemini' ? 1 : 20_000, timeoutMs - (Date.now() - startedAt));
     const isHttp400 = /HTTP 400/i.test(msg);
     const isSchemaErr =
       options.responseFormat &&
       typeof options.responseFormat === 'object' &&
-      (isHttp400 || /json_schema|response_format|schema/i.test(msg));
-    const isThinkingErr = isHttp400 && /enable_thinking|thinking_budget/i.test(msg);
+      (isHttp400 || (engine === 'qwen' && /json_schema|response_format|schema/i.test(msg)));
+    const isThinkingErr = engine === 'qwen' && isHttp400 && /enable_thinking|thinking_budget/i.test(msg);
 
     if (isSchemaErr || isThinkingErr) {
       const retryBody: Record<string, unknown> = { ...baseBody };

@@ -168,7 +168,7 @@ function ChartQuestions({ chart, lang, memberId, isSample, onLogin }: Props) {
           {error && <p role="alert" className="text-amber-100">{error}</p>}
         </> : <p>{t('已完成六轮追问。','已完成六輪追問。','6回の質問が完了しました。')}</p>}
       </>}
-      <p className="text-xs leading-5 text-purple-100/75">{t('发送时会将问题、对话记录与命盘摘要提供给通义千问。请勿填写个人隐私，解读仅供参考。','送出時會將問題、對話紀錄與命盤摘要提供給通義千問。請勿填寫個人隱私，解讀僅供參考。','質問、会話履歴、命盤の要約をQwenに送信します。個人情報は入力せず、解釈は参考程度にご覧ください。')}</p>
+      <p className="text-xs leading-5 text-purple-100/75">{t('发送时会将问题、对话记录与命盘摘要提供给通义千问或 Google Gemini（主用或备用）。请勿填写个人隐私，解读仅供参考。','送出時會將問題、對話紀錄與命盤摘要提供給通義千問或 Google Gemini（主用或備用）。請勿填寫個人隱私，解讀僅供參考。','質問、会話履歴、命盤の要約をQwen または Google Gemini（メインまたは予備）に送信します。個人情報は入力せず、解釈は参考程度にご覧ください。')}</p>
     </>}
   </section>;
 }

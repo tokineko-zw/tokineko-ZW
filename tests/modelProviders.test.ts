@@ -72,6 +72,12 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
     assert.equal(p.activeForSite, p.id === 'qwen');
     assert.equal(p.broken, false);
   }
+  const activate = (provider: string) => post({ action: 'activate', provider });
+  for (const provider of ['qwen', 'gemini', 'openai']) {
+    const result = await activate(provider);
+    assert.equal(result.status, 400);
+    assert.equal((await result.json()).error, provider === 'openai' ? 'INVALID_PROVIDER' : 'INVALID_KEY');
+  }
   const fake = (id: string) => 'sk-' + id + '-fixture-1234';
   const model = 'team/example-v2.1:free';
   const save = { action: 'save', provider: 'openai', key: fake('openai') };
@@ -119,6 +125,28 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
     assert.equal((await post({ action: 'test', provider })).status, 429);
   }
   assert.equal(calls.length, 5);
+  await t.test('engine selection survives restarts and removal selects a configured engine', async () => {
+    const pref = join(dir, '.env.active-engine');
+    const check = async (response: Response, active: string) => {
+      assert.equal(response.status, 200);
+      const { providers } = await response.json();
+      for (const p of providers) assert.equal(p.activeForSite, p.id === active);
+    };
+    process.env.QWEN_API_KEY = fake('env');
+    for (const active of ['gemini', 'qwen', 'gemini']) {
+      await check(await activate(active), active);
+      assert.deepEqual(JSON.parse(await readFile(pref, 'utf8')), { active });
+      origin = await start();
+      await check(await get(), active);
+    }
+    await check(await post({ action: 'remove', provider: 'gemini' }), 'qwen');
+    delete process.env.QWEN_API_KEY;
+    for (const invalid of ['broken', '{"active":"openai"}']) {
+      await writeFile(pref, invalid);
+      origin = await start();
+      await check(await get(), 'qwen');
+    }
+  });
   process.env.OPENAI_API_KEY = fake('environment');
   for (const provider of ids) {
     const result = await (await post({ action: 'remove', provider })).json();

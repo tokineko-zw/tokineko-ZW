@@ -195,9 +195,9 @@ export function LiuyaoMember({
               <>
                 <p className="my-3 text-xs">
                   {t(
-                    '点击后将问题与卦盘发送至通义千问。请勿填写个人隐私，解读仅供参考。',
-                    '點擊後將問題與卦盤傳送至通義千問。請勿填寫個人隱私，解讀僅供參考。',
-                    '質問と卦を Qwen に送信します。個人情報は入力しないでください。解説は参考用です。',
+                    '点击后将问题与卦盘发送至通义千问或 Google Gemini（主用或备用）。请勿填写个人隐私，解读仅供参考。',
+                    '點擊後將問題與卦盤傳送至通義千問或 Google Gemini（主用或備用）。請勿填寫個人隱私，解讀僅供參考。',
+                    '質問と卦を Qwen または Google Gemini（メインまたは予備） に送信します。個人情報は入力しないでください。解説は参考用です。',
                   )}
                 </p>
                 <button className="ly-main" disabled={busy} onClick={() => void request('interpret')}>

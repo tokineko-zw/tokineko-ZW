@@ -2,7 +2,7 @@ import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'node:
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Express, RequestHandler } from 'express';
-import { getQwenApiKey, getQwenModel, getQwenBaseUrl, setAdminQwenKey } from './qwenClient';
+import { type AiEngineId, registerAiEngineResolver, DEFAULT_GEMINI_MODEL, GEMINI_BASE_URL, getQwenApiKey, getQwenModel, getQwenBaseUrl, setAdminQwenKey } from './qwenClient';
 
 const qwenModels = ['qwen4-max', 'qwen3.5-plus', 'qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen-coder-plus', 'qwen3-max'];
 // The first option is the default for each backup provider.
@@ -11,8 +11,8 @@ const backups = [
     url: 'https://api.openai.com/v1/chat/completions' },
   { id: 'anthropic', label: 'Anthropic Claude', env: 'ANTHROPIC_API_KEY', models: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-haiku-20241022'],
     url: 'https://api.anthropic.com/v1/messages' },
-  { id: 'gemini', label: 'Google Gemini', env: 'GEMINI_API_KEY', models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen'],
-    url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' },
+  { id: 'gemini', label: 'Google Gemini', env: 'GEMINI_API_KEY', models: [DEFAULT_GEMINI_MODEL, 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen'],
+    url: GEMINI_BASE_URL + '/chat/completions' },
   { id: 'deepseek', label: 'DeepSeek', env: 'DEEPSEEK_API_KEY', models: ['deepseek-chat', 'deepseek-reasoner'],
     url: 'https://api.deepseek.com/v1/chat/completions' },
   { id: 'openrouter', label: 'OpenRouter', env: 'OPENROUTER_API_KEY', models: ['openai/gpt-4.1-mini', 'anthropic/claude-sonnet-4', 'google/gemini-3.5-flash-lite', 'deepseek/deepseek-chat'],
@@ -79,6 +79,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
   const valid = (key: unknown): key is string => typeof key === 'string' && key.startsWith('sk-') && tokenValid(key);
   let broken = false;
   let stored = false;
+  setAdminQwenKey('');
   if (fs.existsSync(file)) {
     try {
       const bytes = fs.readFileSync(file);
@@ -180,6 +181,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     fs.rmSync(file, { force: true });
     setAdminQwenKey('');
     stored = broken = false;
+    afterRemoval('qwen');
   }
 
   const providerFile = path.join(dir, '.env.providers-override');
@@ -201,16 +203,50 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     }
   }
   current = records;
+  const engineFile = path.join(dir, '.env.active-engine');
+  let activeEngine: AiEngineId = 'qwen';
+  try {
+    if (JSON.parse(fs.readFileSync(engineFile, 'utf8'))?.active === 'gemini') activeEngine = 'gemini';
+  } catch {
+    // Missing or malformed preference uses the default.
+  }
+  registerAiEngineResolver({
+    getActiveEngine: () => activeEngine,
+    getGeminiConfig: () => {
+      const apiKey = providerKey('gemini', records);
+      const model = records.gemini?.model || DEFAULT_GEMINI_MODEL;
+      return apiKey ? { apiKey, model, baseUrl: GEMINI_BASE_URL } : null;
+    },
+  });
+
+  function activate(active: AiEngineId) {
+    const tmp = engineFile + '.' + randomBytes(8).toString('hex');
+    try {
+      fs.writeFileSync(tmp, JSON.stringify({ active }), { mode: 0o600, flag: 'wx' });
+      fs.renameSync(tmp, engineFile);
+      activeEngine = active;
+    } catch {
+      try { fs.rmSync(tmp, { force: true }); } catch {}
+      throw Error('STORAGE');
+    }
+  }
+
+  function afterRemoval(id: string) {
+    if (id !== activeEngine || providerKey(id, records)) return;
+    const next = id === 'qwen' ? 'gemini' : 'qwen';
+    if (providerKey(next, records)) activate(next);
+  }
+
   function list() {
     const qwen = status();
     return { providers: [
       { id: 'qwen', label: '通義千問 · DashScope', source: qwen.source, model: qwen.model,
         models: qwenModels.includes(qwen.model) ? qwenModels : [...qwenModels, qwen.model],
-        planRegion: qwen.planRegion, keyHint: hint(getQwenApiKey()), planMode: qwen.planMode, broken, activeForSite: true },
+        planRegion: qwen.planRegion, keyHint: hint(getQwenApiKey()), planMode: qwen.planMode, broken, activeForSite: activeEngine === 'qwen' },
       ...backups.map(({ id, label, models }) => {
         const key = providerKey(id, records);
         return { id, label, source: records[id] ? 'admin' : key ? 'environment' : 'none',
-          model: records[id]?.model ?? models[0], models, keyHint: hint(key), broken: unreadable, activeForSite: false };
+          model: records[id]?.model ?? models[0], models, keyHint: hint(key), broken: unreadable, activeForSite: activeEngine === id };
       }),
     ] };
   }
@@ -224,6 +260,16 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     const qwen = id === 'qwen';
     const config = backups.find(p => p.id === id);
     if (!qwen && !config) return res.status(400).json({ error: 'INVALID_PROVIDER' });
+    if (action === 'activate') {
+      if (!qwen && id !== 'gemini') return res.status(400).json({ error: 'INVALID_PROVIDER' });
+      if (!providerKey(id, records)) return res.status(400).json({ error: 'INVALID_KEY' });
+      try {
+        activate(id);
+        return res.json(list());
+      } catch {
+        return res.status(500).json({ error: 'STORAGE' });
+      }
+    }
     if (!['save', 'remove', 'test'].includes(action)) return res.sendStatus(400);
     if (model !== undefined && !modelValid(model)) return res.status(400).json({ error: 'INVALID_MODEL' });
     const candidate = action === 'test' && key === undefined ? providerKey(id, records) : key;
@@ -269,6 +315,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
         else updated[id] = { key: candidate, model: selected };
         writeEncrypted(providerFile, JSON.stringify(updated));
         current = records = updated;
+        if (action === 'remove') afterRemoval(id);
       }
       return res.json(list());
     } catch {
