@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, X } from 'lucide-react';
+import { ChevronDown, KeyRound, X } from 'lucide-react';
 
 type Status = {
   source: 'none' | 'environment' | 'admin';
   model: string;
+  models?: string[];
+  planRegion?: 'cn' | 'intl';
   id: string;
   label: string;
   keyHint?: string;
-  planMode?: 'coding-plan' | 'standard' | 'custom';
+  planMode?: 'coding-plan' | 'token-plan' | 'standard' | 'custom';
   activeForSite: boolean;
   broken: boolean;
 };
@@ -19,11 +21,29 @@ const errors: Record<string, string> = {
   STORAGE: '無法寫入密鑰，請檢查伺服器加密設定與資料夾權限。',
   CONNECTION: '連線失敗，請核對密鑰、服務地區、模型權限與餘額。',
 };
+const customLabel = '自訂模型…（手動輸入）';
+function connectionMessage({ reason, status }: { reason?: string; status?: number }) {
+  const http = typeof status === 'number' && Number.isInteger(status) ? `（HTTP ${status}）` : '';
+  const prefix = '連線失敗' + http + '：';
+  switch (reason) {
+    case 'auth': return prefix + '密鑰無效或已撤銷，請核對 API Key。';
+    case 'forbidden': return prefix + '帳號權限不足、地區受限或未開通該 API。';
+    case 'not_found': return prefix + '模型不存在或帳號無權存取，請改選其他模型。';
+    case 'rate_limit': return prefix + '請求過於頻繁或額度／餘額不足。';
+    case 'bad_request': return prefix + '請求參數或模型與該端點不相容。';
+    case 'timeout': return '連線逾時（15 秒）：伺服器無法及時連上目標端點。';
+    case 'network': return '網路錯誤：伺服器無法連線至目標端點。';
+    default: return errors.CONNECTION.replace('連線失敗', '連線失敗' + http);
+  }
+}
+
 export default function ModelKeyPanel({ token }: { token: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Status[]>([]);
   const [selected, setSelected] = useState<Status>();
+  const [choice, setChoice] = useState('');
+  const models = selected ? Array.from(new Set([...(selected.models ?? []), selected.model])) : [];
   const modelField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -43,7 +63,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
     setError('');
     try {
       const key = opened && !remove ? field.current?.value : undefined;
-      const model = key && !(item?.activeForSite && action === 'save') ? modelField.current?.value || undefined : undefined;
+      const model = key && !(item?.activeForSite && action === 'save') ? choice || modelField.current?.value : undefined;
       if (opened && action === 'test' && !key) throw Error(errors.INVALID_KEY);
       const response = await fetch(
         url,
@@ -57,7 +77,10 @@ export default function ModelKeyPanel({ token }: { token: string }) {
       );
       if (response.status === 401) throw Error('登入已逾時，請重新登入。');
       const json = await response.json();
-      if (!response.ok) throw Error(errors[json.error] || '操作失敗，請稍後再試。');
+      if (!response.ok) {
+        setError(json.error === 'CONNECTION' ? connectionMessage(json) : errors[json.error] || '操作失敗，請稍後再試。');
+        return;
+      }
       if (action === 'test') {
         setMessage(key ? '新密鑰測試成功，請點選儲存才會生效。' : '目前的文字模型連線正常。');
         return;
@@ -86,6 +109,7 @@ export default function ModelKeyPanel({ token }: { token: string }) {
   function open(item: Status, removing: boolean) {
     clear();
     setSelected(item);
+    setChoice(item.model);
     setOpened(true);
     setRemove(removing);
   }
@@ -119,10 +143,11 @@ export default function ModelKeyPanel({ token }: { token: string }) {
           <p className="leading-6">
             {item.planMode && (
               <span className="mr-2 inline-block rounded-full bg-[#e8e2f0] px-3 py-1 text-sm text-[#514361]">
-                {{ 'coding-plan': 'Coding Plan 專線', standard: '標準相容端點', custom: '自訂端點' }[item.planMode]}
+                {{ 'coding-plan': 'Coding Plan 專線', 'token-plan': 'Token Plan 專線', standard: '標準相容端點', custom: '自訂端點' }[item.planMode]}
+                {item.planRegion && (item.planRegion === 'cn' ? ' · 國內站' : ' · 國際站')}
               </span>
             )}
-            支援阿里雲百煉 Coding Plan（sk-sp-…）與標準 DashScope（sk-…）。系統預設會依密鑰前綴自動切換專用端點。
+            支援阿里雲百煉 Coding Plan（sk-sp-…）與標準 DashScope（sk-…）。系統依密鑰前綴選擇端點，Coding Plan 預設使用國內站。可透過 DASHSCOPE_BASE_URL 切換至國際站或 Token Plan。
           </p>
         )}
         {item.id === 'qwen' && item.planMode === 'custom' && (
@@ -212,12 +237,29 @@ export default function ModelKeyPanel({ token }: { token: string }) {
                 />
               </label>
               <label className="block">
-                模型名稱（選填{selected?.activeForSite && '，僅供本次測試'}）
-                <input key={selected?.id} ref={modelField} maxLength={120} disabled={busy}
-                  placeholder={selected?.model} spellCheck={false}
-                  onChange={() => { setMessage(''); setError(''); }}
-                  className="mt-2 w-full rounded-xl border border-[#b9afc7] p-3 text-base bg-white text-black" />
+                模型名稱{selected?.activeForSite && '（僅供本次測試，不會變更 QWEN_MODEL）'}
+                <span className="relative mt-2 block rounded-xl border border-[#b9afc7] bg-white text-base text-black focus-within:ring-2 focus-within:ring-[#514361]">
+                  <span aria-hidden="true" className="flex min-h-11 items-center justify-between gap-2 px-3">
+                    <span className="truncate">{choice || customLabel}</span>
+                    <ChevronDown size={18} className="shrink-0" />
+                  </span>
+                  <select className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+                    disabled={busy} value={choice}
+                    onChange={e => { setChoice(e.target.value); setMessage(''); setError(''); }}>
+                    {models.map(model => <option key={model} value={model}>{model}</option>)}
+                    <option value="">{customLabel}</option>
+                  </select>
+                </span>
               </label>
+              {!choice && (
+                <label className="block">
+                  自訂模型名稱
+                  <input ref={modelField} maxLength={120} disabled={busy} required={!selected?.activeForSite}
+                    placeholder={selected?.model} spellCheck={false}
+                    onChange={() => { setMessage(''); setError(''); }}
+                    className="mt-2 min-h-11 w-full rounded-xl border border-[#b9afc7] p-3 text-base bg-white text-black" />
+                </label>
+              )}
               <p className="text-xs leading-5">
                 密鑰經加密儲存，之後不會顯示原文。測試只檢查文字模型，可能產生少量費用。
               </p>

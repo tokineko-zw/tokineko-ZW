@@ -1,5 +1,5 @@
 export const DEFAULT_DASHSCOPE_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-export const DEFAULT_DASHSCOPE_CODING_BASE_URL = 'https://coding-intl.dashscope.aliyuncs.com/v1';
+export const DEFAULT_DASHSCOPE_CODING_BASE_URL = 'https://coding.dashscope.aliyuncs.com/v1';
 export const DEFAULT_QWEN_MODEL = 'qwen4-max';
 
 export type QwenContentPart =

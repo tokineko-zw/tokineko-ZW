@@ -27,12 +27,13 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
     ...['qwen', 'dashscope', ...ids].map(id => id.toUpperCase() + '_API_KEY')]) delete process.env[name];
 
   const local = globalThis.fetch;
-  let failure = false;
+  let failure: number | string = 0;
   const calls: { url: string; init: RequestInit }[] = [];
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     calls.push({ url, init });
+    if (typeof failure === 'string') throw new DOMException('private fixture', failure);
     return Response.json(failure ? { error: init.headers } : { choices: [{}], content: [{}] },
-      { status: failure ? 500 : 200 });
+      { status: failure || 200 });
   });
   const route = '/api/admin/model-providers';
   const auth = { Authorization: 'Bearer fixture' };
@@ -64,6 +65,9 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
   const { providers } = await initial.json();
   assert.deepEqual(providers.map((p: { id: string }) => p.id), ['qwen', ...ids]);
   for (const p of providers) {
+    assert.ok(Array.isArray(p.models) && p.models.length > 0 && p.models.includes(p.model));
+    if (p.id === 'gemini') assert.equal(p.model, 'gemini-3.5-flash-lite');
+    if (p.id !== 'qwen') assert.ok(!('planRegion' in p));
     assert.equal(p.source, 'none');
     assert.equal(p.activeForSite, p.id === 'qwen');
     assert.equal(p.broken, false);
@@ -95,11 +99,11 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
   for (const provider of ids) {
     assert.ok(!reloaded.includes(fake(provider)));
     assert.ok(getConfiguredProviderKey(provider) === fake(provider));
-    failure = provider === 'deepseek';
+    failure = provider === 'deepseek' ? 500 : 0;
     const key = provider === 'openai' ? fake('new') : undefined;
     const result = await post({ action: 'test', provider, key });
     assert.equal(result.status, failure ? 502 : 200);
-    assert.deepEqual(await result.json(), failure ? { error: 'CONNECTION' } : { ok: true });
+    assert.deepEqual(await result.json(), failure ? { error: 'CONNECTION', status: 500, reason: 'upstream' } : { ok: true });
     const { url, init } = calls.at(-1)!;
     assert.equal(url, endpoints[provider]);
     assert.equal(init.redirect, 'error');
@@ -110,7 +114,7 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
       assert.ok(!headers.has('Authorization'));
     } else assert.ok(headers.get('Authorization') === 'Bearer ' + (key ?? fake(provider)));
     const body = JSON.parse(String(init.body));
-    assert.equal(body.max_tokens, 8);
+    assert.equal(body.max_tokens, 64);
     assert.equal(body.model, model);
     assert.equal((await post({ action: 'test', provider })).status, 429);
   }
@@ -139,9 +143,10 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
   assert.equal(entry.keyHint, 'sk-sp-••••1234');
   assert.equal(entry.planMode, 'coding-plan');
   assert.equal((await (await get(legacy)).json()).planMode, 'coding-plan');
-  failure = false;
+  assert.equal(entry.planRegion, 'cn');
+  failure = 0;
   assert.equal((await post({ action: 'test', provider: 'qwen' })).status, 200);
-  assert.equal(calls.at(-1)?.url, 'https://coding-intl.dashscope.aliyuncs.com/v1/chat/completions');
+  assert.equal(calls.at(-1)?.url, 'https://coding.dashscope.aliyuncs.com/v1/chat/completions');
 
   const standard = await post(qwen);
   assert.equal(standard.status, 200);
@@ -175,6 +180,48 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
     assert.equal(call.init.redirect, 'error');
     assert.ok(new Headers(call.init.headers).get('Authorization') === 'Bearer ' + key);
     delete process.env.DASHSCOPE_BASE_URL;
+  });
+
+  await t.test('explicit plan endpoints preserve the region and configured model', async () => {
+    process.env.QWEN_MODEL = 'team/custom';
+    for (const [host, region] of [
+      ['coding-intl.dashscope.aliyuncs.com/v1', 'intl'],
+      ['token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', 'cn'],
+      ['token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', 'intl'],
+    ]) {
+      process.env.DASHSCOPE_BASE_URL = 'https://' + host;
+      const result = await post(coding);
+      assert.equal(result.status, 200);
+      const provider = (await result.json()).providers[0];
+      assert.equal(provider.planRegion, region);
+      assert.ok(provider.models.includes('team/custom'));
+    }
+    delete process.env.QWEN_MODEL;
+    delete process.env.DASHSCOPE_BASE_URL;
+  });
+
+  await t.test('both test routes report only safe diagnostics', async () => {
+    for (const [cause, reason] of [
+      [404, 'not_found'], [401, 'auth'], [403, 'forbidden'], [429, 'rate_limit'],
+      [400, 'bad_request'], [503, 'upstream'], ['TimeoutError', 'timeout'],
+      ['AbortError', 'timeout'], ['TypeError', 'network'],
+    ] as const) {
+      origin = await start();
+      failure = cause;
+      for (const path of [route, legacy]) {
+        const key = fake('diagnostic');
+        const response = await post({ action: 'test', provider: 'gemini', key }, {}, path);
+        assert.equal(response.status, 502);
+        const text = await response.text();
+        assert.ok(!text.includes(key) && !text.includes('private fixture') && !text.includes('Bearer'));
+        assert.deepEqual(JSON.parse(text), {
+          error: 'CONNECTION', reason, ...(typeof cause === 'number' ? { status: cause } : {}),
+        });
+        const body = JSON.parse(String(calls.at(-1)!.init.body));
+        assert.equal(body.max_tokens, 64);
+        if (path === route) assert.equal(body.model, 'gemini-3.5-flash-lite');
+      }
+    }
   });
 
   await writeFile(file, 'damaged');

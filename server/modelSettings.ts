@@ -4,12 +4,19 @@ import path from 'node:path';
 import type { Express, RequestHandler } from 'express';
 import { getQwenApiKey, getQwenModel, getQwenBaseUrl, setAdminQwenKey } from './qwenClient';
 
+const qwenModels = ['qwen4-max', 'qwen3.5-plus', 'qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen-coder-plus', 'qwen3-max'];
+// The first option is the default for each backup provider.
 const backups = [
-  { id: 'openai', label: 'OpenAI', env: 'OPENAI_API_KEY', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' },
-  { id: 'anthropic', label: 'Anthropic Claude', env: 'ANTHROPIC_API_KEY', model: 'claude-sonnet-4-20250514', url: 'https://api.anthropic.com/v1/messages' },
-  { id: 'gemini', label: 'Google Gemini', env: 'GEMINI_API_KEY', model: 'gemini-2.5-flash', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' },
-  { id: 'deepseek', label: 'DeepSeek', env: 'DEEPSEEK_API_KEY', model: 'deepseek-chat', url: 'https://api.deepseek.com/v1/chat/completions' },
-  { id: 'openrouter', label: 'OpenRouter', env: 'OPENROUTER_API_KEY', model: 'openai/gpt-4.1-mini', url: 'https://openrouter.ai/api/v1/chat/completions' },
+  { id: 'openai', label: 'OpenAI', env: 'OPENAI_API_KEY', models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini', 'gpt-4o', 'o4-mini'],
+    url: 'https://api.openai.com/v1/chat/completions' },
+  { id: 'anthropic', label: 'Anthropic Claude', env: 'ANTHROPIC_API_KEY', models: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-haiku-20241022'],
+    url: 'https://api.anthropic.com/v1/messages' },
+  { id: 'gemini', label: 'Google Gemini', env: 'GEMINI_API_KEY', models: ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen'],
+    url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' },
+  { id: 'deepseek', label: 'DeepSeek', env: 'DEEPSEEK_API_KEY', models: ['deepseek-chat', 'deepseek-reasoner'],
+    url: 'https://api.deepseek.com/v1/chat/completions' },
+  { id: 'openrouter', label: 'OpenRouter', env: 'OPENROUTER_API_KEY', models: ['openai/gpt-4.1-mini', 'anthropic/claude-sonnet-4', 'google/gemini-3.5-flash-lite', 'deepseek/deepseek-chat'],
+    url: 'https://openrouter.ai/api/v1/chat/completions' },
 ];
 type Overrides = Record<string, { key: string; model: string }>;
 let current: Overrides = {};
@@ -32,18 +39,28 @@ function hint(key: string) {
   return (key.startsWith('sk-') ? 'sk-' : '') + '••••' + key.slice(-4);
 }
 
-function endpointMode(base: string) {
-  if (/^https:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com(\/v1)?$/.test(base)) return 'coding-plan';
-  if (/^https:\/\/dashscope(-intl|-us)?\.aliyuncs\.com\/compatible-mode\/v1$/.test(base)) return 'standard';
-  return 'custom';
+function planInfo(base: string) {
+  const coding = /^https:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com(\/v1)?$/.exec(base);
+  if (coding) return { planMode: 'coding-plan', planRegion: coding[1] ? 'intl' : 'cn' };
+  const token = /^https:\/\/token-plan\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.exec(base);
+  if (token) return { planMode: 'token-plan', planRegion: token[1] === 'cn-beijing' ? 'cn' : 'intl' };
+  if (/^https:\/\/dashscope(-intl|-us)?\.aliyuncs\.com\/compatible-mode\/v1$/.test(base)) return { planMode: 'standard' };
+  return { planMode: 'custom' };
 }
 
-function planMode(candidate: string) {
-  if (candidate || process.env.DASHSCOPE_BASE_URL?.trim()) return endpointMode(getQwenBaseUrl(candidate));
+const official = (base: string) => planInfo(base).planMode !== 'custom';
+
+function upstreamFailure(status: number) {
+  const reasons: Record<number, string> = {
+    400: 'bad_request', 401: 'auth', 403: 'forbidden', 404: 'not_found', 429: 'rate_limit',
+  };
+  return { error: 'CONNECTION', status, reason: reasons[status] ?? 'upstream' };
 }
 
-const official = (base: string) => endpointMode(base) !== 'custom' ||
-  /^https:\/\/token-plan\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base);
+function connectionFailure(error: unknown) {
+  const name = error && typeof error === 'object' && 'name' in error ? error.name : undefined;
+  return { error: 'CONNECTION', reason: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network' };
+}
 
 export function registerModelSettings(app: Express, admin: RequestHandler, dir: string) {
   // Only the key override lives here. Never copy it to the CMS store, API responses or backup exports.
@@ -78,7 +95,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
   }
   const status = () => ({
     source: stored ? 'admin' : getQwenApiKey() ? 'environment' : 'none',
-    planMode: planMode(getQwenApiKey()),
+    ...(getQwenApiKey() || process.env.DASHSCOPE_BASE_URL?.trim() ? planInfo(getQwenBaseUrl()) : { planMode: undefined, planRegion: undefined }),
     broken,
     model: getQwenModel(),
     visionModel: process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max',
@@ -117,14 +134,18 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
           body: JSON.stringify({
             model: getQwenModel(),
             messages: [{ role: 'user', content: 'Reply OK' }],
-            max_tokens: 8,
+            max_tokens: 64,
             stream: false,
           }),
         });
-        if (!r.ok || !(await r.json()).choices?.length) throw Error();
+        if (!r.ok) return res.status(502).json(upstreamFailure(r.status));
+        const data = await r.json().catch(error => {
+          if (!(error instanceof SyntaxError)) throw error;
+        });
+        if (!data?.choices?.length) return res.status(502).json({ error: 'CONNECTION', reason: 'upstream' });
         return res.json({ ok: true });
-      } catch {
-        return res.status(502).json({ error: 'CONNECTION' });
+      } catch (error) {
+        return res.status(502).json(connectionFailure(error));
       }
     }
     try {
@@ -184,11 +205,12 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     const qwen = status();
     return { providers: [
       { id: 'qwen', label: '通義千問 · DashScope', source: qwen.source, model: qwen.model,
-        keyHint: hint(getQwenApiKey()), planMode: qwen.planMode, broken, activeForSite: true },
-      ...backups.map(({ id, label, model }) => {
+        models: qwenModels.includes(qwen.model) ? qwenModels : [...qwenModels, qwen.model],
+        planRegion: qwen.planRegion, keyHint: hint(getQwenApiKey()), planMode: qwen.planMode, broken, activeForSite: true },
+      ...backups.map(({ id, label, models }) => {
         const key = providerKey(id, records);
         return { id, label, source: records[id] ? 'admin' : key ? 'environment' : 'none',
-          model: records[id]?.model ?? model, keyHint: hint(key), broken: unreadable, activeForSite: false };
+          model: records[id]?.model ?? models[0], models, keyHint: hint(key), broken: unreadable, activeForSite: false };
       }),
     ] };
   }
@@ -205,7 +227,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
     if (!['save', 'remove', 'test'].includes(action)) return res.sendStatus(400);
     if (model !== undefined && !modelValid(model)) return res.status(400).json({ error: 'INVALID_MODEL' });
     const candidate = action === 'test' && key === undefined ? providerKey(id, records) : key;
-    const selected = model ?? (qwen ? getQwenModel() : records[id]?.model ?? config!.model);
+    const selected = model ?? (qwen ? getQwenModel() : records[id]?.model ?? config!.models[0]);
     let url = config?.url;
     if (action !== 'remove') {
       if (!(qwen ? valid(candidate) : tokenValid(candidate))) return res.status(400).json({ error: 'INVALID_KEY' });
@@ -228,12 +250,12 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
       try {
         const response = await fetch(url!, {
           method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(15000),
-          body: JSON.stringify({ model: selected, messages: [{ role: 'user', content: 'Reply OK' }], max_tokens: 8 }),
+          body: JSON.stringify({ model: selected, messages: [{ role: 'user', content: 'Reply OK' }], max_tokens: 64 }),
         });
-        if (!response.ok) throw Error();
+        if (!response.ok) return res.status(502).json(upstreamFailure(response.status));
         return res.json({ ok: true });
-      } catch {
-        return res.status(502).json({ error: 'CONNECTION' });
+      } catch (error) {
+        return res.status(502).json(connectionFailure(error));
       }
     }
     try {
