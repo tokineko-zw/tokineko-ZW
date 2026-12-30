@@ -76,7 +76,7 @@ export default function ExploreView({
       Coins,
       t('六爻起卦', '六爻起卦', '六爻占い'),
       t('三枚铜钱，问一件心事', '三枚銅錢，問一件心事', '三枚の銭で一つの問いを占う'),
-      '金钱卦 金錢卦 占卜 摇卦 搖卦',
+      '六爻抽签 六爻抽籤 金钱卦 金錢卦 占卜 摇卦 搖卦',
     ],
     [
       'daily',
@@ -146,7 +146,7 @@ export default function ExploreView({
   return (
     <section className="explore">
       <header>
-        <h1>{t('探索', '探索', '探す')}</h1>
+        <h1>{t('其他工具', '其他工具', 'その他のツール')}</h1>
         <div className="ex-search">
           <Search size={19} />
           <input

@@ -5,8 +5,7 @@ import { loadJapanese } from './lib/readingLocale';
 import { LINE_OFFICIAL_ID } from './lib/lineOfficial';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Coins,
-  Telescope,
+  Boxes,
   ArrowLeft,
   Bookmark,
   BookOpen,
@@ -629,9 +628,9 @@ function Site() {
         'ja-JP': 'AI 間取り風水 · 九宮と間取り診断｜時猫観象',
       },
       explore: {
-        'zh-CN': '探索 · 手相、六爻与命理百科查询｜时猫观象',
-        'zh-TW': '探索 · 手相、六爻與命理百科查詢｜時猫觀象',
-        'ja-JP': '探す · 手相・六爻と用語検索｜時猫観象',
+        'zh-CN': '其他工具 · 手相、六爻与命理百科查询｜时猫观象',
+        'zh-TW': '其他工具 · 手相、六爻與命理百科查詢｜時猫觀象',
+        'ja-JP': 'その他のツール · 手相・六爻と用語検索｜時猫観象',
       },
       liuyao: {
         'zh-CN': '六爻起卦 · 金钱卦与纳甲排盘｜时猫观象',
@@ -1236,21 +1235,9 @@ function Site() {
     },
     {
       id: 'explore',
-      label: lang === 'ja-JP' ? '探す' : '探索',
-      mobileLabel: lang === 'ja-JP' ? '探す' : '探索',
-      icon: Telescope,
-    },
-    {
-      id: 'liuyao',
-      label: lang === 'ja-JP' ? '六爻占い' : '六爻起卦',
-      mobileLabel: '六爻',
-      icon: Coins,
-    },
-    {
-      id: 'daily',
-      label: lang === 'ja-JP' ? '毎日おみくじ' : lang === 'zh-CN' ? '每日抽签' : '每日抽籤',
-      mobileLabel: lang === 'ja-JP' ? 'おみくじ' : lang === 'zh-CN' ? '抽签' : '抽籤',
-      icon: Sparkles,
+      label: lang === 'ja-JP' ? 'その他のツール' : '其他工具',
+      mobileLabel: lang === 'ja-JP' ? 'ツール' : '其他工具',
+      icon: Boxes,
     },
     {
       id: 'articles',
@@ -1296,7 +1283,7 @@ function Site() {
           {/* Zone 2: Clean Single-Line Text Nav Links (Desktop) */}
           <nav className="hidden sm:flex order-last basis-full justify-between border-t border-white/10 min-[1100px]:order-none min-[1100px]:basis-auto min-[1100px]:border-0 min-[1100px]:gap-2 xl:gap-3 items-center text-sm">
             {navItems.map((item) => {
-              const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan'].includes(activeTab));
+              const isActive = activeTab === item.id || (item.id === 'explore' && ['palm','floor-plan','liuyao','daily'].includes(activeTab));
               return (
                 <button
                   key={item.id}
