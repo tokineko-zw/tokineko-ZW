@@ -1,3 +1,4 @@
+import { publicArticle } from './server/publicArticle';
 import { localizeBioLink } from './src/lib/bioCopy';
 import { READING_NOTES } from './server/readingNotes';
 import { SEED_ARTICLES } from './server/seedArticles';
@@ -983,6 +984,7 @@ function injectArticleSeoHtml(
   const relatedLinksHtml = relatedArticles
     .filter((a) => a.id !== article.id && a.lang === article.lang)
     .slice(0, 4)
+    .map(publicArticle)
     .map(
       (a) =>
         `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a></li>`
@@ -1620,7 +1622,7 @@ async function startServer() {
     const published = store.articles
       .filter((a) => a.status === 'published' && (!lang || lang === 'all' || a.lang === lang))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    res.json({ articles: published });
+    res.json({ articles: published.map(publicArticle) });
   });
 
   app.get('/api/articles/:slug', (req, res) => {
@@ -1630,7 +1632,7 @@ async function startServer() {
       res.status(404).json({ error: 'Article not found' });
       return;
     }
-    res.json({ article });
+    res.json({ article: publicArticle(article) });
   });
 
   // ========================
@@ -1910,7 +1912,7 @@ async function startServer() {
 
     const items = store.articles
       .filter((a) => a.status === 'published' && (!filterLang || a.lang === filterLang))
-      .slice(0, 40);
+      .slice(0, 40).map(publicArticle);
 
     const feedTitle =
       filterLang === 'ja-JP'
@@ -4163,7 +4165,7 @@ ${itemsXml}
         return {
           status: 200,
           contentLanguage: LOCALE_META[art.lang].contentLang,
-          html: injectArticleSeoHtml(template, art, baseUrl, published),
+          html: injectArticleSeoHtml(template, publicArticle(art), baseUrl, published),
         };
       }
       return {
@@ -4221,7 +4223,7 @@ ${itemsXml}
     if (cleanPath === '/articles') {
       const canonicalUrl = `${baseUrl}${langPrefix === '/zh-CN' ? '' : langPrefix}/articles`;
       const itemsHtml = localizedPublished
-        .slice(0, 30)
+        .slice(0, 30).map(publicArticle)
         .map(
           (a) =>
             `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.excerpt)}</li>`
@@ -4288,7 +4290,7 @@ ${itemsXml}
                 inLanguage: LOCALE_META[routeLang].contentLang,
                 mainEntity: {
                   '@type': 'ItemList',
-                  itemListElement: localizedPublished.slice(0, 20).map((a, idx) => ({
+                  itemListElement: localizedPublished.slice(0, 20).map(publicArticle).map((a, idx) => ({
                     '@type': 'ListItem',
                     position: idx + 1,
                     url: `${baseUrl}/article/${encodeURIComponent(a.slug)}`,
@@ -4311,7 +4313,8 @@ ${itemsXml}
     }
 
     // Tool pages (/ziwei, /palm, /compatibility, /daily, /about) — localized per language prefix
-    const toolSeo = buildToolPageSeo(cleanPath, routeLang, baseUrl);
+    const toolSeo = buildToolPageSeo(cleanPath, routeLang, baseUrl,
+      cleanPath === '/palm' ? publicSettings(store.settings) : undefined);
     if (toolSeo) {
       return {
         status: 200,
@@ -4340,7 +4343,7 @@ ${itemsXml}
 
     // Home page ('/', '/zh-CN', '/zh-TW', '/ja') — strictly isolated by language, core tools only in nav
     const latestLinksHtml = localizedPublished
-      .slice(0, 8)
+      .slice(0, 8).map(publicArticle)
       .map(
         (a) =>
           `<li><a href="${escapeHtml(baseUrl)}/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a></li>`

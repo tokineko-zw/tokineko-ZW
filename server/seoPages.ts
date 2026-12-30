@@ -1,3 +1,4 @@
+import type { SiteSettings } from '../src/lib/cmsTypes';
 /**
  * Localized server-side SEO for tool pages (/ziwei, /palm, /compatibility, /daily, /about)
  * and the home page, in zh-CN / zh-TW / ja-JP.
@@ -47,7 +48,6 @@ export const LOCALE_META: Record<
     brand: string;
     siteName: string;
     currency: string;
-    palmPrice: string;
     rssPath: string;
     rssTitle: string;
   }
@@ -62,7 +62,6 @@ export const LOCALE_META: Record<
     brand: '时猫观象',
     siteName: '时猫观象 TOKINEKO',
     currency: 'CNY',
-    palmPrice: '19.9',
     rssPath: '/rss-cn.xml',
     rssTitle: '时猫观象 TOKINEKO — 每日干支与命理科普专栏 (RSS)',
   },
@@ -76,7 +75,6 @@ export const LOCALE_META: Record<
     brand: '時猫觀象',
     siteName: '時猫觀象 TOKINEKO',
     currency: 'TWD',
-    palmPrice: '99',
     rssPath: '/rss-tw.xml',
     rssTitle: '時猫觀象 TOKINEKO — 每日干支與八字紫微專欄 (RSS)',
   },
@@ -90,7 +88,6 @@ export const LOCALE_META: Record<
     brand: '時猫観象',
     siteName: '時猫観象 TOKINEKO',
     currency: 'JPY',
-    palmPrice: '450',
     rssPath: '/rss-jp.xml',
     rssTitle: '時猫観象 TOKINEKO — 四柱推命 × 紫微斗数コラム (RSS)',
   },
@@ -219,7 +216,7 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     'zh-CN': () => ({
       title: '免费紫微斗数排盘 · 十二宫三方四正与生年四化｜时猫观象',
       description:
-        '输入出生日期与出生城市，依真太阳时免费生成专业紫微斗数十二宫方盘，支持点击宫位联动三方四正、生年四化（禄权科忌）及本命、大限、流年三层切换。',
+        '按真太阳时排出紫微斗数十二宫命盘，点击宫位查看三方四正与生年四化，切换本命、大限和流年。登录后保留 7 天排盘记录。',
       keywords: '紫微斗数排盘,免费紫微斗数,紫微命盘,紫微十二宫,三方四正,生年四化,大限流年,真太阳时紫微,时猫观象',
       crumb: '紫微命盘',
       h1: '免费紫微斗数排盘 · 十二宫三方四正与生年四化',
@@ -253,7 +250,7 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     'zh-TW': () => ({
       title: '免費紫微斗數排盤 · 十二宮三方四正與生年四化｜時猫觀象',
       description:
-        '輸入出生日期與出生城市，依真太陽時免費產生專業紫微斗數十二宮命盤，支援點選宮位連動三方四正、生年四化（祿權科忌）及本命、大限、流年三層切換。',
+        '依真太陽時排出紫微斗數十二宮命盤，點選宮位查看三方四正與生年四化，切換本命、大限和流年。登入後保留 7 天排盤紀錄。',
       keywords: '紫微斗數排盤,免費紫微斗數,紫微命盤,紫微斗數線上排盤,紫微十二宮,三方四正,生年四化,大限流年,真太陽時,時猫觀象',
       crumb: '紫微命盤',
       h1: '免費紫微斗數排盤 · 十二宮三方四正與生年四化',
@@ -287,7 +284,7 @@ const TOOL_COPY: Record<ToolPath, Record<SeoLang, CopyBuilder>> = {
     'ja-JP': () => ({
       title: '紫微斗数 無料命盤作成 · 十二宮・三方四正・生年四化｜時猫観象',
       description:
-        '生年月日と出生地を入力するだけで、真太陽時に補正した紫微斗数の十二宮命盤を無料で作成。宮をタップすると三方四正が連動し、生年四化（禄・権・科・忌）や大限・流年も切り替えて確認できます。',
+        '真太陽時で紫微斗数の十二宮を作成。三方四正と生年四化を確認し、大限・流年を切り替えられます。ログイン時の履歴は7日間保存されます。',
       keywords: '紫微斗数,紫微斗数 無料,紫微斗数 命盤,紫微斗数 占い,十二宮,三方四正,四化,真太陽時,時猫観象',
       crumb: '紫微斗数命盤',
       h1: '紫微斗数 無料命盤 · 十二宮・三方四正・生年四化',
@@ -744,7 +741,7 @@ function faqJsonLd(faqs: Faq[]): Record<string, unknown> | null {
 }
 
 /** Returns localized SEO for a tool page, or null if path is not a tool page. */
-export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: string): LocalizedSeoResult | null {
+export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: string, settings?: Partial<SiteSettings>): LocalizedSeoResult | null {
   if (!(TOOL_PATHS as readonly string[]).includes(cleanPath)) return null;
   const toolPath = cleanPath as ToolPath;
   const meta = LOCALE_META[lang];
@@ -754,6 +751,22 @@ export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: stri
 
   let mainEntity: Record<string, unknown>;
   if (toolPath === '/palm') {
+    // A price is public only when the same approved checkout is visible in the UI.
+    const priceLabel = lang === 'zh-CN' ? settings?.pricePalmCn
+      : lang === 'zh-TW' ? settings?.pricePalmTw : settings?.pricePalmJp;
+    const prefix = lang === 'zh-TW' ? /^(?:NT\$|TWD)\s*/i
+      : lang === 'ja-JP' ? /^(?:[¥￥]|JPY)\s*/i : /^(?:[¥￥]|CNY|RMB)\s*/i;
+    const price = priceLabel?.trim().replace(prefix, '');
+    const canBuy = Boolean(settings?.palmCheckoutUrl && settings.supportEmail);
+    if (!canBuy) {
+      copy.faqs[1].a = {
+        'zh-CN': '可免费查看示例。个人报告需解锁码，当前未开放在线购买。',
+        'zh-TW': '可免費查看範例。個人報告需解鎖碼，目前未開放線上購買。',
+        'ja-JP': '見本は無料です。個人レポートには解除コードが必要です。現在オンライン購入はできません。',
+      }[lang];
+    }
+    const validPrice = price && /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(price)
+      ? price.replaceAll(',', '') : '';
     mainEntity = {
       '@type': 'Service',
       name: copy.h1,
@@ -761,7 +774,9 @@ export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: stri
       description: copy.description,
       inLanguage: lang,
       provider: { '@type': 'Organization', name: meta.siteName, url: `${baseUrl}/` },
-      offers: { '@type': 'Offer', price: meta.palmPrice, priceCurrency: meta.currency },
+      ...(canBuy && Number(validPrice) > 0 ? {
+        offers: { '@type': 'Offer', price: validPrice, priceCurrency: meta.currency },
+      } : {}),
     };
   } else if (toolPath === '/about') {
     mainEntity = { '@type': 'AboutPage', name: copy.h1, url: canonicalUrl, inLanguage: lang };
@@ -776,7 +791,9 @@ export function buildToolPageSeo(cleanPath: string, lang: SeoLang, baseUrl: stri
       inLanguage: lang,
       applicationCategory: 'LifestyleApplication',
       operatingSystem: 'All',
-      offers: { '@type': 'Offer', price: '0', priceCurrency: meta.currency },
+      ...(toolPath === '/compatibility' ? {} : {
+        offers: { '@type': 'Offer', price: '0', priceCurrency: meta.currency },
+      }),
     };
   }
 

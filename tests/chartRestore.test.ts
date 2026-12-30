@@ -50,3 +50,15 @@ test('legal pages omit hardcoded handles and escape CMS contact text', () => {
     if (!html.includes('mailto:')) assert.match(html, /example&lt;test&gt;/);
   }
 });
+
+test('palm schema requires enabled checkout and a single unambiguous CMS price', () => {
+  function service(price: string, url: string) {
+    const seo = buildToolPageSeo('/palm','zh-CN','https://example.com',{
+      pricePalmCn:price, palmCheckoutUrl:url, supportEmail:'help@example.com',
+    });
+    return JSON.stringify(seo?.jsonLd);
+  }
+  assert.match(service('¥ 28.50','https://example.com/pay'), /"price":"28.50","priceCurrency":"CNY"/);
+  assert.doesNotMatch(service('¥ 28.50',''), /"offers"/);
+  assert.doesNotMatch(service('¥ 19–39','https://example.com/pay'), /"offers"/);
+});

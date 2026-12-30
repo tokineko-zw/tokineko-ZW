@@ -358,3 +358,34 @@ test('v5 column adds only new articles, preserving edited drafts and prior delet
   }
   assert.equal((await (await fetch(origin+'/api/articles')).json()).articles.length,8);
 });
+
+test('public pricing, localized summaries and archived CMS text agree across routes', async t => {
+  const {origin,dir} = await startServer(t);
+  for (const prefix of ['', '/zh-TW', '/ja']) {
+    const response = await fetch(origin + prefix + '/palm');
+    assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(response.headers.get('content-security-policy') ?? '', /frame-ancestors 'self'/);
+    const html = await response.text();
+    assert.doesNotMatch(html, /"offers"|"price"|19\.9/);
+    assert.match(html, /未开放在线购买|未開放線上購買|オンライン購入はできません/);
+  }
+  const ziwei = await (await fetch(origin + '/zh-TW/ziwei')).text();
+  assert.match(ziwei, /name="description"\s+content="[^"]*登入後保留 7 天/);
+  const file = join(dir, 'data/cms-store.json');
+  const store = JSON.parse(await readFile(file, 'utf8'));
+  const legacy = { ...store.articles[0], id:'old-copy', slug:'old-copy', lang:'zh-TW',
+    title:'免費雙人合盤測算', excerpt:'伺服器不儲存生辰', seoTitle:'免費雙人合盤',
+    content:'[免費雙人合盤測算](/zh-TW/compatibility)', seoDescription:'伺服器不儲存生辰',
+    keywords:['免費雙人合盤'], status:'published', updatedAt:'2099-01-01T00:00:00Z' };
+  store.articles.unshift(legacy);
+  await writeFile(file,JSON.stringify(store));
+  for (const path of ['/api/articles','/api/articles/old-copy','/article/old-copy','/zh-TW/articles','/rss-tw.xml']) {
+    const res = await fetch(origin + path);
+    assert.equal(res.status, 200, path);
+    const text = await res.text();
+    assert.doesNotMatch(text, /免費雙人合盤|不儲存生辰/, path);
+    assert.match(text, /速覽免費/, path);
+    if (path !== '/zh-TW/articles') assert.match(text, /登入後保留 7 天/, path);
+  }
+  assert.deepEqual(JSON.parse(await readFile(file,'utf8')).articles[0], legacy);
+});

@@ -47,13 +47,17 @@ await cp('dist/floor-licenses.txt',join(root,'floor-licenses.txt'));
 
 await cp('dist/apple-touch-icon.png',join(root,'apple-touch-icon.png'));
 for (const [prefix, lang] of [['', 'zh-CN'], ['zh-CN', 'zh-CN'], ['zh-TW', 'zh-TW'], ['ja', 'ja-JP']]) {
-  const seo = buildToolPageSeo('/compatibility', lang, 'https://www.shimaolab.com');
-  const dir = join(root, prefix, 'compatibility');
-  await mkdir(dir, {recursive:true});
-  const html = shell.replace(/<title>.*?<\/title>/, () => `<title>${seo.title}</title>`)
-    .replace(/(<meta\s+(?:name|property)="(?:description|og:description|twitter:description)"\s+content=")[^"]*/g, (_, tag) => tag + seo.description)
-    .replace(/(<meta\s+(?:name|property)="(?:og:title|twitter:title)"\s+content=")[^"]*/g, (_, tag) => tag + seo.title)
-    .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")[^"]*/g, (_, tag) => tag + seo.canonicalUrl)
-    .replace('<div id="root"></div>', () => `<div id="root">${seo.rootHtml}</div>`);
-  await writeFile(join(dir, 'index.html'), html);
+  for (const page of ['compatibility', 'ziwei', 'palm', 'about']) {
+    const seo = buildToolPageSeo('/' + page, lang, 'https://shimaolab.com');
+    const dir = join(root, prefix, page);
+    await mkdir(dir, {recursive:true});
+    const html = shell.replace(/<html lang="[^"]*"/, () => `<html lang="${seo.htmlLang}"`)
+      .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/, () => `<script type="application/ld+json">${JSON.stringify(seo.jsonLd).replaceAll('<', '\\u003c')}</script>`)
+      .replace(/<title>.*?<\/title>/, () => `<title>${seo.title}</title>`)
+      .replace(/(<meta\s+(?:name|property)="(?:description|og:description|twitter:description)"\s+content=")[^"]*/g, (_, tag) => tag + seo.description)
+      .replace(/(<meta\s+(?:name|property)="(?:og:title|twitter:title)"\s+content=")[^"]*/g, (_, tag) => tag + seo.title)
+      .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")[^"]*/g, (_, tag) => tag + seo.canonicalUrl)
+      .replace('<div id="root"></div>', () => `<div id="root">${seo.rootHtml}</div>`);
+    await writeFile(join(dir, 'index.html'), html);
+  }
 }

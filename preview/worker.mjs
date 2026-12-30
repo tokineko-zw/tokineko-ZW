@@ -1,3 +1,4 @@
+import { publicArticle } from '../server/publicArticle.ts';
 import {parsePlan, readPlan} from '../server/floorPlan.ts';
 import {prepareReading, interpret} from '../server/liuyaoReading.ts';
 import { visitorLanguage, unknownLocation } from '../server/visitorLanguage.ts';
@@ -50,7 +51,7 @@ async function api(req, env, url) {
   }
   if (path==='/api/links') return json({});
   if (path==='/api/articles' && method==='GET') {
-    return json({articles:SEED_ARTICLES.filter(article=>article.status==='published')
+    return json({articles:SEED_ARTICLES.filter(article=>article.status==='published').map(publicArticle)
       .sort((a,b)=>b.createdAt.localeCompare(a.createdAt))});
   }
   let body={};
