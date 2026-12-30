@@ -12,7 +12,7 @@ type Status = {
   broken: boolean;
 };
 const errors: Record<string, string> = {
-  INVALID_KEY: '請填寫 12 至 256 個半形可見字元，不可含空白。通義千問須以 sk- 開頭並符合原有格式。',
+  INVALID_KEY: '請填寫 12 至 256 個半形可見字元，不可含空白；通義千問／百煉 Key 須以 sk- 或 sk-sp- 開頭。',
   INVALID_MODEL: '模型名稱限 1 至 120 個英數字或 . _ : / -。',
   LIMIT: '請稍等幾秒再測試。',
   ENDPOINT: '目前伺服器使用自訂端點，請由站長檢查服務位址。',
@@ -124,6 +124,9 @@ export default function ModelKeyPanel({ token }: { token: string }) {
             )}
             支援阿里雲百煉 Coding Plan（sk-sp-…）與標準 DashScope（sk-…）。系統預設會依密鑰前綴自動切換專用端點。
           </p>
+        )}
+        {item.id === 'qwen' && item.planMode === 'custom' && (
+          <p className="leading-6">偵測到伺服器自訂 DASHSCOPE_BASE_URL，如使用百煉 Coding Plan 請核對端點位址。</p>
         )}
         <p className="break-all">測試模型 · {item.model}</p>
         {active && <p className="leading-6">通義千問目前用於手相、戶型風水、六爻、原盤追問與後台內容生成。更換密鑰後立即生效。</p>}

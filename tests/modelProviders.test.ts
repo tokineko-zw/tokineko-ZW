@@ -151,6 +151,32 @@ test('admin provider credentials stay isolated, encrypted and redacted', async t
   assert.equal((await post({ action: 'remove' }, {}, legacy)).status, 200);
   assert.equal((await (await get()).json()).providers[0].source, 'none');
 
+  await t.test('dotted Coding Plan keys work only on allowed HTTPS endpoints', async () => {
+    const key = 'sk-sp-fixture.with.dots-1234';
+    const base = 'https://coding.dashscope.aliyuncs.com';
+    const count = calls.length;
+    for (const invalid of [base + '.example.invalid/v1', base + '@example.invalid/v1',
+      'http://coding.dashscope.aliyuncs.com', base + '/other']) {
+      process.env.DASHSCOPE_BASE_URL = invalid;
+      assert.equal((await (await get()).json()).providers[0].planMode, 'custom');
+      assert.deepEqual(await (await post({ ...qwen, action: 'test', key })).json(), { error: 'ENDPOINT' });
+    }
+    assert.equal(calls.length, count);
+    process.env.DASHSCOPE_BASE_URL = base;
+    const saved = await post({ ...qwen, key });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).providers[0].planMode, 'coding-plan');
+    origin = await start();
+    const tested = await post({ action: 'test', provider: 'qwen' });
+    assert.equal(tested.status, 200);
+    assert.deepEqual(await tested.json(), { ok: true });
+    const call = calls.at(-1)!;
+    assert.equal(call.url, base + '/chat/completions');
+    assert.equal(call.init.redirect, 'error');
+    assert.ok(new Headers(call.init.headers).get('Authorization') === 'Bearer ' + key);
+    delete process.env.DASHSCOPE_BASE_URL;
+  });
+
   await writeFile(file, 'damaged');
   origin = await start();
   assert.ok((await (await get()).json()).providers.slice(1).every((p: { broken: boolean }) => p.broken));

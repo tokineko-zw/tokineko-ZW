@@ -32,13 +32,18 @@ function hint(key: string) {
   return (key.startsWith('sk-') ? 'sk-' : '') + '••••' + key.slice(-4);
 }
 
-function planMode(candidate: string) {
-  if (!candidate) return undefined;
-  const base = getQwenBaseUrl(candidate);
-  if (/^https:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com\/v1$/.test(base)) return 'coding-plan';
+function endpointMode(base: string) {
+  if (/^https:\/\/coding(-intl)?\.dashscope\.aliyuncs\.com(\/v1)?$/.test(base)) return 'coding-plan';
   if (/^https:\/\/dashscope(-intl|-us)?\.aliyuncs\.com\/compatible-mode\/v1$/.test(base)) return 'standard';
   return 'custom';
 }
+
+function planMode(candidate: string) {
+  if (candidate || process.env.DASHSCOPE_BASE_URL?.trim()) return endpointMode(getQwenBaseUrl(candidate));
+}
+
+const official = (base: string) => endpointMode(base) !== 'custom' ||
+  /^https:\/\/token-plan\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base);
 
 export function registerModelSettings(app: Express, admin: RequestHandler, dir: string) {
   // Only the key override lives here. Never copy it to the CMS store, API responses or backup exports.
@@ -54,11 +59,7 @@ export function registerModelSettings(app: Express, admin: RequestHandler, dir: 
       fs.writeFileSync(localKey, randomBytes(32), { flag: 'wx', mode: 0o600 });
     return fs.readFileSync(localKey);
   }
-  const valid = (key: unknown): key is string => typeof key === 'string' && /^sk-[A-Za-z0-9_-]{12,240}$/.test(key);
-  const official = (base: string) =>
-    /^https:\/\/(dashscope(-intl|-us)?\.aliyuncs\.com\/compatible-mode|coding(-intl)?\.dashscope\.aliyuncs\.com)\/v1$/.test(
-      base,
-    );
+  const valid = (key: unknown): key is string => typeof key === 'string' && key.startsWith('sk-') && tokenValid(key);
   let broken = false;
   let stored = false;
   if (fs.existsSync(file)) {
