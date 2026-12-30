@@ -3,9 +3,8 @@ import {
   Hand,
   Coins,
   CalendarDays,
-  HeartHandshake,
+  ScanLine,
   Compass,
-  LayoutGrid,
   BookOpen,
   ScrollText,
   ChevronRight,
@@ -24,7 +23,7 @@ import { searchWikiTopics, WIKI_TOPICS, type WikiCategory } from '../lib/seoWiki
 import './explore.css';
 
 type Destination =
-  'floor-plan' | 'single' | 'ziwei' | 'palm' | 'compatibility' | 'daily' | 'liuyao' | 'articles' | 'wiki';
+  'floor-plan' | 'palm' | 'daily' | 'liuyao' | 'articles' | 'wiki';
 const elements = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
 const chars: string[] = [...STEMS, ...BRANCHES];
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '');
@@ -63,49 +62,31 @@ export default function ExploreView({
     if (target) setOther(target);
     setTool(chars.includes(term) ? 0 : -1);
   }
-  const cards = [
-    [
-      'palm',
-      Hand,
-      t('手相初诊', '手相初診', '手相鑑定'),
-      t('拍照看三大主线', '拍照看三大主線', '手のひらの写真で三大線を読む'),
-      '看掌纹 手相 掌紋 AI',
-    ],
-    [
-      'liuyao',
-      Coins,
-      t('六爻起卦', '六爻起卦', '六爻占い'),
-      t('三枚铜钱，问一件心事', '三枚銅錢，問一件心事', '三枚の銭で一つの問いを占う'),
-      '六爻抽签 六爻抽籤 金钱卦 金錢卦 占卜 摇卦 搖卦',
-    ],
-    [
-      'daily',
-      CalendarDays,
-      t('每日抽签', '每日抽籤', '今日のおみくじ'),
-      t('查看今日干支与签文', '查看今日干支與籤文', '今日の干支とおみくじ'),
-      '黄历 黃曆 每日抽签 每日抽籤',
-    ],
-    [
-      'compatibility',
-      HeartHandshake,
-      t('双人合盘', '雙人合盤', '二人の相性'),
-      t('了解彼此的相处方式', '了解彼此的相處方式', '二人の関係を読み解く'),
-      '合婚 合盘 合盤',
-    ],
-    [
-      'single',
-      Compass,
-      t('八字排盘', '八字排盤', '四柱推命'),
-      t('看四柱、五行与大运', '看四柱、五行與大運', '命式・五行・大運を見る'),
-      '八字 排盘 排盤 流年',
-    ],
-    [
-      'ziwei',
-      LayoutGrid,
-      t('紫微斗数', '紫微斗數', '紫微斗数'),
-      t('从十二宫认识命盘', '從十二宮認識命盤', '十二宮と星を調べる'),
-      '紫薇 星曜 紫微斗数 紫微斗數',
-    ],
+  const groups = [
+    {
+      id: 'oracle', icon: Compass,
+      title: t('占卜与抽签', '占卜與抽籤', '占いとおみくじ'),
+      cards: [
+        ['liuyao', Coins, t('六爻起卦', '六爻起卦', '六爻占い'),
+          t('三枚铜钱，问一件心事', '三枚銅錢，問一件心事', '三枚の銭で一つの問いを占う'),
+          '六爻抽签 六爻抽籤 金钱卦 金錢卦 占卜 摇卦 搖卦'],
+        ['daily', CalendarDays, t('每日抽签', '每日抽籤', '今日のおみくじ'),
+          t('查看今日干支与签文', '查看今日干支與籤文', '今日の干支とおみくじ'),
+          '黄历 黃曆 每日抽签 每日抽籤'],
+      ],
+    },
+    {
+      id: 'image', icon: ScanLine,
+      title: t('看图分析', '看圖分析', '画像で読み解く'),
+      cards: [
+        ['palm', Hand, t('手相初诊', '手相初診', '手相鑑定'),
+          t('拍下手掌，读懂三大主线', '拍下手掌，讀懂三大主線', '手のひらの写真で三大線を読む'),
+          '看掌纹 手相 掌紋 AI'],
+        ['floor-plan', House, t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水'),
+          t('描出户型，查看九宫方位', '描出戶型，查看九宮方位', '間取りをなぞって九宮を確認'),
+          'AI 户型风水 AI 戶型風水 風水 間取り 家居 住宅 住宅布局 八卦 九宫 九宮'],
+      ],
+    },
   ] as const;
   const lookups = [
     [Leaf, t('五行属性', '五行屬性', '五行'), '五行属性 五行屬性 阴阳 陰陽 天干地支 ' + chars.join(' ')],
@@ -123,9 +104,12 @@ export default function ExploreView({
     ['timing', t('节气与流年', '節氣與流年', '暦と運勢')],
   ];
   const match = (...words: string[]) => words.some((w) => normalize(w).includes(q));
-  const visible = cards.filter(([, , name, desc, keys]) => match(name, desc, keys));
+  const visible = groups.map(group => ({
+    ...group,
+    cards: group.cards.filter(([, , name, desc, keys]) =>
+      match(name, desc, keys) || q === normalize(group.title)),
+  })).filter(group => group.cards.length);
   const quick = lookups.map(([, name, keys]) => match(name, keys + ' 查询 查詢 速查'));
-  const feng = match('AI 户型风水 AI 戶型風水 風水 間取り 家居 住宅 住宅布局 八卦 九宫 九宮');
   const articles = match('观象专栏 觀象專欄 文章 コラム');
   const wiki = !q || ['百科', '命理百科', '事典', '命理事典', '用语', '用語'].includes(q);
   const namedCategory = categories.find(([, name]) => name === q)?.[0];
@@ -142,7 +126,7 @@ export default function ExploreView({
   );
   const charElement = elements[STEM_ELEMENT[char] ?? BRANCH_ELEMENT[char]];
   const polarity = chars.indexOf(char) % 2 ? t('阴', '陰', '陰') : t('阳', '陽', '陽');
-  const empty = !visible.length && !quick.some(Boolean) && !feng && !articles && !topics.length && !wiki;
+  const empty = !visible.length && !quick.some(Boolean) && !articles && !topics.length && !wiki;
   return (
     <section className="explore">
       <header>
@@ -173,27 +157,25 @@ export default function ExploreView({
         </p>
       )}
       {!!visible.length && (
-        <>
-          <h2>
-            <Compass />
-            {t('常用工具', '常用工具', 'よく使うツール')}
-          </h2>
-          <div className="ex-cards">
-            {visible.map(([id, Icon, title, desc]) => (
-              <button key={id} data-tool={id} onClick={() => onNavigate(id)}>
-                <span>
-                  <Icon />
-                  <ChevronRight size={16} />
-                </span>
-                <strong>{title}</strong>
-                <small>{desc}</small>
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="ex-groups">
+          {visible.map(({ id, title, icon: Icon, cards }) => (
+            <section key={id} className="ex-group" data-section={id} aria-label={title}>
+              <h2><Icon />{title}</h2>
+              <div className="ex-cards">
+                {cards.map(([key, Symbol, name, desc]) => (
+                  <button key={key} data-tool={key} onClick={() => onNavigate(key)}>
+                    <Symbol />
+                    <span><strong>{name}</strong><small>{desc}</small></span>
+                    <ChevronRight size={18} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
       {quick.some(Boolean) && (
-        <>
+        <section className="ex-group" data-section="lookup">
           <h2>
             <Layers />
             {t('八字速查', '八字速查', '命式の早見表')}
@@ -232,28 +214,10 @@ export default function ExploreView({
               </output>
             </div>
           )}
-        </>
-      )}
-      {feng && (
-        <>
-          <h2>
-            <House />
-            {t('家居与风水', '家居與風水', '住まいと風水')}
-          </h2>
-          <button className="ex-row ex-external" onClick={() => onNavigate('floor-plan')}>
-            <House />
-            <span>
-              <strong>{t('AI 户型风水', 'AI 戶型風水', 'AI 間取り風水')}</strong>
-              <small>
-                {t('看示例，描户型，查九宫方位', '看示例，描戶型，查九宮方位', '実例・輪郭の指定・九宮の確認')}
-              </small>
-            </span>
-            <ChevronRight />
-          </button>
-        </>
+        </section>
       )}
       {(wiki || topics.length > 0 || articles || category !== 'all') && (
-        <>
+        <section className="ex-group" data-section="library">
           <h2>
             <BookOpen />
             {t('命理百科', '命理百科', '命理事典')}
@@ -304,7 +268,7 @@ export default function ExploreView({
               </button>
             )}
           </div>
-        </>
+        </section>
       )}
     </section>
   );
