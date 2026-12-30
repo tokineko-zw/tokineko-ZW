@@ -1,3 +1,4 @@
+import { floorAdvice } from '../lib/floorAdvice';
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { annualYear, compassOrder, liChun, mansion, star, trigrams } from '../lib/floorStars';
@@ -90,28 +91,13 @@ export default function FloorInsights({
     ' ' +
     geometry.fill +
     '%';
-  const checks = marks.flatMap((m, i) => {
-    const index = indices[i];
-    if (index < 0) return [];
-    const prompts: Partial<Record<Kind, string>> = {
-      door: t(
-        '试着把门完全打开，鞋柜或餐椅会挡住进出吗？',
-        '試著把門完全打開，鞋櫃或餐椅會擋住進出嗎？',
-        '扉を全開にした時、靴箱や椅子が通路を塞ぎませんか。',
-      ),
-      bed: t(
-        '从卧室门外看，能直接看到枕头吗？',
-        '從臥室門外看，能直接看到枕頭嗎？',
-        '寝室の外から枕が直接見えますか。',
-      ),
-      stove: t(
-        '从水槽到灶台，是否需要绕过厨房入口？',
-        '從水槽到灶台，是否需要繞過廚房入口？',
-        '流しからコンロまで入口を横切りますか。',
-      ),
-    };
-    return prompts[m.kind] ? [names[index] + ' · ' + label(m.kind) + '　' + prompts[m.kind]] : [];
-  });
+  const checks = floorAdvice(lang, geometry.coverage, dirs, names, marks, indices, label);
+  const guide = t('回家可以这样看', '回家可以這樣看', '家で確かめること');
+  const help = t(
+    '八宅看住宅坐向，年星随年份变化。表里的传统名称不代表房间好坏。',
+    '八宅看住宅坐向，年星隨年份變化。表裡的傳統名稱不代表房間好壞。',
+    '八宅は住宅の向きで決まり、年星は毎年変わります。名称だけで部屋の良し悪しは決まりません。',
+  );
   function save() {
     if (!map.current) return;
     const doc = document.implementation.createHTMLDocument(title);
@@ -137,14 +123,19 @@ export default function FloorInsights({
     add('h1', title);
     add('p', meta);
     doc.body.appendChild(map.current.cloneNode(true));
+    if (checks.length) add('h2', guide);
+    checks.forEach((item) => {
+      add('h3', item.title);
+      add('p', item.body);
+    });
     add('h2', heading);
+    add('p', help);
     const table = add('table', '');
     [columns, ...rows].forEach((r, i) => {
       const tr = add('tr', '', table);
       r.forEach((v) => add(i ? 'td' : 'th', v, tr));
     });
     if (list(-1)) add('p', outside + ' · ' + list(-1));
-    checks.forEach((text) => add('p', text));
     if (example) add('p', example);
     if (report) {
       add('h2', t('AI 解读', 'AI 解讀', 'AI 解析'));
@@ -162,7 +153,19 @@ export default function FloorInsights({
   }
   return (
     <section className="fi">
+      {checks.length > 0 && (
+        <div className="fi-guide">
+          <h2>{guide}</h2>
+          {checks.map((item, i) => (
+            <details key={item.title} open={i === 0}>
+              <summary>{item.title}</summary>
+              <p>{item.body}</p>
+            </details>
+          ))}
+        </div>
+      )}
       <h2>{t('八宅与流年飞星', '八宅與流年飛星', '八宅と年の飛星')}</h2>
+      <p>{help}</p>
       {north > 0 ? (
         <>
           <div className="fp-actions">
@@ -223,9 +226,6 @@ export default function FloorInsights({
           {outside} · {list(-1)}
         </p>
       )}
-      {checks.map((text, i) => (
-        <p key={i}>{text}</p>
-      ))}
       <small>{note}</small>
       <div className="fp-actions">
         <button onClick={save}>

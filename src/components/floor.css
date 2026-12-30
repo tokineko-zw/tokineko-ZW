@@ -361,3 +361,23 @@
     padding: 6px 8px;
   }
 }
+.fi-guide {
+  margin-bottom: 24px;
+}
+.fi-guide details {
+  border-bottom: var(--edge);
+}
+.fi-guide summary {
+  cursor: pointer;
+  padding: 13px 0;
+  color: #a6dfd4;
+  line-height: 1.6;
+}
+.fi-guide details[open] summary {
+  color: var(--gold);
+}
+.fi-guide details p {
+  margin: 0 0 16px;
+  max-width: 40em;
+  line-height: 1.85;
+}
