@@ -7,6 +7,20 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const modulePath = id.replaceAll('\\', '/');
+            if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(modulePath)) return 'vendor-react';
+            if (/\/node_modules\/(?:lucide-react|motion|framer-motion)\//.test(modulePath)) return 'vendor-ui';
+            if (modulePath.includes('/node_modules/lunar-javascript/')) return 'vendor-lunar';
+            if (modulePath.includes('/node_modules/iztro/')) return 'vendor-iztro';
+            if (modulePath.includes('/node_modules/polygon-clipping/')) return 'vendor-geometry';
+          },
+        },
+      },
+    },
     resolve: {
       alias: [{find:'@', replacement:path.resolve(import.meta.dirname,'.')},{find: /^(?:\.\/|\.\/lib\/)readingLocale$/, replacement: path.resolve(import.meta.dirname, 'src/lib/readingLocale.browser.ts')}],
     },
