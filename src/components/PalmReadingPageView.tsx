@@ -1650,7 +1650,7 @@ export function PalmReadingPageView({
           turning: '流年節目と転機',
         },
         guideTitle: '標準撮影見本・高精細認識ガイド',
-        guideSub: '金星帯や太陽線などの細紋まで正確に読むため、下の見本のように撮影してください。',
+        guideSub: '下の見本のように自然光のもとで真上から撮影すると、細かい線や主要な線の流れが見やすくなります。',
         guideZoom: '見本を拡大',
         guideDos: [
           '明るい自然光の下で、背景をシンプルに（白・無地の机など）',
@@ -1741,7 +1741,7 @@ export function PalmReadingPageView({
           turning: '流年节点与半年转折',
         },
         guideTitle: '合规拍手标准示例（这样拍最易识别金星环与细纹）',
-        guideSub: '对照下方实拍范例，使用手机后置原相机在自然光下平拍，细纹识别准确度翻倍。',
+        guideSub: '对照下方实拍范例，使用手机后置原相机在自然光下平拍，有助于看清细纹与主线走势。',
         guideZoom: '查看大图',
         guideDos: [
           '自然散射光拍摄（窗边明亮处最佳），避免顶灯强反光',
@@ -1831,7 +1831,7 @@ export function PalmReadingPageView({
         turning: '流年節點與半年轉折',
       },
       guideTitle: '合規拍手標準示例（這樣拍最易識別金星環與細紋）',
-      guideSub: '對照下方實拍範例，使用手機後置原相機在自然光下平拍，細紋識別準確度翻倍。',
+      guideSub: '對照下方實拍範例，使用手機後置原相機在自然光下平拍，有助於看清細紋與主線走勢。',
       guideZoom: '查看大圖',
       guideDos: [
         '自然散射光拍攝（窗邊明亮處最佳），避免頂燈強反光',

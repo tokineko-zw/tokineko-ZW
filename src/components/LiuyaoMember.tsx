@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LockKeyhole, Sparkles } from 'lucide-react';
+import { buildLiuyaoProvenanceCard, checkLiuyaoClarification, type ClarificationPrompt } from '../lib/readingGuards';
 import { sections, validReading, type FollowupTurn, type Evidence, type ReadingInput, type Report } from '../lib/liuyaoTopics';
 
 const cacheKey = 'tokineko:liuyao:pending';
@@ -38,6 +39,14 @@ export function LiuyaoMember({
   const [facts, setFacts] = useState<Evidence>();
   const [report, setReport] = useState<Report>();
   const [draft, setDraft] = useState('');
+  const [clarification, setClarification] = useState<ClarificationPrompt | null>(null);
+  const card = memberId && facts ? buildLiuyaoProvenanceCard({
+    stamp: input.stamp, lang: input.lang, candidates: facts.candidates.map(local),
+  }) : null;
+  function updateDraft(value: string) {
+    setDraft(value);
+    setClarification(null);
+  }
   const [history, setHistory] = useState<FollowupTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -70,10 +79,18 @@ export function LiuyaoMember({
     }
     onLogin();
   }
-  async function request(action: 'evidence' | 'interpret' | 'followup') {
+  async function request(action: 'evidence' | 'interpret' | 'followup', skipClarification = false) {
     if (pending.current) return;
     const question = draft.trim();
     if (action === 'followup' && (!question || !report || !facts?.available || history.length >= 12)) return;
+    if (action === 'followup') {
+      const prompt = skipClarification ? null : checkLiuyaoClarification(question, input.lang);
+      setClarification(prompt);
+      if (prompt) {
+        setError('');
+        return;
+      }
+    }
     const ctrl = new AbortController();
     pending.current = ctrl;
     setBusy(true);
@@ -90,7 +107,7 @@ export function LiuyaoMember({
       if (ctrl.signal.aborted) return;
       if (response.status === 401) {
         setHistory([]);
-        setDraft('');
+        updateDraft('');
         setExpired(true);
         setFacts(undefined);
         setReport(undefined);
@@ -106,7 +123,7 @@ export function LiuyaoMember({
       if (action === 'followup') {
         if (data.verified !== true || typeof data.answer !== 'string' || !data.answer.trim()) throw Error();
         setHistory([...history, { role: 'user', text: question }, { role: 'assistant', text: data.answer }]);
-        setDraft('');
+        updateDraft('');
       } else if (action === 'evidence') setFacts(data);
       else setReport(data.report);
     } catch {
@@ -164,6 +181,21 @@ export function LiuyaoMember({
             <h4 className="mt-4">
               {t('候选用神', '候選用神', '用神候補')} · {facts.candidates.map(local).join(' / ')}
             </h4>
+            {card && (
+              <details className="my-3 rounded-xl border border-[#dec18a]/30 bg-[#100926]/70 px-4 text-sm">
+                <summary className="min-h-[44px] cursor-pointer py-3 text-[#efd2a0]">{card.title}</summary>
+                <p>{card.subtitle}</p>
+                <dl className="my-3 space-y-2">
+                  {card.items.map(item => (
+                    <div key={item.key}>
+                      <dt className="text-[#efd2a0]">{item.label}</dt>
+                      <dd>{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="pb-3 opacity-80">{card.note}</p>
+              </details>
+            )}
             <p className="my-2 text-sm">
               {t(
                 '用神是与问题相关的爻。点开各爻，看月建、日辰与它的五行关系。这些线索需结合空破一起看。',
@@ -248,8 +280,20 @@ export function LiuyaoMember({
                   aria-label={t('追问内容', '追問內容', '追加の質問')}
                   placeholder={t('就原卦继续提问，请勿填写隐私', '就原卦繼續提問，請勿填寫隱私', '同じ卦について質問（個人情報は入力しないでください）')}
                   value={draft}
-                  onChange={e => setDraft(e.target.value)}
+                  onChange={e => updateDraft(e.target.value)}
                 />
+                {clarification && (
+                  <div aria-live="polite" className="mt-3 space-y-2 rounded-xl border border-[#dec18a]/30 bg-[#24153f]/75 p-4 text-sm">
+                    <h4 className="text-[#efd2a0]">{clarification.title}</h4>
+                    <p>{clarification.reason}</p>
+                    {clarification.suggestions.map(q => (
+                      <button key={q} type="button" className="block min-h-[44px] w-full rounded-lg bg-white/5 px-3 py-2 text-left hover:bg-white/10"
+                        onClick={() => updateDraft(q)}>{q}</button>
+                    ))}
+                    <button type="button" className="min-h-[44px] text-[#efd2a0] underline underline-offset-4"
+                      onClick={() => void request('followup', true)}>{clarification.continueLabel}</button>
+                  </div>
+                )}
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <span className="text-xs">{draft.length}/120</span>
                   <button type="button" className="btn-imperial-gold min-h-[44px] px-5 rounded-[12px] disabled:opacity-50" disabled={busy || !draft.trim()} onClick={() => void request('followup')}>

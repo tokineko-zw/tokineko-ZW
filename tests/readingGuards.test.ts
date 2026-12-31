@@ -1,7 +1,8 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeDualChart } from '../src/lib/astroEngine';
-import { buildProvenanceCard, checkQuestionClarification } from '../src/lib/readingGuards';
+import { chartBoundary, boundaryMessage } from '../src/lib/chartBoundary';
+import { buildLiuyaoProvenanceCard, checkLiuyaoClarification, buildProvenanceCard, checkQuestionClarification } from '../src/lib/readingGuards';
 
 const forbidden = /Horosa|ZhiMing|Zhenyi|iztro|OpenFate|lunar-javascript|双引擎对照/i;
 
@@ -10,6 +11,35 @@ for (const [lang, unknown, dst] of [
   ['zh-TW', '時辰未知', '歷史夏令時間'],
   ['ja-JP', '出生時刻不明', '夏時間'],
 ] as const) {
+  test(lang + ' cast provenance and local follow-up clarification', () => {
+    const stamp = '2026-12-31T12:30';
+    const card = buildLiuyaoProvenanceCard({ stamp, lang, candidates: ['父母', '兄弟'] });
+    assert.ok(card.title && card.subtitle && card.note);
+    assert.equal(card.items.length, 4);
+    const [time, method, support, candidates] = card.items;
+    assert.ok(time.value.includes(stamp) && time.value.includes('UTC+8'));
+    assert.match(method.value, /京房[纳納]甲/);
+    assert.match(support.value, /月建.*日辰.*旬空.*月破/);
+    assert.equal(candidates.value, '父母 / 兄弟');
+    assert.equal(buildLiuyaoProvenanceCard({ stamp, lang, candidates: [] }).items[3].value,
+      { 'zh-CN': '世 / 应', 'zh-TW': '世 / 應', 'ja-JP': '世 / 応' }[lang]);
+    for (const q of ['会 成 吗', '好不好', '怎么样', '這件事會成嗎？', 'どうですか？']) {
+      const prompt = checkLiuyaoClarification(q, lang);
+      assert.equal(prompt?.kind, 'too_broad');
+      assert.ok(prompt.title && prompt.reason && prompt.continueLabel);
+      assert.equal(prompt.suggestions.length, 3);
+      assert.doesNotMatch(JSON.stringify([card, prompt]), forbidden);
+      for (const suggestion of prompt.suggestions) assert.equal(checkLiuyaoClarification(suggestion, lang), null);
+    }
+    for (const q of ['工作', '对方呢', '動爻呢', '相手は？', '面试会成吗', '什么时候适合签合同？', 'どうですか？どうですか？'])
+      assert.equal(checkLiuyaoClarification(q, lang), null);
+    for (const sign of [-1, 1]) {
+      const flags = chartBoundary(60 + sign * 5, 0, [], false);
+      assert.match(boundaryMessage(flags, lang), /5 ?分/);
+      assert.equal(chartBoundary(60 + sign * 5.01, 0, [], false).hour, false);
+    }
+  });
+
   test(lang + ' provenance', () => {
     const chart = computeDualChart({
       name: '', gender: 'female', calendar: 'solar', date: '1992-05-16',
@@ -48,6 +78,7 @@ for (const [lang, unknown, dst] of [
       const prompt = check(question, true);
       assert.ok(prompt?.title && prompt.reason && prompt.continueLabel);
       assert.equal(prompt.suggestions.length, count);
+      if (prompt.kind === 'unknown_time_scope') assert.doesNotMatch(JSON.stringify(prompt), /大[运運]/);
       assert.doesNotMatch(JSON.stringify(prompt), forbidden);
       for (const suggestion of prompt.suggestions) assert.equal(check(suggestion, true), null);
     }

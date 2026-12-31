@@ -8,8 +8,8 @@ import { chartEvent } from '../src/lib/chartEvents';
 
 test('hour and jie windows are inclusive, independent and disabled without a time', () => {
   for (const sign of [-1,1]) {
-    assert.deepEqual(chartBoundary(1380+sign*2,0,[sign*1800000],false),{hour:true,jie:true});
-    assert.deepEqual(chartBoundary(60+sign*2.01,0,[sign*1800001],false),{hour:false,jie:false});
+    assert.deepEqual(chartBoundary(1380+sign*5,0,[sign*1800000],false),{hour:true,jie:true});
+    assert.deepEqual(chartBoundary(60+sign*5.01,0,[sign*1800001],false),{hour:false,jie:false});
   }
   assert.deepEqual(chartBoundary(-60,0,[0],true),{hour:false,jie:false});
   assert.deepEqual(chartBoundary(120,0,[0],false),{hour:false,jie:true});

@@ -383,10 +383,10 @@ export function MasterPaywallCard({
           radarLockedHint: '解鎖で6軸スコア＆総合解説を表示',
           chapterToc: [
             '巻首｜六軸分析レーダー（強み弱み診断）',
-            '第一巻｜原局格局総綱・身強弱と喜用神の処方箋',
+            '第一巻｜原局格局総綱・身強弱と喜用神',
             '第二巻｜天職キャリア・適性4領域・財庫と資産構造',
             '第三巻｜恋愛結婚・パートナー像・天乙貴人と人脈',
-            '第四巻｜五行養生・福徳メンタルとエネルギー回復法',
+            '第四巻｜五行から見る生活リズムと福徳宮から見る心の傾向',
             '第五巻｜大運の流れ · 命式の範囲で最大3期',
             `第六巻｜${yearRange} 三年流年深読み＆四化飛星（祿權科忌）落宮解説`,
             '第七巻｜節入りカレンダー · 月ごとの干支と行動のヒント',
@@ -434,10 +434,10 @@ export function MasterPaywallCard({
           questionsTitle: 'そのまま送れる・大師への深掘り質問 5 選',
           questionsHint: 'タップすると相談窓口へ質問文が自動入力されます',
           chHeadings: [
-            { num: '巻一', title: '原局格局総綱と喜用処方箋', sub: '日主資質・身強弱・紫微命身宮・神煞と格局' },
+            { num: '巻一', title: '原局格局総綱と喜用神', sub: '日主資質・身強弱・紫微命身宮・神煞と格局' },
             { num: '巻二', title: '事業天職・適性領域と財富構造', sub: '十神キャリア軸・官禄×財帛×田宅の三方連動' },
             { num: '巻三', title: '恋愛結婚・伴侶像と貴人人脈', sub: '日支配偶者宮×紫微夫妻宮・交友宮とご縁の法則' },
-            { num: '巻四', title: '身心養生・福徳メンタルと整え方', sub: '五行バランス・疾厄×福徳宮・エネルギー回復習慣' },
+            { num: '巻四', title: '身心養生・福徳メンタルと整え方', sub: '五行から見る生活リズム・福徳宮と日々の休息' },
             { num: '巻五', title: '大運の流れ', sub: '命式の範囲で最大3期' },
             { num: '巻六', title: `${yearRange} 三年流年深批と四化飛星`, sub: '八字歳運の引動・五軸運勢スコア・祿權科忌の落宮解説' },
             { num: '巻七', title: '節入りカレンダー', sub: '月ごとの干支と行動のヒント' },
@@ -452,7 +452,7 @@ export function MasterPaywallCard({
             lockedBadge: '待解锁',
             relock: '重新锁定',
             lockTitle: '解锁本命盘专属《八卷本大师精批全书》',
-            lockDesc: `含六维分析雷达图，按您的真实八字四柱与紫微十二宫深度推演，涵盖喜用药方、事业财库、30 年大运与 ${yearRange} 逐月红黑榜，付费后全宽展开并支持导出完整 PDF。`,
+            lockDesc: `含六维分析雷达图，按您的真实八字四柱与紫微十二宫深度推演，涵盖喜用神、事业财库、30 年大运与 ${yearRange} 逐月红黑榜，付费后全宽展开并支持导出完整 PDF。`,
             radarTitle: '六维分析图',
             radarSub: '结合八字强弱、紫微六大核心宫位星耀庙陷与原局神煞量化推演',
             radarTotalLabel: '综合参考分',
@@ -463,10 +463,10 @@ export function MasterPaywallCard({
             radarLockedHint: '解锁查看专属六维分析图与综合解读',
             chapterToc: [
               '卷首｜六维分析图（格局 / 事业 / 财运 / 情感 / 贵人 / 抗压）',
-              '卷一｜原局格局总纲 · 日主身强弱与喜用神药方',
+              '卷一｜原局格局总纲 · 日主身强弱与喜用神',
               '卷二｜事业天赋 · 4 大黄金赛道 · 财帛与田宅守成结构',
               '卷三｜情感婚姻 · 从夫妻宫看相处方式 · 交友宫与天乙贵人',
-              '卷四｜身心气脉 · 五行脏腑调理与福德宫情绪回血法',
+              '卷四｜五行生活节律参考与福德宫情绪观察',
               '卷五｜大运阶段 · 按命盘范围展示，最多三步大运',
               `卷六｜${yearRange} 三年流年深批 · 四化（禄权科忌）逐星落宫拆解`,
               '卷七｜节气月历 · 逐月查看干支、评分依据与建议',
@@ -514,10 +514,10 @@ export function MasterPaywallCard({
             questionsTitle: '可直接带去问大师的 5 个深度追问',
             questionsHint: '点击任意问题，自动带入专属顾问对话窗口',
             chHeadings: [
-              { num: '卷一', title: '原局格局总纲与喜用药方', sub: '日主原型 · 身强弱判词 · 紫微命身宫 · 地支刑冲与格局' },
+              { num: '卷一', title: '原局格局总纲与喜用神', sub: '日主原型 · 身强弱判词 · 紫微命身宫 · 地支刑冲与格局' },
               { num: '卷二', title: '事业天赋、赛道定位与财富结构', sub: '月时十神双轴 · 官禄 × 财帛 × 田宅三方联动拆解' },
               { num: '卷三', title: '情感婚姻、伴侣画像与人际贵人', sub: '日支夫妻宫 × 紫微夫妻宫合参 · 交友宫与贵人法则' },
-              { num: '卷四', title: '身心气脉、福德心性与能量养护', sub: '五行偏枯脏腑对应 · 疾厄 × 福德宫减压回血方案' },
+              { num: '卷四', title: '身心气脉、福德心性与能量养护', sub: '五行生活节律参考 · 福德宫与日常放松习惯' },
               { num: '卷五', title: '大运阶段', sub: '按命盘范围展示，最多三步大运' },
               { num: '卷六', title: `${yearRange} 三年流年深批与四化飞星`, sub: '八字岁运引动 · 五维运势雷达 · 禄权科忌落宫实操' },
               { num: '卷七', title: '节气月历', sub: '逐月查看干支、评分依据与建议' },
@@ -531,7 +531,7 @@ export function MasterPaywallCard({
             lockedBadge: '待解鎖',
             relock: '重新鎖定',
             lockTitle: '解鎖本命盤專屬《八卷本大師精批全書》',
-            lockDesc: `含六維分析雷達圖，依您的真實八字四柱與紫微十二宮深度推演，涵蓋喜用藥方、事業財庫、30 年大運與 ${yearRange} 逐月紅黑榜，付費後全寬展開並支援匯出完整 PDF。`,
+            lockDesc: `含六維分析雷達圖，依您的真實八字四柱與紫微十二宮深度推演，涵蓋喜用神、事業財庫、30 年大運與 ${yearRange} 逐月紅黑榜，付費後全寬展開並支援匯出完整 PDF。`,
             radarTitle: '六維分析圖',
             radarSub: '結合八字強弱、紫微六大核心宮位星曜廟陷與原局神煞量化推演',
             radarTotalLabel: '綜合參考分',
@@ -542,10 +542,10 @@ export function MasterPaywallCard({
             radarLockedHint: '解鎖查看專屬六維分析圖與綜合解讀',
             chapterToc: [
               '卷首｜六維分析圖（格局 / 事業 / 財運 / 情感 / 貴人 / 抗壓）',
-              '卷一｜原局格局總綱 · 日主身強弱與喜用神藥方',
+              '卷一｜原局格局總綱 · 日主身強弱與喜用神',
               '卷二｜事業天賦 · 4 大黃金賽道 · 財帛與田宅守成結構',
               '卷三｜情感婚姻 · 從夫妻宮看相處方式 · 交友宮與天乙貴人',
-              '卷四｜身心氣脈 · 五行臟腑調理與福德宮情緒回血法',
+              '卷四｜五行生活節律參考與福德宮情緒觀察',
               '卷五｜大運階段 · 按命盤範圍展示，最多三步大運',
               `卷六｜${yearRange} 三年流年深批 · 四化（祿權科忌）逐星落宮拆解`,
               '卷七｜節氣月曆 · 逐月查看干支、評分依據與建議',
@@ -593,10 +593,10 @@ export function MasterPaywallCard({
             questionsTitle: '可直接帶去問大師的 5 個深度追問',
             questionsHint: '點擊任意問題，自動帶入專屬顧問對話視窗',
             chHeadings: [
-              { num: '卷一', title: '原局格局總綱與喜用藥方', sub: '日主原型 · 身強弱判詞 · 紫微命身宮 · 地支刑沖與格局' },
+              { num: '卷一', title: '原局格局總綱與喜用神', sub: '日主原型 · 身強弱判詞 · 紫微命身宮 · 地支刑沖與格局' },
               { num: '卷二', title: '事業天賦、賽道定位與財富結構', sub: '月時十神雙軸 · 官祿 × 財帛 × 田宅三方聯動拆解' },
               { num: '卷三', title: '情感婚姻、伴侶畫像與人際貴人', sub: '日支夫妻宮 × 紫微夫妻宮合參 · 交友宮與貴人法則' },
-              { num: '卷四', title: '身心氣脈、福德心性與能量養護', sub: '五行偏枯臟腑對應 · 疾厄 × 福德宮減壓回血方案' },
+              { num: '卷四', title: '身心氣脈、福德心性與能量養護', sub: '五行生活節律參考 · 福德宮與日常放鬆習慣' },
               { num: '卷五', title: '大運階段', sub: '按命盤範圍展示，最多三步大運' },
               { num: '卷六', title: `${yearRange} 三年流年深批與四化飛星`, sub: '八字歲運引動 · 五維運勢評分 · 祿權科忌落宮實操' },
               { num: '卷七', title: '節氣月曆', sub: '逐月查看干支、評分依據與建議' },
@@ -1184,13 +1184,13 @@ export function MasterPaywallCard({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
             <div className="rounded-xl bg-[#F3F8F5] border border-[#CFE0D5] p-4 space-y-1.5">
-              <div className="text-xs font-semibold text-[#24684B]">喜用神（調候藥方）</div>
+              <div className="text-xs font-semibold text-[#24684B]">{lang === 'ja-JP' ? '喜用神（バランスの鍵）' : lang === 'zh-CN' ? '喜用神（平衡参考）' : '喜用神（平衡參考）'}</div>
               <p className="text-xs sm:text-[13px] text-[#2F463A] leading-[1.8]">
                 {dossier.chapter1.favorableSummary}
               </p>
             </div>
             <div className="rounded-xl bg-[#FDF5F3] border border-[#E7CBC5] p-4 space-y-1.5">
-              <div className="text-xs font-semibold text-[#B25749]">忌仇神（避險提醒）</div>
+              <div className="text-xs font-semibold text-[#B25749]">{lang === 'ja-JP' ? '忌神（注意点）' : lang === 'zh-CN' ? '忌仇神（避险提醒）' : '忌仇神（避險提醒）'}</div>
               <p className="text-xs sm:text-[13px] text-[#59352F] leading-[1.8]">
                 {dossier.chapter1.unfavorableSummary}
               </p>

@@ -39,7 +39,7 @@ test('recompute authoritative facts and correct both systems in one retry', asyn
 test('repeat conflicts and internal labels fail closed', async () => {
   const prepared = prepareChartFollowup(body)!;
   const wrong = extractSynthesisFactSnapshot(prepared.chart).ziwei.mingPalaceBranch === '子' ? '午' : '子';
-  for (const text of ['年柱为甲子', '命宫在' + wrong, 'correctionHint', 'Qwen', '字'.repeat(241)]) {
+  for (const text of ['年柱为甲子', '命宫在' + wrong, 'correctionHint', 'Qwen', 'Gemini']) {
     let count = 0;
     await assert.rejects(answerChartFollowup(prepared, undefined, async () => {
       count++;
@@ -51,10 +51,11 @@ test('repeat conflicts and internal labels fail closed', async () => {
 
 test('reject short or malformed responses and accept exact length boundaries', async () => {
   const prepared = prepareChartFollowup(body)!;
-  for (const size of [80, 240]) {
+  await assert.rejects(answerChartFollowup(prepared, undefined, async () => reply('字'.repeat(481))), /CHART_FACT_CONFLICT/);
+  for (const size of [60, 480]) {
     let count = 0;
     const result = await answerChartFollowup(prepared, undefined, async () => {
-      if (++count === 1) return size === 80 ? reply('字'.repeat(79)) : { ...reply(''), text: 'invalid' };
+      if (++count === 1) return size === 60 ? reply('字'.repeat(59)) : { ...reply(''), text: 'invalid' };
       return reply('字'.repeat(size));
     });
     assert.equal(result.answer.length, size);
@@ -67,11 +68,26 @@ test('unknown time omits derived facts and personal data in every locale', async
     const prepared = prepareChartFollowup({ ...body, lang, input: { ...input, unknownTime: true } })!;
     const result = await answerChartFollowup(prepared, undefined, async options => {
       const data = JSON.stringify(options.messages[1]);
-      assert.doesNotMatch(data, /PRIVATE_NAME|hourPillar|ziwei|mainStars|palaces|strengthLabel|官禄|官祿/);
+      assert.doesNotMatch(data, /PRIVATE_NAME|hourPillar|daYun|currentHalfCycle|ziwei|mainStars|palaces|strengthLabel|官禄|官祿/);
+      const { ti, yong } = JSON.parse(String(options.messages[1].content)).mangpai.tiYong;
+      assert.equal(ti + yong, 6);
       assert.match(data, /dayPillar/);
       assert.match(data, /annual/);
       return reply(good);
     });
     assert.ok(result.citations.length >= 2 && result.citations.length <= 3);
   }
+});
+
+test('full chart includes only compact work, vault and current segment data', async () => {
+  await answerChartFollowup(prepareChartFollowup(body)!, undefined, async options => {
+    const { mangpai } = JSON.parse(String(options.messages[1].content));
+    assert.deepEqual(Object.keys(mangpai).sort(), ['currentHalfCycle', 'primaryWork', 'tiYong', 'vaults']);
+    assert.equal(mangpai.tiYong.ti + mangpai.tiYong.yong, 8);
+    if (mangpai.primaryWork) assert.deepEqual(Object.keys(mangpai.primaryWork).sort(), ['direction', 'title']);
+    assert.ok(Array.isArray(mangpai.vaults));
+    for (const v of mangpai.vaults) assert.deepEqual(Object.keys(v).sort(), ['position', 'status', 'zhi']);
+    assert.deepEqual(Object.keys(mangpai.currentHalfCycle).sort(), ['endYear', 'focus', 'half', 'startYear', 'symbol']);
+    return reply(good);
+  });
 });

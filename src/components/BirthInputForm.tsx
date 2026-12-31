@@ -330,6 +330,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
               {(['female', 'male'] as const).map((g) => (
                 <button
                   key={g}
+                  aria-pressed={value.gender === g}
                   type="button"
                   onClick={() => update('gender', g)}
                   className={`rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
@@ -350,6 +351,7 @@ export function BirthInputFields({ value, onChange, lang, t, heading, idPrefix }
               {(['solar', 'lunar'] as const).map((cal) => (
                 <button
                   key={cal}
+                  aria-pressed={value.calendar === cal}
                   type="button"
                   onClick={() => updateDatePart(year, month, safeDay, cal)}
                   className={`rounded-md text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${

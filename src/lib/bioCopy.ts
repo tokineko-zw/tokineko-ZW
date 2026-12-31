@@ -41,17 +41,17 @@ const STANDARD_BIO_LINKS_I18N: Record<string, Record<Lang, LocalizedLinkCopy>> =
   'bio-master': {
     'zh-TW': {
       title: '2026–2028 三年流年大師詳批報告',
-      subtitle: '事業財富 · 感情關鍵節點 · 可存 PDF 並附 5 次追問',
+      subtitle: '事業財富 · 感情關鍵節點 · 可存 PDF 並附 5 個延伸問題清單',
       badge: '深度詳批',
     },
     'zh-CN': {
       title: '2026–2028 三年流年大师详批报告',
-      subtitle: '事业财富 · 感情关键节点 · 可存 PDF 并附 5 次追问',
+      subtitle: '事业财富 · 感情关键节点 · 可存 PDF 并附 5 个延伸问题清单',
       badge: '深度详批',
     },
     'ja-JP': {
       title: '2026–2028 三年間流年・本格鑑定書',
-      subtitle: '仕事・財運・恋愛の転機を詳解｜PDF保存＆5回の追加質問付き',
+      subtitle: '仕事・財運・恋愛の転機を詳解｜PDF保存＆理解を深める5つの質問リスト付き',
       badge: '本格鑑定',
     },
   },

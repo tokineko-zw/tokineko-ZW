@@ -27,8 +27,8 @@ type Policy = { title: string; en: string; paragraphs: [string,string,string,str
 const pages: Record<Path, Policy> = {
   '/terms': {title:'服務條款', en:'Terms of Service', paragraphs:[
     ['使用範圍','Who may use this service',
-      '時猫觀象 TOKINEKO 提供八字、紫微斗數、雙人合盤、八卷精批與 AI 手相解讀。購買者須年滿 18 歲，並符合所在地的法定成年年齡。內容供文化研究、娛樂及自我反思，不能預測或保證具體結果，也不能替代醫療、法律或投資建議。',
-      'TOKINEKO offers BaZi and Zi Wei charts, compatibility and individual reports, and AI palm readings. Buyers must be at least 18 and of legal age locally. Readings are for cultural exploration, entertainment and reflection. They cannot predict or guarantee outcomes or replace medical, legal or financial advice.'],
+      '時猫觀象 TOKINEKO 提供八字、紫微斗數、雙人合盤、八卷精批與 AI 手相解讀。本條款亦適用於六爻起卦與追問、原盤追問、戶型風水與文化參考工具。購買者須年滿 18 歲，並符合所在地的法定成年年齡。內容供文化研究、娛樂及自我反思，不能預測或保證具體結果，也不能替代醫療、法律或投資建議。',
+      'TOKINEKO offers BaZi and Zi Wei charts, compatibility and individual reports, and AI palm readings. These terms also cover Liu Yao hexagram casting and follow-up questions, questions about the original chart, floor plan feng shui and cultural reference tools. Buyers must be at least 18 and of legal age locally. Readings are for cultural exploration, entertainment and reflection. They cannot predict or guarantee outcomes or replace medical, legal or financial advice.'],
     ['雙人合盤與個人精批','Chart reports',
       '個人基礎排盤與雙人合盤速覽免費。雙人合盤完整報告（{pair}）與個人八卷精批（{master}）分別按次購買，不自動續費。請先核對出生資料，再向客服確認商品、幣別、金額、次數及交付時間。取得對應解鎖碼後，在結果頁輸入即可查看數位報告。兩種報告分別解鎖，不含人工諮詢。',
       'Basic charts and compatibility previews are free. Full compatibility ({pair}) and the eight-part individual reading ({master}) are separate one-time digital purchases with no renewal. Check birth details and confirm the product, currency, amount, uses and delivery time with support before paying. Enter the matching code on the result page. Personal consultations are separate.'],
@@ -50,8 +50,11 @@ const pages: Record<Path, Policy> = {
       '建立合盤邀請前請取得對方同意。任何持有有效邀請連結的人都能取得生辰資料。新連結有效期為七天，請勿公開張貼，可提前撤銷。',
       'Get consent before sharing birth details. Anyone with a valid compatibility invitation can access birth data. New links last seven days and can be revoked early. Do not post them publicly.'],
     ['手掌照片','Palm photos',
-      '選取的照片在瀏覽器處理。按下分析後，本站伺服器將照片、性別、左右手及關注主題送至阿里雲百鍊 Qwen 進行辨識。本站應用程式不將原圖寫入資料庫或檔案，請求結束後釋放處理用參照。報告成功產生時清除頁面預覽，若分析失敗可更換照片或關閉頁面。供應商的留存與刪除依其政策，本站無法保證其即時刪除。請裁去臉部及可識別背景。',
-      'Your browser prepares the photo. When you start analysis, our server forwards the image, gender, hand side and selected focus to Alibaba Cloud DashScope (Qwen). Our application does not save the photo to disk or database. Request references are released after processing. The preview clears on success. After a failure, replace the photo or close the page to clear it. Provider retention and deletion follow its own policy. Immediate deletion there is not guaranteed. Crop out faces and identifying backgrounds.'],
+      '選取的照片在瀏覽器處理。按下分析後，本站伺服器將照片、性別、左右手及關注主題送至下述 AI 供應商 進行辨識。本站應用程式不將原圖寫入資料庫或檔案，請求結束後釋放處理用參照。報告成功產生時清除頁面預覽，若分析失敗可更換照片或關閉頁面。供應商的留存與刪除依其政策，本站無法保證其即時刪除。請裁去臉部及可識別背景。',
+      'Your browser prepares the photo. When you start analysis, our server forwards the image, gender, hand side and selected focus to an AI provider listed below. Our application does not save the photo to disk or database. Request references are released after processing. The preview clears on success. After a failure, replace the photo or close the page to clear it. Provider retention and deletion follow its own policy. Immediate deletion there is not guaranteed. Crop out faces and identifying backgrounds.'],
+    ['AI 輔助解讀（手相、戶型風水、六爻與原盤追問）','AI-assisted readings',
+      '點選生成或送出追問時，本站伺服器會依功能將手掌照片、戶型圖或問題、對話紀錄與排盤摘要傳送至阿里雲百鍊（Qwen）或 Google Gemini（主用或備用）處理。本應用不將手相或戶型原圖寫入資料庫或磁碟。資料留存與刪除依各供應商政策辦理。請勿輸入或上傳敏感個人資料。',
+      'For palm readings, floor plan feng shui, Liu Yao and original chart questions, clicking Generate or sending a follow-up sends the relevant palm photo, floor plan or question, conversation history and chart summary through our server to Alibaba Cloud Bailian (Qwen) or Google Gemini as the primary or backup processor. Our app does not write original palm photos or floor plans to a database or disk. Each provider applies its own retention and deletion policies. Please do not enter or upload sensitive personal information.'],
     ['訂單與聯絡','Orders and contact',
       '外部結帳頁標示的銷售平台或金流商依其政策處理付款、收據、退款和爭議。本站不直接收集完整卡號，另記錄解鎖碼、使用次數與時間。人工預約只在另行提交時送出聯絡方式、問題及附帶命盤，可能透過通知服務轉交顧問。',
       'The seller or processor named at checkout handles payment, receipts, refunds and disputes under its policies. We do not collect full card numbers. We record unlock codes, usage counts and times. Separate bookings send your contact details, question and attached chart to the adviser, potentially via notification services.'],
@@ -108,6 +111,7 @@ section,footer{border-top:1px solid #ffffff30;padding:1rem 0}[lang=en]{color:#d2
 </style><main><nav><a href="${edition.prefix || '/'}">${edition.brand} · TOKINEKO</a><a href="${edition.prefix}/palm">${edition.palm}</a>
 <a href="${path}">简体</a><a href="/zh-TW${path}">繁體</a><a href="/ja${path}">日本語</a></nav>
 <h1>${title}<span lang="en">${page.en}</span></h1>
+<p>${lang === 'zh-CN' ? '最后更新' : lang === 'ja-JP' ? '最終更新' : '最後更新'}：2026-12-31<br><span lang="en">Effective / Last updated: 2026-12-31</span></p>
 ${page.paragraphs.map(([tw,en,traditional,translation])=>{
   const [cn,cnBody,ja,jaBody] = policyCopy[en];
   const [h,body] = lang === 'zh-CN' ? [cn,cnBody] : lang === 'ja-JP' ? [ja,jaBody] : [tw,traditional];

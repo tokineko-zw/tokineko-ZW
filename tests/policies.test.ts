@@ -38,3 +38,20 @@ test('policy editions keep terms, prices, contact and cross-links in the selecte
   assert.match(custom,/198 元/);
   assert.doesNotMatch(custom,/<script>|¥ 89/);
 });
+
+test('terms and AI disclosures cover each locale and the English edition', () => {
+  for (const [lang, liuyao, floor, updated] of [
+    ['zh-CN', '六爻起卦与追问', '户型风水', '最后更新'],
+    ['zh-TW', '六爻起卦與追問', '戶型風水', '最後更新'],
+    ['ja-JP', '六爻の立卦と追加質問', '間取り風水', '最終更新'],
+  ] as const) {
+    const terms = renderPolicy('/terms', lang);
+    const privacy = renderPolicy('/privacy', lang);
+    for (const part of [liuyao, floor, 'Liu Yao', 'floor plan feng shui']) assert.ok(terms.includes(part), part);
+    for (const part of ['Qwen', 'Google Gemini', floor]) assert.ok(privacy.includes(part), part);
+    for (const page of [terms, privacy, renderPolicy('/refund', lang)]) {
+      assert.ok(page.includes(updated + '：2026-12-31'));
+      assert.ok(page.includes('Effective / Last updated: 2026-12-31'));
+    }
+  }
+});

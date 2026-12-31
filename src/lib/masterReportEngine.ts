@@ -1,4 +1,4 @@
-import { getTenGod } from './baziProCalc';
+import { analyzeGanZhiNotices, getTenGod } from './baziProCalc';
 import { monthBoundaries, palaceReflection, timelinePrompt } from './reportTimeline';
 import { palaceReading, relationshipReading, workReading } from './chartReadings';
 import type {
@@ -387,7 +387,7 @@ const ELEMENT_REMEDIES: Record<
       ],
       direction: '正東、東南',
       material: '沉香檀木、綠幽靈、翡翠、棉麻原木器物',
-      hours: '寅卯時（03:00–07:00 晨起規劃最清醒）',
+      hours: '卯辰時（06:00–09:00 晨起規劃最清醒）',
       organ: '肝膽、筋骨、雙眼與神經舒展',
       spaceTip: '書桌或客廳東方擺放常綠闊葉植栽，辦公多用溫潤原木材質，少堆冰冷雜物。',
       habitTip: '每週安排 2 次公園快走或伸展拉筋，盡量在 23:30 前入睡養肝血，避免長期熬夜悶氣。',
@@ -400,7 +400,7 @@ const ELEMENT_REMEDIES: Record<
       ],
       direction: '正东、东南',
       material: '沉香檀木、绿幽灵、翡翠、棉麻原木器物',
-      hours: '寅卯时（03:00–07:00 晨起规划最清醒）',
+      hours: '卯辰时（06:00–09:00 晨起规划最清醒）',
       organ: '肝胆、筋骨、双眼与神经舒展',
       spaceTip: '书桌或客厅东方摆放常绿阔叶绿植，办公多用温润原木材质，少堆冰冷杂物。',
       habitTip: '每周安排 2 次公园快走或拉伸运动，尽量在 23:30 前入睡养肝血，避免长期熬夜憋闷。',
@@ -413,7 +413,7 @@ const ELEMENT_REMEDIES: Record<
       ],
       direction: '東・南東',
       material: '白檀・天然木・翡翠・リネン素材',
-      hours: '早朝（05:00〜07:00 の計画立案）',
+      hours: '卯辰の刻（06:00–09:00 朝の計画に最適）',
       organ: '肝機能・自律神経・目の疲れとストレッチ',
       spaceTip: '仕事部屋の東側に観葉植物や無垢木の小物を置くと、発想力と伸びやかさが増します。',
       habitTip: '週2回のウォーキングや深いストレッチで巡りを整え、日付が変わる前の就寝を心がけてください。',
@@ -756,9 +756,17 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const dossierCode = `TK-${chart.bazi.pillars.map((p) => p.gan).join('')}-${chart.forecasts[0]?.year || 2026}`;
 
   // Chapter 1: Natal Blueprint
+  let interactions = chart.bazi.interactions.slice(0, 4);
+  if (!interactions.length) {
+    const columns = chart.bazi.pillars.map(({ gan, zhi }, i) => ({
+      label: ['年', '月', '日', isCN ? '时' : '時'][i], gan, zhi,
+    }));
+    const { branchClashes, branchHarmonies } = analyzeGanZhiNotices(columns, lang);
+    interactions = [...branchClashes, ...branchHarmonies];
+  }
   const interactionList =
-    chart.bazi.interactions.length > 0
-      ? chart.bazi.interactions.slice(0, 4).join('；')
+    interactions.length > 0
+      ? interactions.join('；')
       : isJP
         ? '四柱の地支は大きな衝刑が少なく、気の流れが穏やかに循環する安定型'
         : isCN
@@ -778,10 +786,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
         ? `您的日主为「${dayMaster}${elMap[chart.bazi.dayMasterElement]}」，生于「${monthPillar.zhi}月」，同类助力占比 ${chart.bazi.strength.samePartyPct}%（综合判定：${chart.bazi.strength.levelLabel}）。${chart.bazi.strength.tiaoHouHint}`
         : `您的日主為「${dayMaster}${elMap[chart.bazi.dayMasterElement]}」，生於「${monthPillar.zhi}月」，同類助力佔比 ${chart.bazi.strength.samePartyPct}%（綜合判定：${chart.bazi.strength.levelLabel}）。${chart.bazi.strength.tiaoHouHint}`,
     favorableSummary: isJP
-      ? `喜用神（命盤を整える薬）：【${favText}】。人生の分岐点で「${favText}」の要素を持つ業界・人脈・方角・色彩を選ぶほど、無理なく追い風に乗れます。`
+      ? `喜用神：【${favText}】。仕事や生活リズムを見直す際に、${favText}の特徴を一つの視点として、ご自身の経験や現実の条件と照らし合わせてみてください。`
       : isCN
-        ? `喜用神（全盘最得力的药方）：【${favText}】。凡是在重要决策中贴近「${favText}」属性的城市方位、赛道行业、合作伙伴与生活节律，往往事半功倍、逢凶化吉。`
-        : `喜用神（全盤最得力的藥方）：【${favText}】。凡是在重要決策中貼近「${favText}」屬性的城市方位、賽道行業、合作夥伴與生活節律，往往事半功倍、逢凶化吉。`,
+        ? `喜用神：【${favText}】。考虑工作方向、合作方式或生活节律时，可把「${favText}」的特点作为参考，结合实际条件和过往经验权衡。`
+        : `喜用神：【${favText}】。考慮工作方向、合作方式或生活節律時，可把「${favText}」的特點作為參考，結合實際條件和過往經驗權衡。`,
     unfavorableSummary: isJP
       ? `忌神（エネルギーを消耗させやすい要素）：【${unfavText}】。この気が強まる年や環境では、勢い任せの拡大や感情的な対立を避け、守りと検証を優先するのが鉄則です。`
       : isCN

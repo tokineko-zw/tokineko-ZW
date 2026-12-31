@@ -3,7 +3,7 @@ import { Lunar, LunarMonth, LunarYear } from 'lunar-javascript';
 
 type Calendar = 'solar' | 'lunar';
 export const FIRST_YEAR = 1920;
-export const LAST_YEAR = 2035;
+export const LAST_YEAR = new Date().getFullYear();
 
 export function leapMonthOf(year: number): number {
   return LunarYear.fromYear(year).getLeapMonth();
@@ -55,6 +55,7 @@ type BirthClock = {
 // The same conversion drives the preview, chart engine and member validation.
 export function birthSolarTime(input: BirthClock) {
   let [year, month, day] = input.date.split('-').map(Number);
+  if (year > LAST_YEAR) throw new RangeError('Birth year cannot be in the future');
   const hour = input.unknownTime ? 12 : input.hour;
   const minute = input.unknownTime ? 0 : input.minute;
   if (input.calendar === 'lunar') {

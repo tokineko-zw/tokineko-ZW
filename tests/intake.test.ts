@@ -4,7 +4,20 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BirthInputFields } from '../src/components/BirthInputForm';
 import { I18N, type Lang } from '../src/lib/i18n';
+import { birthSolarTime, parseQuickBirth } from '../src/lib/birthDate';
 import type { BirthInput } from '../src/lib/astroEngine';
+
+test('birth entry accepts the current year and rejects future years', () => {
+  const year = new Date().getFullYear();
+  const date = (year + 1) + '-01-01';
+  for (const calendar of ['solar', 'lunar'] as const) {
+    assert.ok(parseQuickBirth(year + '-01-01', calendar));
+    assert.equal(parseQuickBirth(date, calendar), null);
+    assert.throws(() => birthSolarTime({
+      date, calendar, hour: 12, minute: 0, regionId: 'cn', city: '上海市',
+    }), RangeError);
+  }
+});
 
 function render(lang: Lang, partial: Partial<BirthInput> = {}) {
   const value: BirthInput = {
