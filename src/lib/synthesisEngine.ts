@@ -60,12 +60,12 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
   }[dayMasterElement];
 
   const unknown = chart.ruleMeta.unknownTime;
-  function describe(p: ZiweiPalaceData | undefined, label: string) {
+  function describe(p: ZiweiPalaceData | undefined, label: string, detail = t('理清事情的来龙去脉','理清事情的來龍去脈','物事の経緯を整理する')) {
     const names = p?.majorStars.map(s => s.name).join('、');
     const stars = names || (p ? t('无主星','無主星','主星なし') : t('未列出','未列出','記載なし'));
     const focus = /紫微|天府|天相/.test(stars) ? t('协调分工','協調分工','役割を調整する')
       : /七[杀殺]|破[军軍]|[贪貪]狼/.test(stars) ? t('尝试新办法','嘗試新方法','新しい方法を試す')
-      : /天[机機]|巨[门門]|太[阴陰]/.test(stars) ? t('厘清细节','釐清細節','細部を確かめる')
+      : /天[机機]|巨[门門]|太[阴陰]/.test(stars) ? detail
       : /武曲|廉[贞貞]/.test(stars) ? t('明确规则','明確規則','決まりを明確にする')
       : names ? t('照顾他人的需要','照顧他人的需要','周囲に気を配る')
       : t('观察环境变化','觀察環境變化','環境の変化を見る');
@@ -74,9 +74,9 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
     return { label, focus, active: /七[杀殺]|破[军軍]|[贪貪]狼/.test(stars), caution: marks.some(m => m.type === '忌'),
       fact: [label + t('主星 ','主星 ','の主星 ') + stars, ...suffix].join(' · ') };
   }
-  const inner = describe(palaces.find(p => /^福德/.test(p.name)), t('福德宫','福德宮','福徳宮'));
+  const inner = describe(palaces.find(p => /^福[德徳]/.test(p.name)), t('福德宫','福德宮','福徳宮'), t('辨认情绪的起因','辨認情緒的起因','気持ちの変化の理由を探る'));
   const life = describe(palaces[lifePalaceIndex], t('命宫','命宮','命宮'));
-  const work = describe(palaces.find(p => /^官[禄祿]/.test(p.name)), t('官禄宫','官祿宮','官禄宮'));
+  const work = describe(palaces.find(p => /^官[禄祿]/.test(p.name)), t('官禄宫','官祿宮','官禄宮'), t('核对交付要求','核對交付要求','納品条件を確認する'));
   const cash = describe(palaces.find(p => /^[财財]帛/.test(p.name)), t('财帛宫','財帛宮','財帛宮'));
   const pair = describe(palaces.find(p => p.name.startsWith('夫妻')), t('夫妻宫','夫妻宮','夫妻宮'));
   const task = /官|殺|杀/.test(month.tenGod) && !/[伤傷]官/.test(month.tenGod)
@@ -90,7 +90,7 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
   const output = visible.filter(p => /食神|[伤傷]官/.test(p.tenGod)).length;
   const fav = bazi.favorableElements.map(e => elementNames[e]).join('、');
   const avoid = bazi.unfavorableElements.map(e => elementNames[e]).join('、');
-  const strength = bazi.strengthLabel === 'strong' ? t('身强','身強','身強') : bazi.strengthLabel === 'weak' ? '身弱' : '中和';
+  const strength = chart.bazi.strength.levelLabel;
   const outward = bazi.strengthLabel === 'strong' || !!(output && wealth);
   const restless = life.active || inner.active;
   const structured = /印|正官|七[杀殺]/.test(month.tenGod);
@@ -124,7 +124,7 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
   const slot = (h: number) => Math.floor((h + 1) / 2) % 12;
   const review = unknown || boundary?.hour || boundary?.jie || needsBirthReview(chart)
     || slot(chart.trueSolar.hour) === 0 || slot(chart.trueSolar.hour) !== slot(chart.input.hour);
-  const approach = unknown ? task : life.focus;
+  const approach = unknown ? task : life.active ? t('做一次小尝试','做一次小嘗試','小さく試す') : t('列出最重要的一步','列出最重要的一步','最初の一歩を書き出す');
   const pace = tension ? t('想试新路，又怕遗漏细节','想試新路，又怕遺漏細節','新しいことに挑みたい一方で、細部が気になる')
     : outward ? t('边做边调整','邊做邊調整','試しながら調整する') : t('先理清条件再动手','先釐清條件再動手','条件を整理してから動く');
   const contrast = unknown ? '' : tension && life.focus === inner.focus
@@ -154,7 +154,7 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
       summary: t('请优先核对出生记录。对照相邻时辰时，可回想两件旧事，习惯本身不能确定时辰。','請優先核對出生紀錄。對照相鄰時辰時，可回想兩件往事，習慣本身無法確定時辰。','まず出生記録を確認しましょう。前後の時辰を比べる際の問いです。習慣だけで時刻は確定できません。'),
       checks: [
         t(`上次临时改计划，你更倾向于${nature}，还是沿用旧办法？`,`上次臨時改計畫，你更傾向於${nature}，還是沿用舊方法？`,`急な予定変更のとき、${nature}ことを選びましたか。それとも従来の方法を守りましたか。`),
-        t(`回想刚加入团队时，你会先${approach}，还是等别人提出需求？`,`回想剛加入團隊時，你會先${approach}，還是等別人提出需求？`,`新しいチームでは、自分から${approach}方でしたか。それとも依頼を待ちましたか。`),
+        t('刚加入团队时，你会主动询问分工，还是等别人提出需求？','剛加入團隊時，你會主動詢問分工，還是等別人提出需求？','新しいチームでは、自分から役割を尋ねましたか。それとも依頼を待ちましたか。'),
       ],
     } : undefined,
     sections: [
@@ -162,7 +162,7 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
       section('persona', mode(tension), t('内外节奏','內外節奏','内面と行動'), t(
         `日主${bazi.dayMaster}，${strength}，喜用参考${fav}。你可能习惯${nature}。${contrast}遇到新任务时，${pace}。不妨先${approach}，再给自己留一个回看细节的晚上，观察哪一步让你更安心。`,
         `日主${bazi.dayMaster}，${strength}，喜用參考${fav}。你可能習慣${nature}。${contrast}遇到新任務時，${pace}。不妨先${approach}，再給自己留一個回看細節的晚上，觀察哪一步讓你更安心。`,
-        `日主は${bazi.dayMaster}で、${strength}。喜用の目安は${fav}です。${nature}のが持ち味かもしれません。${contrast}新しい課題では「${pace}」という感覚に覚えがありますか。夜に細部を見直しましょう。`),
+        `日主は${bazi.dayMaster}で、${strength}。喜用の目安は${fav}です。${nature}のが持ち味です。${contrast}「${pace}」と感じた日は、夜に一度振り返りましょう。`),
         [master, strength, preference, ...unknown ? [] : [life.label + ' ' + palaces[lifePalaceIndex].earthlyBranch, inner.fact]], '日主', life),
       section('career', mode(!!verify), t('事业与协作','事業與協作','仕事と連携'), t(
         `月干的${month.tenGod}提示你留意如何${task}。和同伴分工时，先${workFocus}。${verify ? '交接时容易各有理解，先请双方复述验收条件。' : '可以把擅长的步骤示范一次，让同伴接着试做。'}这次可由你负责${handoff}。`,
@@ -186,9 +186,9 @@ export function buildSynthesisReading(chart: FullChartResult, lang: Lang): Synth
         ['流年 ' + annual, year + '年', ...cycle && !unknown ? [t('大运 ','大運 ','大運 ') + cycle.ganZhi + ' ' + cycle.tenGod] : []], 'cycles',
         { label: '四化', fact: ['流年', lu && lu !== '—' && lu + t('化禄','化祿','化禄'), ji && ji !== '—' && ji + '化忌'].filter(Boolean).join(' · ') }),
       section('actions', 'action', t('本周小练习','本週小練習','今週の試み'), t(
-        `这周选一次需要${task}的机会，花十分钟写下你准备怎样${workFocus}。结束后请同伴说出最有帮助的一步。周末对照原来的设想，圈出下次还想保留的做法。`,
-        `這週選一次需要${task}的機會，花十分鐘寫下你準備怎樣${workFocus}。結束後請夥伴說出最有幫助的一步。週末對照原來的設想，圈出下次還想保留的做法。`,
-        `今週は${task}機会を一つ選び、${workFocus}ための工夫を十分ほどで書き出しましょう。終了後、何が一番助かったか仲間に聞き、週末に次も続けたいことに丸を付けてください。`),
+        `这周选一次需要${task}的机会，花十分钟写下希望同伴给你哪些反馈。结束后请同伴说出最有帮助的一步。周末对照原来的设想，圈出下次还想保留的做法。`,
+        `這週選一次需要${task}的機會，花十分鐘寫下希望夥伴給你哪些回饋。結束後請夥伴說出最有幫助的一步。週末對照原來的設想，圈出下次還想保留的做法。`,
+        `今週は${task}機会を一つ選び、仲間に感想を聞きたい点を十分ほどで書き出しましょう。終了後、何が一番助かったか仲間に聞き、週末に次も続けたいことに丸を付けてください。`),
         [monthFact, '月干 ' + month.tenGod], '月柱', work),
     ],
   };

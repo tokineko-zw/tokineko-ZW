@@ -27,7 +27,11 @@ test('links use positions independent of translation and preserve repeated pilla
 });
 test('a selected year completes a trine or changes it back into a half combination',()=>{
   const base=['甲申','丙子','丁卯','壬午','庚寅'];
-  const full=read([...base,'甲辰']);
+  const contested=read([...base,'甲辰']);
+  assert.deepEqual(contested.find(l=>l.kind==='season')?.indices,[2,4,5]);
+  assert.ok(!contested.some(l=>l.kind==='trine'));
+  // Replace 卯 with 酉 so 辰 is free to complete 申子辰.
+  const full=read(['甲申','丙子','丁酉','壬午','庚寅','甲辰']);
   assert.deepEqual(full.find(l=>l.kind==='trine')?.indices,[0,1,5]);
   const next=read([...base,'乙巳']);
   assert.ok(!next.some(l=>l.kind==='trine'));

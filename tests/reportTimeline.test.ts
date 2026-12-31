@@ -21,7 +21,8 @@ for (const lang of ['zh-CN','zh-TW','ja-JP'] as const) {
     for (const [i, m] of months.entries()) {
       assert.ok(m.endsAt > m.startsAt);
       if (i > 0) assert.equal(months[i-1].endsAt, m.startsAt);
-      assert.match(m.basis, /74/);
+      assert.match(m.basis, /^(基础分|基礎分|基準) 64 ·/);
+      assert.ok(m.score >= 40 && m.score <= 94);
       assert.equal(m.tenGod, getTenGod(chart.bazi.dayMaster, m.ganZhi[0], lang));
     }
     for (const y of years) {
@@ -31,8 +32,8 @@ for (const lang of ['zh-CN','zh-TW','ja-JP'] as const) {
       assert.deepEqual(y.months.map(m => m.ganZhi), ln.liuYue.map(m => m.ganZhi));
       assert.ok(y.months[0].startsAt.startsWith(y.year + '-02'));
       assert.ok(y.months[11].startsAt.startsWith((y.year + 1) + '-01'));
-      assert.equal(y.peakMonths.length, y.months.filter(m => m.score >= 86).length);
-      assert.equal(y.cautionMonths.length, y.months.filter(m => m.score < 66).length);
+      assert.equal(y.peakMonths.length, y.months.filter(m => m.score >= 80).length);
+      assert.equal(y.cautionMonths.length, y.months.filter(m => m.score < 55).length);
       assert.ok(new Set(y.months.map(m => m.focus)).size >= 10);
     }
   });

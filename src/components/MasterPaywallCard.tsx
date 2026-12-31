@@ -390,7 +390,7 @@ export function MasterPaywallCard({
             '第五巻｜大運の流れ · 命式の範囲で最大3期',
             `第六巻｜${yearRange} 三年流年深読み＆四化飛星（祿權科忌）落宮解説`,
             '第七巻｜節入りカレンダー · 月ごとの干支と行動のヒント',
-            '第八巻｜専用開運キット＆大師への質問リスト5選（PDF保存可）',
+            '第八巻｜自分のリズムを知るヒントと振り返りの問い（PDF保存可）',
           ],
           jumpLabels: [
             { id: 'master-ch-0', label: '六軸分析図' },
@@ -413,7 +413,7 @@ export function MasterPaywallCard({
           dossierEdition: '宋式命理精批巻宗 · 全八巻完結版',
           wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
           printAllBtn: '全八巻をPDF保存',
-          askMasterBtn: '巻宗を持って個別追問',
+          askMasterBtn: 'レポートについて問い合わせる',
           showAllYears: '3年分をまとめて表示',
           showSingleYear: '選択年のみ表示',
           scoresLabels: { overall: '年間総勢', career: '事業推進', wealth: '財運収穫', love: '恋愛対人', health: '心身安定' },
@@ -431,8 +431,8 @@ export function MasterPaywallCard({
           luckyMat: '相性の良い素材',
           luckyZodiac: '天乙貴人の干支',
           luckyHours: '黄金時間帯',
-          questionsTitle: 'そのまま送れる・大師への深掘り質問 5 選',
-          questionsHint: 'タップすると相談窓口へ質問文が自動入力されます',
+          questionsTitle: '自分を振り返るための5つの問い',
+          questionsHint: 'タップするとチャットに質問が入力されます',
           chHeadings: [
             { num: '巻一', title: '原局格局総綱と喜用神', sub: '日主資質・身強弱・紫微命身宮・神煞と格局' },
             { num: '巻二', title: '事業天職・適性領域と財富構造', sub: '十神キャリア軸・官禄×財帛×田宅の三方連動' },
@@ -441,7 +441,7 @@ export function MasterPaywallCard({
             { num: '巻五', title: '大運の流れ', sub: '命式の範囲で最大3期' },
             { num: '巻六', title: `${yearRange} 三年流年深批と四化飛星`, sub: '八字歳運の引動・五軸運勢スコア・祿權科忌の落宮解説' },
             { num: '巻七', title: '節入りカレンダー', sub: '月ごとの干支と行動のヒント' },
-            { num: '巻八', title: '専用開運錦囊と個別追問ガイド', sub: '色・方角・空間調整・大師への5つの実践質問' },
+            { num: '巻八', title: '自分のリズムを知るヒントと振り返りの問い', sub: '色・方角・空間の整え方・自分を振り返るための5つの問い' },
           ],
         }
       : lang === 'zh-CN'
@@ -470,7 +470,7 @@ export function MasterPaywallCard({
               '卷五｜大运阶段 · 按命盘范围展示，最多三步大运',
               `卷六｜${yearRange} 三年流年深批 · 四化（禄权科忌）逐星落宫拆解`,
               '卷七｜节气月历 · 逐月查看干支、评分依据与建议',
-              '卷八｜专属开运锦囊 ＋ 5 个高价值 1 对 1 追问清单（可存 PDF）',
+              '卷八｜专属节律参考与延伸问题清单（可存 PDF）',
             ],
             jumpLabels: [
               { id: 'master-ch-0', label: '六维分析图' },
@@ -493,7 +493,7 @@ export function MasterPaywallCard({
             dossierEdition: '宋式命理精批卷宗 · 全八卷完结本',
             wordsLabel: `约 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '导出完整 PDF 卷宗',
-            askMasterBtn: '带卷宗私聊大师追问',
+            askMasterBtn: '咨询报告内容',
             showAllYears: '展开三年与全部月历',
             showSingleYear: '仅看所选年份',
             scoresLabels: { overall: '年度总势', career: '事业推进', wealth: '财运兑现', love: '情感人际', health: '身心节律' },
@@ -511,8 +511,8 @@ export function MasterPaywallCard({
             luckyMat: '推荐佩戴材质',
             luckyZodiac: '天乙贵人生肖',
             luckyHours: '每日黄金时段',
-            questionsTitle: '可直接带去问大师的 5 个深度追问',
-            questionsHint: '点击任意问题，自动带入专属顾问对话窗口',
+            questionsTitle: '5 个延伸自查问题清单',
+            questionsHint: '点击问题可将内容带入对话窗口',
             chHeadings: [
               { num: '卷一', title: '原局格局总纲与喜用神', sub: '日主原型 · 身强弱判词 · 紫微命身宫 · 地支刑冲与格局' },
               { num: '卷二', title: '事业天赋、赛道定位与财富结构', sub: '月时十神双轴 · 官禄 × 财帛 × 田宅三方联动拆解' },
@@ -521,7 +521,7 @@ export function MasterPaywallCard({
               { num: '卷五', title: '大运阶段', sub: '按命盘范围展示，最多三步大运' },
               { num: '卷六', title: `${yearRange} 三年流年深批与四化飞星`, sub: '八字岁运引动 · 五维运势雷达 · 禄权科忌落宫实操' },
               { num: '卷七', title: '节气月历', sub: '逐月查看干支、评分依据与建议' },
-              { num: '卷八', title: '专属开运锦囊与大师 1 对 1 延伸指引', sub: '色彩方位 · 空间微调 · 定制深度追问清单' },
+              { num: '卷八', title: '专属节律参考与延伸问题清单', sub: '色彩方位 · 空间微调 · 5 个延伸自查问题清单' },
             ],
           }
         : {
@@ -549,7 +549,7 @@ export function MasterPaywallCard({
               '卷五｜大運階段 · 按命盤範圍展示，最多三步大運',
               `卷六｜${yearRange} 三年流年深批 · 四化（祿權科忌）逐星落宮拆解`,
               '卷七｜節氣月曆 · 逐月查看干支、評分依據與建議',
-              '卷八｜專屬開運錦囊 ＋ 5 個高價值 1 對 1 追問清單（可存 PDF）',
+              '卷八｜專屬節律參考與延伸問題清單（可存 PDF）',
             ],
             jumpLabels: [
               { id: 'master-ch-0', label: '六維分析圖' },
@@ -572,7 +572,7 @@ export function MasterPaywallCard({
             dossierEdition: '宋式命理精批卷宗 · 全八卷完結本',
             wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '匯出完整 PDF 卷宗',
-            askMasterBtn: '帶卷宗私訊大師追問',
+            askMasterBtn: '諮詢報告內容',
             showAllYears: '展開三年與全部月曆',
             showSingleYear: '僅看所選年份',
             scoresLabels: { overall: '年度總勢', career: '事業推進', wealth: '財運兌現', love: '情感人際', health: '身心節律' },
@@ -590,8 +590,8 @@ export function MasterPaywallCard({
             luckyMat: '推薦佩戴材質',
             luckyZodiac: '天乙貴人生肖',
             luckyHours: '每日黃金時段',
-            questionsTitle: '可直接帶去問大師的 5 個深度追問',
-            questionsHint: '點擊任意問題，自動帶入專屬顧問對話視窗',
+            questionsTitle: '5 個延伸自查問題清單',
+            questionsHint: '點擊問題可將內容帶入對話視窗',
             chHeadings: [
               { num: '卷一', title: '原局格局總綱與喜用神', sub: '日主原型 · 身強弱判詞 · 紫微命身宮 · 地支刑沖與格局' },
               { num: '卷二', title: '事業天賦、賽道定位與財富結構', sub: '月時十神雙軸 · 官祿 × 財帛 × 田宅三方聯動拆解' },
@@ -600,7 +600,7 @@ export function MasterPaywallCard({
               { num: '卷五', title: '大運階段', sub: '按命盤範圍展示，最多三步大運' },
               { num: '卷六', title: `${yearRange} 三年流年深批與四化飛星`, sub: '八字歲運引動 · 五維運勢評分 · 祿權科忌落宮實操' },
               { num: '卷七', title: '節氣月曆', sub: '逐月查看干支、評分依據與建議' },
-              { num: '卷八', title: '專屬開運錦囊與大師 1 對 1 延伸指引', sub: '色彩方位 · 空間微調 · 客製深度追問清單' },
+              { num: '卷八', title: '專屬節律參考與延伸問題清單', sub: '色彩方位 · 空間微調 · 5 個延伸自查問題清單' },
             ],
           };
 

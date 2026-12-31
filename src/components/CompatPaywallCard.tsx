@@ -346,7 +346,21 @@ export function CompatPaywallCard({
   };
 
   const dossier = useMemo(
-    () => buildCompatDossier(result, relationType, lang),
+    () => {
+      const report = buildCompatDossier(result, relationType, lang);
+      const sharedQuestion = lang === 'ja-JP'
+        ? '意見が分かれたとき、二人が落ち着いて話せる時間をどう確保しますか？'
+        : lang === 'zh-CN'
+          ? '意见不同时，我们怎样安排一次双方都能专心倾听的谈话？'
+          : '意見不同時，我們怎樣安排一次雙方都能專心傾聽的談話？';
+      return {
+        ...report,
+        chapter6: {
+          ...report.chapter6,
+          followUpQuestions: [...report.chapter6.followUpQuestions.slice(0, 4), sharedQuestion],
+        },
+      };
+    },
     [result, relationType, lang]
   );
 
@@ -398,7 +412,7 @@ export function CompatPaywallCard({
             '第三巻｜紫微コア四宮（命・夫妻／官禄・財帛・福徳）双盤対照',
             '第四巻｜相性リズム・衝突トリガー3選＆関係修復プロトコル',
             `第五巻｜${yearRange} 三年流年の双人並走スコア対比＆四化（祿・忌）対照`,
-            '第六巻｜共通「通関五行」開運キット＆大師への質問リスト5選（PDF保存可）',
+            '第六巻｜二人の生活リズムと振り返りの問い（PDF保存可）',
           ],
           jumpLabels: [
             { id: 'compat-ch-0', label: '六軸対比図' },
@@ -419,7 +433,7 @@ export function CompatPaywallCard({
           dossierEdition: '宋式双盤合参巻宗 · 全六巻完結版',
           wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
           printAllBtn: '完全合盤をPDF保存',
-          askMasterBtn: '合盤巻宗を持って個別相談',
+          askMasterBtn: 'レポートについて問い合わせる',
           radarTitle: '双人六軸・重ね合わせ対比図',
           radarSub: '朱色＝甲方(A) ・ 藍青＝乙方(B)｜六角形の重なりと補完領域を一目で可視化',
           combinedLabel: '双人合算戦力',
@@ -437,8 +451,8 @@ export function CompatPaywallCard({
           luckyDir: '相性の良い吉方位',
           luckySpaces: '運気が上がるデート／協業空間',
           luckyRitual: '関係のメンテナンス習慣',
-          questionsTitle: 'そのまま送れる・大師への合盤追問 5 選',
-          questionsHint: 'タップすると相談窓口へ自動入力されます',
+          questionsTitle: '二人の相性を考える5つの問い',
+          questionsHint: 'タップするとチャットに質問が入力されます',
           colDim: '比較項目',
           colVerdict: '合参判定',
           chHeadings: [
@@ -447,7 +461,7 @@ export function CompatPaywallCard({
             { num: '巻三', title: '紫微コア四宮の双盤対照', sub: '命宮・夫妻／官禄・財帛・福徳の星象クロス対比' },
             { num: '巻四', title: 'コミュニケーション設計と衝突修復心法', sub: '双方の取扱説明書・地雷3選・20分冷却プロトコル' },
             { num: '巻五', title: `${yearRange} 三年流年の双人同期曲線対比`, sub: '毎年の甲乙スコア並排比較・化祿×化忌の攻守シフト' },
-            { num: '巻六', title: '共通「通関五行」合運錦囊と個別追問', sub: '双方を整える共通元素・空間と5つの深掘り質問' },
+            { num: '巻六', title: '二人の生活リズムと振り返りの問い', sub: '共通の五行と空間の整え方・二人の相性を考える5つの問い' },
           ],
         }
       : lang === 'zh-CN'
@@ -466,7 +480,7 @@ export function CompatPaywallCard({
               '卷三｜紫微核心四宫（命宫 / 夫妻官禄 / 财帛 / 福德）双盘交叉对照',
               '卷四｜双方专属相处说明书 ＋ 3 大冲突引爆点与 3 条降温修复心法',
               `卷五｜${yearRange} 三年双人流年同步曲线对比（攻守错峰与四化禄忌对照）`,
-              '卷六｜双方共通「通关五行」合运锦囊 ＋ 5 个 1 对 1 深度追问（可存 PDF）',
+              '卷六｜共同相处节奏与延伸问题清单（可存 PDF）',
             ],
             jumpLabels: [
               { id: 'compat-ch-0', label: '双人六维对比' },
@@ -487,7 +501,7 @@ export function CompatPaywallCard({
             dossierEdition: '宋式双盘合参卷宗 · 全六卷完结本',
             wordsLabel: `约 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '导出完整合盘 PDF',
-            askMasterBtn: '带合盘卷宗私聊大师',
+            askMasterBtn: '咨询报告内容',
             radarTitle: '双人六维对比图',
             radarSub: '朱砂红＝甲方 (A) · 靛青蓝＝乙方 (B)｜一眼看清双强共振与强弱互补轴',
             combinedLabel: '双人综合参考分',
@@ -505,8 +519,8 @@ export function CompatPaywallCard({
             luckyDir: '双方吉利方位',
             luckySpaces: '最旺感情／合作的约会与共事空间',
             luckyRitual: '每月关系保鲜仪式',
-            questionsTitle: '可直接带去问大师的 5 个合盘深问',
-            questionsHint: '点击任意问题，自动带入专属顾问对话窗口',
+            questionsTitle: '5 个合盘延伸思考问题清单',
+            questionsHint: '点击问题可将内容带入对话窗口',
             colDim: '核心对比维度',
             colVerdict: '合参判词',
             chHeadings: [
@@ -515,7 +529,7 @@ export function CompatPaywallCard({
               { num: '卷三', title: '紫微核心四宫双盘交叉对照', sub: '命宫 · 夫妻／官禄 · 财帛 · 福德星象并排拆解' },
               { num: '卷四', title: '相处模式、冲突雷区与破局心法', sub: '甲乙沟通说明书 · 3 大摩擦点 · 20 分钟降温协议' },
               { num: '卷五', title: `${yearRange} 未来三年双人流年同步对比`, sub: '甲乙年度四维得分 PK · 流年化禄与化忌攻守错峰' },
-              { num: '卷六', title: '共同通关开运锦囊与大师 1 对 1 追问', sub: '通关五行 · 共同空间方位 · 定制追问清单' },
+              { num: '卷六', title: '共同相处节奏与延伸问题清单', sub: '通关五行 · 共同空间方位 · 5 个合盘延伸思考问题清单' },
             ],
           }
         : {
@@ -533,7 +547,7 @@ export function CompatPaywallCard({
               '卷三｜紫微核心四宮（命宮／夫妻官祿／財帛／福德）雙盤交叉對照',
               '卷四｜雙方專屬相處說明書 ＋ 3 大衝突引爆點與 3 條降溫修復心法',
               `卷五｜${yearRange} 三年雙人流年同步曲線對比（攻守錯峰與四化祿忌對照）`,
-              '卷六｜雙方共通「通關五行」合運錦囊 ＋ 5 個 1 對 1 深度追問（可存 PDF）',
+              '卷六｜共同相處節奏與延伸問題清單（可存 PDF）',
             ],
             jumpLabels: [
               { id: 'compat-ch-0', label: '雙人六維對比' },
@@ -554,7 +568,7 @@ export function CompatPaywallCard({
             dossierEdition: '宋式雙盤合參卷宗 · 全六卷完結本',
             wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '匯出完整合盤 PDF',
-            askMasterBtn: '帶合盤卷宗私訊大師',
+            askMasterBtn: '諮詢報告內容',
             radarTitle: '雙人六維對比圖',
             radarSub: '硃砂紅＝甲方 (A) · 靛青藍＝乙方 (B)｜一眼看清雙強共振與強弱互補軸',
             combinedLabel: '雙人綜合參考分',
@@ -572,8 +586,8 @@ export function CompatPaywallCard({
             luckyDir: '雙方吉利方位',
             luckySpaces: '最旺感情／合作的約會與共事空間',
             luckyRitual: '每月關係保鮮儀式',
-            questionsTitle: '可直接帶去問大師的 5 個合盤深問',
-            questionsHint: '點擊任意問題，自動帶入專屬顧問對話視窗',
+            questionsTitle: '5 個合盤延伸思考問題清單',
+            questionsHint: '點擊問題可將內容帶入對話視窗',
             colDim: '核心對比維度',
             colVerdict: '合參判詞',
             chHeadings: [
@@ -582,7 +596,7 @@ export function CompatPaywallCard({
               { num: '卷三', title: '紫微核心四宮雙盤交叉對照', sub: '命宮 · 夫妻／官祿 · 財帛 · 福德星象並列拆解' },
               { num: '卷四', title: '相處模式、衝突雷區與破局心法', sub: '甲乙溝通說明書 · 3 大摩擦點 · 20 分鐘降溫協議' },
               { num: '卷五', title: `${yearRange} 未來三年雙人流年同步對比`, sub: '甲乙年度四維得分 PK · 流年化祿與化忌攻守錯峰' },
-              { num: '卷六', title: '共同通關開運錦囊與大師 1 對 1 追問', sub: '通關五行 · 共同空間方位 · 客製追問清單' },
+              { num: '卷六', title: '共同相處節奏與延伸問題清單', sub: '通關五行 · 共同空間方位 · 5 個合盤延伸思考問題清單' },
             ],
           };
 

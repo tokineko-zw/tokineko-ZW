@@ -1,3 +1,4 @@
+import { analyzeMangpaiChart, analyzeMangpaiTransit, type MangpaiTransit } from './mangpaiEngine';
 import { analyzeGanZhiNotices, getTenGod } from './baziProCalc';
 import { monthBoundaries, palaceReflection, timelinePrompt } from './reportTimeline';
 import { palaceReading, relationshipReading, workReading } from './chartReadings';
@@ -42,7 +43,7 @@ export interface MasterMonthTactic {
   tenGod: string;
   tier: 'peak' | 'good' | 'steady' | 'caution';
   tierLabel: string;
-  score: number; // 54..96
+  score: number; // 40..94
   basis: string;
   startsAt: string;
   endsAt: string;
@@ -611,7 +612,7 @@ function formatPalaceStars(palace: ZiweiPalaceData | undefined, emptyLabel: stri
     .join('、');
 }
 
-function findStarPalace(palaces: ZiweiPalaceData[], starName: string, fallback: string): string {
+function findStarPalace(palaces: ZiweiPalaceData[], starName: string, fallback: string, isCN: boolean): string {
   const clean = starName.replace(/^化/, '').trim();
   if (!clean || clean === '—') return fallback;
   const hit = palaces.find(
@@ -619,15 +620,19 @@ function findStarPalace(palaces: ZiweiPalaceData[], starName: string, fallback: 
       p.majorStars.some((s) => s.name === clean) ||
       p.minorStars.some((s) => s.name === clean)
   );
-  return hit ? `${hit.name}（${hit.earthlyBranch}宮）` : fallback;
+  return hit ? `${hit.name}（${hit.earthlyBranch}${isCN ? '宫' : '宮'}）` : fallback;
 }
+
+const SUPPORT_BASE = 64;
+const supportRating = (score: number) => score >= 80 ? 5 : score >= 68 ? 4 : score >= 55 ? 3 : 2;
 
 function evaluateGanZhiSupport(
   gan: string,
   zhi: string,
   dayBranch: string,
   favorable: ElementKey[],
-  unfavorable: ElementKey[]
+  unfavorable: ElementKey[],
+  monthBranch: string
 ) {
   const gEl = GAN_EL[gan];
   const zEl = ZHI_EL[zhi];
@@ -640,11 +645,26 @@ function evaluateGanZhiSupport(
 
   const stemPoints = ganGood ? 8 : ganBad ? -6 : 0;
   const branchPoints = zhiGood ? 11 : zhiBad ? -8 : 0;
-  const relationPoints = harmony ? 6 : clash ? -9 : 0;
-  const raw = 74 + stemPoints + branchPoints + relationPoints;
+  const relations: { target: '日支' | '月令'; branch: string; label: string; points: number }[] = [];
+  for (const target of ['日支', '月令'] as const) {
+    const day = target === '日支';
+    const branch = day ? dayBranch : monthBranch;
+    if (!branch || !zhi) continue;
+    const add = (label: string, points: number) => relations.push({ target, branch, label, points });
+    if (LIU_CHONG[branch] === zhi) add('六沖', day ? -9 : -6);
+    if (LIU_HE[branch] === zhi) add('六合', day ? 6 : 4);
+    const matches = (group: string) => group.includes(branch) && group.includes(zhi);
+    if (branch === zhi) {
+      if ('辰午酉亥'.includes(branch)) add('自刑', -6);
+    } else {
+      if (['子卯', '寅巳申', '丑戌未'].some(matches)) add('相刑', -6);
+      if (['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'].some(matches)) add('六害', -5);
+    }
+  }
+  const raw = SUPPORT_BASE + stemPoints + branchPoints + relations.reduce((sum, r) => sum + r.points, 0);
   return {
-    score: Math.max(54, Math.min(96, raw)),
-    raw, stemPoints, branchPoints, relationPoints,
+    score: Math.max(40, Math.min(94, raw)),
+    raw, stemPoints, branchPoints, relations,
     clash,
     harmony,
     ganGood,
@@ -652,15 +672,15 @@ function evaluateGanZhiSupport(
   };
 }
 
-function scoreBasis(gan: string, zhi: string, day: string, result: ReturnType<typeof evaluateGanZhiSupport>, lang: Lang) {
+function scoreBasis(gan: string, zhi: string, result: ReturnType<typeof evaluateGanZhiSupport>, lang: Lang) {
   const signed = (n: number) => n > 0 ? `+${n}` : String(n);
   const names = EL_LABELS[lang];
-  const relation = result.clash ? (lang === 'zh-CN' ? '六冲' : '六沖') : '六合';
   return [
-    (lang === 'ja-JP' ? '基準 ' : lang === 'zh-CN' ? '基础分 ' : '基礎分 ') + '74',
+    (lang === 'ja-JP' ? '基準 ' : lang === 'zh-CN' ? '基础分 ' : '基礎分 ') + SUPPORT_BASE,
     `${gan}${names[GAN_EL[gan]]} ${signed(result.stemPoints)}`,
     `${zhi}${names[ZHI_EL[zhi]]} ${signed(result.branchPoints)}`,
-    result.relationPoints && `${zhi}${day}${relation} ${signed(result.relationPoints)}`,
+    ...result.relations.map(({ target, branch, label, points }) =>
+      `${target}${branch}·${zhi}${lang === 'zh-CN' ? label.replace('沖', '冲') : label} ${signed(points)}`),
     result.raw !== result.score && `${result.raw} → ${result.score}`,
   ].filter(Boolean).join(' · ');
 }
@@ -675,12 +695,7 @@ function getAllLiuNian(daYun: DaYunItem[]): LiuNianItem[] {
   return list;
 }
 
-interface SimpleMonthItem {
-  ganZhi: string;
-  gan: string;
-  zhi: string;
-  tenGod: string;
-}
+type SimpleMonthItem = LiuNianItem['liuYue'][number];
 
 function buildFallbackMonths(year: number, day: string, lang: Lang): SimpleMonthItem[] {
   const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
@@ -696,6 +711,8 @@ function buildFallbackMonths(year: number, day: string, lang: Lang): SimpleMonth
       gan,
       zhi,
       tenGod: getTenGod(day, gan, lang),
+      monthLabel: '', jieQiHint: '', zhiTenGod: '', lifeStage: '', selfSeat: '',
+      naYin: '', xunKong: '', hiddenStems: [], shenSha: [],
     };
   });
 }
@@ -723,7 +740,11 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const hourPillar = chart.bazi.pillars[3];
   const dayBranch = dayPillar.zhi;
 
-  const palaces = chart.ziwei.palaces;
+  const palaces = isCN ? chart.ziwei.palaces.map(p => ({
+    ...p,
+    name: p.name.replace(/宮/g, '宫').replace('祿', '禄').replace('財', '财').replace('遷', '迁')
+      .replace('僕', '仆').replace('業', '业').replace('徳', '德'),
+  })) : chart.ziwei.palaces;
   const emptyStarTxt = isJP ? '空宮（対宮の星を借用）' : isCN ? '借对宫主星' : '借對宮主星';
   const mingPalace = findPalace(palaces, ['命宮', '命宫']) || palaces[chart.ziwei.lifePalaceIndex];
   const bodyPalace = palaces.find((p) => p.isBodyPalace) || mingPalace;
@@ -731,7 +752,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const wealthPalace = findPalace(palaces, ['財帛', '财帛']);
   const propertyPalace = findPalace(palaces, ['田宅']);
   const spousePalace = findPalace(palaces, ['夫妻']);
-  const friendsPalace = findPalace(palaces, ['交友', '僕役', '仆役', '奴僕']);
+  const friendsPalace = findPalace(palaces, ['交友', '僕役', '仆役', '奴僕', '奴仆']);
   const fortunePalace = findPalace(palaces, ['福德', '福徳']);
   const healthPalace = findPalace(palaces, ['疾厄']);
 
@@ -742,7 +763,6 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const spouseStars = formatPalaceStars(spousePalace, emptyStarTxt);
   const friendsStars = formatPalaceStars(friendsPalace, emptyStarTxt);
   const fortuneStars = formatPalaceStars(fortunePalace, emptyStarTxt);
-  const healthStars = formatPalaceStars(healthPalace, emptyStarTxt);
 
   const rarity = evaluateChartRarity(chart, chart.bazi.shenShaFull, lang);
   const topPatterns = rarity.patterns.slice(0, 3);
@@ -778,6 +798,51 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
     .map((s) => `${s.name}（${s.pillars.join('·')}）`)
     .join('、');
 
+
+  const t = (cn: string, tw: string, ja: string) => isJP ? ja : isCN ? cn : tw;
+  const natal = { dayMaster, pillars: chart.bazi.pillars, unknownTime: chart.input.unknownTime };
+  const mangpai = analyzeMangpaiChart(natal, lang);
+  const { primaryWork, binZhu, vaults, tiYong } = mangpai;
+  const vaultText = (items: typeof vaults) => items.length
+    ? [...new Set(items.map(v => v.summary))].join('、') + '。' : '';
+  function signals(transit: MangpaiTransit) {
+    const replay = analyzeMangpaiTransit(natal, transit, lang);
+    return replay.rootDelta.summary + vaultText(replay.vaultChanges)
+      + (primaryWork ? replay.primaryWorkStatus.summary : '');
+  }
+  const roles = binZhu.guest.map(p => p.gan + p.zhi).join('、') + ' / '
+    + binZhu.host.map(p => p.gan + p.zhi).join('、');
+  const work = primaryWork ? t('第一主功','第一主功','主な作用') + '「' + primaryWork.title + '」。' + primaryWork.summary : '';
+  const body = bodyPalace.name.replace(/[宮宫]?$/, isCN ? '宫' : '宮') + '（' + bodyPalace.earthlyBranch + '）';
+  const changes = palaces.flatMap(p => [...p.majorStars, ...p.minorStars]
+    .filter(star => star.mutagen).map(star => p.name + '·' + star.name + '化' + star.mutagen)).join('、');
+  const initiative = /七[杀殺]|破[军軍]|武曲|太[阳陽]/.test(mingStars)
+    ? t('先动手试验，再校正方向','先動手試驗，再校正方向','まず試し、方向を修正する')
+    : /天[机機]|巨[门門]|太[阴陰]/.test(mingStars)
+      ? t('先核对信息，再选路径','先核對資訊，再選路徑','情報を照合してから道を選ぶ')
+      : t('先看各方如何分工','先看各方如何分工','周囲の役割を先に見極める');
+  const pillars = natal.pillars.slice(0, natal.unknownTime ? 3 : 4);
+  const money = pillars.flatMap(p => [p, ...p.hiddenStems].filter(h => /^[正偏][財财]$/.test(h.tenGod))
+    .map(h => p.gan + p.zhi + (h === p ? '透' : isJP ? '蔵' : '藏') + h.gan + h.tenGod));
+  const assetPlan = /破[军軍]|七[杀殺]|天[机機]/.test(propertyStars)
+    ? t('把搬迁、改造的单次费用与每月固定开支分开估算。','把搬遷、改造的單次費用與每月固定開支分開估算。','移転や改装の一時費用を月々の固定費と分けて見積もりましょう。')
+    : t('按年列出住房维护和续约费用，逐月预留。','按年列出住房維護和續約費用，逐月預留。','住居の維持費と更新料を年単位で洗い出し、毎月取り分けましょう。');
+  const { strength, dominantElement, lackingElement } = chart.bazi;
+  const strain = /天[机機]|巨[门門]|太[阴陰]/.test(fortuneStars)
+    ? t('反复比较方案','反覆比較方案','選択肢を何度も比較すること')
+    : /天梁|天相|紫微|太[阳陽]/.test(fortuneStars)
+      ? t('替别人收尾','替別人收尾','人の仕事まで引き受けること')
+      : t('休息时仍在切换任务','休息時仍在切換任務','休憩中も作業を切り替え続けること');
+  const reset = {
+    wood: t('散步后再列下一步','散步後再列下一步','散歩の後に次の一歩を書く'),
+    fire: t('找人当面说清一个卡点','找人當面說清一個卡點','困った点を一つ人に話す'),
+    earth: t('固定午休时段','固定午休時段','昼休みの時間を固定する'),
+    metal: t('给任务设一个截止点','給任務設一個截止點','作業の終了時刻を決める'),
+    water: t('留十分钟关掉消息提醒','留十分鐘關掉訊息提醒','十分間通知を切る'),
+  }[lackingElement];
+  const pace = strength.level.endsWith('weak') ? t('先减一项负担','先減一項負擔','負担を一つ減らす')
+    : strength.level.endsWith('strong') ? t('暂停追加目标','暫停追加目標','目標の追加を控える') : t('交替安排动静','交替安排動靜','活動と休息を交互に取る');
+
   const chapter1 = {
     dayMasterArchetype: `${dmProfile.title} — ${dmProfile.trait} ${dmProfile.leadership}`,
     strengthVerdict: isJP
@@ -790,16 +855,15 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       : isCN
         ? `喜用神：【${favText}】。考虑工作方向、合作方式或生活节律时，可把「${favText}」的特点作为参考，结合实际条件和过往经验权衡。`
         : `喜用神：【${favText}】。考慮工作方向、合作方式或生活節律時，可把「${favText}」的特點作為參考，結合實際條件和過往經驗權衡。`,
-    unfavorableSummary: isJP
-      ? `忌神（エネルギーを消耗させやすい要素）：【${unfavText}】。この気が強まる年や環境では、勢い任せの拡大や感情的な対立を避け、守りと検証を優先するのが鉄則です。`
-      : isCN
-        ? `忌仇神（容易引发内耗与失衡的病灶）：【${unfavText}】。当流年或环境叠加过重的「${unfavText}」气场时，容易出现判断偏执、精力透支或无谓破财，宜以守代攻。`
-        : `忌仇神（容易引發內耗與失衡的病灶）：【${unfavText}】。當流年或環境疊加過重的「${unfavText}」氣場時，容易出現判斷偏執、精力透支或無謂破財，宜以守代攻。`,
-    ziweiBodySynthesis: isJP
-      ? `紫微斗数は「${chart.ziwei.fiveElementsClass}」、命主「${chart.ziwei.soul}」・身主「${chart.ziwei.body}」。命宮に【${mingStars}】が坐し、35歳以降の後天運を司る身宮は「${bodyPalace?.name || '命宮'}（${bodyPalace?.earthlyBranch || ''}宮）」に落宮します。前半生は命宮の直感と推進力で道を拓き、中盤以降は身宮の領域に腰を据えるほど長期的な名声と資産が定着します。`
-      : isCN
-        ? `紫微命盘为「${chart.ziwei.fiveElementsClass}」，命主「${chart.ziwei.soul}」、身主「${chart.ziwei.body}」。先天命宫坐守【${mingStars}】，而主宰 35 岁后人生重心的「身宫」落入【${bodyPalace?.name || '命宫'}（${bodyPalace?.earthlyBranch || ''}宫）】。这意味着您前半生靠本能天赋与格局视野打开局面，中后期越能把精力聚焦在「${bodyPalace?.name || '命宫'}」对应的现实经营上，越能完成阶层与口碑的稳步跃迁。`
-        : `紫微命盤為「${chart.ziwei.fiveElementsClass}」，命主「${chart.ziwei.soul}」、身主「${chart.ziwei.body}」。先天命宮坐守【${mingStars}】，而主宰 35 歲後人生重心的「身宮」落入【${bodyPalace?.name || '命宮'}（${bodyPalace?.earthlyBranch || ''}宮）】。這意味著您前半生靠本能天賦與格局視野打開局面，中後期越能把精力聚焦在「${bodyPalace?.name || '命宮'}」對應的現實經營上，越能完成階層與口碑的穩步躍遷。`,
+    unfavorableSummary: t(
+      `【${unfavText}】偏重时，可先核对手头的时间与资源，再决定是否增加承诺。`,
+      `【${unfavText}】偏重時，可先核對手頭的時間與資源，再決定是否增加承諾。`,
+      `【${unfavText}】に偏る時期は、予定を増やす前に時間と手持ちの資源を確かめましょう。`),
+    ziweiBodySynthesis: t(
+      `命宫【${mingStars}】提示的处事惯性是${initiative}。身宫落在${body}，中后期可观察这一领域如何影响取舍。四柱宾主`,
+      `命宮【${mingStars}】提示的處事慣性是${initiative}。身宮落在${body}，中後期可觀察這一領域如何影響取捨。四柱賓主`,
+      `命宮【${mingStars}】からは「${initiative}」傾向を読みます。身宮は${body}にあり、中年期以降はこの領域での選択に注目します。四柱の客位と主位`)
+      + `（${roles}）。${tiYong.summary}${work}${vaultText(vaults)}` + (changes ? changes + '。' : ''),
     interactionsAndShenSha: isJP
       ? `地支の作用：【${interactionList}】。原局の主要神煞は「${keyShenShaList || '穏健バランス型'}」。吉星は貴人・専門性の追い風として活かし、凶煞は「事前にリスクを察知するセンサー」として契約・人間関係の点検に役立ててください。`
       : isCN
@@ -819,11 +883,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       : isCN ? `月干十神「${monthGod}」与时干十神「${hourGod}」` : `月干十神「${monthGod}」與時干十神「${hourGod}」`,
     careerDeep: workReading(dayPillar.gan, monthPillar.gan, hourPillar.gan, lang),
     wealthStructure: wealthPalace ? palaceReading(wealthPalace, 'money', lang) : wealthStars,
-    propertyAndAssets: isJP
-      ? `田宅宮は【${propertyStars}】。資産形成と住環境の相性が直結するタイプです。居住空間が整うほど金運が安定しやすく、中長期では実物資産・現金余力・信用枠のバランスを重視することで揺るがない財庫を築けます。`
-      : isCN
-        ? `紫微田宅宫为【${propertyStars}】，代表您的「财库守成力」与居住/办公环境高度共振。越是把生活空间整理得明亮有序、减少无谓消费漏水，存款留存率越高；置业与大额固定资产配置宜选在自身喜用大运或流年化禄年份出手。`
-        : `紫微田宅宮為【${propertyStars}】，代表您的「財庫守成力」與居住/辦公環境高度共振。越是把生活空間整理得明亮有序、減少無謂消費漏水，存款留存率越高；置業與大額固定資產配置宜選在自身喜用大運或流年化祿年份出手。`,
+    propertyAndAssets: t(`田宅宫【${propertyStars}】，财星分布`, `田宅宮【${propertyStars}】，財星分布`, `田宅宮【${propertyStars}】と財星の配置`)
+      + '（' + (money.join('、') || t('所见柱未见财星','所見柱未見財星','確認できる柱にはなし')) + '）。' + assetPlan
+      + (money.some(m => m.includes('透')) ? t('以已到账收入核对预算。','以已到帳收入核對預算。','入金済みの額で予算を確認しましょう。')
+        : t('未确定的补贴先不计入可用余额。','未確定的補貼先不計入可用餘額。','未確定の補助金は残高から外して考えましょう。')),
     bestTracks: [
       ...primaryRemedy.tracks.slice(0, 3),
       secondaryRemedy.tracks[0] || primaryRemedy.tracks[3],
@@ -860,11 +923,10 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
     tcmOrganFocus: chart.bazi.elementSummary + (isJP
       ? 'この割合から健康状態は判断できません。'
       : isCN ? '这些比例不能用来判断身体状况。' : '這些比例不能用來判斷身體狀況。'),
-    innerMindset: isJP
-      ? `紫微福徳宮は【${fortuneStars}】、疾厄宮は【${healthStars}】。外からは落ち着いて見えても、頭の中では常に複数のシナリオを同時計算しやすく、知らず知らずのうちに脳疲労が溜まりやすい気質です。`
-      : isCN
-        ? `紫微福德宫坐【${fortuneStars}】，疾厄宫坐【${healthStars}】。福德宫决定您的精神底色与抗压恢复方式：您表面从容理性，内心却容易因为「想把每一件事都做到最好」而默默紧绷，最怕长期缺乏高质量独处导致的隐性透支。`
-        : `紫微福德宮坐【${fortuneStars}】，疾厄宮坐【${healthStars}】。福德宮決定您的精神底色與抗壓恢復方式：您表面從容理性，內心卻容易因為「想把每一件事都做到最好」而默默緊繃，最怕長期缺乏高品質獨處導致的隱性透支。`,
+    innerMindset: t(
+      `福德宫【${fortuneStars}】可留意${strain}是否耗神。日主${strength.levelLabel}，${elMap[dominantElement]}相对多、${elMap[lackingElement]}相对少。试着${pace}，再${reset}。`,
+      `福德宮【${fortuneStars}】可留意${strain}是否耗神。日主${strength.levelLabel}，${elMap[dominantElement]}相對多、${elMap[lackingElement]}相對少。試著${pace}，再${reset}。`,
+      `福徳宮【${fortuneStars}】では、${strain}で疲れが残るかを観察しましょう。日主は${strength.levelLabel}で、${elMap[dominantElement]}が多め、${elMap[lackingElement]}が少なめです。「${pace}」「${reset}」を試しましょう。`),
     energyRecharge: `${primaryRemedy.habitTip} ${primaryRemedy.spaceTip}`,
     watchouts: isJP
       ? [
@@ -889,8 +951,8 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const curYear = chart.forecasts[0]?.year || new Date().getFullYear();
   const selectedDecades = chart.bazi.daYun.filter(d => d.endYear >= curYear).slice(0, 3);
   const decades: MasterDecadePlan[] = selectedDecades.map(dy => {
-    const evalRes = evaluateGanZhiSupport(dy.gan, dy.zhi, dayBranch, fav, unfav);
-    const rating = evalRes.score >= 86 ? 5 : evalRes.score >= 78 ? 4 : evalRes.score >= 68 ? 3 : 2;
+    const evalRes = evaluateGanZhiSupport(dy.gan, dy.zhi, dayBranch, fav, unfav, monthPillar.zhi);
+    const rating = supportRating(evalRes.score);
     const isCurrent = dy.startYear <= curYear && curYear <= dy.endYear;
 
     const stanceLabel =
@@ -924,7 +986,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
         ? `${dy.ganZhi}大运（天干${dy.tenGod} · 地支${dy.zhiTenGod}）· ${dy.naYin}`
         : `${dy.ganZhi}大運（天干${dy.tenGod} · 地支${dy.zhiTenGod}）· ${dy.naYin}`;
 
-    const basis = scoreBasis(dy.gan, dy.zhi, dayBranch, evalRes, lang);
+    const basis = scoreBasis(dy.gan, dy.zhi, evalRes, lang);
     const actionFocus = timelinePrompt(dayMaster, dy.gan, evalRes.clash || rating < 3, lang);
 
     return {
@@ -939,7 +1001,12 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       rating,
       stanceLabel,
       headline,
-      analysis: `${basis} · ${evalRes.score}${isJP ? '点' : '分'}`,
+      analysis: `${basis} · ${evalRes.score}${isJP ? '点' : '分'}。`
+        + `${t('前5年看天干','前5年看天干','前半5年の天干')}${dy.gan}（${dy.tenGod}）。`
+        + timelinePrompt(dayMaster, dy.gan, evalRes.stemPoints < 0, lang)
+        + `${t('后5年看地支','後5年看地支','後半5年の地支')}${dy.zhi}（${dy.zhiTenGod}）。`
+        + (dy.hiddenStems[0] ? timelinePrompt(dayMaster, dy.hiddenStems[0].gan, evalRes.branchPoints < 0, lang) : '')
+        + signals({ daYun: dy }),
       actionFocus,
     };
   });
@@ -959,18 +1026,13 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
   const years: MasterYearDeepReport[] = chart.forecasts.map((f: YearlyForecast) => {
     const yGan = f.ganZhi.charAt(0);
     const yZhi = f.ganZhi.charAt(1);
-    const yEval = evaluateGanZhiSupport(yGan, yZhi, dayBranch, fav, unfav);
+    const yEval = evaluateGanZhiSupport(yGan, yZhi, dayBranch, fav, unfav, monthPillar.zhi);
 
     const decade = chart.bazi.daYun.find(d => d.startYear <= f.year && d.endYear >= f.year);
     const timeline = !decade ? '' : isJP ? `${f.year}年は${decade.ganZhi}大運（${decade.startYear}–${decade.endYear}）に当たります。`
       : isCN ? `这一年在${decade.ganZhi}大运（${decade.startYear}–${decade.endYear}）内。`
         : `這一年在${decade.ganZhi}大運（${decade.startYear}–${decade.endYear}）內。`;
     const overall = yEval.score;
-    const career = Math.max(55, Math.min(97, overall + (yEval.ganGood ? 5 : -2)));
-    const wealth = Math.max(54, Math.min(96, overall + (yEval.zhiGood ? 6 : -3)));
-    const love = Math.max(55, Math.min(96, overall + (yEval.harmony ? 8 : yEval.clash ? -6 : 2)));
-    const health = Math.max(56, Math.min(95, overall + (yEval.clash ? -7 : 3)));
-
     const yearTitle =
       overall >= 84
         ? isJP
@@ -990,20 +1052,23 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
               ? '放慢节奏，留出调整时间'
               : '放慢節奏，留出調整時間';
 
-    const link = yEval.clash ? '六沖' : yEval.harmony ? '六合' : '';
-    const baziTrigger = link
-      ? isJP ? `年支「${yZhi}」と日支「${dayBranch}」の関係は${link}です。`
-        : isCN ? `流年地支「${yZhi}」和日支「${dayBranch}」形成${yEval.clash ? '六冲' : '六合'}。`
-          : `流年地支「${yZhi}」和日支「${dayBranch}」形成${link}。`
-      : isJP ? `年支「${yZhi}」の五行は${elMap[ZHI_EL[yZhi]]}、日支「${dayBranch}」の五行は${elMap[ZHI_EL[dayBranch]]}です。`
-        : isCN ? `流年地支「${yZhi}」属${elMap[ZHI_EL[yZhi]]}，日支「${dayBranch}」属${elMap[ZHI_EL[dayBranch]]}。`
-          : `流年地支「${yZhi}」屬${elMap[ZHI_EL[yZhi]]}，日支「${dayBranch}」屬${elMap[ZHI_EL[dayBranch]]}。`;
+    function contacts(zhi: string, result: typeof yEval, dayOnly = false) {
+      const targets = dayOnly ? ['日支'] : ['日支', '月令'];
+      return zhi + ' · ' + targets.map(target => {
+        const labels = result.relations.filter(r => r.target === target)
+          .map(r => isCN ? r.label.replace('沖','冲') : r.label);
+        return target + (target === '日支' ? dayBranch : monthPillar.zhi)
+          + '（' + (labels.join('、') || t('平顺','平順','特記なし')) + '）';
+      }).join('、') + '。';
+    }
+    const baziTrigger = contacts(yZhi, yEval);
 
     const sihuaDetails: MasterSihuaDetail[] = f.mutagens.map((m) => {
       const palaceName = findStarPalace(
         palaces,
         m.star,
-        isJP ? '未確認' : isCN ? '未确认' : '未確認'
+        isJP ? '未確認' : isCN ? '未确认' : '未確認',
+        isCN
       );
       const meaning = palaceReflection(palaceName, m.type, lang);
       return {
@@ -1014,21 +1079,61 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       };
     });
 
+    const domainScore = (pattern: RegExp, offset: number) => {
+      const adjustment = sihuaDetails.reduce((sum, d) => sum + (pattern.test(d.palaceName)
+        ? { 祿: 5, 權: 4, 科: 3, 忌: -7 }[d.type] : 0), 0);
+      return Math.max(40, Math.min(94, overall + offset + adjustment));
+    };
+    const job = /官[祿禄]|事[業业]|財帛|财帛|[遷迁]移|命[宮宫]/;
+    const career = domainScore(job, yEval.ganGood ? 5 : -2);
+    const wealth = domainScore(/[財财]帛|田宅|官[祿禄]/, yEval.zhiGood ? 6 : -3);
+    const love = domainScore(/夫妻|交友/, yEval.harmony ? 8 : yEval.clash ? -6 : 2);
+    const health = domainScore(/疾厄|福[德徳]/, yEval.clash ? -7 : 3);
+    const placement = (d: MasterSihuaDetail) => d.star + '化'
+      + (isCN ? d.type.replace('祿','禄').replace('權','权') : isJP ? d.type.replace('祿','禄').replace('權','権') : d.type) + '·' + d.palaceName;
+    const poles = sihuaDetails.filter(d => d.type === '祿' || d.type === '忌');
+    const axis = poles.map(placement).join('、') + '。';
+    const workEffects = sihuaDetails.filter(d => job.test(d.palaceName)).map(d =>
+      placement(d) + (isJP ? '。' : '，') + {
+        祿: t('向合作方确认可用资源。','向合作方確認可用資源。','協力先に使える資源を確認しましょう。'),
+        權: t('接手前写明决策权限。','接手前寫明決策權限。','引き受ける前に決裁権を明記しましょう。'),
+        科: t('用一份样稿争取反馈。','用一份樣稿爭取回饋。','試作を見せて意見を求めましょう。'),
+        忌: t('逐条核对交付条件，预留返工时间。','逐條核對交付條件，預留返工時間。','納品条件を照合し、修正時間を確保しましょう。'),
+      }[d.type]).join('') || t('四化未直接落在官禄、财帛、迁移或命宫，先做小范围试行。','四化未直接落在官祿、財帛、遷移或命宮，先做小範圍試行。','官禄・財帛・遷移・命宮に四化がないため、小規模に試しましょう。');
+    const dayRisk = yEval.relations.some(r => r.target === '日支' && r.points < 0);
+    const intimacy = poles.find(d => /夫妻/.test(d.palaceName) && d.type === '忌') || poles.find(d => /夫妻/.test(d.palaceName));
+    const conversation = dayRisk || intimacy?.type === '忌'
+      ? t('遇到改期，先复述对方的顾虑，再商量备选日期。','遇到改期，先複述對方的顧慮，再商量備選日期。','予定変更の際は相手の懸念を言葉にしてから代案を相談しましょう。')
+      : yEval.harmony || intimacy
+        ? t('试着共同安排一次出行，提前谈好分工。','試著共同安排一次出行，提前談好分工。','二人で外出を計画し、準備の分担を相談しましょう。')
+        : t('每周留一次时间，轮流说出一件希望得到的支持。','每週留一次時間，輪流說出一件希望得到的支持。','週に一度、助けてほしいことを一つずつ話しましょう。');
     const matchedLn = allLiuNian.find((ln) => ln.year === f.year);
+    const annualTransit = { daYun: decade, liuNian: matchedLn ?? {
+      year: f.year, ganZhi: f.ganZhi, gan: yGan, zhi: yZhi, age: f.year - Number(chart.input.date.slice(0, 4)) + 1,
+      tenGod: getTenGod(dayMaster, yGan, lang), zhiTenGod: '', lifeStage: '', selfSeat: '',
+      naYin: '', xunKong: '', hiddenStems: [], shenSha: [], liuYue: [],
+    } };
     const rawMonths: SimpleMonthItem[] =
       matchedLn && matchedLn.liuYue.length === 12 ? matchedLn.liuYue : buildFallbackMonths(f.year, dayMaster, lang);
     const boundaries = monthBoundaries(f.year, lang);
 
+    const seasonalActions: Record<string, string> = {
+      寅: t('选一个新想法做首版。','選一個新想法做首版。','新しい案を一つ試作しましょう。'),
+      卯: t('请一位同行挑出疑点。','請一位同行挑出疑點。','同業者に疑問点を聞きましょう。'),
+      辰: t('清点上季遗留事项。','清點上季遺留事項。','前の四半期の残件を確認しましょう。'),
+      巳: t('用实例演示新流程。','用實例演示新流程。','実例で新しい手順を示しましょう。'),
+      午: t('核对高峰时段的工作量。','核對高峰時段的工作量。','繁忙時の作業量を確認しましょう。'),
+      未: t('对照年初计划删减支线。','對照年初計畫刪減支線。','年初の計画に戻り、余分な作業を減らしましょう。'),
+      申: t('把交接步骤写成清单。','把交接步驟寫成清單。','引き継ぎの手順を一覧にしましょう。'),
+      酉: t('选一份成果核对验收标准。','選一份成果核對驗收標準。','成果物を一つ選び、検収基準と照合しましょう。'),
+      戌: t('为延期事项重排次序。','為延期事項重排次序。','延期した案件の順序を見直しましょう。'),
+      亥: t('整理可复用的资料。','整理可重用的資料。','再利用できる資料をまとめましょう。'),
+      子: t('留半天回顾年度得失。','留半天回顧年度得失。','半日を取り、一年を振り返りましょう。'),
+      丑: t('列出开春前要结清的事项。','列出開春前要結清的事項。','立春までに終えることを書き出しましょう。'),
+    };
     const months: MasterMonthTactic[] = rawMonths.map((m, mIdx) => {
-      const mEval = evaluateGanZhiSupport(m.gan, m.zhi, dayBranch, fav, unfav);
-      const tier: MasterMonthTactic['tier'] =
-        mEval.score >= 86
-          ? 'peak'
-          : mEval.score >= 76
-            ? 'good'
-            : mEval.score >= 66
-              ? 'steady'
-              : 'caution';
+      const mEval = evaluateGanZhiSupport(m.gan, m.zhi, dayBranch, fav, unfav, monthPillar.zhi);
+      const tier = ({ 5: 'peak', 4: 'good', 3: 'steady', 2: 'caution' } as const)[supportRating(mEval.score)];
       const tierLabel =
         tier === 'peak'
           ? isJP
@@ -1056,13 +1161,16 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
       const start = boundaries[mIdx];
       const end = boundaries[mIdx + 1];
-      const focus = timelinePrompt(dayMaster, m.gan, mEval.clash || tier === 'caution', lang);
+      const review = mEval.relations.some(r => r.points < 0) || tier === 'caution';
+      const focus = `${start.label} · ${m.ganZhi}（${m.tenGod}）。` + contacts(m.zhi, mEval)
+        + signals({ liuYue: m })
+        + timelinePrompt(dayMaster, m.gan, review, lang) + seasonalActions[m.zhi];
       return {
         monthIndex: mIdx + 1,
         startsAt: start.time,
         endsAt: end.time,
         solarWindow: `${start.label} · ${start.time.slice(0, 10)}`,
-        basis: scoreBasis(m.gan, m.zhi, dayBranch, mEval, lang),
+        basis: scoreBasis(m.gan, m.zhi, mEval, lang),
         ganZhi: m.ganZhi,
         tenGod: m.tenGod || '',
         tier,
@@ -1094,11 +1202,17 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       scores: { overall, career, wealth, love, health },
       yearTitle,
       baziTrigger,
-      scoreBasis: scoreBasis(yGan, yZhi, dayBranch, yEval, lang),
-      fortuneDeep: `${f.fortuneText}${timeline}${baziTrigger}`,
-      careerDeep: f.careerText,
-      loveDeep: f.loveText,
-      adviceDeep: f.adviceText,
+      scoreBasis: scoreBasis(yGan, yZhi, yEval, lang),
+      fortuneDeep: f.ganZhi + '。' + timeline + baziTrigger + signals(annualTransit) + axis,
+      careerDeep: (careerPalace ? palaceReading(careerPalace, 'work', lang) : careerStars)
+        + ` ${f.ganZhi} · ${yGan}（${getTenGod(dayMaster, yGan, lang)}）。`
+        + timelinePrompt(dayMaster, yGan, career < 60, lang) + workEffects,
+      loveDeep: (spousePalace ? palaceReading(spousePalace, 'relationship', lang) : spouseStars)
+        + ` ${f.ganZhi} · ` + contacts(yZhi, yEval, true) + axis + conversation,
+      adviceDeep: t(
+        `以喜用${favText}为参考，${labelMonth(strongest)}前备好样稿，月内约一次评审。${labelMonth(lowest)}少排一项交付，留一周处理变更。`,
+        `以喜用${favText}為參考，${labelMonth(strongest)}前備好樣稿，月內約一次評審。${labelMonth(lowest)}少排一項交付，留一週處理變更。`,
+        `喜用の${favText}を参考に、${labelMonth(strongest)}までに試作を整え、月内に意見を聞きましょう。${labelMonth(lowest)}は納品を一件減らし、変更に一週間を確保しましょう。`),
       sihuaDetails,
       dos,
       donts,
@@ -1132,7 +1246,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
         '大運と流年を合わせて見ると、今の働き方をどう見直せますか？',
         `夫妻宮「${spouseStars}」から見た、私の正縁の出会い方と結婚に適した年は？`,
         `喜用神「${favText}」を活かした引っ越し・都市選びや資産配分の具体案を知りたい`,
-        `出生時刻の微調整（定盤）や、特定のお相手との相性深掘りを相談したい`,
+        '出生時刻を確かめるために、どの記録を見直せますか？',
       ]
     : isCN
       ? [
@@ -1140,14 +1254,14 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
           '结合大运和流年，我可以怎样调整工作节奏？',
           `看我夫妻宫「${spouseStars}」与日支「${dayBranch}」，我的正缘特征和最旺婚恋的年份月份是何时？`,
           `围绕我的喜用神「${favText}」，在发展城市选择、行业转型和稳健理财上有哪些落地建议？`,
-          `想针对我过去的关键年份核对出生时辰（反推定盘），或预约 1 对 1 深度解惑`,
+        '我可以用哪些出生记录核对自己的出生时辰？',
         ]
       : [
           `${y0?.year || curYear}年「${y0?.sihuaDetails[3]?.star || ''}化忌」落在${y0?.sihuaDetails[3]?.palaceName || ''}，我在工作或感情上具體該如何避坑？`,
           '結合大運和流年，我可以怎樣調整工作節奏？',
           `看我夫妻宮「${spouseStars}」與日支「${dayBranch}」，我的正緣特徵和最旺婚戀的年份月份是何時？`,
           `圍繞我的喜用神「${favText}」，在發展城市選擇、行業轉型和穩健理財上有哪些落地建議？`,
-          `想針對我過去的關鍵年份核對出生時辰（反推定盤），或預約 1 對 1 深度解惑`,
+        '我可以用哪些出生紀錄核對自己的出生時辰？',
         ];
 
   const closingBlessing = isJP
@@ -1157,9 +1271,9 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       : `命盤從來不是束縛人生的宿命，而是一張幫您看懂潮汐漲落的星辰海圖。願${ownerLabel}以「${dayMaster}」之本心為舵，借喜用「${favText}」之東風，在未來三年順勢而為、進退從容。`;
 
   // 6-Axis Destiny Combat Power Radar (pure chart-derived scores)
-  const clampStat = (n: number) => Math.max(54, Math.min(98, Math.round(n)));
+  const clampStat = (n: number) => Math.max(38, Math.min(96, Math.round(n)));
   const toGrade = (s: number): MasterCombatAxis['grade'] =>
-    s >= 92 ? 'S+' : s >= 85 ? 'S' : s >= 78 ? 'A+' : s >= 70 ? 'A' : s >= 62 ? 'B+' : 'B';
+    s >= 91 ? 'S+' : s >= 84 ? 'S' : s >= 77 ? 'A+' : s >= 70 ? 'A' : s >= 62 ? 'B+' : 'B';
 
   const palaceBrightnessScore = (p: ZiweiPalaceData | undefined): number => {
     if (!p) return 0;
@@ -1179,40 +1293,40 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
 
   const strengthDiff = Math.abs(chart.bazi.strength.samePartyPct - 50);
   const auraScore = clampStat(
-    74 +
+    62 +
       (strengthDiff <= 12 ? 9 : strengthDiff <= 22 ? 4 : -3) +
       Math.min(12, topPatterns.length * 5) +
       palaceBrightnessScore(mingPalace) * 0.7
   );
 
   const careerScore = clampStat(
-    72 +
+    60 +
       palaceBrightnessScore(careerPalace) +
       (current ? (current.rating - 3) * 4 : 0) +
       (chart.bazi.shenShaFull.some((s) => ['將星', '将星', '文昌', '國印', '国印', '天官'].some((k) => s.name.includes(k))) ? 6 : 0)
   );
 
   const wealthScore = clampStat(
-    71 +
+    59 +
       palaceBrightnessScore(wealthPalace) * 0.9 +
       palaceBrightnessScore(propertyPalace) * 0.5 +
       (chart.bazi.shenShaFull.some((s) => ['祿神', '金輿', '暗祿', '天財'].some((k) => s.name.includes(k))) ? 7 : 0) +
-      (years[0] ? (years[0].scores.wealth - 74) * 0.35 : 0)
+      (years[0] ? (years[0].scores.wealth - SUPPORT_BASE) * 0.35 : 0)
   );
 
   const loveScore = clampStat(
-    72 +
+    60 +
       palaceBrightnessScore(spousePalace) * 0.85 +
       (chart.bazi.shenShaFull.some((s) => ['紅鸞', '天喜', '桃花'].some((k) => s.name.includes(k))) ? 7 : 0) -
       (chart.bazi.shenShaFull.some((s) => ['孤辰', '寡宿', '陰差陽錯'].some((k) => s.name.includes(k))) ? 6 : 0) +
-      (years[0] ? (years[0].scores.love - 74) * 0.3 : 0)
+      (years[0] ? (years[0].scores.love - SUPPORT_BASE) * 0.3 : 0)
   );
 
   const nobleHits = chart.bazi.shenShaFull.filter((s) =>
     ['天乙', '太極', '天德', '月德', '福星', '三奇', '文昌', '國印'].some((k) => s.name.includes(k))
   ).length;
   const nobleScore = clampStat(
-    68 + Math.min(20, nobleHits * 5) + palaceBrightnessScore(friendsPalace) * 0.65
+    58 + Math.min(20, nobleHits * 5) + palaceBrightnessScore(friendsPalace) * 0.65
   );
 
   const zeroElements = (['wood', 'fire', 'earth', 'metal', 'water'] as ElementKey[]).filter(
@@ -1222,7 +1336,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
     ['長生', '长生', '臨官', '临官', '建禄', '帝旺', '冠帶', '冠带'].includes(p.lifeStage)
   ).length;
   const resilienceScore = clampStat(
-    73 +
+    61 +
       strongStages * 4 -
       zeroElements * 5 +
       palaceBrightnessScore(fortunePalace) * 0.55 +

@@ -1048,8 +1048,8 @@ export function BaziChartSection({
                   </td>
                   {matrixColumns.map((col) => {
                     const isExpanded = Boolean(expandedShenShaCols[col.key]);
-                    const visibleStars = isExpanded ? col.shenSha : col.shenSha.slice(0, 5);
-                    const hiddenCount = Math.max(0, col.shenSha.length - 5);
+                    const visibleStars = isExpanded ? col.shenSha : col.shenSha.slice(0, 3);
+                    const hiddenCount = Math.max(0, col.shenSha.length - 3);
                     return (
                       <td
                         key={col.key}
@@ -1085,7 +1085,8 @@ export function BaziChartSection({
                                       [col.key]: !prev[col.key],
                                     }))
                                   }
-                                  className="mt-0.5 text-xs font-mono tabular-nums text-[#B25749] hover:text-[#8E3F33] cursor-pointer transition-colors"
+                                  aria-expanded={isExpanded}
+                                  className="mt-0.5 min-h-11 min-w-11 text-xs font-mono tabular-nums text-[#B25749] hover:text-[#8E3F33] cursor-pointer transition-colors"
                                 >
                                   {isExpanded
                                     ? lang === 'ja-JP'
@@ -1733,7 +1734,8 @@ export function BaziChartSection({
           {filteredChartShenSha.length>6 && <button type="button" aria-expanded={showAllHits}
             onClick={()=>setShowAllHits(v=>!v)}
             className="w-full min-h-11 border-t border-[#DDD7E8] text-sm font-medium text-[#51416E]">
-            {showAllHits ? (lang==='ja-JP'?'閉じる':'收起') : (lang==='ja-JP'?'残りを表示':lang==='zh-CN'?'展开其余':'展開其餘')+' '+(filteredChartShenSha.length-6)}
+            {showAllHits ? (lang==='ja-JP'?'閉じる':'收起') : lang === 'ja-JP' ? `残り ${filteredChartShenSha.length - 6} 件を表示`
+              : lang === 'zh-CN' ? `展开其余 ${filteredChartShenSha.length - 6} 项` : `展開其餘 ${filteredChartShenSha.length - 6} 項`}
           </button>}
         </div>
       )}

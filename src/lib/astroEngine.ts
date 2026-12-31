@@ -302,16 +302,16 @@ function hourToTimeIndex(hour: number): number {
 
 const KEY_ADJ_REGEX = /(红鸾|紅鸞|天喜|天姚|咸池|孤辰|寡宿|天刑|华盖|華蓋|紅艶|紅艷|红艳|天哭|天虚|天虛|龙池|龍池|凤阁|鳳閣|解神|恩光|天贵|天貴|三台|八座|阴煞|陰煞|天空|旬空|截空|天官|天福|天巫)/;
 
-function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string[] {
+export function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string[] {
   const res: string[] = [];
   const zhTw = lang === 'zh-TW';
   const ja = lang === 'ja-JP';
   const ganHe: [string, string, string][] = [
     ['甲', '己', '土'], ['乙', '庚', '金'], ['丙', '辛', '水'], ['丁', '壬', '木'], ['戊', '癸', '火'],
   ];
-  for (const [a, b, el] of ganHe) {
+  for (const [a, b] of ganHe) {
     if (gans.includes(a) && gans.includes(b)) {
-      res.push(ja ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
+      res.push(ja ? `干合 ${a}${b}` : `${a}${b}相合`);
     }
   }
   const zhiChong: [string, string][] = [['子', '午'], ['丑', '未'], ['寅', '申'], ['卯', '酉'], ['辰', '戌'], ['巳', '亥']];
@@ -326,11 +326,22 @@ function analyzeInteractions(gans: string[], zhis: string[], lang: Lang): string
       res.push(ja ? `${a}${b}支合` : `${a}${b}六合`);
     }
   }
+  const sanHui: [string, string, string, string][] = [
+    ['寅', '卯', '辰', '木'], ['巳', '午', '未', '火'], ['申', '酉', '戌', '金'], ['亥', '子', '丑', '水'],
+  ];
+  const seasonBranches = new Set<string>();
+  for (const [a, b, c, el] of sanHui) {
+    if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
+      seasonBranches.add(a).add(b).add(c);
+      res.push(`${a}${b}${c}${zhTw ? '三會' : '三会'}${el}局`);
+    }
+  }
   const sanHe: [string, string, string, string][] = [
     ['申', '子', '辰', '水'], ['寅', '午', '戌', '火'], ['亥', '卯', '未', '木'], ['巳', '酉', '丑', '金'],
   ];
   for (const [a, b, c, el] of sanHe) {
     if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
+      if ([a, b, c].some(branch => seasonBranches.has(branch))) continue;
       res.push(`${a}${b}${c}三合${el}局`);
     }
   }

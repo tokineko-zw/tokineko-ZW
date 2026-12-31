@@ -1841,32 +1841,32 @@ function Site() {
                     {(
                       [
                         {
-                          num: '壹',
+                          num: lang === 'zh-TW' ? '壹' : '一',
                           title: lang === 'ja-JP' ? '日干の強弱の読み方' : lang === 'zh-CN' ? '怎样理解日主强弱' : '怎樣理解日主強弱',
                           body: singleChart.juniorReading.synergyNote,
                         },
                         {
-                          num: '貳',
+                          num: lang === 'zh-TW' ? '貳' : '二',
                           title: lang === 'ja-JP' ? '仕事運と財の巡り' : lang === 'zh-CN' ? '工作与用钱习惯' : '工作與用錢習慣',
                           body: singleChart.juniorReading.careerWealth,
                         },
                         {
-                          num: '參',
+                          num: lang === 'zh-TW' ? '參' : '三',
                           title: lang === 'ja-JP' ? '恋愛観と人付き合いの温度' : lang === 'zh-CN' ? '感情模式与人际温度' : '感情模式與人際溫度',
                           body: singleChart.juniorReading.loveRelations,
                         },
                         {
-                          num: '肆',
+                          num: lang === 'zh-TW' ? '肆' : '四',
                           title: lang === 'ja-JP' ? '五行バランスと神煞の翻訳' : lang === 'zh-CN' ? '五行冷暖与神煞白话' : '五行冷暖與神煞白話',
                           body: singleChart.juniorReading.elementAndStars,
                         },
                         {
-                          num: '伍',
+                          num: lang === 'zh-TW' ? '伍' : '五',
                           title: lang === 'ja-JP' ? '現在の大運と今年のリズム' : lang === 'zh-CN' ? '当前大运与今岁节奏' : '當前大運與今歲節奏',
                           body: singleChart.juniorReading.timingRhythm,
                         },
                         {
-                          num: '陸',
+                          num: lang === 'zh-TW' ? '陸' : '六',
                           title: lang === 'ja-JP' ? 'この星図への穏やかな助言' : lang === 'zh-CN' ? '盲点与温柔提醒' : '盲點與溫柔提醒',
                           body: singleChart.juniorReading.bottleneck,
                         },

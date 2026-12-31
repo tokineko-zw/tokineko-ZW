@@ -12,6 +12,8 @@ for (const lang of ['zh-CN', 'zh-TW', 'ja-JP'] as const) {
         hour: 12, minute: 0, regionId: 'CN', city: '北京' }, lang);
       const { sections } = buildSynthesisReading(chart, lang);
       assert.deepEqual(sections.map(s => s.id), ['persona','career','wealth','relationship','timing','actions']);
+      assert.ok(sections[0].summary.includes(chart.bazi.strength.levelLabel));
+      assert.ok(sections[0].facts.includes(chart.bazi.strength.levelLabel));
       summaries.add(sections[0].summary);
       for (const s of sections) {
         assert.ok(s.signal);
@@ -69,4 +71,17 @@ test('boundary review and opposite persona signals follow chart evidence', () =>
   const snapshot = extractSynthesisFactSnapshot(chart);
   assert.equal(verifyBaziFacts(snapshot.bazi,'身弱').ok, false);
   assert.equal(verifyZiweiFacts(snapshot.ziwei,'福德宫的主星为紫微').ok, false);
+});
+
+test('同类主星在命宫、福德宫、官禄宫给出不同提示', () => {
+  const chart = computeDualChart({ name:'A', gender:'female', calendar:'solar', date:'1992-05-16',
+    hour:12, minute:0, regionId:'CN', city:'北京' }, 'zh-CN');
+  for (const p of chart.ziwei.palaces) {
+    if (/^(命|福德|官[禄祿])/.test(p.name)) p.majorStars = [{ name:'天机', mutagen:'忌' }];
+  }
+  const { sections } = buildSynthesisReading(chart, 'zh-CN');
+  const summaries = sections.map(s => s.summary).join('\n');
+  for (const hint of ['理清事情的来龙去脉', '辨认情绪的起因', '核对交付要求']) {
+    assert.equal(summaries.split(hint).length, 2, hint);
+  }
 });

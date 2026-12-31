@@ -352,9 +352,9 @@ export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang, onRelatio
   }
 
   // Stem He & Clash (use 相合 rather than asserting full 化氣成格)
-  for (const [a, b, el] of GAN_HE_PAIRS) {
+  for (const [a, b] of GAN_HE_PAIRS) {
     if (gans.includes(a) && gans.includes(b)) {
-      record(stemRelations, 'stemJoin', [a, b], isJA ? `干合 ${a}${b}（${el}）` : `${a}${b}相合（合${el}）`);
+      record(stemRelations, 'stemJoin', [a, b], isJA ? `干合 ${a}${b}` : `${a}${b}相合`);
     }
   }
   for (const [a, b] of GAN_CLASH_PAIRS) {
@@ -364,13 +364,16 @@ export function analyzeGanZhiNotices(cols: GanZhiColRef[], lang: Lang, onRelatio
   }
 
   // Branch SanHui & SanHe & Six He
+  const seasonBranches = new Set<string>();
   for (const [a, b, c, el] of ZHI_SAN_HUI) {
     if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
+      seasonBranches.add(a).add(b).add(c);
       record(branchHarmonies, 'season', [a, b, c], isTW ? `${a}${b}${c}三會${el}局` : `${a}${b}${c}三会${el}局`);
     }
   }
   for (const [a, b, c, el] of ZHI_SAN_HE) {
     if (zhis.includes(a) && zhis.includes(b) && zhis.includes(c)) {
+      if ([a, b, c].some(branch => seasonBranches.has(branch))) continue;
       record(branchHarmonies, 'trine', [a, b, c], `${a}${b}${c}三合${el}局`);
     } else if (zhis.includes(a) && zhis.includes(b)) {
       record(branchHarmonies, 'half', [a, b], `${a}${b}半合${el}`);
