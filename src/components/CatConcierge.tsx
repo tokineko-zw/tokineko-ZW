@@ -210,7 +210,7 @@ export function CatConcierge({
           type="button"
           onClick={() => onToggle(true)}
           aria-label={drawerTitle}
-          className="fixed right-2 sm:right-4 bottom-20 sm:bottom-6 z-40 h-11 sm:h-12 px-3 sm:px-4 rounded-full bg-gradient-to-b from-[#3B1973] to-[#240E4B] hover:from-[#4B2391] hover:to-[#301362] text-[#FAF7F2] border border-[#E5C17B]/75 shadow-[0_14px_34px_-8px_rgba(8,3,20,0.82),0_0_20px_-4px_rgba(240,185,75,0.38)] hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          className="fixed right-2 sm:right-4 bottom-20 sm:bottom-6 z-40 h-11 sm:h-12 px-3 sm:px-4 rounded-full bg-gradient-to-b from-[#3B1973] to-[#240E4B] hover:from-[#4B2391] hover:to-[#301362] text-[#FAF7F2] border border-[#E5C17B]/75 shadow-[0_14px_34px_-8px_rgba(8,3,20,0.82),0_0_20px_-4px_rgba(240,185,75,0.38)] hover:scale-105 active:scale-95 transition-all hidden md:flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <span
             aria-hidden="true"

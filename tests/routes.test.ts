@@ -47,6 +47,20 @@ async function startServer(t: import('node:test').TestContext, password='') {
   return {origin,dir};
 }
 
+test('production serves PWA files with the expected headers', async t => {
+  const { origin, dir } = await startServer(t);
+  for (const file of ['sw.js', 'manifest.webmanifest']) {
+    await copyFile(join('public', file), join(dir, 'dist', file));
+  }
+  const sw = await fetch(origin + '/sw.js');
+  assert.equal(sw.status, 200);
+  assert.equal(sw.headers.get('cache-control'), 'no-cache');
+  const manifest = await fetch(origin + '/manifest.webmanifest');
+  assert.equal(manifest.status, 200);
+  assert.equal(manifest.headers.get('content-type'), 'application/manifest+json; charset=utf-8');
+  assert.equal((await manifest.json()).start_url, '/');
+});
+
 test('configured admin can sign in and read protected CMS data', async t => {
   const {origin,dir}=await startServer(t,'isolated-fixture');
   const status=await (await fetch(origin+'/api/admin/status')).json();

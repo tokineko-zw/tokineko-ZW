@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import brandLogoUrl from '../assets/images/tokineko_brand_logo_1796811882424.jpg';
 
 function MysticalSideCatSvgFallback({ className = 'w-full h-full' }: { className?: string }) {
@@ -67,14 +67,35 @@ export function BrandCatLogo({
   alt?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const mark = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState(0);
+
+  useEffect(() => {
+    if (!mark.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize(Math.round(Math.min(width, height)));
+    });
+    observer.observe(mark.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const showBitmap = size > 48 && !imgFailed;
 
   return (
     <span
+      ref={mark}
+      role={!showBitmap && alt ? 'img' : undefined}
+      aria-label={!showBitmap && alt ? alt : undefined}
       className={`relative inline-flex items-center justify-center rounded-full overflow-hidden bg-[#1E1C1A] ring-1 ring-[#D7C9AE]/60 shrink-0 select-none ${className}`}
     >
-      {!imgFailed ? (
+      {showBitmap ? (
         <img
           src={brandLogoUrl}
+          width={size}
+          height={size}
+          decoding="async"
+          loading="lazy"
           alt={alt}
           referrerPolicy="no-referrer"
           draggable={false}

@@ -223,6 +223,31 @@ export function WikiHubView({
   // ==================== DETAIL VIEW (/wiki/:slug) ====================
   if (activeTopic) {
     const copy = activeTopic.copy[lang];
+    const isGuide = activeTopic.matchType === 'always_guide';
+    const guideButton = {
+      'zh-CN': '立即用真太阳时排盘体验',
+      'zh-TW': '立即用真太陽時排盤體驗',
+      'ja-JP': '真太陽時で命盤を作成する',
+    }[lang];
+    const guideTitles: Record<string, string[]> = {
+      'true-solar-time': {
+        'zh-CN': ['时柱与流年影响', '紫微宫位影响', '财库与长远影响'],
+        'zh-TW': ['時柱與流年影響', '紫微宮位影響', '財庫與長遠影響'],
+        'ja-JP': ['時柱と流年への影響', '紫微斗数の宮位への影響', '財帛宮と長期的な資産形成'],
+      }[lang],
+      'bingwu-2026': {
+        'zh-CN': ['展示专业成果', '沟通与情绪', '现金流管理'],
+        'zh-TW': ['展示專業成果', '溝通與情緒', '現金流管理'],
+        'ja-JP': ['実績の伝え方', '感情と対話', '資金管理'],
+      }[lang],
+      'bazi-hehun': {
+        'zh-CN': ['合作分工', '相处与互补', '共同发展'],
+        'zh-TW': ['合作分工', '相處與互補', '共同發展'],
+        'ja-JP': ['役割分担', '相性と五行の補完', '二人の成長'],
+      }[lang],
+    };
+    const [careerTitle, loveTitle, wealthTitle] = (isGuide && guideTitles[activeTopic.slug])
+      || [ui.careerTitle, ui.loveTitle, ui.wealthTitle];
     const relatedEntries = activeTopic.relatedSlugs
       .map((s) => getWikiTopicBySlug(s))
       .filter((x): x is WikiTopicEntry => Boolean(x));
@@ -292,7 +317,7 @@ export function WikiHubView({
                       : ui.checkerTitle(copy.name)}
                   </span>
                 </div>
-                {liveMatch && activeTopic.matchType !== 'always_guide' ? (
+                {liveMatch && !isGuide ? (
                   <p className="text-xs sm:text-sm text-[#EDE6FF] leading-relaxed flex items-start gap-2">
                     {liveMatch.match.matched && (
                       <CheckCircle2 className="w-4 h-4 text-[#6BD3A7] shrink-0 mt-0.5" />
@@ -317,7 +342,7 @@ export function WikiHubView({
                   </p>
                 ) : (
                   <p className="text-xs sm:text-sm text-[#CFC5EC] leading-relaxed">
-                    {checkerTargetInput && activeTopic.matchType !== 'always_guide'
+                    {checkerTargetInput && !isGuide
                       ? lang === 'ja-JP' ? '照合できません。出生時刻と場所を確認してください。'
                         : lang === 'zh-CN' ? '暂时无法比对，请确认出生时间和地点。' : '暫時無法比對，請確認出生時間和地點。'
                       : ui.checkerEmpty}
@@ -336,12 +361,12 @@ export function WikiHubView({
                 className="btn-imperial-gold h-11 px-5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Compass className="w-4 h-4" />
-                <span>{checkerTargetInput ? ui.openChartBtn : ui.startFreeBtn}</span>
+                <span>{isGuide ? guideButton : checkerTargetInput ? ui.openChartBtn : ui.startFreeBtn}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {savedProfiles.length > 0 && activeTopic.matchType !== 'always_guide' && (
+            {savedProfiles.length > 0 && !isGuide && (
               <div className="pt-3 border-t border-[#A78BFA]/20 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 text-xs text-[#B8ACD8]">
                   <Users className="w-3.5 h-3.5 text-[#F5C96B]" />
@@ -402,15 +427,15 @@ export function WikiHubView({
           {/* 3-Domain Career / Love / Wealth Reading */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 border-t border-[#DFD4BE] pt-6">
             <div className="space-y-1.5">
-              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.careerTitle}</h3>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{careerTitle}</h3>
               <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.career}</p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.loveTitle}</h3>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{loveTitle}</h3>
               <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.love}</p>
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{ui.wealthTitle}</h3>
+              <h3 className="text-sm sm:text-[15px] font-serif font-semibold text-[#1B1230]">{wealthTitle}</h3>
               <p className="text-sm text-[#453B5E] leading-[1.85]">{copy.wealth}</p>
             </div>
           </div>

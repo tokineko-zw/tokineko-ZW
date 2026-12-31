@@ -1,0 +1,21 @@
+{
+  "name": "时猫观象 TOKINEKO",
+  "short_name": "时猫观象",
+  "description": "真太阳时八字排盘、紫微斗数合参、双人合盘、六爻与传统文化参考工具",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090416",
+  "theme_color": "#090416",
+  "lang": "zh-Hans",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "个人排盘", "url": "/" },
+    { "name": "双人合盘", "url": "/compatibility" },
+    { "name": "六爻起卦", "url": "/liuyao" }
+  ]
+}

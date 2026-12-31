@@ -4443,6 +4443,13 @@ ${itemsXml}
         lastModified: true,
         setHeaders(res, filePath) {
           const rel = path.relative(distDir, filePath).split(path.sep).join('/');
+          if (rel === 'sw.js') {
+            res.setHeader('Cache-Control', 'no-cache');
+            return;
+          }
+          if (rel === 'manifest.webmanifest') {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          }
           const isHashedViteAsset =
             rel.startsWith('assets/') &&
             !rel.startsWith('assets/aistudio/') &&

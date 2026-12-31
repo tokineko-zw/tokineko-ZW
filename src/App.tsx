@@ -2298,10 +2298,10 @@ function Site() {
                 className="text-[#F5C96B] hover:text-[#F7CE72] font-medium transition-colors cursor-pointer"
               >
                 {lang === 'ja-JP'
-                  ? `公式リンク集 (/${bioPage.slug || 'tokineko'})`
+                  ? '公式リンク集'
                   : lang === 'zh-TW'
-                    ? `社群傳送門 (/${bioPage.slug || 'tokineko'})`
-                    : `社媒传送门 (/${bioPage.slug || 'tokineko'})`}
+                    ? '社群傳送門'
+                    : '社媒传送门'}
               </button>
             </div>
 
