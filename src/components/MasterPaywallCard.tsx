@@ -22,6 +22,7 @@ import type { BookingServiceType, SiteSettings } from '../lib/cmsTypes';
 import { getStoredRef } from '../lib/memberClient';
 import {
   buildMasterDossier,
+  MONTHLY_SCORE_SPEC as spec,
   type MasterCombatRadar,
   type MasterYearDeepReport,
 } from '../lib/masterReportEngine';
@@ -403,13 +404,16 @@ export function MasterPaywallCard({
             { id: 'master-ch-7', label: '七 十二流月' },
             { id: 'master-ch-8', label: '八 開運錦囊' },
           ],
-          primaryCta: '命盤添付で予約して全八巻を解放',
+          primaryCta: 'デジタル全八巻を購入・解除コード取得',
+          delivery: 'お届け内容：全八巻のWeb／印刷対応デジタルレポート（個別相談は含まれません）。金額・通貨・交付時期を確認後にコードをお渡しします。',
+          consultationCta: '個別鑑定を別途予約する（デジタルレポートとは別料金）',
+          consultationPrompt: '個別鑑定を予約したいです。料金と空き日時を教えてください。',
           codeToggle: '解放コードをお持ちの方',
           codePlaceholder: 'TK-XXXX-XXXX を入力',
           codeSubmit: '解放',
           codeVerifying: '確認中…',
           codeErr: 'コードが無効、期限切れ、または上限に達しています。',
-          conciergePrompt: `「${chart.input.name || '命主'}（${chart.solarDateText}）」の全八巻《大師精批全書》解放について相談したいです`,
+          conciergePrompt: `「${chart.input.name || '命主'}（${chart.solarDateText}）」の全八巻《大師精批全書》のデジタル版を購入し、解除コードを取得したいです`,
           dossierEdition: '宋式命理精批巻宗 · 全八巻完結版',
           wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
           printAllBtn: '全八巻をPDF保存',
@@ -483,13 +487,16 @@ export function MasterPaywallCard({
               { id: 'master-ch-7', label: '卷七 十二流月' },
               { id: 'master-ch-8', label: '卷八 开运锦囊' },
             ],
-            primaryCta: '一键带盘预约 · 解锁全八卷精批',
+            primaryCta: '购买数字报告 · 获取全八卷解锁码',
+            delivery: '交付内容：全八卷网页／可打印数字报告（不含一对一人工咨询）。向客服核对币种、金额与交付时间后发码解锁。',
+            consultationCta: '如需一对一人工看盘，请另行预约（与数字报告分开计费）',
+            consultationPrompt: '想预约一对一人工看盘，请告知费用和可预约时间。',
             codeToggle: '已有专属解锁码？输入开启',
             codePlaceholder: '输入私聊获取的 TK-XXXX-XXXX',
             codeSubmit: '验证开启',
             codeVerifying: '验证中…',
             codeErr: '解锁码无效、已过期或次数已用完，请联系小助手确认。',
-            conciergePrompt: `想预约解锁「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 八卷本大师精批全书`,
+            conciergePrompt: `想购买数字报告并获取解锁码：「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 八卷本大师精批全书`,
             dossierEdition: '宋式命理精批卷宗 · 全八卷完结本',
             wordsLabel: `约 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '导出完整 PDF 卷宗',
@@ -562,13 +569,16 @@ export function MasterPaywallCard({
               { id: 'master-ch-7', label: '卷七 十二流月' },
               { id: 'master-ch-8', label: '卷八 開運錦囊' },
             ],
-            primaryCta: '一鍵帶盤預約 · 解鎖全八卷精批',
+            primaryCta: '購買數位報告 · 取得全八卷解鎖碼',
+            delivery: '交付內容：全八卷網頁／可列印數位報告（不含一對一人工諮詢）。向客服核對幣別、金額與交付時間後發碼解鎖。',
+            consultationCta: '如需一對一人工看盤，請另行預約（與數位報告分開計費）',
+            consultationPrompt: '想預約一對一人工看盤，請告知費用和可預約時間。',
             codeToggle: '已有專屬解鎖碼？輸入開啟',
             codePlaceholder: '輸入私訊獲取的 TK-XXXX-XXXX',
             codeSubmit: '驗證開啟',
             codeVerifying: '驗證中…',
             codeErr: '解鎖碼無效、已過期或次數已用完，請聯繫小助手確認。',
-            conciergePrompt: `想預約解鎖「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 八卷本大師精批全書`,
+            conciergePrompt: `想購買數位報告並取得解鎖碼：「${chart.input.name || '命主'}（${chart.solarDateText}）」的 ${yearRange} 八卷本大師精批全書`,
             dossierEdition: '宋式命理精批卷宗 · 全八卷完結本',
             wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '匯出完整 PDF 卷宗',
@@ -895,17 +905,26 @@ export function MasterPaywallCard({
                   ? onOpenBooking('master_report')
                   : onOpenConcierge(ui.conciergePrompt)
               }
-              className="w-full h-11 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
+              className="w-full min-h-11 py-2 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>{ui.primaryCta}</span>
+            </button>
+
+            <p className="text-xs leading-relaxed text-[#514665]">{ui.delivery}</p>
+            <button
+              type="button"
+              onClick={() => onOpenConcierge(ui.consultationPrompt)}
+              className="w-full min-h-11 px-3 py-2 rounded-xl border border-[#DCD6E6] text-xs leading-relaxed text-[#513A72] hover:bg-[#F8F5FC] cursor-pointer"
+            >
+              {ui.consultationCta}
             </button>
 
             {onOpenSampleReport && (
               <button
                 type="button"
                 onClick={onOpenSampleReport}
-                className="w-full h-9 px-3.5 rounded-xl border border-[#D9B468] bg-[#FAF4EA] hover:bg-[#F3E9D6] text-[#3B1973] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-11 px-3.5 rounded-xl border border-[#D9B468] bg-[#FAF4EA] hover:bg-[#F3E9D6] text-[#3B1973] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 text-[#D9483B]" />
                 <span>
@@ -923,7 +942,7 @@ export function MasterPaywallCard({
                 <button
                   type="button"
                   onClick={() => setShowCodeBox(true)}
-                  className="inline-flex items-center gap-1 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
+                  className="min-h-11 inline-flex items-center gap-1 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
                 >
                   <KeyRound className="w-3 h-3" />
                   <span>{ui.codeToggle}</span>
@@ -932,7 +951,7 @@ export function MasterPaywallCard({
                   <button
                     type="button"
                     onClick={() => onOpenConcierge(ui.conciergePrompt)}
-                    className="hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
+                    className="min-h-11 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
                   >
                     {lang === 'ja-JP' ? '直接QR相談' : lang === 'zh-TW' ? '直接掃碼私訊' : '直接扫码私聊'}
                   </button>
@@ -1440,9 +1459,9 @@ export function MasterPaywallCard({
               : '從立春排到次年立春，每月按交節時刻劃分，時間採用 UTC+8。分數用於比較盤內各月，不代表成功機率。'}
           </p>
           <p className="text-xs leading-relaxed">
-            {lang === 'ja-JP' ? '喜用の五行は加点、それ以外で割合が高い二つは減点。日支と六合なら +6、六沖なら −9。得点の範囲は54～96です。'
-              : lang === 'zh-CN' ? '干支五行属于喜用就加分，其余五行中占比最高的两项扣分。月支与日支六合加 6 分，六冲减 9 分。分数限于 54 至 96 分。'
-              : '干支五行屬於喜用就加分，其餘五行中占比最高的兩項扣分。月支與日支六合加 6 分，六沖減 9 分。分數限於 54 至 96 分。'}
+            {lang === 'ja-JP' ? `基準は${spec.base}点。喜用は天干 +${spec.ganGood}／地支 +${spec.zhiGood}、忌神は天干 ${spec.ganBad}／地支 ${spec.zhiBad}。流月の地支と日支の六合 +${spec.dayHe}／六沖 ${spec.dayChong}、月令との六合 +${spec.monthHe}／六沖 ${spec.monthChong}。相刑（自刑を含む）${spec.xing}、六害 ${spec.hai} をそれぞれ加算し、${spec.min}～${spec.max}点に収めます。`
+              : lang === 'zh-CN' ? `基准分 ${spec.base}。喜用（天干 +${spec.ganGood}／地支 +${spec.zhiGood}），忌神（天干 ${spec.ganBad}／地支 ${spec.zhiBad}）。流月地支与日支六合 +${spec.dayHe}／六冲 ${spec.dayChong}，与月令六合 +${spec.monthHe}／六冲 ${spec.monthChong}。相刑（含自刑）${spec.xing}、六害 ${spec.hai}，逐项累加后限于 ${spec.min}～${spec.max} 分。`
+              : `基準分 ${spec.base}。喜用（天干 +${spec.ganGood}／地支 +${spec.zhiGood}），忌神（天干 ${spec.ganBad}／地支 ${spec.zhiBad}）。流月地支與日支六合 +${spec.dayHe}／六沖 ${spec.dayChong}，與月令六合 +${spec.monthHe}／六沖 ${spec.monthChong}。相刑（含自刑）${spec.xing}、六害 ${spec.hai}，逐項累加後限於 ${spec.min}～${spec.max} 分。`}
           </p>
           {yearTabs}
           <button type="button" className="text-xs underline underline-offset-4 no-print" onClick={() => setExpandAllYears(v => !v)}>
@@ -1615,7 +1634,7 @@ export function MasterPaywallCard({
         </button>
         <button
           type="button"
-          onClick={() => onOpenConcierge(ui.conciergePrompt)}
+          onClick={() => onOpenConcierge(ui.askMasterBtn)}
           className="h-11 px-4 rounded-xl bg-[#1E1D1B] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#32302C] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
         >
           <MessageCircle className="w-4 h-4 text-[#D6B884]" />

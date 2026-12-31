@@ -5,7 +5,9 @@ import {
   analyzeDream, analyzeName, culturalText, selectAuspiciousDates, type DateOccasion, type PersonalDateProfile,
 } from '../lib/culturalTools';
 
-const icons = [User, CalendarCheck2, MoonStar];
+import { castXiaoLiuRenByNumbers, castXiaoLiuRenByTime } from '../lib/xiaoLiuRen';
+
+const icons = [User, CalendarCheck2, MoonStar, Sparkles];
 const field = 'mt-1.5 block w-full min-w-0 min-h-[48px] rounded-[12px] border border-white/14 bg-[#120c24] px-3.5 text-[15px] font-normal text-white placeholder:text-[#9f94b8] focus:border-[#ebcf9b] focus:outline-none [color-scheme:dark]';
 const label = 'block min-w-0 text-[13px] font-medium text-[#d7cee8]';
 const card = 'rounded-[14px] border border-[#ebcf9b]/25 bg-[#150d28]/90 p-4 space-y-2';
@@ -16,11 +18,11 @@ const badges = {
   avoid: 'bg-[#453956] text-[#d9cce9]',
 };
 
-export type CulturalJump = { tab: 0 | 1 | 2; dream?: string; occasion?: DateOccasion; seq: number };
+export type CulturalJump = { tab: 0 | 1 | 2 | 3; dream?: string; occasion?: DateOccasion; seq: number };
 
 export function CulturalToolsPanel({ lang, personalProfile, jump }: { jump?: CulturalJump; lang: Lang; personalProfile?: PersonalDateProfile }) {
   const t = culturalText(lang);
-  const tabs = [t('姓名解析', '姓名解析', '姓名解析'), t('择日参考', '擇日參考', '日選び'), t('梦境解析', '夢境解析', '夢の解釈')];
+  const tabs = [t('姓名解析', '姓名解析', '姓名解析'), t('择日参考', '擇日參考', '日選び'), t('梦境解析', '夢境解析', '夢の解釈'), '小六壬'];
   const [tab, setTab] = useState(0);
   const [activeJump, setActiveJump] = useState<CulturalJump>();
   function selectTab(next: number) {
@@ -41,7 +43,7 @@ export function CulturalToolsPanel({ lang, personalProfile, jump }: { jump?: Cul
   return (
     <section ref={panel} data-cultural-tools className="ex-group">
       <h2><Sparkles size={19} aria-hidden="true" />{t('民俗与解梦', '民俗與解夢', '姓名・暦・夢')}</h2>
-      <div role="tablist" aria-label={t('文化工具', '文化工具', '文化ツール')} className="grid grid-cols-3 gap-2 sm:gap-3.5">
+      <div role="tablist" aria-label={t('文化工具', '文化工具', '文化ツール')} className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3.5">
         {tabs.map((label, i) => {
           const Icon = icons[i];
           return (
@@ -52,7 +54,7 @@ export function CulturalToolsPanel({ lang, personalProfile, jump }: { jump?: Cul
                 (tab === i ? 'bg-[#473858] text-[#ffdfae] border-[#ebcf9b]' : 'bg-[#201739e8] border-[#c1aaed32] hover:bg-[#35284b]')}
               onClick={() => selectTab(i)}
               onKeyDown={e => {
-                const next = ({ ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 } as Record<string, number>)[e.key];
+                const next = ({ ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
                 if (typeof next !== 'number') return;
                 e.preventDefault();
                 selectTab(next);
@@ -65,11 +67,75 @@ export function CulturalToolsPanel({ lang, personalProfile, jump }: { jump?: Cul
       </div>
       {tabs.map((_, i) => (
         <div key={i} role="tabpanel" hidden={tab !== i} id={id + 'panel' + i} aria-labelledby={id + i}>
-          {tab === i && <ToolForm jump={activeJump} personalProfile={personalProfile} key={lang + JSON.stringify(personalProfile) + activeJump?.seq} lang={lang} tab={tab} />}
+          {tab === i && (i === 3 ? <XiaoLiuRenTool key={lang} lang={lang} /> :
+            <ToolForm jump={activeJump} personalProfile={personalProfile} key={lang + JSON.stringify(personalProfile) + activeJump?.seq} lang={lang} tab={tab} />)}
         </div>
       ))}
     </section>
   );
+}
+
+function XiaoLiuRenTool({ lang }: { lang: Lang }) {
+  const t = culturalText(lang);
+  const [manual, setManual] = useState(false);
+  const [result, setResult] = useState<ReturnType<typeof castXiaoLiuRenByTime> | null>(null);
+  const modes = [t('按当前时辰一键起课','按目前時辰一鍵起課','今の時刻で占う'), t('自选三数起课','自選三數起課','三つの数で占う')];
+  const button = 'min-h-[48px] rounded-xl border px-2 text-sm font-medium ';
+  const selected = 'border-[#ebcf9b] bg-[#473858] text-[#ffdfae]';
+  const p = result?.provenance;
+  const final = result?.final;
+  return <div className="mt-4 space-y-4 text-sm leading-relaxed text-[#ded5ee]">
+    <div className="grid grid-cols-2 gap-2">
+      {modes.map((mode,i) => <button key={mode} type="button" aria-pressed={manual === (i === 1)}
+        className={button + (manual === (i === 1) ? selected : 'border-white/15 bg-[#201739]')}
+        onClick={() => {
+          setManual(i === 1);
+          setResult(i === 0 ? castXiaoLiuRenByTime(new Date(), lang) : null);
+        }}>{mode}</button>)}
+    </div>
+    <p>{t('仅在本机计算，输入不会上传。','僅在本機計算，輸入不會上傳。','端末内で計算し、入力内容は送信しません。')}</p>
+    {manual && <form className="space-y-3" onInput={() => setResult(null)} onSubmit={event => {
+      event.preventDefault();
+      const [a,b,c] = new FormData(event.currentTarget).getAll('number').map(Number);
+      setResult(castXiaoLiuRenByNumbers(a,b,c,lang));
+    }}>
+      <div className="grid grid-cols-3 gap-2">
+        {[1,2,3].map(n => <label key={n} className={label}>
+          {t('第'+n+'数','第'+n+'數',n+'つ目')}
+          <input className={field} name="number" type="number" inputMode="numeric" required min={1} max={999} step={1} placeholder="1–999" />
+        </label>)}
+      </div>
+      <button className={button + selected + ' w-full'} type="submit">{t('起课','起課','占う')}</button>
+    </form>}
+    <div aria-live="polite" className="space-y-3">
+      {result && final && p && <>
+        <ol className="flex items-center gap-1">
+          {result.steps.map((s,i) => <li key={s.stage} className="flex min-w-0 flex-1 items-center gap-1">
+            {i > 0 && <span aria-hidden="true">→</span>}
+            <div className={'flex-1 rounded-xl border py-3 text-center ' + (i === 2 ? selected : 'border-white/15 bg-[#201739]')}>
+              <span className="text-xs">{['初','中',t('终','終','終')][i]} · {s.count}</span>
+              <strong className="block font-serif text-lg">{s.name}</strong>
+              <span className="text-xs">{s.element} · {s.rhythm}</span>
+            </div>
+          </li>)}
+        </ol>
+        <article className={card}>
+          <h3 className={gold}>{final.name} · {final.image}</h3>
+          <p>{final.reminder}</p>
+          <p><span className={gold}>{t('可尝试','可嘗試','提案')}　</span>{final.action}</p>
+          <p><span className={gold}>{t('留意','留意','注意点')}　</span>{final.boundary}</p>
+        </article>
+        <details className={card}>
+          <summary className={gold + ' min-h-[48px] cursor-pointer leading-[48px]'}>{t('装课口径依据卡','裝課口徑依據卡','算出方法と根拠')}</summary>
+          <p>{p.method} · {p.inputs.join(' / ')}</p>
+          {p.solar && <p>{t('公历','公曆','新暦')} {p.solar}<br/>{t('农历','農曆','旧暦')} {p.lunar}</p>}
+          <p className={gold}>{p.path}</p>
+          <p>{p.rule}</p>
+        </details>
+        <p className="text-xs text-[#c5b9da]">{result.disclaimer}</p>
+      </>}
+    </div>
+  </div>;
 }
 
 function ToolForm({ lang, tab, personalProfile, jump }: { jump?: CulturalJump; lang: Lang; tab: number; personalProfile?: PersonalDateProfile }) {

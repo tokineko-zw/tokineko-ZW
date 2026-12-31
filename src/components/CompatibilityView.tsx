@@ -1071,6 +1071,7 @@ export function CompatibilityView({
     family: ['家庭互動 · 年支與時干', '家庭互动 · 年支与时干', '家族関係 · 年支と時干'],
     situationship: ['初識吸引 · 雙方日干與對方月干、月支', '初识吸引 · 双方日干与对方月干、月支', '第一印象 · 日干と相手の月干、双方の月支'],
   };
+  const scene = result.freeInsights[3];
   const dashOffset = circumference * (1 - result.score / 100);
 
   // Stage 2: Full Generated Dual-Chart Compatibility Result + Real Side-by-Side Charts
@@ -1343,6 +1344,13 @@ export function CompatibilityView({
               </span>
             </div>
           </div>
+
+          {scene && (
+            <section className="w-full max-w-md rounded-xl border border-[#DCD6E6] bg-[#F8F5FC] px-4 py-3 text-center">
+              <h3 className="font-serif text-sm font-semibold text-[#583D78]">{scene.title}</h3>
+              <p className="mt-1 text-[15px] leading-relaxed text-[#413458]">{scene.body}</p>
+            </section>
+          )}
 
           <div className="text-xs text-[#625875] leading-relaxed text-center max-w-md">
             <div className="text-sm font-medium mb-1">{focusLabels[result.relationType][lang === 'zh-TW' ? 0 : lang === 'zh-CN' ? 1 : 2]}</div>
@@ -1744,7 +1752,7 @@ export function CompatibilityView({
               </div>
             </div>
             <div className="divide-y divide-[#DCD6E6]">
-              {result.freeInsights.map(({title, body}, i) => (
+              {result.freeInsights.slice(0, 3).map(({title, body}, i) => (
                 <section key={i} className="py-4 first:pt-1 space-y-2">
                   <h3 className="flex items-baseline gap-2 font-semibold text-[#413458]">
                     <span aria-hidden="true" className="font-serif text-sm text-[#976539]">0{i+1}</span>

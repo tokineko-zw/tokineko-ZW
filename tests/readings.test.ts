@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeInteractions, computeDualChart, type BirthInput } from '../src/lib/astroEngine';
+import { analyzeInteractions, compareCharts, computeDualChart, type BirthInput } from '../src/lib/astroEngine';
 import { analyzeGanZhiNotices, getTenGod, STEMS } from '../src/lib/baziProCalc';
 import { annualReading, monthReading, palaceReading, relationshipReading } from '../src/lib/chartReadings';
-import { buildMasterDossier } from '../src/lib/masterReportEngine';
+import { buildMasterDossier, MONTHLY_SCORE_SPEC } from '../src/lib/masterReportEngine';
 
 const base: BirthInput = { name: 'A', date: '1995-08-16', gender: 'female', regionId: 'tw',
   city: '台北市', calendar: 'solar', hour: 14, minute: 32 };
+
+test('monthly score weights and limits stay fixed', () => {
+  assert.deepEqual(MONTHLY_SCORE_SPEC, {
+    base: 64, min: 40, max: 94, ganGood: 8, ganBad: -6, zhiGood: 11, zhiBad: -8,
+    dayHe: 6, dayChong: -9, monthHe: 4, monthChong: -6, xing: -6, hai: -5,
+  });
+});
 
 for (const lang of ['zh-TW', 'zh-CN', 'ja-JP'] as const) {
   test(lang + ' interactions prioritize seasons only over trines sharing a branch', () => {
@@ -36,21 +43,37 @@ for (const lang of ['zh-TW', 'zh-CN', 'ja-JP'] as const) {
     assert.ok(analyzeGanZhiNotices(cols.slice(2), lang).branchHarmonies.includes('亥卯未三合木局'));
   });
 
+  test(lang + ' gives the same pair six distinct relationship reminders', () => {
+    const a = computeDualChart(base, lang);
+    const b = computeDualChart({ ...base, name: 'B', date: '1993-03-08' }, lang);
+    const relations = ['romantic', 'situationship', 'marriage', 'friendship', 'family', 'business'] as const;
+    const reminders = relations.map(rel => {
+      const pair = compareCharts(a, b, rel, lang);
+      assert.ok('freeInsights' in pair);
+      return pair.freeInsights[2].body;
+    });
+    assert.equal(new Set(reminders).size, 6);
+  });
+
   test(lang + ' radar and monthly scores reflect weak periods and explain adjustments', () => {
     const report = buildMasterDossier(computeDualChart(base, lang), lang);
     const scores = report.combatRadar.axes.map(axis => axis.score);
     assert.equal(scores.length, 6);
     assert.ok(Math.min(...scores) < 71 && Math.max(...scores) - Math.min(...scores) >= 10);
     const months = report.chapter6And7.years.flatMap(year => year.months);
+    const spec = MONTHLY_SCORE_SPEC;
+    assert.equal(months.length, 36);
+    for (const year of report.chapter6And7.years) assert.ok(year.scoreBasis.includes(String(spec.base)));
     assert.ok(months.some(m => m.score < 54 && m.tier === 'caution'));
     assert.ok(months.some(m => /月令申·寅六[冲沖] -6/.test(m.basis)));
     assert.ok(months.some(m => m.basis.includes('日支卯·子相刑 -6')));
     assert.ok(months.some(m => m.basis.includes('月令申·亥六害 -5')));
     assert.ok(months.some(m => m.basis.includes('月令申·巳六合 +4')));
     for (const m of months) {
-      assert.match(m.basis, /^(基础分|基礎分|基準) 64 ·/);
-      const raw = (m.basis.match(/[+-]\d+/g) ?? []).reduce((sum, points) => sum + Number(points), 64);
-      assert.equal(m.score, Math.max(40, Math.min(94, raw)));
+      assert.ok(m.score >= spec.min && m.score <= spec.max);
+      assert.match(m.basis, new RegExp(`^(基础分|基礎分|基準) ${spec.base} ·`));
+      const raw = (m.basis.match(/[+-]\d+/g) ?? []).reduce<number>((sum, points) => sum + Number(points), spec.base);
+      assert.equal(m.score, Math.max(spec.min, Math.min(spec.max, raw)));
       assert.equal(m.tier, m.score >= 80 ? 'peak' : m.score >= 68 ? 'good' : m.score >= 55 ? 'steady' : 'caution');
     }
   });

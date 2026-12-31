@@ -623,7 +623,13 @@ function findStarPalace(palaces: ZiweiPalaceData[], starName: string, fallback: 
   return hit ? `${hit.name}（${hit.earthlyBranch}${isCN ? '宫' : '宮'}）` : fallback;
 }
 
-const SUPPORT_BASE = 64;
+export const MONTHLY_SCORE_SPEC = Object.freeze({
+  base: 64, min: 40, max: 94,
+  ganGood: 8, ganBad: -6, zhiGood: 11, zhiBad: -8,
+  dayHe: 6, dayChong: -9, monthHe: 4, monthChong: -6,
+  xing: -6, hai: -5,
+});
+
 const supportRating = (score: number) => score >= 80 ? 5 : score >= 68 ? 4 : score >= 55 ? 3 : 2;
 
 function evaluateGanZhiSupport(
@@ -643,27 +649,28 @@ function evaluateGanZhiSupport(
   const clash = Boolean(dayBranch && LIU_CHONG[dayBranch] === zhi);
   const harmony = Boolean(dayBranch && LIU_HE[dayBranch] === zhi);
 
-  const stemPoints = ganGood ? 8 : ganBad ? -6 : 0;
-  const branchPoints = zhiGood ? 11 : zhiBad ? -8 : 0;
+  const spec = MONTHLY_SCORE_SPEC;
+  const stemPoints = ganGood ? spec.ganGood : ganBad ? spec.ganBad : 0;
+  const branchPoints = zhiGood ? spec.zhiGood : zhiBad ? spec.zhiBad : 0;
   const relations: { target: '日支' | '月令'; branch: string; label: string; points: number }[] = [];
   for (const target of ['日支', '月令'] as const) {
     const day = target === '日支';
     const branch = day ? dayBranch : monthBranch;
     if (!branch || !zhi) continue;
     const add = (label: string, points: number) => relations.push({ target, branch, label, points });
-    if (LIU_CHONG[branch] === zhi) add('六沖', day ? -9 : -6);
-    if (LIU_HE[branch] === zhi) add('六合', day ? 6 : 4);
+    if (LIU_CHONG[branch] === zhi) add('六沖', day ? spec.dayChong : spec.monthChong);
+    if (LIU_HE[branch] === zhi) add('六合', day ? spec.dayHe : spec.monthHe);
     const matches = (group: string) => group.includes(branch) && group.includes(zhi);
     if (branch === zhi) {
-      if ('辰午酉亥'.includes(branch)) add('自刑', -6);
+      if ('辰午酉亥'.includes(branch)) add('自刑', spec.xing);
     } else {
-      if (['子卯', '寅巳申', '丑戌未'].some(matches)) add('相刑', -6);
-      if (['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'].some(matches)) add('六害', -5);
+      if (['子卯', '寅巳申', '丑戌未'].some(matches)) add('相刑', spec.xing);
+      if (['子未', '丑午', '寅巳', '卯辰', '申亥', '酉戌'].some(matches)) add('六害', spec.hai);
     }
   }
-  const raw = SUPPORT_BASE + stemPoints + branchPoints + relations.reduce((sum, r) => sum + r.points, 0);
+  const raw = MONTHLY_SCORE_SPEC.base + stemPoints + branchPoints + relations.reduce((sum, r) => sum + r.points, 0);
   return {
-    score: Math.max(40, Math.min(94, raw)),
+    score: Math.max(spec.min, Math.min(spec.max, raw)),
     raw, stemPoints, branchPoints, relations,
     clash,
     harmony,
@@ -676,7 +683,7 @@ function scoreBasis(gan: string, zhi: string, result: ReturnType<typeof evaluate
   const signed = (n: number) => n > 0 ? `+${n}` : String(n);
   const names = EL_LABELS[lang];
   return [
-    (lang === 'ja-JP' ? '基準 ' : lang === 'zh-CN' ? '基础分 ' : '基礎分 ') + SUPPORT_BASE,
+    (lang === 'ja-JP' ? '基準 ' : lang === 'zh-CN' ? '基础分 ' : '基礎分 ') + MONTHLY_SCORE_SPEC.base,
     `${gan}${names[GAN_EL[gan]]} ${signed(result.stemPoints)}`,
     `${zhi}${names[ZHI_EL[zhi]]} ${signed(result.branchPoints)}`,
     ...result.relations.map(({ target, branch, label, points }) =>
@@ -1311,7 +1318,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       palaceBrightnessScore(wealthPalace) * 0.9 +
       palaceBrightnessScore(propertyPalace) * 0.5 +
       (chart.bazi.shenShaFull.some((s) => ['祿神', '金輿', '暗祿', '天財'].some((k) => s.name.includes(k))) ? 7 : 0) +
-      (years[0] ? (years[0].scores.wealth - SUPPORT_BASE) * 0.35 : 0)
+      (years[0] ? (years[0].scores.wealth - MONTHLY_SCORE_SPEC.base) * 0.35 : 0)
   );
 
   const loveScore = clampStat(
@@ -1319,7 +1326,7 @@ export function buildMasterDossier(chart: FullChartResult, lang: Lang): MasterFu
       palaceBrightnessScore(spousePalace) * 0.85 +
       (chart.bazi.shenShaFull.some((s) => ['紅鸞', '天喜', '桃花'].some((k) => s.name.includes(k))) ? 7 : 0) -
       (chart.bazi.shenShaFull.some((s) => ['孤辰', '寡宿', '陰差陽錯'].some((k) => s.name.includes(k))) ? 6 : 0) +
-      (years[0] ? (years[0].scores.love - SUPPORT_BASE) * 0.3 : 0)
+      (years[0] ? (years[0].scores.love - MONTHLY_SCORE_SPEC.base) * 0.3 : 0)
   );
 
   const nobleHits = chart.bazi.shenShaFull.filter((s) =>

@@ -423,13 +423,16 @@ export function CompatPaywallCard({
             { id: 'compat-ch-5', label: '五 三年対比' },
             { id: 'compat-ch-6', label: '六 合運錦囊' },
           ],
-          primaryCta: '双盤添付で予約して完全合盤を解放',
+          primaryCta: '合盤デジタル完全版を購入・解除コード取得',
+          delivery: 'お届け内容：全六巻のWeb／印刷対応デジタルレポート（個別相談は含まれません）。金額・通貨・交付時期を確認後にコードをお渡しします。',
+          consultationCta: '個別鑑定を別途予約する（デジタルレポートとは別料金）',
+          consultationPrompt: '個別鑑定を予約したいです。料金と空き日時を教えてください。',
           codeToggle: '解放コードをお持ちの方',
           codePlaceholder: 'TK-XXXX-XXXX を入力',
           codeSubmit: '解放',
           codeVerifying: '確認中…',
           codeErr: 'コードが無効、期限切れ、または上限に達しています。',
-          conciergePrompt: `「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」の完全合盤全書（双人六軸対比＋全六巻）解放について相談したいです`,
+          conciergePrompt: `「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」の完全合盤全書（双人六軸対比＋全六巻）のデジタル版を購入し、解除コードを取得したいです`,
           dossierEdition: '宋式双盤合参巻宗 · 全六巻完結版',
           wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
           printAllBtn: '完全合盤をPDF保存',
@@ -491,13 +494,16 @@ export function CompatPaywallCard({
               { id: 'compat-ch-5', label: '卷五 三年对比' },
               { id: 'compat-ch-6', label: '卷六 合运锦囊' },
             ],
-            primaryCta: '一键带双盘预约 · 解锁完整合盘全书',
+            primaryCta: '购买完整合盘数字报告 · 获取解锁码',
+            delivery: '交付内容：全六卷网页／可打印数字报告（不含一对一人工咨询）。向客服核对币种、金额与交付时间后发码解锁。',
+            consultationCta: '如需一对一人工看盘，请另行预约（与数字报告分开计费）',
+            consultationPrompt: '想预约一对一人工看盘，请告知费用和可预约时间。',
             codeToggle: '已有专属解锁码？输入开启',
             codePlaceholder: '输入私聊获取的 TK-XXXX-XXXX',
             codeSubmit: '验证开启',
             codeVerifying: '验证中…',
             codeErr: '解锁码无效、已过期或次数已用完，请联系小助手确认。',
-            conciergePrompt: `想预约解锁「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」的完整合盘全书（含双人六维对比图与三年流年对照）`,
+            conciergePrompt: `想购买数字报告并获取解锁码：「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」的完整合盘全书（含双人六维对比图与三年流年对照）`,
             dossierEdition: '宋式双盘合参卷宗 · 全六卷完结本',
             wordsLabel: `约 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '导出完整合盘 PDF',
@@ -558,13 +564,16 @@ export function CompatPaywallCard({
               { id: 'compat-ch-5', label: '卷五 三年對比' },
               { id: 'compat-ch-6', label: '卷六 合運錦囊' },
             ],
-            primaryCta: '一鍵帶雙盤預約 · 解鎖完整合盤全書',
+            primaryCta: '購買完整合盤數位報告 · 取得解鎖碼',
+            delivery: '交付內容：全六卷網頁／可列印數位報告（不含一對一人工諮詢）。向客服核對幣別、金額與交付時間後發碼解鎖。',
+            consultationCta: '如需一對一人工看盤，請另行預約（與數位報告分開計費）',
+            consultationPrompt: '想預約一對一人工看盤，請告知費用和可預約時間。',
             codeToggle: '已有專屬解鎖碼？輸入開啟',
             codePlaceholder: '輸入私訊獲取的 TK-XXXX-XXXX',
             codeSubmit: '驗證開啟',
             codeVerifying: '驗證中…',
             codeErr: '解鎖碼無效、已過期或次數已用完，請聯繫小助手確認。',
-            conciergePrompt: `想預約解鎖「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」的完整合盤全書（含雙人六維對比圖與三年流年對照）`,
+            conciergePrompt: `想購買數位報告並取得解鎖碼：「${dossier.nameA} × ${dossier.nameB}（${dossier.relationLabel}）」的完整合盤全書（含雙人六維對比圖與三年流年對照）`,
             dossierEdition: '宋式雙盤合參卷宗 · 全六卷完結本',
             wordsLabel: `約 ${dossier.estimatedWords.toLocaleString()} 字`,
             printAllBtn: '匯出完整合盤 PDF',
@@ -865,17 +874,26 @@ export function CompatPaywallCard({
                   ? onOpenBooking('compat_deep')
                   : onOpenConcierge(ui.conciergePrompt)
               }
-              className="w-full h-11 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
+              className="w-full min-h-11 py-2 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>{ui.primaryCta}</span>
+            </button>
+
+            <p className="text-xs leading-relaxed text-[#514665]">{ui.delivery}</p>
+            <button
+              type="button"
+              onClick={() => onOpenConcierge(ui.consultationPrompt)}
+              className="w-full min-h-11 px-3 py-2 rounded-xl border border-[#DCD6E6] text-xs leading-relaxed text-[#513A72] hover:bg-[#F8F5FC] cursor-pointer"
+            >
+              {ui.consultationCta}
             </button>
 
             {onOpenSampleReport && (
               <button
                 type="button"
                 onClick={onOpenSampleReport}
-                className="w-full h-9 px-3.5 rounded-xl border border-[#D9B468] bg-[#FAF4EA] hover:bg-[#F3E9D6] text-[#3B1973] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-11 px-3.5 rounded-xl border border-[#D9B468] bg-[#FAF4EA] hover:bg-[#F3E9D6] text-[#3B1973] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 text-[#D9483B]" />
                 <span>
@@ -893,7 +911,7 @@ export function CompatPaywallCard({
                 <button
                   type="button"
                   onClick={() => setShowCodeBox(true)}
-                  className="inline-flex items-center gap-1 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
+                  className="min-h-11 inline-flex items-center gap-1 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
                 >
                   <KeyRound className="w-3 h-3" />
                   <span>{ui.codeToggle}</span>
@@ -902,7 +920,7 @@ export function CompatPaywallCard({
                   <button
                     type="button"
                     onClick={() => onOpenConcierge(ui.conciergePrompt)}
-                    className="hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
+                    className="min-h-11 hover:text-[#1E1D1B] underline underline-offset-4 transition-colors cursor-pointer"
                   >
                     {lang === 'ja-JP' ? '直接QR相談' : lang === 'zh-TW' ? '直接掃碼私訊' : '直接扫码私聊'}
                   </button>
@@ -1607,7 +1625,7 @@ export function CompatPaywallCard({
             </button>
             <button
               type="button"
-              onClick={() => onOpenConcierge(ui.conciergePrompt)}
+              onClick={() => onOpenConcierge(ui.askMasterBtn)}
               className="h-10 px-5 rounded-xl bg-[#B25749] hover:bg-[#9D4A3D] text-xs font-medium text-[#FCFBF8] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5" />
