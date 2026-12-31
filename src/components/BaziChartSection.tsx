@@ -4,6 +4,7 @@ import { ChartJournal } from './ChartJournal';
 import { explainLink } from '../lib/pillarLearning';
 import type { PillarRelation } from '../lib/baziProCalc';
 import { SeasonNote } from './SeasonNote';
+import { MangpaiPanel } from './MangpaiPanel';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, HelpCircle, Search, Sparkles, X } from 'lucide-react';
 import type { ElementKey, FullChartResult } from '../lib/astroEngine';
@@ -1736,6 +1737,18 @@ export function BaziChartSection({
           </button>}
         </div>
       )}
+
+      <MangpaiPanel
+        dayMaster={bazi.dayMaster}
+        pillars={bazi.pillars}
+        unknownTime={unknownTime}
+        daYun={bazi.daYun}
+        currentYear={currentYear}
+        activeDaYun={activeDaYun ?? undefined}
+        activeLiuNian={activeLiuNian ?? undefined}
+        activeLiuYue={activeLiuYue ?? undefined}
+        lang={lang}
+      />
 
       {/* Searchable 120 Classical ShenSha Encyclopedia Modal */}
       {showFullShenShaCatalog && (

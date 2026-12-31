@@ -3,6 +3,7 @@ import type { FollowupTurn } from '../lib/liuyaoTopics';
 import { ChevronDown } from 'lucide-react';
 import type { FullChartResult } from '../lib/astroEngine';
 import type { Lang } from '../lib/i18n';
+import { buildProvenanceCard, checkQuestionClarification, type ClarificationPrompt } from '../lib/readingGuards';
 import { buildSynthesisReading } from '../lib/synthesisEngine';
 
 const labels = {
@@ -29,6 +30,7 @@ export function SynthesisReadingCard(props: Props) {
     action: ['行动练习','行動練習','実践','bg-white/10 text-white/85'],
   };
   const { sections, timeNotice, boundaryCheck } = buildSynthesisReading(chart, lang);
+  const provenance = buildProvenanceCard(chart, lang);
   return (
     <section lang={lang} className="velvet-card rounded-[18px] p-5 sm:p-6 font-sans text-[#f6efff]">
       <h2 className="font-semibold text-xl tracking-wider text-[#efd2a0]">
@@ -41,7 +43,21 @@ export function SynthesisReadingCard(props: Props) {
         <p>{boundaryCheck.summary}</p>
         <ol className="list-decimal pl-5 py-3">{boundaryCheck.checks.map(q => <li key={q}>{q}</li>)}</ol>
       </details>}
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+    <details className="group mt-4 rounded-[14px] border border-white/15 bg-[#140a2c]/60 px-4 text-sm leading-6">
+      <summary className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[#E2C997]">
+        <span className="font-serif font-semibold">{provenance.title}</span>
+        <span className="text-xs text-purple-100/80">{provenance.subtitle}</span>
+        <ChevronDown aria-hidden="true" size={16} className="ml-auto shrink-0 motion-safe:transition-transform group-open:rotate-180" />
+      </summary>
+      <dl className="grid gap-3 border-t border-white/10 pt-3 sm:grid-cols-2">
+        {provenance.items.map(item => <div key={item.key}>
+          <dt className="text-[#E2C997]">{item.label}</dt>
+          <dd>{item.value}</dd>
+        </div>)}
+      </dl>
+      <p className="py-3 text-xs leading-5 text-purple-100/80">{provenance.note}</p>
+    </details>
+    <div className="mt-5 grid gap-4 lg:grid-cols-2">
         {sections.map(({ id, signal, title, summary, facts, trace }) => (
           <article key={id} className="min-w-0 rounded-[14px] border border-white/12 bg-[#140a2c]/75 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-2">
@@ -78,6 +94,11 @@ function ChartQuestions({ chart, lang, memberId, isSample, onLogin }: Props) {
   const [history, setHistory] = useState<FollowupTurn[]>([]);
   const [sources, setSources] = useState<Reply['citations'][]>([]);
   const [draft, setDraft] = useState('');
+  const [clarify, setClarify] = useState<ClarificationPrompt | null>(null);
+  function updateDraft(value: string) {
+    setDraft(value);
+    setClarify(null);
+  }
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,13 +120,18 @@ function ChartQuestions({ chart, lang, memberId, isSample, onLogin }: Props) {
   }, [memberId, isSample, retry]);
 
   const failed = t('暂未加载成功，原盘已保留，请稍后重试。','暫未載入成功，原盤已保留，請稍後重試。','読み込めませんでした。命盤はそのままです。後ほど再度お試しください。');
-  async function send() {
+  async function send(skipClarification = false) {
     const question = draft.trim();
     if (!question || request.current || history.length >= 12) return;
+    setError('');
+    const prompt = skipClarification ? null : checkQuestionClarification(question, {
+      unknownTime: chart.ruleMeta.unknownTime, lang,
+    });
+    setClarify(prompt);
+    if (prompt) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setError('');
     try {
       const response = await fetch('/api/member/chart-followup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
@@ -156,14 +182,26 @@ function ChartQuestions({ chart, lang, memberId, isSample, onLogin }: Props) {
         </div>
         {history.length < 12 ? <>
           <div className="flex flex-wrap gap-2">{examples.map(q => <button key={q} type="button" disabled={busy}
-            className="rounded-full min-h-[40px] px-3 bg-white/5 hover:bg-white/10" onClick={() => setDraft(q)}>{q}</button>)}</div>
+            className="rounded-full min-h-[44px] px-3 bg-white/5 hover:bg-white/10" onClick={() => updateDraft(q)}>{q}</button>)}</div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input aria-label={title} placeholder={t('输入问题，最多120字','輸入問題，最多120字','120文字以内で質問')} maxLength={120}
-              autoComplete="off" value={draft} disabled={busy} onChange={e => setDraft(e.target.value)}
+              autoComplete="off" value={draft} disabled={busy} onChange={e => updateDraft(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
               className="min-w-0 flex-1 min-h-[48px] rounded-[12px] border border-white/15 bg-[#120c24] px-3 text-base focus:border-[#ebcf9b]" />
             <button type="button" className="btn-imperial-gold rounded-[12px] min-h-[48px] px-5 disabled:opacity-50"
-              disabled={busy || !draft.trim()} onClick={send}>{busy ? t('解读中…','解讀中…','回答中…') : t('发送追问','發送追問','質問を送る')}</button>
+              disabled={busy || !draft.trim()} onClick={() => void send()}>{busy ? t('解读中…','解讀中…','回答中…') : t('发送追问','發送追問','質問を送る')}</button>
+          </div>
+          <div aria-live="polite">
+            {clarify && <section className="rounded-[14px] border border-white/15 bg-[#140a2c]/60 p-4">
+              <h4 className="font-serif font-semibold text-[#E2C997]">{clarify.title}</h4>
+              <p className="my-2 text-purple-100/90">{clarify.reason}</p>
+              <div className="flex flex-wrap gap-2">
+                {clarify.suggestions.map(q => <button key={q} type="button" onClick={() => updateDraft(q)}
+                  className="min-h-[44px] rounded-xl bg-purple-200/10 px-3 text-left hover:bg-purple-200/20">{q}</button>)}
+              </div>
+              <button type="button" className="mt-2 min-h-[44px] text-[#E2C997] underline underline-offset-4"
+                onClick={() => void send(true)}>{clarify.continueLabel}</button>
+            </section>}
           </div>
           {error && <p role="alert" className="text-amber-100">{error}</p>}
         </> : <p>{t('已完成六轮追问。','已完成六輪追問。','6回の質問が完了しました。')}</p>}

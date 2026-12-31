@@ -303,7 +303,13 @@ async function runCompletion(
     baseBody.temperature = options.temperature;
   }
   if (typeof options.maxTokens === 'number') {
-    baseBody.max_tokens = options.maxTokens;
+    // Gemini counts thinking tokens against the structured output budget.
+    baseBody.max_tokens = engine === 'gemini'
+      ? Math.min(8192, Math.max(options.maxTokens, options.maxTokens + 1536))
+      : options.maxTokens;
+    if (engine === 'gemini' && options.enableThinking === false) {
+      baseBody.reasoning_effort = 'low';
+    }
   }
   if (engine === 'qwen' && options.enableSearch) {
     baseBody.enable_search = true;
@@ -355,8 +361,10 @@ async function runCompletion(
       (isHttp400 || (engine === 'qwen' && /json_schema|response_format|schema/i.test(msg)));
     const isThinkingErr = engine === 'qwen' && isHttp400 && /enable_thinking|thinking_budget/i.test(msg);
 
-    if (isSchemaErr || isThinkingErr) {
+    const retryWithoutEffort = engine === 'gemini' && isHttp400 && baseBody.reasoning_effort !== undefined;
+    if (isSchemaErr || isThinkingErr || retryWithoutEffort) {
       const retryBody: Record<string, unknown> = { ...baseBody };
+      if (retryWithoutEffort) delete retryBody.reasoning_effort;
       if (isSchemaErr) {
         retryBody.messages = ensureJsonKeyword(options.messages);
         retryBody.response_format = { type: 'json_object' };

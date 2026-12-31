@@ -42,6 +42,12 @@ test('engine routing and safe errors', async t => {
     }
     assert.deepEqual(urls(), [qUrl, gUrl]);
   }
+  const limited = { ...options, maxTokens: 1500, enableThinking: false };
+  await chatCompletionQwen(limited);
+  assert.equal(calls[0].body.max_tokens, 1500);
+  assert.equal(calls[0].body.enable_thinking, false);
+  assert.ok(!('reasoning_effort' in calls[0].body));
+  assert.deepEqual(urls(), [qUrl]);
   await chatCompletionQwen(options);
   assert.deepEqual(urls(), [qUrl]);
   failures = [400];
@@ -64,6 +70,13 @@ test('engine routing and safe errors', async t => {
   assert.equal(calls[0].body.model, 'gemini-custom');
   assert.deepEqual(calls[1].body.response_format, { type: 'json_object' });
   assert.match(JSON.stringify(calls[1].body.messages), /JSON/);
+  assert.deepEqual(urls(), [gUrl, gUrl]);
+  failures = [400];
+  assert.equal((await chatCompletionQwen(limited)).text, 'ok');
+  assert.equal(calls[0].body.max_tokens, 3036);
+  assert.equal(calls[0].body.reasoning_effort, 'low');
+  assert.equal(calls[1].body.max_tokens, 3036);
+  assert.ok(!('reasoning_effort' in calls[1].body));
   assert.deepEqual(urls(), [gUrl, gUrl]);
   for (const failure of [503, new TypeError(privateText), new Error(privateText)]) {
     failures = [failure];

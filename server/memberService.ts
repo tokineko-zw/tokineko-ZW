@@ -196,6 +196,25 @@ export interface MemberRouteHooks {
 // ========================
 // Store
 // ========================
+function safeAiErrorCode(err: unknown): string {
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  switch (message) {
+    case 'QWEN_API_KEY_MISSING':
+    case 'AI_JSON_PARSE_FAILED':
+    case 'LIUYAO_FACT_CONFLICT':
+    case 'CHART_FACT_CONFLICT':
+    case 'INVALID_REPORT':
+    case 'INVALID_INPUT':
+      return message;
+  }
+  const status = /\bHTTP (400|401|403|404|408|429|500|502|503|504)\b/.exec(message)?.[1];
+  if (status) return 'HTTP_' + status;
+  const name = err instanceof Error ? err.name : '';
+  if (/TimeoutError|AbortError|timeout/i.test(name + ' ' + message)) return 'TIMEOUT';
+  if (err instanceof TypeError || name === 'TypeError' || /fetch failed/i.test(message)) return 'NETWORK';
+  return 'UNKNOWN';
+}
+
 function emptyStore(): MemberStore {
   return { version: 2, users: [], invites: [], charts: [], profiles: [], rebates: [] };
 }
@@ -856,8 +875,10 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
     if (!planLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
     try {
       return await runMemberAi(res, ctx.user.id, () => readPlan(plan,process.env.QWEN_VISION_MODEL?.trim() || 'qwen-vl-max'), true);
-    } catch {
-      return res.status(502).json({error:'AI_FAILED'});
+    } catch (err) {
+      const code = safeAiErrorCode(err);
+      console.warn('[ai-route]', 'floor-plan', code);
+      return res.status(502).json({ error: 'AI_FAILED', code });
     }
   });
 
@@ -881,8 +902,10 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
       if (!isQwenConfigured()) return res.status(503).json({error:'AI_UNAVAILABLE'});
       if (!readingLimit(ctx.user.id)) return res.status(429).json({error:'RATE_LIMIT'});
       return await runMemberAi(res, ctx.user.id, () => answerChartFollowup(prepared));
-    } catch {
-      return res.status(502).json({error:'AI_FAILED'});
+    } catch (err) {
+      const code = safeAiErrorCode(err);
+      console.warn('[ai-route]', 'chart-followup', code);
+      return res.status(502).json({ error: 'AI_FAILED', code });
     }
   });
 
@@ -915,8 +938,10 @@ export function registerMemberRoutes(app: Express, deps: MemberServiceDeps): Mem
         }
         return { report: await interpret(reading) };
       });
-    } catch {
-      return res.status(502).json({error:'AI_FAILED'});
+    } catch (err) {
+      const code = safeAiErrorCode(err);
+      console.warn('[ai-route]', 'liuyao', code);
+      return res.status(502).json({ error: 'AI_FAILED', code });
     }
   });
 
