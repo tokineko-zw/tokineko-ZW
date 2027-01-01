@@ -1,3 +1,5 @@
+import { PolicyLinks } from './PolicyLinks';
+import { digitalBilling } from '../lib/digitalBilling';
 import { LineServiceNote } from './LineServiceNote';
 import { resolveLineContact } from '../lib/lineOfficial';
 import React, { useEffect, useState } from 'react';
@@ -208,6 +210,13 @@ export function HomePricingAndQrSection({
             </div>
           ))}
         </div>
+        <aside className="space-y-2 rounded-xl border border-[#A78BFA]/30 bg-[#24114E]/70 p-4 text-sm leading-relaxed text-[#FAF7F2]">
+          <p>{digitalBilling[lang].delivery}</p>
+          <p lang="en" className="text-xs text-[#D6CEE8]">
+            Automated Digital Cultural &amp; Calendar Software Reports · One-Time Purchase (No Subscription) · Instant Unlock Code Delivery · Human Consulting Excluded
+          </p>
+          <PolicyLinks lang={lang} email={settings?.supportEmail} />
+        </aside>
       </section>
 
       {/* 2. WeChat / LINE QR Sliding Switcher Section (Velvet Purple Container + High-Contrast Warm Jade QR Frame) */}
@@ -215,6 +224,10 @@ export function HomePricingAndQrSection({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-center">
           {/* Left Editorial Intro & Sliding Toggle */}
           <div className="md:col-span-7 space-y-5">
+            <p className="border-l-2 border-[#A78BFA]/50 pl-3 text-xs leading-relaxed text-[#D6CEE8]">
+              {digitalBilling[lang].contact}
+              <span lang="en" className="block">Off-Platform Support &amp; Optional Separate Inquiries (Not Part of Automated Digital Report Checkout)</span>
+            </p>
             <div className="space-y-1.5">
               <div className="text-xs font-display tracking-[0.2em] text-[#E2C997] font-semibold">
                 {t.contactQr.eyebrow}

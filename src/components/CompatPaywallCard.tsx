@@ -1,3 +1,4 @@
+import { digitalBilling } from '../lib/digitalBilling';
 import { PolicyLinks } from './PolicyLinks';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -388,6 +389,7 @@ export function CompatPaywallCard({
   const activeYearSync: CompatYearSyncItem =
     dossier.chapter5.years.find((y) => y.year === activeYear) || dossier.chapter5.years[0];
 
+  const checkout = settings?.supportEmail && settings.compatCheckoutUrl;
   const priceLabel =
     lang === 'ja-JP'
       ? settings?.priceCompatJp?.trim() || '¥1,980'
@@ -799,7 +801,7 @@ export function CompatPaywallCard({
               </h2>
               <p className="text-[11px] text-[#7C756A]">{ui.subtitle}</p>
               <div className="pt-2 text-[#55456D]">
-                <PolicyLinks lang={lang} />
+                <PolicyLinks lang={lang} email={settings?.supportEmail} />
               </div>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] text-[#B25749] shrink-0 mt-0.5 whitespace-nowrap">
@@ -869,18 +871,18 @@ export function CompatPaywallCard({
           <div className="space-y-2.5 pt-1">
             <button
               type="button"
-              onClick={() =>
-                onOpenBooking
-                  ? onOpenBooking('compat_deep')
-                  : onOpenConcierge(ui.conciergePrompt)
-              }
+              onClick={() => {
+                if (checkout) window.open(checkout, '_blank', 'noopener,noreferrer');
+                else if (onOpenBooking) onOpenBooking('compat_deep');
+                else onOpenConcierge(ui.conciergePrompt);
+              }}
               className="w-full min-h-11 py-2 px-4 rounded-xl bg-[#B25749] text-[#FCFBF8] text-xs sm:text-sm font-medium hover:bg-[#9D4A3D] transition-colors inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer"
             >
-              <MessageCircle className="w-4 h-4 shrink-0" />
+              {!checkout && <MessageCircle className="w-4 h-4 shrink-0" />}
               <span>{ui.primaryCta}</span>
             </button>
 
-            <p className="text-xs leading-relaxed text-[#514665]">{ui.delivery}</p>
+            <p className="text-xs leading-relaxed text-[#514665]">{checkout ? digitalBilling[lang].delivery : ui.delivery}</p>
             <button
               type="button"
               onClick={() => onOpenConcierge(ui.consultationPrompt)}

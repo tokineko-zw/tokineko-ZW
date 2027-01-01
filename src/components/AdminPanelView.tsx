@@ -98,6 +98,7 @@ function AdminLiveQrPreview({ url, label }: { url: string; label: string }) {
 }
 
 interface AdminPanelViewProps {
+  lang: Lang;
   onSettingsUpdated: (settings: SiteSettings) => void;
   onBioPageUpdated: (bioPage: BioPageConfig) => void;
   onPreviewArticle: (slug: string) => void;
@@ -146,12 +147,27 @@ function slugifyHint(title: string): string {
 }
 
 export function AdminPanelView({
+  lang,
   onSettingsUpdated,
   onBioPageUpdated,
   onPreviewArticle,
   onOpenBioLinks,
   onExitToSite,
 }: AdminPanelViewProps) {
+  const billing = {
+    'zh-CN': {
+      email: '公开客服邮箱', master: '个人八卷数字报告', compat: '双人合盘数字报告', palm: '手相数字报告',
+      help: '支持运营方核准的自动发码结账链接（含 Creem）。HTTPS 网址须与对应的服务器环境变量完全一致，并提供有效的公开客服邮箱（优先使用 PUBLIC_SUPPORT_EMAIL）。禁止使用聊天或人工预约链接。',
+    },
+    'zh-TW': {
+      email: '公開客服信箱', master: '個人八卷數位報告', compat: '雙人合盤數位報告', palm: '手相數位報告',
+      help: '支援營運方核准的自動發碼結帳連結（含 Creem）。HTTPS 網址須與對應的伺服器環境變數完全一致，並提供有效的公開客服信箱（優先使用 PUBLIC_SUPPORT_EMAIL）。禁止使用聊天或人工預約連結。',
+    },
+    'ja-JP': {
+      email: '公開サポートメール', master: '個人全八巻デジタルレポート', compat: '相性デジタルレポート', palm: '手相デジタルレポート',
+      help: '運営者が承認したコード自動発行決済（Creem を含む）に対応します。HTTPS URL は対応するサーバー環境変数と完全に一致し、有効な公開サポートメールが必要です（PUBLIC_SUPPORT_EMAIL を優先）。チャットや個別予約のリンクは使用できません。',
+    },
+  }[lang];
   // Security: Bearer token lives strictly in React memory (never localStorage/sessionStorage)
   const [token, setToken] = useState<string | null>(null);
   const [authStatus, setAuthStatus] = useState<AdminAuthStatus | null>(null);
@@ -778,7 +794,7 @@ export function AdminPanelView({
         return;
       }
       setSettingsForm(data.settings);
-      onSettingsUpdated(data.publicSettings ?? { ...data.settings, palmCheckoutUrl: '' });
+      onSettingsUpdated(data.publicSettings ?? { ...data.settings, masterCheckoutUrl: '', compatCheckoutUrl: '', palmCheckoutUrl: '', supportEmail: '' });
       setSettingsMessage('網站外觀文案、價格方案與聯絡設定已即時更新');
     } catch {
       setSettingsMessage('無法連線至後端伺服器');
@@ -2028,20 +2044,24 @@ export function AdminPanelView({
 
                 {/* Dedicated Paid Palm Checkout Link */}
                 <div className="p-4 rounded-xl bg-[#F6F3EC] border border-[#DFD9CE] space-y-1.5">
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[#1E1D1B]">
-                      手相數位報告專用自動發碼連結
-                    </span>
-                    <input
-                      type="url"
-                      value={settingsForm.palmCheckoutUrl || ''}
-                      onChange={(e) => setSettingsForm({ ...settingsForm, palmCheckoutUrl: e.target.value })}
-                      placeholder="https://…"
-                      className="w-full h-10 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono text-[#1E1D1B]"
-                    />
-                  </label>
+                  {([
+                    ['supportEmail', billing.email, 'email'],
+                    ['masterCheckoutUrl', billing.master + ' · MASTER_DIGITAL_CHECKOUT_URL', 'url'],
+                    ['compatCheckoutUrl', billing.compat + ' · COMPAT_DIGITAL_CHECKOUT_URL', 'url'],
+                    ['palmCheckoutUrl', billing.palm + ' · PALM_DIGITAL_CHECKOUT_URL', 'url'],
+                  ] as const).map(([key, label, type]) => (
+                    <label key={key} className="block space-y-1">
+                      <span className="text-xs font-medium text-[#1E1D1B] break-words">{label}</span>
+                      <input
+                        type={type}
+                        value={settingsForm[key] || ''}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, [key]: e.target.value })}
+                        className="w-full h-10 px-3 rounded-lg bg-[#FCFBF8] border border-[#DFD9CE] text-xs font-mono text-[#1E1D1B]"
+                      />
+                    </label>
+                  ))}
                   <p className="text-[11px] text-[#6A655D]">
-                    僅限已獲平台許可的自動交付商品。須與伺服器 PALM_DIGITAL_CHECKOUT_URL 完全一致並設定 PUBLIC_SUPPORT_EMAIL，否則不開放購買。請勿使用 Creem 或人工預約連結。
+                    {billing.help}
                   </p>
                 </div>
 

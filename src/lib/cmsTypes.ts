@@ -47,6 +47,8 @@ export interface SiteSettings {
   pricePalmTw?: string;
   pricePalmCn?: string;
   pricePalmJp?: string;
+  masterCheckoutUrl?: string;
+  compatCheckoutUrl?: string;
   palmCheckoutUrl?: string;
   supportEmail?: string;
 }

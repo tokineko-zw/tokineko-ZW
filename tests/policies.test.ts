@@ -10,13 +10,20 @@ test('payment link requires a public inbox, approved URL and dedicated HTTPS che
   process.env[key] = '';
   assert.equal(digitalCheckout(url,url),'');
   assert.doesNotMatch(renderPolicy('/refund'),/mailto:/);
+  const settings = {supportEmail: 'help@shop.dev'};
+  assert.ok(renderPolicy('/refund','zh-CN',settings).includes('mailto:help@shop.dev'));
+  assert.equal(digitalCheckout(url,url,settings.supportEmail),url);
+  for (const suffix of ['invalid','localhost','test','example']) assert.equal(supportEmail('help@shop.' + suffix),'');
   for (const bad of ['a@x.dev?bcc=x','"@host.dev','a@resend.dev','foo@example.com','a@x.dev\nb@x.dev']) {
     assert.equal(supportEmail(bad),'');
   }
   process.env[key] = 'mail@shop.invalid-domain.dev';
-  assert.equal(digitalCheckout(url,url),url);
+  for (const link of [url, 'https://creem.io/checkout/palm', 'https://checkout.creem.io/prod_123']) {
+    assert.equal(digitalCheckout(link,link),link);
+    assert.equal(digitalCheckout(link,link+'x'),'');
+  }
   assert.equal(digitalCheckout(url,url+'/other'),'');
-  for (const bad of ['http://shop.dev','https://creem.io','https://test.creem.io./pay','https://line.me/buy','https://a:b@shop.dev','javascript:alert(1)']) {
+  for (const bad of ['http://shop.dev','https://weixin.qq.com/x','https://t.me/bot','https://lin.ee/x','https://wa.me/x','https://sub.wechat.com./x','https://line.me/buy','https://a:b@shop.dev','javascript:alert(1)']) {
     assert.equal(digitalCheckout(bad,bad),'');
   }
   assert.match(renderPolicy('/privacy'), /Qwen/);
@@ -50,8 +57,8 @@ test('terms and AI disclosures cover each locale and the English edition', () =>
     for (const part of [liuyao, floor, 'Liu Yao', 'floor plan feng shui']) assert.ok(terms.includes(part), part);
     for (const part of ['Qwen', 'Google Gemini', floor]) assert.ok(privacy.includes(part), part);
     for (const page of [terms, privacy, renderPolicy('/refund', lang)]) {
-      assert.ok(page.includes(updated + '：2026-12-31'));
-      assert.ok(page.includes('Effective / Last updated: 2026-12-31'));
+      assert.ok(page.includes(updated + '：2027-01-01'));
+      assert.ok(page.includes('Effective / Last updated: 2027-01-01'));
     }
   }
 });

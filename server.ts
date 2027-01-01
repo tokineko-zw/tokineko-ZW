@@ -4,7 +4,7 @@ import { READING_NOTES } from './server/readingNotes';
 import { SEED_ARTICLES } from './server/seedArticles';
 import { resolveLineContact, LINE_OFFICIAL_ID } from './src/lib/lineOfficial';
 import 'dotenv/config';
-import { digitalCheckout, policyNav, policyPaths, renderPolicy, supportEmail } from './server/policies';
+import { digitalCheckout, policyNav, policyPaths, renderPolicy, publicSupportEmail, supportEmail } from './server/policies';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -1321,10 +1321,15 @@ async function startServer() {
     }
   }
 
-  const publicSettings = (settings: SiteSettings) => ({
-    ...settings, supportEmail: supportEmail(),
-    palmCheckoutUrl: isQwenConfigured() ? digitalCheckout(settings.palmCheckoutUrl) : '',
-  });
+  const publicSettings = (settings: SiteSettings) => {
+    const email = publicSupportEmail(settings);
+    return {
+      ...settings, supportEmail: email,
+      masterCheckoutUrl: digitalCheckout(settings.masterCheckoutUrl, process.env.MASTER_DIGITAL_CHECKOUT_URL || '', email),
+      compatCheckoutUrl: digitalCheckout(settings.compatCheckoutUrl, process.env.COMPAT_DIGITAL_CHECKOUT_URL || '', email),
+      palmCheckoutUrl: isQwenConfigured() ? digitalCheckout(settings.palmCheckoutUrl, process.env.PALM_DIGITAL_CHECKOUT_URL || '', email) : '',
+    };
+  };
 
   app.get('/api/settings', (_req, res) => {
     res.json({ settings: publicSettings(ensureStore().settings) });
@@ -2459,7 +2464,10 @@ ${itemsXml}
       pricePalmTw: String(body.pricePalmTw ?? store.settings.pricePalmTw ?? 'NT$ 99').trim().slice(0, 30),
       pricePalmCn: String(body.pricePalmCn ?? store.settings.pricePalmCn ?? '¥ 19.9').trim().slice(0, 30),
       pricePalmJp: String(body.pricePalmJp ?? store.settings.pricePalmJp ?? '¥ 450').trim().slice(0, 30),
-      palmCheckoutUrl: sanitizeUrl(body.palmCheckoutUrl, ''),
+      supportEmail: supportEmail(String(body.supportEmail ?? store.settings.supportEmail ?? '')),
+      masterCheckoutUrl: sanitizeUrl(body.masterCheckoutUrl ?? store.settings.masterCheckoutUrl, ''),
+      compatCheckoutUrl: sanitizeUrl(body.compatCheckoutUrl ?? store.settings.compatCheckoutUrl, ''),
+      palmCheckoutUrl: sanitizeUrl(body.palmCheckoutUrl ?? store.settings.palmCheckoutUrl, ''),
     };
     store.settings = next;
     writeStore(store);
@@ -4438,7 +4446,7 @@ ${itemsXml}
         res
           .status(result.status)
           .set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Language': result.contentLanguage })
-          .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav()}</footer></noscript></body>`));
+          .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav(true, 'zh-CN', ensureStore().settings)}</footer></noscript></body>`));
       } catch (e) {
         next(e);
       }
@@ -4495,7 +4503,7 @@ ${itemsXml}
           'Cache-Control': cacheControl,
           Vary: 'Accept-Encoding',
         })
-        .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav()}</footer></noscript></body>`));
+        .end(result.html.replace('</body>', () => `<noscript><footer>${policyNav(true, 'zh-CN', ensureStore().settings)}</footer></noscript></body>`));
     });
   }
 

@@ -1230,6 +1230,7 @@ function Site() {
       <RouteErrorBoundary resetKey={activeTab}>
         <Suspense fallback={<RouteLoadingFallback />}>
           <AdminPanelView
+            lang={lang}
             onSettingsUpdated={(next) => setSiteSettings(next)}
             onBioPageUpdated={(next) => setBioPage(next)}
             onPreviewArticle={handlePreviewArticle}
@@ -1617,24 +1618,21 @@ function Site() {
             </HomePanel>
 
             {/* 03 · 問途隨緣（價格說明與 LINE / 微信掃碼滑塊） */}
-            <HomePanel desktop={wideHome} title={pick(lang,{cn:'报告价格与预约咨询',tw:'報告價格與預約諮詢',ja:'鑑定料金と相談予約'})}>
-              <HomePricingAndQrSection
-                lang={lang}
-                t={t}
-                settings={siteSettings}
-                onNavigate={(tab) => {
-                  if (tab === 'single') {
-                    document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
-                  } else {
-                    navigateTab(tab);
-                  }
-                }}
-                onOpenConcierge={handleOpenConcierge}
-                onOpenBooking={handleOpenBooking}
-                onOpenSampleReport={handleOpenSampleReport}
-              />
-
-            </HomePanel>
+            <HomePricingAndQrSection
+              lang={lang}
+              t={t}
+              settings={siteSettings}
+              onNavigate={(tab) => {
+                if (tab === 'single') {
+                  document.getElementById('birth-intake-section')?.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                  navigateTab(tab);
+                }
+              }}
+              onOpenConcierge={handleOpenConcierge}
+              onOpenBooking={handleOpenBooking}
+              onOpenSampleReport={handleOpenSampleReport}
+            />
             {/* 04 · 觀象解惑（對應 FAQPage 結構化資料，提升 Google 搜尋摘要收錄） */}
             <HomePanel desktop={wideHome} title={pick(lang,{cn:'常见问题',tw:'常見問題',ja:'よくある質問'})}>
               <HomeFaqSection lang={lang} />

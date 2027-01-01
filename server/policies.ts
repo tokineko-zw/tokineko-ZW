@@ -1,4 +1,4 @@
-import { policyCopy } from './policyTranslations';
+import { digitalTerms, policyCopy } from './policyTranslations';
 import type { SiteSettings } from '../src/lib/cmsTypes';
 import type { Lang } from '../src/lib/i18n';
 import { LINE_FRIEND_URL, LINE_OFFICIAL_ID } from '../src/lib/lineOfficial';
@@ -11,14 +11,18 @@ export function supportEmail(value = process.env.PUBLIC_SUPPORT_EMAIL || '') {
     && !/\.(invalid|localhost|test|example)$|@(?:example\.(com|net|org)|resend\.dev)$/i.test(email) ? email : '';
 }
 
+export function publicSupportEmail(settings: Partial<SiteSettings>) {
+  return supportEmail(process.env.PUBLIC_SUPPORT_EMAIL || settings.supportEmail || '');
+}
+
 // Only publish an operator-reviewed, dedicated automatic delivery URL. Never infer eligibility from a CMS link.
-export function digitalCheckout(cmsUrl?: string, approved = process.env.PALM_DIGITAL_CHECKOUT_URL || '') {
-  if (!supportEmail() || !cmsUrl || cmsUrl !== approved.trim()) return '';
+export function digitalCheckout(cmsUrl?: string, approved = process.env.PALM_DIGITAL_CHECKOUT_URL || '', email = process.env.PUBLIC_SUPPORT_EMAIL || '') {
+  if (!supportEmail(email) || !cmsUrl || cmsUrl !== approved) return '';
   try {
     const url = new URL(cmsUrl);
     const host = url.hostname.replace(/\.+$/, '');
     if (url.protocol !== 'https:' || url.username || url.password ||
-        /(^|\.)(creem\.io|line\.me|lin\.ee|wechat\.com|weixin\.qq\.com|wa\.me|t\.me)$/i.test(host)) return '';
+        /(^|\.)(line\.me|lin\.ee|wechat\.com|weixin\.qq\.com|wa\.me|t\.me)$/i.test(host)) return '';
     return url.href;
   } catch { return ''; }
 }
@@ -30,8 +34,8 @@ const pages: Record<Path, Policy> = {
       '時猫觀象 TOKINEKO 提供八字、紫微斗數、雙人合盤、八卷精批與 AI 手相解讀。本條款亦適用於六爻起卦與追問、原盤追問、戶型風水與文化參考工具。購買者須年滿 18 歲，並符合所在地的法定成年年齡。內容供文化研究、娛樂及自我反思，不能預測或保證具體結果，也不能替代醫療、法律或投資建議。',
       'TOKINEKO offers BaZi and Zi Wei charts, compatibility and individual reports, and AI palm readings. These terms also cover Liu Yao hexagram casting and follow-up questions, questions about the original chart, floor plan feng shui and cultural reference tools. Buyers must be at least 18 and of legal age locally. Readings are for cultural exploration, entertainment and reflection. They cannot predict or guarantee outcomes or replace medical, legal or financial advice.'],
     ['雙人合盤與個人精批','Chart reports',
-      '個人基礎排盤與雙人合盤速覽免費。雙人合盤完整報告（{pair}）與個人八卷精批（{master}）分別按次購買，不自動續費。請先核對出生資料，再向客服確認商品、幣別、金額、次數及交付時間。取得對應解鎖碼後，在結果頁輸入即可查看數位報告。兩種報告分別解鎖，不含人工諮詢。',
-      'Basic charts and compatibility previews are free. Full compatibility ({pair}) and the eight-part individual reading ({master}) are separate one-time digital purchases with no renewal. Check birth details and confirm the product, currency, amount, uses and delivery time with support before paying. Enter the matching code on the result page. Personal consultations are separate.'],
+      '基礎排盤與合盤速覽免費。個人八卷數位報告（{master}）、雙人合盤數位報告（{pair}）及 AI 手相數位報告分別購買。請核對資料並在對應頁面輸入解鎖碼。',
+      'Basic charts and compatibility previews are free. The Individual 8-Volume Digital Report ({master}), Compatibility Digital Report ({pair}) and AI Palm Digital Report are sold separately. Check your details and enter the code on the corresponding page.'],
     ['手相報告','Purchase and delivery',
       '僅在頁面有購買入口時可下單。手相數位報告按次買斷，不自動續費。請先核對商品頁與結帳頁的金額、幣別及次數，如有差異請暫停付款。付款成功後由銷售平台自動提供解鎖碼。在手相頁輸入代碼並上傳清晰掌照後，軟體會自動產生報告，請自行列印或保存。人工預約另行安排，不包含在價格內，也不能以本次費用折抵。',
       'Orders are available only when a purchase link is shown. Each digital palm report is a one-time purchase with no renewal. Check the price, currency and uses before paying. Stop if the listing and checkout disagree. The sales platform automatically issues a code after payment. Redeem it on the palm page and upload a clear photo to generate the report. Save or print your copy. Separate appointments are neither included nor credited.'],
@@ -56,22 +60,22 @@ const pages: Record<Path, Policy> = {
       '點選生成或送出追問時，本站伺服器會依功能將手掌照片、戶型圖或問題、對話紀錄與排盤摘要傳送至阿里雲百鍊（Qwen）或 Google Gemini（主用或備用）處理。本應用不將手相或戶型原圖寫入資料庫或磁碟。資料留存與刪除依各供應商政策辦理。請勿輸入或上傳敏感個人資料。',
       'For palm readings, floor plan feng shui, Liu Yao and original chart questions, clicking Generate or sending a follow-up sends the relevant palm photo, floor plan or question, conversation history and chart summary through our server to Alibaba Cloud Bailian (Qwen) or Google Gemini as the primary or backup processor. Our app does not write original palm photos or floor plans to a database or disk. Each provider applies its own retention and deletion policies. Please do not enter or upload sensitive personal information.'],
     ['訂單與聯絡','Orders and contact',
-      '外部結帳頁標示的銷售平台或金流商依其政策處理付款、收據、退款和爭議。本站不直接收集完整卡號，另記錄解鎖碼、使用次數與時間。人工預約只在另行提交時送出聯絡方式、問題及附帶命盤，可能透過通知服務轉交顧問。',
-      'The seller or processor named at checkout handles payment, receipts, refunds and disputes under its policies. We do not collect full card numbers. We record unlock codes, usage counts and times. Separate bookings send your contact details, question and attached chart to the adviser, potentially via notification services.'],
+      '本站不直接收集完整卡號，另記錄解鎖碼、使用次數與時間。人工預約只在另行提交時送出聯絡方式、問題及附帶命盤，可能透過通知服務轉交顧問。',
+      ' We do not collect full card numbers. We record unlock codes, usage counts and times. Separate bookings send your contact details, question and attached chart to the adviser, potentially via notification services.'],
     ['查詢與刪除','Your choices',
       '可透過下方客服申請查閱、更正或刪除帳戶及預約資料。我們會核實身分，依法保留必要的交易與爭議紀錄。清除瀏覽器資料不會刪除伺服器紀錄或已下載的報告。',
       'Contact support below to access, correct or delete account and booking data. We verify identity and retain transaction and dispute records where legally required. Clearing browser data does not remove server records or downloaded reports.']
   ]},
   '/refund': {title:'退款政策', en:'Refund Policy', paragraphs:[
     ['適用範圍','Scope',
-      '本政策適用於雙人合盤、個人精批及手相單次數位報告，不涵蓋另行預約的人工服務。解鎖碼交付前可申請取消。交付後原則上不接受單純改變心意的退款。當地強制性消費者保障、撤回權及銷售平台提供的較優保障仍然適用。',
-      'This policy covers one-time compatibility, individual and palm reports. Separate appointments are excluded. Request cancellation before code delivery. After delivery, change-of-mind refunds are generally unavailable. Mandatory consumer rights, withdrawal rights and more favorable seller protections still apply.'],
+      '本政策適用於個人八卷、雙人合盤及 AI 手相報告。另行預約的服務不在範圍內。',
+      'This policy covers individual, compatibility and AI palm reports. Separate appointments are excluded.'],
     ['哪些情況會退款','When we refund',
       '經核實重複扣款，將全額退還重複部分。因系統故障未交付解鎖碼、代碼無法使用，或扣除次數卻未提供報告，經核實將全額退還該筆款項。若偏好重新交付，可選擇補發。照片不清且未扣次時可重新上傳。',
       'Verified duplicate charges are refunded in full for the duplicate amount. We fully refund affected purchases when a verified system failure prevents code delivery or redemption, or consumes a use without providing a report. You may choose redelivery instead. Retry an unclear photo if no use was deducted.'],
     ['如何申請','How to request a refund',
-      '請向下方客服或收據上的銷售平台提供訂單編號、付款日期及問題說明，勿附完整卡號、密碼、解鎖碼或掌照。我們會在 2 個工作日內回覆，確認符合條件後 5 個工作日內向原付款管道提交退款。實際入帳時間依銀行而定。如已提出交易爭議，請告知案件編號以免重複處理。這不限制你向發卡行提出爭議的權利。',
-      'Contact support below or the seller on your receipt with the order ID, payment date and issue. Omit full card numbers, passwords, codes and photos. We respond within two business days and initiate eligible refunds to the original payment method within five business days of approval. Bank timing varies. Share any existing dispute reference to avoid duplication. This does not restrict your right to dispute a charge.']
+      '請向下方客服或收據上的銷售方（MoR）提供訂單編號、付款日期及問題說明，勿附完整卡號、密碼、解鎖碼或掌照。我們會在 2 個工作日內回覆，確認符合條件後 5 個工作日內向原付款管道提交退款。實際入帳時間依銀行而定。如已提出交易爭議，請告知案件編號以免重複處理。這不限制你向發卡行提出爭議的權利。',
+      'Contact support below or the Merchant of Record on your receipt with the order ID, payment date and issue. Omit full card numbers, passwords, codes and photos. We respond within two business days and initiate eligible refunds to the original payment method within five business days of approval. Bank timing varies. Share any existing dispute reference to avoid duplication. This does not restrict your right to dispute a charge.']
   ]}
 };
 
@@ -81,9 +85,9 @@ const editions = {
   'ja-JP': {prefix:'/ja', html:'ja', brand:'時猫観象', palm:'手相鑑定', support:'お問い合わせ', titles:['利用規約','プライバシーポリシー','返金規定']},
 };
 
-export function policyNav(showEmail = true, lang: Lang = 'zh-CN') {
+export function policyNav(showEmail = true, lang: Lang = 'zh-CN', settings: Partial<SiteSettings> = {}) {
   const edition = editions[lang];
-  const email = showEmail ? supportEmail() : '';
+  const email = showEmail ? publicSupportEmail(settings) : '';
   return policyPaths.map((p,i)=>`<a href="${edition.prefix}${p}">${edition.titles[i]} <span lang="en">${pages[p].en}</span></a>`).join(' ') +
     (email ? ` <a href="mailto:${email}">${email}</a>` : '');
 }
@@ -98,7 +102,7 @@ export function renderPolicy(path: Path, lang: Lang = 'zh-TW', settings: Partial
     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const wechat = settings.wechatHandle?.trim();
   const page = pages[path];
-  const email = supportEmail();
+  const email = publicSupportEmail(settings);
   return `<!doctype html><html lang="${edition.html}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · ${page.en} | TOKINEKO</title>
 <style>
@@ -111,11 +115,15 @@ section,footer{border-top:1px solid #ffffff30;padding:1rem 0}[lang=en]{color:#d2
 </style><main><nav><a href="${edition.prefix || '/'}">${edition.brand} · TOKINEKO</a><a href="${edition.prefix}/palm">${edition.palm}</a>
 <a href="${path}">简体</a><a href="/zh-TW${path}">繁體</a><a href="/ja${path}">日本語</a></nav>
 <h1>${title}<span lang="en">${page.en}</span></h1>
-<p>${lang === 'zh-CN' ? '最后更新' : lang === 'ja-JP' ? '最終更新' : '最後更新'}：2026-12-31<br><span lang="en">Effective / Last updated: 2026-12-31</span></p>
+<p>${lang === 'zh-CN' ? '最后更新' : lang === 'ja-JP' ? '最終更新' : '最後更新'}：2027-01-01<br><span lang="en">Effective / Last updated: 2027-01-01</span></p>
 ${page.paragraphs.map(([tw,en,traditional,translation])=>{
   const [cn,cnBody,ja,jaBody] = policyCopy[en];
   const [h,body] = lang === 'zh-CN' ? [cn,cnBody] : lang === 'ja-JP' ? [ja,jaBody] : [tw,traditional];
-  return `<section><h2>${h}<span lang="en">${en}</span></h2><p>${display(body)}</p><p lang="en">${display(translation)}</p></section>`}).join('')}
+  const billing = ['Chart reports', 'Orders and contact', 'Scope'].includes(en);
+  const paragraphs = (text: string, locale: Lang | 'en') =>
+    [text, ...(billing ? digitalTerms[locale] : [])]
+      .map(part => '<p' + (locale === 'en' ? ' lang="en"' : '') + '>' + display(part) + '</p>').join('');
+  return `<section><h2>${h}<span lang="en">${en}</span></h2>${paragraphs(body,lang)}${paragraphs(translation,'en')}</section>`}).join('')}
 <section><h2>${edition.support} · Support</h2>${email ? `<a href="mailto:${email}">${email}</a>` : `<a href="${LINE_FRIEND_URL}">LINE ${LINE_OFFICIAL_ID}</a>${wechat ? ' · WeChat ' + display(wechat) : ''}`}</section>
 <footer>${policyNav(false, lang)}</footer></main></html>`;
 }
