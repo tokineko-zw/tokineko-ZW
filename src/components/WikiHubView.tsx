@@ -27,7 +27,7 @@ interface WikiHubViewProps {
   onSlugChange: (slug: string | null) => void;
   primaryInput: BirthInput | null;
   savedProfiles?: SavedProfileItem[];
-  onStartChartTool: (tool: 'single' | 'ziwei' | 'compatibility', presetInput?: BirthInput) => void;
+  onStartChartTool: (tool: WikiTopicEntry['recommendedTool'], presetInput?: BirthInput) => void;
   onOpenArticles: () => void;
 }
 
@@ -50,7 +50,7 @@ export function WikiHubView({
   onOpenArticles,
 }: WikiHubViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<'all' | WikiCategory>('all');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('q') ?? '');
   const [checkerProfileId, setCheckerProfileId] = useState<string | null>(null);
 
   const activeTopic: WikiTopicEntry | null = useMemo(() => {
@@ -106,14 +106,14 @@ export function WikiHubView({
           kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科図鑑',
           hubTitle: '四柱推命 × 紫微斗数 命理百科',
           hubLead:
-            '通変星や紫微斗数の十四主星を身近な例で解説。命盤のどの柱や宮にあるかも確認できます。',
+            '通変星や紫微斗数の十四主星を身近な例で解説。五行の読み方や六爻の立卦も学べます。',
           searchPlaceholder: '星名やキーワードで検索（例：華蓋、七殺、紫微、真太陽時）',
           categories: {
             all: 'すべて',
             shensha: '八字神煞',
             tengod: '通変星・格局',
-            ziwei: '紫微主星',
-            timing: '暦法・年運・相性',
+            ziwei: '紫微斗数',
+            timing: '暦法・年運・占い',
           },
           backHub: '百科図鑑一覧に戻る',
           goArticles: '観象コラム記事も読む',
@@ -126,7 +126,7 @@ export function WikiHubView({
           faqTitle: 'よくある質問',
           relatedTitle: '関連トピック',
           checkerTitle: (name: string) => `命盤と照合 · ${name}`,
-          checkerGuideTitle: 'このテーマをご自身の命盤で今すぐ検証',
+          checkerGuideTitle: 'ツールで試してみる',
           checkerMatched: (who: string, locs: string[]) =>
             `${who}の命盤での位置 · ${locs.join("・")}`,
           checkerNotMatched: (who: string) =>
@@ -144,14 +144,14 @@ export function WikiHubView({
             kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科图鉴',
             hubTitle: '八字神煞 × 紫微主星 命理百科',
             hubLead:
-              '从日常例子读懂十神、神煞和紫微十四主星。点开词条，还能对照自己的命盘查看所在柱位或宫位。',
+              '从日常例子读懂十神、神煞和紫微十四主星。也可以跟着指南练习五行取用、六爻起卦和小六壬。',
             searchPlaceholder: '搜索星曜、格局或关键词（如：华盖、七杀、紫微、真太阳时）',
             categories: {
               all: '全部专题',
               shensha: '八字神煞',
               tengod: '十神格局',
-              ziwei: '紫微主星',
-              timing: '历法与流年',
+              ziwei: '紫微斗数',
+              timing: '历法、流年与占法',
             },
             backHub: '返回命理百科图鉴',
             goArticles: '前往观象深度专栏',
@@ -164,7 +164,7 @@ export function WikiHubView({
             faqTitle: '常见问答 FAQ',
             relatedTitle: '延伸阅读条目',
             checkerTitle: (name: string) => `对照命盘 · ${name}`,
-            checkerGuideTitle: '立刻结合自己的生辰实测验证',
+            checkerGuideTitle: '结合工具练习',
             checkerMatched: (who: string, locs: string[]) =>
               `${who}的命盘 · ${locs.join("、")}`,
             checkerNotMatched: (who: string) =>
@@ -181,14 +181,14 @@ export function WikiHubView({
             kicker: 'ENCYCLOPEDIA ARCHIVE · 命理百科圖鑑',
             hubTitle: '八字神煞 × 紫微主星 命理百科',
             hubLead:
-              '從日常例子讀懂十神、神煞和紫微十四主星。點開詞條，還能對照自己的命盤查看所在柱位或宮位。',
+              '從日常例子讀懂十神、神煞和紫微十四主星。也可以跟著指南練習五行取用、六爻起卦和小六壬。',
             searchPlaceholder: '搜尋星曜、格局或關鍵字（如：華蓋、七殺、紫微、真太陽時）',
             categories: {
               all: '全部專題',
               shensha: '八字神煞',
               tengod: '十神格局',
-              ziwei: '紫微主星',
-              timing: '曆法與流年',
+              ziwei: '紫微斗數',
+              timing: '曆法、流年與占法',
             },
             backHub: '返回命理百科圖鑑',
             goArticles: '前往觀象深度專欄',
@@ -201,7 +201,7 @@ export function WikiHubView({
             faqTitle: '常見問答 FAQ',
             relatedTitle: '延伸閱讀條目',
             checkerTitle: (name: string) => `對照命盤 · ${name}`,
-            checkerGuideTitle: '立刻結合自己的生辰實測驗證',
+            checkerGuideTitle: '結合工具練習',
             checkerMatched: (who: string, locs: string[]) =>
               `${who}的命盤 · ${locs.join("、")}`,
             checkerNotMatched: (who: string) =>
@@ -225,9 +225,9 @@ export function WikiHubView({
     const copy = activeTopic.copy[lang];
     const isGuide = activeTopic.matchType === 'always_guide';
     const guideButton = {
-      'zh-CN': '立即用真太阳时排盘体验',
-      'zh-TW': '立即用真太陽時排盤體驗',
-      'ja-JP': '真太陽時で命盤を作成する',
+      'zh-CN': '打开相关工具',
+      'zh-TW': '開啟相關工具',
+      'ja-JP': '関連ツールを開く',
     }[lang];
     const guideTitles: Record<string, string[]> = {
       'true-solar-time': {
@@ -345,7 +345,7 @@ export function WikiHubView({
                     {checkerTargetInput && !isGuide
                       ? lang === 'ja-JP' ? '照合できません。出生時刻と場所を確認してください。'
                         : lang === 'zh-CN' ? '暂时无法比对，请确认出生时间和地点。' : '暫時無法比對，請確認出生時間和地點。'
-                      : ui.checkerEmpty}
+                      : isGuide ? copy.subtitle : ui.checkerEmpty}
                   </p>
                 )}
               </div>
@@ -355,7 +355,7 @@ export function WikiHubView({
                 onClick={() =>
                   onStartChartTool(
                     activeTopic.recommendedTool,
-                    checkerTargetInput || undefined
+                    activeTopic.recommendedTool === 'liuyao' || activeTopic.recommendedTool === 'explore' ? undefined : checkerTargetInput || undefined
                   )
                 }
                 className="btn-imperial-gold h-11 px-5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"

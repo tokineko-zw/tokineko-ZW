@@ -30,7 +30,7 @@ export function HomeFaqSection({ lang }: HomeFaqSectionProps) {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section aria-labelledby="home-faq-heading" className="space-y-5 pt-4">
+    <section aria-labelledby="home-faq-heading" className="cv-auto-section space-y-5 pt-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#A78BFA]/22 pb-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-3 text-xs text-[#E5C17B] font-medium">

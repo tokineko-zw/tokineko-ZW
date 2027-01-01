@@ -2238,6 +2238,7 @@ export function PalmReadingPageView({
           aria-label={ui.guideZoom}
         >
           <img
+            decoding="async"
             src={palmExampleGuideImg}
             alt="Standard compliant open palm photo example"
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -2298,7 +2299,7 @@ export function PalmReadingPageView({
           aria-live="polite"
           className="fixed top-20 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md animate-completion-toast no-print"
         >
-          <div className="rounded-2xl bg-[#FCFBF8]/96 backdrop-blur-md border border-[#C99B92] shadow-[0_14px_40px_rgba(30,29,27,0.14)] px-4 py-3.5 flex items-center gap-3.5">
+          <div className="rounded-2xl bg-[#FCFBF8] sm:bg-[#FCFBF8]/96 sm:backdrop-blur-md border border-[#C99B92] shadow-[0_14px_40px_rgba(30,29,27,0.14)] px-4 py-3.5 flex items-center gap-3.5">
             {/* Animated Cinnabar Seal Stamp */}
             <div className="relative w-10 h-10 shrink-0 flex items-center justify-center">
               <span
@@ -2389,7 +2390,7 @@ export function PalmReadingPageView({
             <h2 className="font-serif font-semibold text-[#302841]">{say('拍照前，先看這三點','拍照前，先看这三点','撮影のポイント')}</h2>
             <p className="text-sm leading-6">{say('單手自然張開，拍全指尖到手腕。避開強光，對焦掌心。','单手自然张开，拍全指尖到手腕。避开强光，对焦掌心。','片手を自然に広げ、指先から手首まで入れます。強い光を避け、手のひらにピントを合わせます。')}</p>
             <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} className="hidden" />
-            {imagePayload && <img src={imagePayload.previewUrl} alt={say('手掌預覽','手掌预览','手のひらのプレビュー')} className="w-full h-60 object-contain rounded-xl bg-[#EBE8F1]" />}
+            {imagePayload && <img decoding="async" src={imagePayload.previewUrl} alt={say('手掌預覽','手掌预览','手のひらのプレビュー')} className="w-full h-60 object-contain rounded-xl bg-[#EBE8F1]" />}
             <div role="status" className="text-sm leading-6 text-[#56466C]">
               {preparing ? say('正在本機檢查…','正在本机检查…','端末で確認中…') : imagePayload ? advice[imagePayload.hint] : ui.uploadHint}
             </div>
@@ -3045,6 +3046,7 @@ export function PalmReadingPageView({
 
             <div className="relative rounded-xl overflow-hidden border border-[#DDD4C5] bg-[#F4EFE6]">
               <img
+                decoding="async"
                 src={palmExampleGuideImg}
                 alt="Standard compliant palm photo example"
                 className="w-full h-auto object-cover"

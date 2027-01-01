@@ -1,3 +1,4 @@
+import { wikiMethodGuides } from './wikiMethodGuides';
 import { wikiReadings } from './wikiReadings';
 /**
  * Programmatic SEO Encyclopedia Topics (命理百科 / 專題圖鑑)
@@ -37,7 +38,7 @@ export interface WikiTopicEntry {
   /** Used for live chart checking on client side */
   matchType: 'shensha' | 'tengod' | 'ziwei_star' | 'always_guide';
   matchTerms: string[];
-  recommendedTool: 'single' | 'ziwei' | 'compatibility';
+  recommendedTool: 'single' | 'ziwei' | 'compatibility' | 'liuyao' | 'explore';
   relatedSlugs: string[];
   copy: Record<Lang, WikiTopicCopy>;
 }
@@ -1915,7 +1916,7 @@ const SEEDS: CompactTopicSeed[] = [
   },
 ];
 
-export const WIKI_TOPICS: WikiTopicEntry[] = [...SEEDS.map(hydrateTopic), ...wikiReadings];
+export const WIKI_TOPICS: WikiTopicEntry[] = [...SEEDS.map(hydrateTopic), ...wikiReadings, ...wikiMethodGuides];
 
 export function searchWikiTopics(query: string, category: WikiCategory | 'all', lang: Lang) {
   const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');

@@ -25,6 +25,7 @@ import {
   localizedPath,
   LOCALE_META,
   HOME_KEYWORDS,
+  NAV_LABELS,
   TOOL_PATHS,
   SEO_LANGS,
 } from './server/seoPages';
@@ -1071,8 +1072,8 @@ function injectWikiHubSeoHtml(templateHtml: string, routeLang: Lang, baseUrl: st
       ? {
           title: '四柱推命・紫微斗数 命理百科図鑑（神煞・通変星・十四主星）｜時猫観象',
           description:
-            '華蓋星・天乙貴人・魁罡・桃花・七殺・紫微星・貪狼星・真太陽時などの重要星と格局を古籍出典付きで徹底解説。生年月日から無料命盤で自分の原局に該当するか即判定できます。',
-          keywords: '四柱推命 百科,神煞 一覧,紫微斗数 主星,華蓋,天乙貴人,魁罡,真太陽時,時猫観象',
+            '五行と喜神・用神、盲派の做功、小六壬、六爻納甲、紫微斗数の四化、三方四正、2027年の丁未を解説。命盤の読み方や立卦の手順を具体例で学べます。',
+          keywords: '五行と喜神・用神,盲派の做功,小六壬,六爻納甲,紫微斗数の四化,三方四正,2027年の丁未,四柱推命 百科,神煞 一覧,紫微斗数 主星,華蓋,天乙貴人,魁罡,真太陽時,時猫観象',
           h1: '四柱推命 × 紫微斗数 命理百科図鑑',
           lead: '古籍の原典と現代のキャリア・恋愛・財運の視点を結び、各星があなたの命盤に宿っているかを即時に確認できます。',
           wikiName: '命理百科図鑑',
@@ -1081,8 +1082,8 @@ function injectWikiHubSeoHtml(templateHtml: string, routeLang: Lang, baseUrl: st
         ? {
             title: '八字神煞 × 紫微主星命理百科圖鑑（古籍出處＋白話解析）｜時猫觀象',
             description:
-              '完整收錄華蓋星、天乙貴人、魁罡格、咸池桃花、紅鸞天喜、七殺格、傷官配印、紫微星、貪狼星、真太陽時與2026丙午流年等核心命理專題，附免費即時排盤命中檢測。',
-            keywords: '八字神煞百科,紫微主星解析,華蓋星,天乙貴人,魁罡格,傷官配印,七殺格,真太陽時,時猫觀象',
+              '五行喜用神、盲派做功、小六壬、六爻納甲、紫微四化、三方四正、2027丁未年等專題，從命盤實例了解取用、宮位與起卦步驟。',
+            keywords: '五行喜用神,盲派做功,小六壬,六爻納甲,紫微四化,三方四正,2027丁未年,八字神煞百科,紫微主星解析,華蓋星,天乙貴人,魁罡格,傷官配印,七殺格,真太陽時,時猫觀象',
             h1: '八字神煞 × 紫微主星 命理百科圖鑑',
             lead: '結合古籍原典與現代職場、感情、財富視角，點擊任一條目即可查閱完整解讀，並一鍵檢測自己的命盤是否帶有此星。',
             wikiName: '命理百科圖鑑',
@@ -1090,8 +1091,8 @@ function injectWikiHubSeoHtml(templateHtml: string, routeLang: Lang, baseUrl: st
         : {
             title: '八字神煞 × 紫微主星命理百科图鉴（古籍出处＋白话解析）｜时猫观象',
             description:
-              '完整收录华盖星、天乙贵人、魁罡格、咸池桃花、红鸾天喜、七杀格、伤官配印、紫微星、贪狼星、真太阳时与2026丙午流年等核心命理专题，附免费即时排盘命中检测。',
-            keywords: '八字神煞百科,紫微主星解析,华盖星,天乙贵人,魁罡格,伤官配印,七杀格,真太阳时,时猫观象',
+              '五行喜用神、盲派做功、小六壬、六爻纳甲、紫微四化、三方四正、2027丁未年等专题，从命盘实例了解取用、宫位与起卦步骤。',
+            keywords: '五行喜用神,盲派做功,小六壬,六爻纳甲,紫微四化,三方四正,2027丁未年,八字神煞百科,紫微主星解析,华盖星,天乙贵人,魁罡格,伤官配印,七杀格,真太阳时,时猫观象',
             h1: '八字神煞 × 紫微主星 命理百科图鉴',
             lead: '结合古籍原典与现代职场、感情、财富视角，点击任一条目即可查阅完整解读，并一键检测自己的命盘是否带有此星。',
             wikiName: '命理百科图鉴',
@@ -1179,7 +1180,8 @@ function injectWikiTopicSeoHtml(
     .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
     .join('');
 
-  const rootHtml = `<main style="max-width:780px;margin:0 auto;padding:32px 20px;font-family:system-ui,sans-serif;color:#2D263D;background:#F8F7FC;border-radius:18px"><nav><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, '/'))}">${escapeHtml(meta.homeLabel)}</a> / <a href="${escapeHtml(wikiHubUrl)}">${escapeHtml(wikiHubLabel)}</a></nav><article><h1>${escapeHtml(copy.name)} — ${escapeHtml(copy.subtitle)}</h1><p>${escapeHtml(copy.plainSummary)}</p><blockquote><strong>${escapeHtml(labels.source)}：</strong>${escapeHtml(copy.classicSource)}</blockquote><h2>${escapeHtml(labels.career)}</h2><p>${escapeHtml(copy.career)}</p><h2>${escapeHtml(labels.love)}</h2><p>${escapeHtml(copy.love)}</p><h2>${escapeHtml(labels.wealth)}</h2><p>${escapeHtml(copy.wealth)}</p>${faqHtml ? `<section><h2>${escapeHtml(labels.faq)}</h2>${faqHtml}</section>` : ''}<p><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, topic.recommendedTool === 'ziwei' ? '/ziwei' : topic.recommendedTool === 'compatibility' ? '/compatibility' : '/'))}">${escapeHtml(labels.cta)}</a></p></article>${relatedHtml ? `<section><h2>${escapeHtml(labels.related)}</h2><ul>${relatedHtml}</ul></section>` : ''}</main>`;
+  const toolPath = topic.recommendedTool === 'single' ? '/' : '/' + topic.recommendedTool;
+  const rootHtml = `<main style="max-width:780px;margin:0 auto;padding:32px 20px;font-family:system-ui,sans-serif;color:#2D263D;background:#F8F7FC;border-radius:18px"><nav><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, '/'))}">${escapeHtml(meta.homeLabel)}</a> / <a href="${escapeHtml(wikiHubUrl)}">${escapeHtml(wikiHubLabel)}</a></nav><article><h1>${escapeHtml(copy.name)} — ${escapeHtml(copy.subtitle)}</h1><p>${escapeHtml(copy.plainSummary)}</p><blockquote><strong>${escapeHtml(labels.source)}：</strong>${escapeHtml(copy.classicSource)}</blockquote><h2>${escapeHtml(labels.career)}</h2><p>${escapeHtml(copy.career)}</p><h2>${escapeHtml(labels.love)}</h2><p>${escapeHtml(copy.love)}</p><h2>${escapeHtml(labels.wealth)}</h2><p>${escapeHtml(copy.wealth)}</p>${faqHtml ? `<section><h2>${escapeHtml(labels.faq)}</h2>${faqHtml}</section>` : ''}<p><a href="${escapeHtml(baseUrl)}${escapeHtml(localizedPath(routeLang, toolPath))}">${escapeHtml(topic.matchType === 'always_guide' ? NAV_LABELS[routeLang][toolPath] : labels.cta)}</a></p></article>${relatedHtml ? `<section><h2>${escapeHtml(labels.related)}</h2><ul>${relatedHtml}</ul></section>` : ''}</main>`;
 
   const graphNodes: Record<string, unknown>[] = [
     {
@@ -1801,7 +1803,6 @@ async function startServer() {
     };
 
     const urls = [
-      ...policyPaths.flatMap(p => ['', '/zh-TW', '/ja'].map(prefix => `<url><loc>${escapeXml(baseUrl)}${prefix}${p}</loc></url>`)),
       ...localizedEntries('/', today, 'daily', ['1.0', '0.95', '0.95']),
       ...TOOL_PATHS.flatMap((p) =>
         localizedEntries(p, today, p === '/daily' ? 'daily' : p === '/about' ? 'monthly' : 'weekly', toolPriority[p])
@@ -1816,6 +1817,7 @@ async function startServer() {
         (a) =>
           `<url><loc>${escapeXml(baseUrl)}/article/${escapeXml(encodeURIComponent(a.slug))}</loc><lastmod>${escapeXml(a.updatedAt.slice(0, 10))}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
       ),
+      ...policyPaths.flatMap(p => ['', '/zh-TW', '/ja'].map(prefix => `<url><loc>${escapeXml(baseUrl)}${prefix}${p}</loc><priority>0.3</priority></url>`)),
     ];
     res
       .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
@@ -1850,7 +1852,6 @@ async function startServer() {
       { path: `/${bioSlug}`, lastmod: today, freq: 'weekly', prio: '0.8' },
     ];
     const urls = [
-      ...policyPaths.flatMap(p => ['', '/zh-TW', '/ja'].map(prefix => `<url><loc>${escapeXml(baseUrl)}${prefix}${p}</loc></url>`)),
       ...corePaths.map(
         (u) =>
           `<url><loc>${escapeXml(baseUrl)}${escapeXml(u.path)}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.prio}</priority></url>`
@@ -1863,6 +1864,7 @@ async function startServer() {
         (a) =>
           `<url><loc>${escapeXml(baseUrl)}/article/${escapeXml(encodeURIComponent(a.slug))}</loc><lastmod>${escapeXml(a.updatedAt.slice(0, 10))}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
       ),
+      ...policyPaths.map(p => `<url><loc>${escapeXml(baseUrl)}${p}</loc><priority>0.3</priority></url>`),
     ];
     res
       .set('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400')
@@ -2829,7 +2831,7 @@ ${itemsXml}
       `${baseUrl}/zh-TW/wiki`,
       `${baseUrl}/ja/wiki`,
       `${baseUrl}/${bioSlug}`,
-      ...WIKI_TOPICS.map((t) => `${baseUrl}/wiki/${encodeURIComponent(t.slug)}`),
+      ...WIKI_TOPICS.flatMap(t => ['', '/zh-TW', '/ja'].map(prefix => `${baseUrl}${prefix}/wiki/${encodeURIComponent(t.slug)}`)),
       ...store.articles
         .filter((a) => a.status === 'published')
         .slice(0, 60)
@@ -4382,7 +4384,17 @@ ${itemsXml}
         : routeLang === 'zh-TW'
           ? '命理百科圖鑑 · 八字神煞、十神格局與紫微主星詳解'
           : '命理百科图鉴 · 八字神煞、十神格局与紫微主星详解';
-    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/explore')}">${routeLang === 'ja-JP' ? 'その他のツール' : '其他工具'}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li><li><a href="${homeHref('/wiki')}">${escapeHtml(wikiNavLabel)}</a></li></ul></nav>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
+    const extraToolLinks = ['/liuyao', '/floor-plan', '/daily'].map(path =>
+      `<li><a href="${homeHref(path)}">${escapeHtml(NAV_LABELS[routeLang][path])}</a></li>`
+    ).join('');
+    const featuredLinks = [
+      'wuxing-xiyong', 'true-solar-time', 'bazi-hehun', 'mangpai-zuogong', 'ziwei-sihua',
+      'ziwei-sanfang-sizheng', 'dayun-liunian', 'liuyao-najia', 'xiaoliuren', 'dingwei-2027',
+    ].map(slug => {
+      const topic = getWikiTopicBySlug(slug);
+      return topic ? `<li><a href="${homeHref('/wiki/' + slug)}">${escapeHtml(topic.copy[routeLang].name)}</a></li>` : '';
+    }).join('');
+    const homeRootHtml = `<main style="max-width:820px;margin:0 auto;padding:32px 20px;color:#1E1D1B"><h1>${escapeHtml(homeCopy.h1)}</h1><p>${escapeHtml(homeCopy.lead)}</p><nav><ul><li><a href="${homeHref('/ziwei')}">${escapeHtml(homeCopy.navZiwei)}</a></li><li><a href="${homeHref('/palm')}">${escapeHtml(homeCopy.navPalm)}</a></li><li><a href="${homeHref('/compatibility')}">${escapeHtml(homeCopy.navCompat)}</a></li><li><a href="${homeHref('/explore')}">${routeLang === 'ja-JP' ? 'その他のツール' : '其他工具'}</a></li><li><a href="${homeHref('/articles')}">${escapeHtml(homeCopy.navArticles)}</a></li><li><a href="${homeHref('/wiki')}">${escapeHtml(wikiNavLabel)}</a></li>${extraToolLinks}</ul></nav><section><h2>${escapeHtml(wikiNavLabel)}</h2><ul>${featuredLinks}</ul></section>${latestLinksHtml ? `<section><h2>${escapeHtml(homeCopy.colHeading)}</h2><ul>${latestLinksHtml}</ul></section>` : ''}${renderHomeFaqHtml(routeLang)}</main>`;
 
     return {
       status: 200,

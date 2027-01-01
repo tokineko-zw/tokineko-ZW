@@ -1,3 +1,4 @@
+import { wikiMethodGuides } from '../src/lib/wikiMethodGuides';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -409,4 +410,26 @@ test('public pricing, localized summaries and archived CMS text agree across rou
     if (path !== '/zh-TW/articles') assert.match(text, /登入後保留 7 天/, path);
   }
   assert.deepEqual(JSON.parse(await readFile(file,'utf8')).articles[0], legacy);
+});
+
+test('localized method guides are discoverable and render complete schema', async t => {
+  const { origin } = await startServer(t);
+  const sitemap = await (await fetch(origin + '/sitemap.xml')).text();
+  const baidu = await (await fetch(origin + '/sitemap-baidu.xml')).text();
+  assert.doesNotMatch(baidu, /\/(zh-TW|ja)\//);
+  for (const prefix of ['', '/zh-TW', '/ja']) {
+    const home = await (await fetch(origin + prefix + '/')).text();
+    for (const guide of wikiMethodGuides) {
+      const path = prefix + '/wiki/' + guide.slug;
+      assert.ok(sitemap.includes(path + '</loc>'), path);
+      if (!prefix) assert.ok(baidu.includes(path + '</loc>'), path);
+      assert.ok(home.includes(path + '"'), path);
+      const res = await fetch(origin + path);
+      assert.equal(res.status, 200, path);
+      const html = await res.text();
+      for (const type of ['Article', 'DefinedTerm', 'BreadcrumbList', 'FAQPage']) {
+        assert.ok(html.includes('"' + type + '"'), path + ' ' + type);
+      }
+    }
+  }
 });

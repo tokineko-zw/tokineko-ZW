@@ -265,7 +265,7 @@ export function HomeHeroPhilosophy({
 
         {/* Right 5 Cols: Translucent Amethyst Astrolabe Frame with Gilded Rim */}
         <div className="lg:col-span-5">
-          <div className="relative rounded-2xl bg-[#1B0D3A]/60 backdrop-blur-md border border-[#E5C17B]/38 p-6 sm:p-7 shadow-[0_22px_50px_-20px_rgba(6,2,18,0.82)]">
+          <div className="relative rounded-2xl bg-[#1B0D3A]/92 sm:bg-[#1B0D3A]/60 sm:backdrop-blur-md border border-[#E5C17B]/38 p-6 sm:p-7 shadow-[0_22px_50px_-20px_rgba(6,2,18,0.82)]">
             {/* Header with Traditional Cinnabar Seal */}
             <div className="flex items-start justify-between border-b border-[#A78BFA]/24 pb-4">
               <div className="space-y-0.5">
@@ -418,7 +418,7 @@ export function HomePhilosophyRows({ lang }: { lang: Lang }) {
           return (
             <article
               key={item.stage}
-              className="velvet-card rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors hover:border-[#E5C17B]/42"
+              className="cv-auto-section velvet-card rounded-2xl p-6 flex flex-col justify-between space-y-5 transition-colors hover:border-[#E5C17B]/42"
             >
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between">

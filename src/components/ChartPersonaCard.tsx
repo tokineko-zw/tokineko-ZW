@@ -26,8 +26,19 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
   const [viewMode, setViewMode] = useState<'unlocked' | 'album'>('unlocked');
   const [albumCategory, setAlbumCategory] = useState<'all' | SpiritCategory>('all');
   const [albumSearch, setAlbumSearch] = useState('');
+  const [albumExpanded, setAlbumExpanded] = useState(false);
+  const [compactAlbum, setCompactAlbum] = useState(false);
 
   useEffect(() => {
+    const query = window.matchMedia('(width < 40rem)');
+    const sync = () => setCompactAlbum(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    setAlbumExpanded(false);
     setSelectedSpiritId(persona.primarySpirit.id);
     setViewMode('unlocked');
   }, [persona.primarySpirit.id, chart.solarDateText, chart.input.name]);
@@ -57,6 +68,14 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
     });
   }, [albumCategory, albumSearch, lang]);
 
+  const canExpandAlbum = compactAlbum && albumCategory === 'all' && !albumSearch.trim() && albumSpirits.length > 8;
+  // Keep catalog order, reserving the last preview slot for a later selection.
+  let visibleSpirits = albumSpirits;
+  if (canExpandAlbum && !albumExpanded) {
+    visibleSpirits = albumSpirits.slice(0, 8);
+    if (!visibleSpirits.includes(activeSpirit)) visibleSpirits[7] = activeSpirit;
+  }
+
   const ui =
     lang === 'ja-JP'
       ? {
@@ -67,6 +86,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
           unlockedTitle: `本盤で解放された星霊（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 切替可）`,
           tabUnlocked: `解放済み (${persona.unlockedSpirits.length})`,
           tabAlbum: `全${SPIRIT_PROFILES.length}種図鑑`,
+          expandAlbum: `全 ${albumSpirits.length} 枚の星霊を表示`,
+          collapseAlbum: '一覧を折りたたむ',
           unlockedLabel: '原局に宿る',
           lockedLabel: '原局外',
           verticalTabs: ['星霊画像', '五維気質', '文化覚書'],
@@ -82,6 +103,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             unlockedTitle: `本盘已觉醒神煞星灵（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 点击切换）`,
             tabUnlocked: `本盘已觉醒 (${persona.unlockedSpirits.length})`,
             tabAlbum: `全套 ${SPIRIT_PROFILES.length} 图鉴`,
+            expandAlbum: `展开全部 ${albumSpirits.length} 张星灵`,
+            collapseAlbum: '收起星灵列表',
             unlockedLabel: '原局已觉醒',
             lockedLabel: '未落原局',
             verticalTabs: ['星灵画像', '五维气质', '白话札记'],
@@ -96,6 +119,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             unlockedTitle: `本盤已覺醒神煞星靈（${persona.unlockedSpirits.length} / ${SPIRIT_PROFILES.length} · 點擊切換）`,
             tabUnlocked: `本盤已覺醒 (${persona.unlockedSpirits.length})`,
             tabAlbum: `全套 ${SPIRIT_PROFILES.length} 圖鑑`,
+            expandAlbum: `展開全部 ${albumSpirits.length} 張星靈`,
+            collapseAlbum: '收起星靈列表',
             unlockedLabel: '原局已覺醒',
             lockedLabel: '未落原局',
             verticalTabs: ['星靈畫像', '五維氣質', '白話札記'],
@@ -374,8 +399,8 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-[310px] overflow-y-auto pr-1">
-            {albumSpirits.map((sp) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:max-h-[310px] sm:overflow-y-auto pr-1">
+            {visibleSpirits.map((sp) => {
               const isUnlocked = unlockedIdSet.has(sp.id);
               const isSelected = sp.id === activeSpirit.id;
               const spCopy = sp.copy[lang];
@@ -426,6 +451,16 @@ export function ChartPersonaCard({ chart, lang, onAskConcierge, onOpenShare }: C
               );
             })}
           </div>
+          {canExpandAlbum && (
+            <button
+              type="button"
+              aria-expanded={albumExpanded}
+              onClick={() => setAlbumExpanded((expanded) => !expanded)}
+              className="sm:hidden w-full min-h-11 rounded-lg border border-[#DFD9CE] bg-[#FAF6EE] text-sm font-medium text-[#513771]"
+            >
+              {albumExpanded ? ui.collapseAlbum : ui.expandAlbum}
+            </button>
+          )}
         </div>
       )}
 

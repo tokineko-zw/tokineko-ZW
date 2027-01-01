@@ -14,7 +14,7 @@ test('wiki contains complete ten gods and major stars with valid links', () => {
   const slugs = new Set(WIKI_TOPICS.map(t => t.slug));
   assert.equal(slugs.size, WIKI_TOPICS.length);
   assert.equal(WIKI_TOPICS.filter(t => t.category === 'tengod').length, 10);
-  assert.equal(WIKI_TOPICS.filter(t => t.category === 'ziwei').length, 14);
+  assert.equal(WIKI_TOPICS.filter(t => t.category === 'ziwei' && t.matchType === 'ziwei_star').length, 14);
   for (const topic of WIKI_TOPICS) {
     for (const slug of topic.relatedSlugs) assert.ok(slugs.has(slug), slug);
     for (const lang of languages) {
@@ -37,7 +37,7 @@ test('wiki ranks names across scripts and keeps the two systems distinct', () =>
 test('each major star maps to one palace in each locale', () => {
   for (const lang of languages) {
     const chart = computeDualChart(birth, lang);
-    for (const topic of WIKI_TOPICS.filter(t => t.category === 'ziwei')) {
+    for (const topic of WIKI_TOPICS.filter(t => t.category === 'ziwei' && t.matchType === 'ziwei_star')) {
       assert.equal(checkTopicMatchInChart(topic, chart, lang).locations.length, 1, topic.slug);
     }
   }

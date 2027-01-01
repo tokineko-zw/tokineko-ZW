@@ -1092,7 +1092,7 @@ export function CompatibilityView({
         </button>
       )}
       {invitedByName && !isLoggedIn && onOpenAuth && (
-        <div className="rounded-2xl bg-[#24114E]/82 border border-[#E5C17B]/45 backdrop-blur-md px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#FAF7F2] no-print">
+        <div className="rounded-2xl bg-[#24114E]/94 sm:bg-[#24114E]/82 border border-[#E5C17B]/45 sm:backdrop-blur-md px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#FAF7F2] no-print">
           <span>
             {lang === 'ja-JP'
               ? `【${invitedByName}】さんとの相性合盤が完了しました！無料会員登録すると友だちの手相無料枠を応援でき、自分の招待リンクも発行できます。`

@@ -219,7 +219,7 @@ export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
         {FAR_STARDUST.map((star, idx) => (
           <span
             key={`far-${idx}`}
-            className="cosmic-star-soft absolute rounded-full"
+            className={`cosmic-star-soft absolute rounded-full ${idx % 2 === 1 ? 'hidden sm:block' : ''}`}
             style={{
               left: `${star.x}%`,
               top: `${star.y}%`,
@@ -267,9 +267,9 @@ export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
               height: `${star.size}px`,
               animationDuration: star.duration,
               animationDelay: star.delay,
-              filter: `drop-shadow(0 0 6px ${star.color === '#F5C96B' ? 'rgba(245, 201, 107, 0.72)' : 'rgba(250, 247, 242, 0.65)'})`,
             }}
           >
+            <circle cx="12" cy="12" r="8" fill={star.color} fillOpacity="0.2" />
             <path
               d="M12 1.5 L13.8 9.2 L22.5 12 L13.8 14.8 L12 22.5 L10.2 14.8 L1.5 12 L10.2 9.2 Z"
               fill={star.color}
@@ -283,7 +283,7 @@ export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
       <div className="cosmic-meteor cosmic-meteor-2" style={{ top: '52%', right: '10%' }} />
 
       {/* PRIMARY CENTRAL ROTATING EASTERN ZIWEI ASTROLABE (Imperial Gold #E5C17B & Amethyst #A78BFA) */}
-      <div className="absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] sm:w-[1100px] sm:h-[1100px]">
+      <div className="absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] sm:w-[1100px] sm:h-[1100px]">
         {/* Layer 1: Outer Twelve Earthly Branches + 72 Pentad Ticks (Clockwise) */}
         <svg
           viewBox="-450 -450 900 900"
@@ -494,7 +494,7 @@ export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
       <svg
         viewBox="-160 -160 320 320"
         fill="none"
-        className="absolute -top-24 -right-24 w-64 h-64 sm:w-80 sm:h-80 celestial-spin-reverse"
+        className="hidden sm:block absolute -top-24 -right-24 w-64 h-64 sm:w-80 sm:h-80 celestial-spin-reverse"
       >
         <circle cx="0" cy="0" r="146" stroke="#A78BFA" strokeWidth="1" strokeOpacity="0.22" strokeDasharray="6 6" />
         <circle cx="0" cy="0" r="126" stroke="#E5C17B" strokeWidth="0.9" strokeOpacity="0.28" />
@@ -517,7 +517,7 @@ export const CelestialBioBackdrop = React.memo(function CelestialBioBackdrop() {
       <svg
         viewBox="-160 -160 320 320"
         fill="none"
-        className="absolute -bottom-28 -left-24 w-72 h-72 sm:w-88 sm:h-88 celestial-spin-slow"
+        className="hidden sm:block absolute -bottom-28 -left-24 w-72 h-72 sm:w-88 sm:h-88 celestial-spin-slow"
       >
         <circle cx="0" cy="0" r="148" stroke="#A78BFA" strokeWidth="1" strokeOpacity="0.24" />
         <circle cx="0" cy="0" r="134" stroke="#E5C17B" strokeWidth="1.35" strokeOpacity="0.3" strokeDasharray="10 5 2 5" />

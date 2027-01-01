@@ -1433,7 +1433,7 @@ function Site() {
 
       {/* Optional Private-Order Announcement Bar (controlled from /admin) */}
       {siteSettings?.announcementText?.trim() && (
-        <div className="relative z-10 bg-[#1B0D3A]/85 backdrop-blur-sm border-b border-[#E5C17B]/25 px-4 py-2 text-center text-xs text-[#F5C96B] no-print">
+        <div className="relative z-10 bg-[#1B0D3A]/95 sm:bg-[#1B0D3A]/85 sm:backdrop-blur-sm border-b border-[#E5C17B]/25 px-4 py-2 text-center text-xs text-[#F5C96B] no-print">
           {siteSettings.announcementText.trim()}
         </div>
       )}
@@ -2261,7 +2261,7 @@ function Site() {
       </main>
 
       {/* Translucent Velvet Cosmic Footer + Cultural Compliance Disclaimer */}
-      <footer className="relative z-10 border-t border-[#A78BFA]/22 bg-[#0E0522]/80 backdrop-blur-md py-6 pb-20 md:pb-6 no-print">
+      <footer className="relative z-10 border-t border-[#A78BFA]/22 bg-[#0E0522]/94 sm:bg-[#0E0522]/80 sm:backdrop-blur-md py-6 pb-20 md:pb-6 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3 text-xs text-[#DDD4F6]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">

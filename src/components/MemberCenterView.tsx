@@ -866,7 +866,7 @@ export function MemberCenterView({
                 })}
               </div>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              <div className="space-y-2 sm:max-h-56 sm:overflow-y-auto pr-1">
                 {rebates.items.map((rb) => (
                   <div
                     key={rb.id}

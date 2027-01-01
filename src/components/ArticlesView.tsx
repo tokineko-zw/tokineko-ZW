@@ -248,6 +248,7 @@ function renderSafeArticleBlocks(content: string, lang: Lang): ParsedArticleOutp
       nodes.push(
         <figure key={keyIdx++} className="my-4 space-y-2">
           <img
+            decoding="async"
             src={src}
             alt={alt || defaultAlt}
             loading="lazy"

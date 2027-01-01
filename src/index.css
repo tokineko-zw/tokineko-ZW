@@ -67,7 +67,12 @@
     font-family: var(--font-sans);
     background-color: #090416;
     color: #FAF7F2;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
   }
 
   h1, h2, h3, .font-editorial {
@@ -288,7 +293,12 @@
 }
 
 @media screen {
-  .cosmic-starfield { filter: saturate(.69) brightness(.87); }
+  .cosmic-starfield {
+    contain: layout paint style;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    opacity: 0.88;
+  }
   .ziwei-theme :is(h1,h2,h3) { letter-spacing: .035em; }
   .ziwei-theme :is(button,a,input,select,textarea):focus-visible {
     outline: 2px solid currentColor;
@@ -376,21 +386,18 @@
   animation-name: cosmic-twinkle-soft;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
-  will-change: opacity, transform;
 }
 
 .cosmic-star-bright {
   animation-name: cosmic-twinkle-bright;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
-  will-change: opacity, transform;
 }
 
 .cosmic-compass-star {
   animation-name: cosmic-compass-pulse;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
-  will-change: opacity, transform;
 }
 
 .cosmic-nebula-drift {
@@ -499,7 +506,6 @@
   animation: star-twinkle 5.6s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
-  will-change: opacity, transform;
 }
 
 @keyframes seal-stamp-in {
@@ -785,6 +791,53 @@
   .animate-ssr-foil,
   .cosmic-meteor {
     display: none;
+  }
+}
+
+.pillar-scroll,
+.ziwei-scroll-thin {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+/* Only for leaf sections without fixed descendants. */
+@media screen {
+  .cv-auto-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 360px;
+  }
+}
+
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .cosmic-starfield :is(
+    .celestial-spin-slow, .celestial-spin-reverse, .celestial-spin-inner,
+    .cosmic-star-soft, .cosmic-star-bright, .cosmic-compass-star,
+    .cosmic-nebula-drift, .cosmic-nebula-drift-alt, .cosmic-meteor
+  ) {
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .cosmic-meteor { display: none !important; }
+
+  .velvet-card,
+  .velvet-card-elevated {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 10px 24px -14px rgba(6, 2, 16, 0.72);
+  }
+
+  .velvet-card { background-color: rgba(24, 11, 54, 0.93); }
+  .velvet-card-elevated { background-color: rgba(33, 16, 70, 0.95); }
+
+  .ziwei-theme .jade-scroll-card {
+    box-shadow: 0 0 0 2px #f4f1ff14, 0 12px 28px -10px #0c051b4a;
+  }
+
+  header.sticky,
+  .mobile-tab-bar {
+    transform: translateZ(0);
+    backface-visibility: hidden;
   }
 }
 
