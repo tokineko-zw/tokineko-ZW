@@ -381,3 +381,62 @@
   max-width: 40em;
   line-height: 1.85;
 }
+
+.fi,
+.fi-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+.fi-scroll {
+  overflow-x: auto;
+}
+.fi-scroll table {
+  min-width: 410px;
+}
+.fi input[type=number] {
+  width: 8em;
+  padding: 8px;
+  background: #191428;
+  border: var(--edge);
+  border-radius: 8px;
+  color: inherit;
+}
+.fi-sectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.fi-sectors > div,
+.fi-dates {
+  background: #100b2144;
+  border: var(--edge);
+  border-radius: 12px;
+  padding: 12px;
+}
+.fi-sectors strong,
+.fi-dates summary {
+  color: var(--gold);
+}
+.fi-sectors p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.fi-dates {
+  margin: 14px 0;
+}
+.fi-dates summary {
+  cursor: pointer;
+}
+.fi-dates [aria-pressed=true] {
+  background: var(--gold);
+  color: #191428;
+}
+.fi-dates :is(th, td):nth-child(3) {
+  width: 14%;
+}
+.fi-dates :is(th, td):first-child {
+  width: 26%;
+}
+.fi > small {
+  display: block;
+}

@@ -91,6 +91,11 @@ declare module 'lunar-javascript' {
     getMonthInChinese(): string;
     getDayInChinese(): string;
     getDayYi(): string[];
+    getZhiXing(): string;
+    getDayChongDesc(): string;
+    getDaySha(): string;
+    getMonth(): number;
+    getDay(): number;
     getDayJi(): string[];
     getJieQi(): string;
     getJieQiTable(): Record<string, SolarInstance>;

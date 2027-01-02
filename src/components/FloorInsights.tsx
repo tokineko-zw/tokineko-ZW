@@ -1,7 +1,9 @@
 import { floorAdvice } from '../lib/floorAdvice';
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
-import { annualYear, compassOrder, liChun, mansion, star, trigrams } from '../lib/floorStars';
+import {
+  annualSectors, findHomeAuspiciousDates, flyingStarInfo, houseGroup, isAuspiciousMansion,
+  personalKua, type HomePurpose, annualYear, compassOrder, liChun, mansion, star, trigrams } from '../lib/floorStars';
 import { directions, type Point, measure } from '../lib/floorGeometry';
 import { cellOf, type Mark, type Kind } from '../lib/floorMarkers';
 import type { Lang } from '../lib/i18n';
@@ -36,17 +38,31 @@ export default function FloorInsights({
   const t = (a: string, b: string, c: string) => (lang === 'zh-CN' ? a : lang === 'zh-TW' ? b : c);
   const [seat, setSeat] = useState('');
   const [year, setYear] = useState(epoch);
+  const [birth, setBirth] = useState('');
+  const [gender, setGender] = useState<'' | 'male' | 'female'>('');
+  const [purpose, setPurpose] = useState<HomePurpose>('bed');
+  const dates = React.useMemo(() => findHomeAuspiciousDates(purpose, lang), [purpose, lang]);
+  const annual = React.useMemo(() => annualSectors(year), [year]);
+  const inNine = year >= 2024 && year <= 2043;
+  const person = north && gender ? personalKua(Number(birth), gender) : null;
+  const gua = lang === 'zh-CN' ? ['坎','艮','震','巽','离','坤','兑','乾']
+    : trigrams;
+  const family = person?.group === 'east' ? t('东四','東四','東四') : '西四';
+  const match = !seat || !person ? '' : houseGroup(seat) === person.group
+    ? t('宅命相配，同属','宅命相配，同屬','住宅と命卦はともに') + family
+    : t('东西宅命交错，卧室与书桌可优先参考个人四吉方。',
+        '東西宅命交錯，臥室與書桌可優先參考個人四吉方。',
+        '住宅と命卦の組が異なります。寝室や机には個人の四吉方を参考にできます。');
+  const personal = person ? [t('个人命卦','個人命卦','本命卦'), family + '命',
+    gua[person.trigramIndex] + '卦', match].filter(Boolean).join(' · ') : '';
   const dirs = directions(north);
   const homes = t(
     '伏位 祸害 绝命 天医 生气 六煞 五鬼 延年',
     '伏位 禍害 絕命 天醫 生氣 六煞 五鬼 延年',
     '伏位 禍害 絶命 天医 生気 六殺 五鬼 延年',
   ).split(' ');
-  const stars = t(
-    '一白 二黑 三碧 四绿 五黄 六白 七赤 八白 九紫',
-    '一白 二黑 三碧 四綠 五黃 六白 七赤 八白 九紫',
-    '一白 二黒 三碧 四緑 五黄 六白 七赤 八白 九紫',
-  ).split(' ');
+  const info = (n: number) => flyingStarInfo(n, lang);
+  const short = (n: number) => info(n).name.slice(0, 2);
   const heading = t('九宫对照', '九宮對照', '九宮一覧');
   const outside = t('图外标注，请核对', '圖外標註，請核對', '輪郭外の印を確認');
   const note = t(
@@ -62,14 +78,24 @@ export default function FloorInsights({
     t('覆盖', '覆蓋', '比率'),
     t('标注', '標註', '目印'),
     '八宅',
+    ...(person ? ['命卦八宅'] : []),
     t('年星', '年星', '年星'),
   ];
+  const personalCell = (d: string) => {
+    const code = mansion(person?.direction || '', d);
+    return code < 0 ? '—' : homes[code] + (isAuspiciousMansion(code) ? ' · 吉' : ' · 凶');
+  };
+  function annualCell(d: string) {
+    const n = star(year, d);
+    return n ? short(n) + (inNine ? ' · ' + info(n).role : '') : '—';
+  }
   const rows = dirs.map((d, i) => [
     names[i],
     geometry.coverage[i] + '%',
     list(i) || '—',
     homes[mansion(seat, d)] || '—',
-    stars[(star(year, d) ?? 0) - 1] || '—',
+    ...(person ? [personalCell(d)] : []),
+    annualCell(d),
   ]);
   const seatIndex = compassOrder.indexOf(seat);
   const period = liChun(year) + ' – ' + liChun(year + 1) + ' (UTC+8)';
@@ -81,11 +107,11 @@ export default function FloorInsights({
         t('向', '向', ' 正面 ') +
         labels[compassOrder[(seatIndex + 4) % 8]] +
         ' · ' +
-        (lang === 'zh-CN' ? ['坎', '艮', '震', '巽', '离', '坤', '兑', '乾'] : trigrams)[seatIndex] +
+        gua[seatIndex] +
         '宅';
   const title = t('时猫观象 · 户型报告', '時猫觀象 · 戶型報告', '時猫観象 · 間取りレポート');
   const meta =
-    (north ? house + ' · ' + year + ' · ' + period : t('北向待确认', '北向待確認', '北の位置は未確認')) +
+    (north ? house + ' · ' + year + ' · ' + annual.yearGanZhi + '年 · ' + period : t('北向待确认', '北向待確認', '北の位置は未確認')) +
     ' · ' +
     t('整体', '整體', '全体') +
     ' ' +
@@ -98,6 +124,39 @@ export default function FloorInsights({
     '八宅看住宅坐向，年星隨年份變化。表裡的傳統名稱不代表房間好壞。',
     '八宅は住宅の向きで決まり、年星は毎年変わります。名称だけで部屋の良し悪しは決まりません。',
   );
+  const overview = t('流年重点方位速览','流年重點方位速覽','年の主な方位') +
+    (inNine ? t(' · 九运',' · 九運',' · 第九運') + ' 2024–2043' : '');
+  const sector = (name: string, d: string) => {
+    const placed = north > 0 ? list(dirs.indexOf(d)) : '';
+    return name + ' ' + labels[d] + (placed ? '（' + placed + '）' : '');
+  };
+  const cards = [
+    [inNine ? t('当旺财喜位','當旺財喜位','財と喜びの方位') : t('财喜位','財喜位','財と喜びの方位'),
+      annual.wealthJoy.map((d,i) => sector(short([9,1,6][i]), d)).join(' · '), info(9).tip],
+    [t('文昌学习位','文昌學習位','文昌・学習の方位'), sector(short(4), annual.wenchang), info(4).tip],
+    [t('宜静避动位','宜靜避動位','静かに保つ方位'), [
+      ...annual.caution.map((d,i) => sector(short([5,2][i]), d)),
+      sector(t('太岁','太歲','太歳'), annual.taiSui), sector(t('岁破','歲破','歳破'), annual.suiPo),
+      sector('三煞', annual.sanSha)].join(' · '), info(5).tip],
+  ];
+  if (person) cards.push([t('个人四吉方','個人四吉方','個人の四吉方'),
+    compassOrder.filter(d => isAuspiciousMansion(mansion(person.direction,d)))
+      .map(d => sector(homes[mansion(person.direction,d)],d)).join(' · '),
+    t('以通行方便为先。','以通行方便為先。','動きやすさを優先しましょう。')]);
+
+  const dateTitle = t('居家择日参考（未来 30 天）','居家擇日參考（未來 30 天）','住まいの日取り（今後30日間）');
+  const purposes = {
+    bed: t('移床安床','移床安床','寝台の移動・設置'),
+    renovate: t('微调修造','微調修造','配置変更・改修'),
+    move: t('入宅搬家','入宅搬家','入居・引っ越し'),
+  };
+  const dateColumns = [t('日期','日期','日付'), '干支', t('建除十二神','建除十二神','十二直'),
+    t('冲煞','沖煞','冲・煞'), t('宜事','宜事','適した作業')];
+  const dateRows = dates.map(d => [d.date + ' ' + d.lunarText, d.ganZhi, d.zhiXing, d.chongSha, d.yi.join('、')]);
+  const empty = t('这段时间没有符合条件的日期。','這段時間沒有符合條件的日期。','期間内に該当する日はありません。');
+  const sources = t('民俗参考书目：《八宅明镜》《沈氏玄空学》《协纪辨方书》',
+    '民俗參考書目：《八宅明鏡》《沈氏玄空學》《協紀辨方書》',
+    '参考文献『八宅明鏡』『沈氏玄空学』『協紀辨方書』');
   function save() {
     if (!map.current) return;
     const doc = document.implementation.createHTMLDocument(title);
@@ -128,14 +187,26 @@ export default function FloorInsights({
       add('h3', item.title);
       add('p', item.body);
     });
-    add('h2', heading);
     add('p', help);
-    const table = add('table', '');
-    [columns, ...rows].forEach((r, i) => {
-      const tr = add('tr', '', table);
-      r.forEach((v) => add(i ? 'td' : 'th', v, tr));
-    });
+    if (north > 0) {
+      if (personal) add('p', personal);
+      add('h3', overview);
+      cards.forEach(card => add('p', card.join(' · ')));
+    }
+    function addTable(columns: string[], rows: string[][]) {
+      const table = add('table', '');
+      [columns, ...rows].forEach((r, i) => {
+        const tr = add('tr', '', table);
+        r.forEach((v) => add(i ? 'td' : 'th', v, tr));
+      });
+    }
+    add('h2', heading);
+    addTable(columns, rows);
     if (list(-1)) add('p', outside + ' · ' + list(-1));
+    add('h2', dateTitle + ' · ' + purposes[purpose] + ' (UTC+8)');
+    if (dateRows.length) addTable(dateColumns, dateRows);
+    else add('p', empty);
+    add('p', sources);
     if (example) add('p', example);
     if (report) {
       add('h2', t('AI 解读', 'AI 解讀', 'AI 解析'));
@@ -184,8 +255,19 @@ export default function FloorInsights({
               {t('流年', '流年', '年')}{' '}
               <select value={year} onChange={(e) => setYear(+e.target.value)}>
                 {Array.from({ length: 41 }, (_, i) => (
-                  <option key={i}>{epoch - 20 + i}</option>
+                  <option key={i} value={epoch - 20 + i}>{epoch - 20 + i}</option>
                 ))}
+              </select> · {annual.yearGanZhi}年
+            </label>
+            <label>
+              {t('出生年份（选填）','出生年份（選填）','生年（任意）')}
+              <input type="number" inputMode="numeric" min="1900" max="2100" placeholder="1900–2100"
+                value={birth} onChange={e => setBirth(e.target.value)} />
+            </label>
+            <label>
+              {t('性别','性別','性別')}
+              <select value={gender} onChange={e => setGender(e.target.value as typeof gender)}>
+                <option value="">—</option><option value="male">男</option><option value="female">女</option>
               </select>
             </label>
           </div>
@@ -198,11 +280,18 @@ export default function FloorInsights({
           </small>
           <h3>{house}</h3>
           <small>{period}</small>
+          {personal && <p aria-live="polite">{personal}</p>}
+          <h3>{overview}</h3>
+          <div className="fi-sectors">
+            {cards.map(([title, body, tip]) => <div key={title}>
+              <strong>{title}</strong><p>{body}</p><small>{tip}</small>
+            </div>)}
+          </div>
         </>
       ) : (
         <p>{meta}</p>
       )}
-      <table>
+      <div className="fi-scroll"><table>
         <caption>{heading}</caption>
         <thead>
           <tr>
@@ -220,12 +309,28 @@ export default function FloorInsights({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {list(-1) && (
         <p role="alert">
           {outside} · {list(-1)}
         </p>
       )}
+      <details className="fi-dates">
+        <summary>{dateTitle}</summary>
+        <div className="fp-actions">
+          {(Object.keys(purposes) as HomePurpose[]).map(key =>
+            <button type="button" key={key} aria-pressed={purpose === key}
+              onClick={() => setPurpose(key)}>{purposes[key]}</button>)}
+        </div>
+        {dateRows.length ? <div className="fi-scroll"><table>
+          <caption>{purposes[purpose]} · UTC+8</caption>
+          <thead><tr>{dateColumns.map(c => <th key={c}>{c}</th>)}</tr></thead>
+          <tbody>{dateRows.map(row => <tr key={row[0]}>
+            {row.map((v,i) => <td key={i}>{v}</td>)}
+          </tr>)}</tbody>
+        </table></div> : <p>{empty}</p>}
+      </details>
+      <small>{sources}</small>
       <small>{note}</small>
       <div className="fp-actions">
         <button onClick={save}>
